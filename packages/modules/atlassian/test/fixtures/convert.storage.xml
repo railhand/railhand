@@ -1,0 +1,8 @@
+<h1>Discount endpoint</h1>
+<p>The endpoint returns a <strong>fixed</strong> or <em>percent</em> discount. See the <a href="https://docs.yourcompany.example/discount">docs</a> and call <code>GET /discounts</code>.</p>
+<ul><li>first item</li><li>second item with <code>code</code></li></ul>
+<ol><li>step one</li><li>step two</li></ol>
+<table><tbody><tr><th><p>Field</p></th><th><p>Type</p></th></tr><tr><td><p>amount</p></td><td><p>number</p></td></tr><tr><td><p>currency</p></td><td><p>string</p></td></tr></tbody></table>
+<ac:structured-macro ac:name="code" ac:schema-version="1"><ac:parameter ac:name="language">ts</ac:parameter><ac:plain-text-body><![CDATA[const total = 1 + 2;]]></ac:plain-text-body></ac:structured-macro>
+<ac:structured-macro ac:name="code" ac:schema-version="1"><ac:parameter ac:name="language">mermaid</ac:parameter><ac:plain-text-body><![CDATA[graph TD
+  A --> B]]></ac:plain-text-body></ac:structured-macro>

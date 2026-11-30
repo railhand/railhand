@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","apiKeySource":"login","cwd":"/work/checkout","session_id":"c-1","model":"Claude 4 Sonnet","permissionMode":"default"}
+{"type":"result","subtype":"error","duration_ms":900,"duration_api_ms":800,"is_error":true,"result":"The model could not finish the task.","session_id":"c-1"}

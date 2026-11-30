@@ -1,0 +1,26 @@
+import { join } from 'node:path';
+import { workPaths } from '../work/layout.ts';
+import type { CoreKind } from './types.ts';
+
+/** The categories of input files that decide when a file expires (FR-506). A change in one of them expires the file. */
+export const KIND_CATEGORIES: Readonly<Record<CoreKind, readonly string[]>> = {
+  profile: ['build', 'dependency', 'wrapper', 'tool', 'ci'],
+  standards: ['tool', 'ci', 'markdown', 'ai'],
+  limitations: ['build', 'dependency', 'lock', 'wrapper', 'ai', 'markdown'],
+  glossary: ['markdown', 'ai'],
+};
+
+/** `<workDir>/repos/<repository>/knowledge`. */
+export function knowledgeDirOf(workDir: string, repository: string): string {
+  return join(workPaths(workDir).repoDir(repository), 'knowledge');
+}
+
+/** `<workDir>/repos/<repository>/source`. */
+export function sourceDirOf(workDir: string, repository: string): string {
+  return join(workPaths(workDir).repoDir(repository), 'source');
+}
+
+/** UTC time without milliseconds, for example `2026-10-18T09:12:00Z`. */
+export function isoSeconds(date: Date): string {
+  return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
+}

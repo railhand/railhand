@@ -1,0 +1,148 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { crc32, deflateRawSync } from 'node:zlib';
+import { runGates } from '../../src/gates/runner.ts';
+import { printableRuns, stageBinaries } from '../../src/gates/secrets-binary.ts';
+import { exec as realExec } from '../../src/platform/exec.ts';
+import { at, FakeExec, gateDeps, gateInput, makeRepo, writeFiles } from './helpers.ts';
+
+// A made-up key of the right pattern. It is not the AWS documentation example, which gitleaks ignores on purpose.
+const KEY = 'AKIAQWERTYUPASDFGHJK';
+const BINARY = `\0\0\u0001\u0002key=${KEY}\0\0\u0003`;
+
+async function installed(): Promise<boolean> {
+  try {
+    return (await realExec('gitleaks', ['version'], { timeoutMs: 10_000 })).exitCode === 0;
+  } catch {
+    return false;
+  }
+}
+
+const HAS_GITLEAKS = await installed();
+
+test('TC-429 printable text of a binary file is found, short runs are dropped', () => {
+  const text = printableRuns(Buffer.from(`\0\0abc\0longer text here\0\u0001\u0002${KEY}\n`, 'latin1'));
+  assert.ok(text.includes(KEY));
+  assert.ok(text.includes('longer text here'));
+  assert.ok(!text.includes('abc'));
+});
+
+test('TC-429 a new binary file is scanned with gitleaks dir outside the checkout, as a raw copy and as its text, and the leak has the path and no line', async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, { 'assets/data.bin': BINARY, 'src/B.kt': 'class B\n' });
+  let folder = '';
+  const exec = new FakeExec(async (call) => {
+    if (call.args[0] !== 'dir') return undefined;
+    folder = call.args[1] ?? '';
+    const report = call.args[call.args.indexOf('--report-path') + 1] ?? '';
+    await writeFile(report, JSON.stringify([{ RuleID: 'aws-access-token', File: join(folder, 'text', '0.txt'), StartLine: 3, Secret: 'REDACTED' }]));
+    return { exitCode: 3 };
+  });
+  const input = await gateInput(t, repo, { gates: [5], plan: { part: 1, touches: ['src/', 'assets/'], task: 't' } });
+  const gate = at(await runGates(input, gateDeps({ exec: exec.fn })), 0);
+  assert.equal(gate.status, 'FAILED', gate.reason);
+  assert.deepEqual(gate.violations?.map((entry) => [entry.rule, entry.path, entry.line]), [['secret', 'assets/data.bin', undefined]]);
+  assert.ok(!JSON.stringify(gate).includes(KEY));
+  const dirCall = exec.calls.find((call) => call.args[0] === 'dir');
+  assert.ok(dirCall !== undefined, 'gitleaks dir was called');
+  assert.ok(dirCall.args.includes('--max-archive-depth'));
+  assert.ok(folder !== '' && !folder.startsWith(repo));
+  assert.ok(!(dirCall.options.cwd ?? '').startsWith(repo));
+});
+
+test('TC-429 a diff without a binary file makes no gitleaks dir call', async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, { 'src/B.kt': 'class B\n' });
+  const exec = new FakeExec();
+  await runGates(await gateInput(t, repo, { gates: [5] }), gateDeps({ exec: exec.fn }));
+  assert.ok(!exec.calls.some((call) => call.args[0] === 'dir'));
+});
+
+test('TC-429 a binary file that is too large is not scanned and gives NOT_VERIFIED', async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, { 'assets/big.bin': `\0${'x'.repeat(100)}` });
+  const target = await mkdtemp(join(tmpdir(), 'railhand-test-'));
+  t.after(() => rm(target, { recursive: true, force: true }));
+  const staged = await stageBinaries(repo, [{ path: 'assets/big.bin', status: 'added', binary: true }], target, 10);
+  assert.deepEqual(staged.staged, []);
+  assert.deepEqual(staged.skipped, ['assets/big.bin']);
+});
+
+test('TC-429 two binary files whose copy names would meet are both scanned (no name collision)', async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, { a: BINARY, 'a.txt/b': BINARY });
+  const target = await mkdtemp(join(tmpdir(), 'railhand-test-'));
+  t.after(() => rm(target, { recursive: true, force: true }));
+  const staged = await stageBinaries(repo, [{ path: 'a', status: 'added', binary: true }, { path: 'a.txt/b', status: 'added', binary: true }], target, 1000);
+  assert.deepEqual(staged.staged, ['a', 'a.txt/b']);
+  assert.deepEqual(staged.skipped, []);
+  assert.deepEqual(staged.failed, []);
+});
+
+test('TC-429 a binary file that cannot be read gives ERROR, and it does not pass as NOT_VERIFIED', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, { 'assets/data.bin': BINARY });
+  await chmod(join(repo, 'assets', 'data.bin'), 0o000);
+  const input = await gateInput(t, repo, { gates: [5], plan: { part: 1, touches: ['assets/'], task: 't' } });
+  const gate = at(await runGates(input, gateDeps({ exec: new FakeExec().fn })), 0);
+  const check = gate.checks.find((entry) => entry.id === 'secrets');
+  assert.equal(check?.status, 'ERROR', gate.reason);
+  assert.match(check.reason, /assets\/data\.bin/);
+});
+
+test('TC-429 a link and a deleted file are never copied', async (t) => {
+  const repo = await makeRepo(t);
+  const target = await mkdtemp(join(tmpdir(), 'railhand-test-'));
+  t.after(() => rm(target, { recursive: true, force: true }));
+  const staged = await stageBinaries(repo, [{ path: 'gone.bin', status: 'deleted', binary: true }, { path: 'src/A.kt', status: 'modified', binary: false }], target, 1000);
+  assert.deepEqual(staged.staged, []);
+  assert.deepEqual(staged.skipped, []);
+});
+
+/** A zip file with one deflated entry, made by hand so that the test needs no `zip` program. */
+function zipWith(name: string, text: string): Buffer {
+  const data = Buffer.from(text);
+  const packed = deflateRawSync(data);
+  const fileName = Buffer.from(name);
+  const crc = crc32(data);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(crc, 14);
+  local.writeUInt32LE(packed.length, 18);
+  local.writeUInt32LE(data.length, 22);
+  local.writeUInt16LE(fileName.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(packed.length, 20);
+  central.writeUInt32LE(data.length, 24);
+  central.writeUInt16LE(fileName.length, 28);
+  const localSize = local.length + fileName.length + packed.length;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + fileName.length, 12);
+  end.writeUInt32LE(localSize, 16);
+  return Buffer.concat([local, fileName, packed, central, fileName, end]);
+}
+
+test('TC-429 a key inside a binary file and a key inside a zip file are found (real gitleaks)', { skip: !HAS_GITLEAKS }, async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, { 'assets/data.bin': BINARY });
+  await writeFile(join(repo, 'assets', 'bundle.zip'), zipWith('config.txt', `aws_key = ${KEY}\n`));
+  const input = await gateInput(t, repo, { gates: [5], plan: { part: 1, touches: ['assets/'], task: 't' } });
+  const gate = at(await runGates(input, gateDeps({ exec: realExec })), 0);
+  assert.equal(gate.status, 'FAILED', gate.reason);
+  const paths = (gate.violations ?? []).filter((entry) => entry.rule === 'secret').map((entry) => entry.path).sort();
+  assert.deepEqual(paths, ['assets/bundle.zip', 'assets/data.bin']);
+  assert.ok(!JSON.stringify(gate).includes(KEY));
+});

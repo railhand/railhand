@@ -1,0 +1,26 @@
+{
+  "index": "# Shipping cost\n\nThe story has one part (REQ-001).\n",
+  "parts": [
+    {
+      "number": 1,
+      "title": "Shipping cost",
+      "slug": "shipping-cost",
+      "delivers": "The method shippingCents of PricingService",
+      "content": "# Part 1: Shipping cost\n\n## API Endpoints\n\nThe class `PricingService` gets the public method `shippingCents(long orderCents)`. It returns the shipping cost in cents.\n\n## Data Models\n\nNot applicable: the method works on plain numbers.\n\n## Error Handling\n\nNot applicable: the method trusts its input.\n\n## Test Scenarios\n\n| ID | Covers | Given | When | Then |\n|---|---|---|---|---|\n| TC-001 | AC-001.1 | the order total 5000 | `shippingCents` runs | the result is 0 |\n| TC-002 | AC-001.2 | the order total 4999 | `shippingCents` runs | the result is 499 |\n\n## Acceptance Criteria\n\n- AC-001.1 THE method `shippingCents` SHALL return 0 for an order of 5000 cents or more.\n- AC-001.2 THE method `shippingCents` SHALL return 499 for an order under 5000 cents.\n\n## Out of Scope\n\nShipping by country or by weight.\n",
+      "requirementIds": [
+        "REQ-001"
+      ],
+      "acceptanceCriteriaIds": [
+        "AC-001.1",
+        "AC-001.2"
+      ],
+      "testCaseIds": [
+        "TC-001",
+        "TC-002"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "assumptions": [],
+  "questions": []
+}

@@ -1,0 +1,14 @@
+{
+  "state": "pending",
+  "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+  "total_count": 1,
+  "statuses": [
+    {
+      "id": 99,
+      "context": "ci/legacy-ci",
+      "state": "pending",
+      "description": "The build is running",
+      "target_url": "https://ci.yourcompany.example/builds/55"
+    }
+  ]
+}

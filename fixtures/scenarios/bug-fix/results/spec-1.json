@@ -1,0 +1,24 @@
+{
+  "index": "# Fix of the price text\n\nThe story has one part: the cent part of the price gets two digits (REQ-001).\n",
+  "parts": [
+    {
+      "number": 1,
+      "title": "Cent part with two digits",
+      "slug": "cent-part",
+      "delivers": "A price text with two digits for the cents",
+      "content": "# Fix: price text with a short cent value\n\n## Symptom\n\nThe text of the price 1205 cents is \"12.5\". The shop page shows 12.5 euros instead of 12.05 euros.\n\n## Root Cause\n\nThe function `formatPrice` in `src/prices.js` writes `cents % 100` without a leading zero, so a cent value under 10 has one digit.\n\n## Fix\n\nWrite the cent part with two digits: `String(cents % 100).padStart(2, '0')`. A test that fails for the old code comes first.\n\n## Verification\n\n| ID | Covers | Given | When | Then |\n|---|---|---|---|---|\n| TC-001 | AC-001.1 | the price 1205 cents | `formatPrice` runs | the text is \"12.05\" |\n\n- AC-001.1 THE function `formatPrice` SHALL write the cent part of the price with two digits.\n",
+      "requirementIds": [
+        "REQ-001"
+      ],
+      "acceptanceCriteriaIds": [
+        "AC-001.1"
+      ],
+      "testCaseIds": [
+        "TC-001"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "assumptions": [],
+  "questions": []
+}

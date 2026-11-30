@@ -1,0 +1,68 @@
+import { Client, InvalidCredentialsError, SizeLimitExceededError } from 'ldapts';
+import type { ClientOptions, Entry, SearchOptions, SearchResult } from 'ldapts';
+import { isLdapsUrl } from './config.ts';
+import { TooManyEntriesError, type ConnectSettings, type LdapConnect, type LdapConnection, type LdapEntry } from './connection.ts';
+
+/** The part of the `ldapts` `Client` that this plugin uses. A test can give a fake. */
+export interface LdaptsClient {
+  bind(dn: string, password?: string): Promise<void>;
+  search(baseDn: string, options?: SearchOptions): Promise<SearchResult>;
+  unbind(): Promise<void>;
+}
+
+function texts(value: Entry[string]): string[] {
+  const list = Array.isArray(value) ? value : [value];
+  return list.map((item) => (typeof item === 'string' ? item : item.toString('utf8')));
+}
+
+function toEntry(entry: Entry): LdapEntry {
+  const attributes: Record<string, string[]> = {};
+  for (const [name, value] of Object.entries(entry)) {
+    if (name !== 'dn') attributes[name] = texts(value);
+  }
+  return { dn: entry.dn, attributes };
+}
+
+function connectionOf(client: LdaptsClient, timeoutMs: number): LdapConnection {
+  return {
+    async bind(dn, password) {
+      if (dn === '' || password === '') return false;
+      try {
+        await client.bind(dn, password);
+        return true;
+      } catch (error) {
+        if (error instanceof InvalidCredentialsError) return false;
+        throw error;
+      }
+    },
+    async search(baseDn, filter, attributes, limit) {
+      const options: SearchOptions = { scope: 'sub', filter, attributes, sizeLimit: limit, timeLimit: Math.ceil(timeoutMs / 1000), derefAliases: 'never' };
+      try {
+        return (await client.search(baseDn, options)).searchEntries.map(toEntry);
+      } catch (error) {
+        if (error instanceof SizeLimitExceededError) throw new TooManyEntriesError();
+        throw error;
+      }
+    },
+    async close() {
+      try {
+        await client.unbind();
+      } catch {
+        // The connection is closed or never opened. There is nothing to clean up.
+      }
+    },
+  };
+}
+
+/**
+ * The only place that creates an `ldapts` client (AC-1902.5). The URL must be `ldaps://`. The certificate and
+ * the host name are always checked and TLS 1.2 is the oldest version. There is no setting to turn that off.
+ */
+export function createLdaptsConnect(settings: ConnectSettings, make: (options: ClientOptions) => LdaptsClient = (options) => new Client(options)): LdapConnect {
+  if (!isLdapsUrl(settings.url)) throw new Error('The LDAP URL must start with ldaps://');
+  return () => {
+    const tlsOptions: NonNullable<ClientOptions['tlsOptions']> = { rejectUnauthorized: true, minVersion: 'TLSv1.2' };
+    if (settings.ca !== undefined) tlsOptions.ca = settings.ca;
+    return connectionOf(make({ url: settings.url, timeout: settings.timeoutMs, connectTimeout: settings.timeoutMs, tlsOptions }), settings.timeoutMs);
+  };
+}

@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" "report.dtd">
+<report name="sample">
+  <sessioninfo id="host-1" start="1761640000000" dump="1761640005000"/>
+  <package name="com/example/app">
+    <class name="com/example/app/Greeter" sourcefilename="Greeter.kt">
+      <method name="&lt;init&gt;" desc="()V" line="5">
+        <counter type="INSTRUCTION" missed="0" covered="4"/>
+        <counter type="LINE" missed="0" covered="2"/>
+        <counter type="COMPLEXITY" missed="0" covered="1"/>
+        <counter type="METHOD" missed="0" covered="1"/>
+      </method>
+      <method name="greet" desc="(Ljava/lang/String;)Ljava/lang/String;" line="8">
+        <counter type="INSTRUCTION" missed="3" covered="12"/>
+        <counter type="BRANCH" missed="1" covered="1"/>
+        <counter type="LINE" missed="1" covered="3"/>
+        <counter type="COMPLEXITY" missed="1" covered="1"/>
+        <counter type="METHOD" missed="0" covered="1"/>
+      </method>
+      <method name="shout" desc="(Ljava/lang/String;)Ljava/lang/String;" line="14">
+        <counter type="INSTRUCTION" missed="8" covered="0"/>
+        <counter type="LINE" missed="2" covered="0"/>
+        <counter type="COMPLEXITY" missed="1" covered="0"/>
+        <counter type="METHOD" missed="1" covered="0"/>
+      </method>
+      <counter type="INSTRUCTION" missed="11" covered="16"/>
+      <counter type="LINE" missed="3" covered="5"/>
+      <counter type="COMPLEXITY" missed="2" covered="2"/>
+      <counter type="METHOD" missed="1" covered="2"/>
+      <counter type="CLASS" missed="0" covered="1"/>
+    </class>
+    <class name="com/example/app/Greeter$Companion" sourcefilename="Greeter.kt">
+      <method name="create" desc="()Lcom/example/app/Greeter;" line="20">
+        <counter type="INSTRUCTION" missed="2" covered="4"/>
+        <counter type="LINE" missed="1" covered="1"/>
+        <counter type="COMPLEXITY" missed="0" covered="1"/>
+        <counter type="METHOD" missed="0" covered="1"/>
+      </method>
+      <counter type="INSTRUCTION" missed="2" covered="4"/>
+      <counter type="LINE" missed="1" covered="1"/>
+      <counter type="COMPLEXITY" missed="0" covered="1"/>
+      <counter type="METHOD" missed="0" covered="1"/>
+      <counter type="CLASS" missed="0" covered="1"/>
+    </class>
+    <class name="com/example/app/Service" sourcefilename="Service.java">
+      <method name="&lt;init&gt;" desc="()V" line="3">
+        <counter type="INSTRUCTION" missed="0" covered="3"/>
+        <counter type="LINE" missed="0" covered="1"/>
+        <counter type="COMPLEXITY" missed="0" covered="1"/>
+        <counter type="METHOD" missed="0" covered="1"/>
+      </method>
+      <method name="process" desc="(I)I" line="7">
+        <counter type="INSTRUCTION" missed="4" covered="9"/>
+        <counter type="BRANCH" missed="1" covered="3"/>
+        <counter type="LINE" missed="1" covered="3"/>
+        <counter type="COMPLEXITY" missed="1" covered="2"/>
+        <counter type="METHOD" missed="0" covered="1"/>
+      </method>
+      <method name="isReady" desc="()Z" line="15">
+        <counter type="INSTRUCTION" missed="0" covered="5"/>
+        <counter type="LINE" missed="0" covered="2"/>
+        <counter type="COMPLEXITY" missed="0" covered="1"/>
+        <counter type="METHOD" missed="0" covered="1"/>
+      </method>
+      <counter type="INSTRUCTION" missed="4" covered="17"/>
+      <counter type="LINE" missed="1" covered="6"/>
+      <counter type="COMPLEXITY" missed="1" covered="4"/>
+      <counter type="METHOD" missed="0" covered="3"/>
+      <counter type="CLASS" missed="0" covered="1"/>
+    </class>
+    <sourcefile name="Greeter.kt">
+      <line nr="5" mi="0" ci="2" mb="0" cb="0"/>
+      <line nr="6" mi="0" ci="2" mb="0" cb="0"/>
+      <line nr="8" mi="0" ci="3" mb="0" cb="0"/>
+      <line nr="9" mi="1" ci="2" mb="1" cb="1"/>
+      <line nr="10" mi="0" ci="3" mb="0" cb="0"/>
+      <line nr="11" mi="2" ci="0" mb="0" cb="0"/>
+      <line nr="14" mi="3" ci="0" mb="0" cb="0"/>
+      <line nr="15" mi="2" ci="0" mb="0" cb="0"/>
+      <line nr="20" mi="0" ci="2" mb="0" cb="0"/>
+      <line nr="21" mi="1" ci="0" mb="0" cb="0"/>
+      <counter type="INSTRUCTION" missed="13" covered="20"/>
+      <counter type="LINE" missed="4" covered="6"/>
+    </sourcefile>
+    <sourcefile name="Service.java">
+      <line nr="3" mi="0" ci="1" mb="0" cb="0"/>
+      <line nr="7" mi="0" ci="4" mb="0" cb="0"/>
+      <line nr="8" mi="0" ci="2" mb="1" cb="3"/>
+      <line nr="9" mi="3" ci="0" mb="0" cb="0"/>
+      <line nr="10" mi="0" ci="1" mb="0" cb="0"/>
+      <line nr="15" mi="0" ci="2" mb="0" cb="0"/>
+      <line nr="16" mi="0" ci="3" mb="0" cb="0"/>
+      <counter type="INSTRUCTION" missed="3" covered="13"/>
+      <counter type="LINE" missed="1" covered="6"/>
+    </sourcefile>
+    <counter type="INSTRUCTION" missed="19" covered="37"/>
+    <counter type="LINE" missed="5" covered="12"/>
+  </package>
+  <package name="com/example/util">
+    <class name="com/example/util/Strings" sourcefilename="Strings.java">
+      <method name="&lt;init&gt;" desc="()V" line="4">
+        <counter type="INSTRUCTION" missed="3" covered="0"/>
+        <counter type="LINE" missed="1" covered="0"/>
+        <counter type="COMPLEXITY" missed="1" covered="0"/>
+        <counter type="METHOD" missed="1" covered="0"/>
+      </method>
+      <method name="blank" desc="(Ljava/lang/String;)Z" line="8">
+        <counter type="INSTRUCTION" missed="3" covered="9"/>
+        <counter type="LINE" missed="0" covered="2"/>
+        <counter type="COMPLEXITY" missed="0" covered="2"/>
+        <counter type="METHOD" missed="0" covered="1"/>
+      </method>
+      <counter type="INSTRUCTION" missed="6" covered="9"/>
+      <counter type="LINE" missed="2" covered="2"/>
+      <counter type="COMPLEXITY" missed="1" covered="2"/>
+      <counter type="METHOD" missed="1" covered="1"/>
+      <counter type="CLASS" missed="0" covered="1"/>
+    </class>
+    <class name="com/example/util/Strings$Holder" sourcefilename="Strings.java">
+      <method name="lambda$blank$0" desc="(C)Z" line="10">
+        <counter type="INSTRUCTION" missed="3" covered="0"/>
+        <counter type="LINE" missed="1" covered="1"/>
+        <counter type="COMPLEXITY" missed="1" covered="0"/>
+        <counter type="METHOD" missed="1" covered="0"/>
+      </method>
+      <counter type="INSTRUCTION" missed="3" covered="0"/>
+      <counter type="LINE" missed="1" covered="1"/>
+      <counter type="COMPLEXITY" missed="1" covered="0"/>
+      <counter type="METHOD" missed="1" covered="0"/>
+      <counter type="CLASS" missed="0" covered="1"/>
+    </class>
+    <sourcefile name="Strings.java">
+      <line nr="4" mi="3" ci="0" mb="0" cb="0"/>
+      <line nr="8" mi="0" ci="2" mb="0" cb="0"/>
+      <line nr="9" mi="0" ci="4" mb="0" cb="2"/>
+      <line nr="10" mi="2" ci="0" mb="0" cb="0"/>
+      <line nr="11" mi="0" ci="3" mb="0" cb="0"/>
+      <counter type="INSTRUCTION" missed="5" covered="10"/>
+      <counter type="LINE" missed="1" covered="4"/>
+    </sourcefile>
+    <counter type="INSTRUCTION" missed="9" covered="9"/>
+    <counter type="LINE" missed="3" covered="3"/>
+  </package>
+  <counter type="INSTRUCTION" missed="28" covered="46"/>
+  <counter type="LINE" missed="8" covered="15"/>
+</report>

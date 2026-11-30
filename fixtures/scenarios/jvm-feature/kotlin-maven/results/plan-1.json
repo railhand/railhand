@@ -1,0 +1,21 @@
+{
+  "plan": "# Plan of part 1\n\n1. Write the new method.\n2. Write the tests.\n",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Method farewell with tests",
+      "requirementIds": [
+        "REQ-001"
+      ],
+      "testCaseIds": [
+        "TC-001",
+        "TC-002"
+      ],
+      "touches": [
+        "src/main/kotlin/com/example/greeting/GreetingController.kt",
+        "src/test/kotlin/com/example/greeting/GreetingControllerTest.kt"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

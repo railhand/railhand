@@ -1,0 +1,10 @@
+{
+  "name": "node-mini",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A tiny Node.js project for the end-to-end tests of Railhand.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,79 @@
+import type { CommandIo } from '@railhand/core-api';
+import { errorMessage } from '@railhand/core-api';
+import type { Logger } from '../log/logger.ts';
+import { runListDue } from './list-due.ts';
+import type { ListDueOrchestrator } from './list-due.ts';
+import { EXIT_SIGINT } from './loop.ts';
+import type { SignalSource, StopSignal } from './loop.ts';
+
+/** The part of the orchestrator that `run-once` uses. */
+export interface RunOnceOrchestrator extends ListDueOrchestrator {
+  tick(options?: { poll?: boolean; only?: string }): Promise<{ stories: string[]; starts: number; failedStories: string[] }>;
+  settled(): Promise<void>;
+  /** `settled` and the follow-up ticks. The `Orchestrator` has it. */
+  finish?(): Promise<void>;
+  stop(): Promise<void>;
+  limitTo(key: string | undefined): void;
+  readonly tickCount: number;
+}
+
+/** Waits for the units and for the follow-up ticks. A test double without `finish` only waits for the units. */
+function settle(orch: RunOnceOrchestrator): Promise<void> {
+  return orch.finish === undefined ? orch.settled() : orch.finish();
+}
+
+/** What `runOnce` needs. */
+export interface RunOnceDeps {
+  orch: RunOnceOrchestrator;
+  signals: SignalSource;
+  io: CommandIo;
+  logger: Pick<Logger, 'error'>;
+  /** `--issue KEY`: only this story (AC-809.1). */
+  issue?: string;
+  /** Runs once, after the units ended (AC-810.1). Not in a dry run. */
+  retention?: () => Promise<unknown>;
+  /** A dry run prints one JSON line for each action and writes nothing (AC-301.3). */
+  dryRun?: boolean;
+  /** `--list-due`: print the keys of new starts and of stories with a due unit, and write nothing (AC-809.4). */
+  listDue?: boolean;
+  /** `--json` with `--list-due`: print one JSON array. */
+  json?: boolean;
+}
+
+/**
+ * `railhand run-once [--issue KEY] [--dry-run]` (AC-809.1). With `listDue` it only lists the due stories (AC-809.4): one tick with a poll accepts the new starts and starts the
+ * units that are due. Then it waits until no unit runs and no tick is queued. The tick after each unit runs the next due unit,
+ * so all due units of all tracked stories (or of one story) are done in the order of the Team Lead. Exit code 0 when it ends
+ * normally, 130 after SIGINT and 1 after SIGTERM (the work is not finished).
+ */
+export async function runOnce(deps: RunOnceDeps): Promise<number> {
+  if (deps.listDue === true) {
+    return runListDue({ orch: deps.orch, io: deps.io, logger: deps.logger, json: deps.json === true, ...(deps.issue === undefined ? {} : { issue: deps.issue }) });
+  }
+  let interrupted: StopSignal | undefined;
+  const handlers = new Map<StopSignal, () => void>();
+  for (const name of ['SIGINT', 'SIGTERM'] as const) {
+    const handler = (): void => {
+      interrupted ??= name;
+      void deps.orch.stop().catch(() => undefined);
+    };
+    handlers.set(name, handler);
+    deps.signals.on(name, handler);
+  }
+  try {
+    deps.orch.limitTo(deps.issue);
+    const report = await deps.orch.tick({ poll: true });
+    await settle(deps.orch);
+    if (deps.retention !== undefined && deps.dryRun !== true && interrupted === undefined) await deps.retention();
+    const failed = report.failedStories.length === 0 ? '' : ` Stories with a failed action: ${report.failedStories.join(', ')}.`;
+    deps.io.out(`run-once done after ${String(deps.orch.tickCount)} tick(s). Stories: ${report.stories.length === 0 ? 'none' : report.stories.join(', ')}. New starts: ${String(report.starts)}.${failed}`);
+  } catch (error) {
+    deps.logger.error('run-once failed', { error: errorMessage(error) });
+    deps.io.err(`run-once failed: ${errorMessage(error)}`);
+    return 1;
+  } finally {
+    for (const [name, handler] of handlers) deps.signals.off(name, handler);
+  }
+  if (interrupted === undefined) return 0;
+  return interrupted === 'SIGINT' ? EXIT_SIGINT : 1;
+}

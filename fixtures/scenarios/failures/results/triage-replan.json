@@ -1,0 +1,5 @@
+{
+  "action": "replan",
+  "reason": "The plan names a file that does not exist. A new plan can fix this.",
+  "report": "The advisor chose replan. The plan names a file that does not exist. A new plan can fix this."
+}

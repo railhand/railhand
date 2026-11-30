@@ -1,0 +1,115 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkSafety } from '../../src/gates/safety.ts';
+import type { SafetyOptions } from '../../src/gates/safety.ts';
+import { loadPatterns } from '../../src/gates/patterns.ts';
+import type { GateProfile, PartPlan } from '../../src/gates/types.ts';
+import { textDiff } from './helpers.ts';
+
+const PROFILE: GateProfile = { commands: {}, protectedPaths: ['infra/**'], generatedPaths: ['build/generated/'] };
+const PLAN: PartPlan = { part: 2, touches: ['src/A.kt', 'src/main/', 'web/**/*.ts', 'package.json'], task: 'do it' };
+
+async function options(patch: Partial<SafetyOptions> = {}): Promise<SafetyOptions> {
+  return { maxDiffLines: 1000, patterns: await loadPatterns(), overridePaths: [], formatChanged: [], hasLicensesCommand: false, ...patch };
+}
+
+test('TC-417 a diff of 1001 lines fails, 1000 lines passes', async () => {
+  const lines = (count: number): string[] => Array.from({ length: count }, (_, index) => `l${String(index)}`);
+  const big = checkSafety([textDiff('src/A.kt', lines(600), lines(401))], PROFILE, PLAN, [], await options());
+  assert.equal(big.status, 'FAILED');
+  assert.match(big.reason, /1001/);
+  const ok = checkSafety([textDiff('src/A.kt', lines(600), lines(400))], PROFILE, PLAN, [], await options());
+  assert.equal(ok.status, 'PASSED', ok.reason);
+});
+
+test('TC-417 .github, protectedPaths, overrides and generated paths fail', async () => {
+  const opts = await options({ overridePaths: ['docs/overrides.md'] });
+  for (const path of ['.github/workflows/ci.yml', 'infra/main.tf', 'docs/overrides.md', 'build/generated/X.java']) {
+    const result = checkSafety([textDiff(path, ['x'])], PROFILE, { ...PLAN, touches: [path] }, [], opts);
+    assert.equal(result.status, 'FAILED', path);
+    assert.match(result.reason, new RegExp(path.replaceAll('.', '\\.')));
+  }
+});
+
+test('TC-418 a test diff that adds @Disabled fails and names the file', async () => {
+  const diff = textDiff('src/test/kotlin/FooTest.kt', ['@Disabled', '@Test', 'fun a() {}'], []);
+  const result = checkSafety([diff], PROFILE, { ...PLAN, touches: ['src/test/'] }, [], await options());
+  assert.equal(result.status, 'FAILED');
+  assert.match(result.reason, /src\/test\/kotlin\/FooTest\.kt/);
+  assert.match(result.reason, /Disabled/);
+});
+
+test('TC-418 a deleted test file and fewer test cases fail, more test cases pass', async () => {
+  const opts = await options();
+  const plan = { ...PLAN, touches: ['src/test/', 'web/'] };
+  const gone = checkSafety([textDiff('src/test/FooTest.kt', [], ['@Test'], 'deleted')], PROFILE, plan, [], opts);
+  assert.equal(gone.status, 'FAILED');
+  assert.match(gone.reason, /deletes the test file/);
+  const fewer = checkSafety([textDiff('web/a.test.ts', ['x'], ["it('a', () => {})", "it('b', () => {})"])], PROFILE, plan, [], opts);
+  assert.equal(fewer.status, 'FAILED');
+  assert.match(fewer.reason, /fewer test cases/);
+  const more = checkSafety([textDiff('web/a.test.ts', ["it('a', () => {})", "it('b', () => {})"], ["it('a', () => {})"])], PROFILE, plan, [], opts);
+  assert.equal(more.status, 'PASSED', more.reason);
+  const skipPy = checkSafety([textDiff('tests/test_a.py', ['@pytest.mark.skip'])], PROFILE, { ...PLAN, touches: ['tests/'] }, [], opts);
+  assert.equal(skipPy.status, 'FAILED');
+});
+
+test('TC-420 a dependency in pom.xml without a licenses command is NOT_VERIFIED and does not fail the gate', async () => {
+  const diff = textDiff('pom.xml', ['<dependency>', '<groupId>x</groupId>', '</dependency>']);
+  const result = checkSafety([diff], PROFILE, { ...PLAN, touches: ['pom.xml'] }, [], await options());
+  assert.equal(result.status, 'NOT_VERIFIED');
+  assert.equal(result.addsDependency, true);
+  const license = result.checks.find((check) => check.id === 'licenses');
+  assert.equal(license?.status, 'NOT_VERIFIED');
+  assert.equal(license.reason, 'no command in profile');
+  const withCommand = checkSafety([diff], PROFILE, { ...PLAN, touches: ['pom.xml'] }, [], await options({ hasLicensesCommand: true }));
+  assert.equal(withCommand.status, 'PASSED');
+  assert.equal(withCommand.addsDependency, true);
+});
+
+test('TC-420 a change of package.json that is not a dependency adds none', async () => {
+  const result = checkSafety([textDiff('package.json', ['  "version": "1.2.3",', '  "name": "x",'])], PROFILE, PLAN, [], await options());
+  assert.equal(result.addsDependency, false);
+  const dep = checkSafety([textDiff('package.json', ['    "left-pad": "^1.3.0",'])], PROFILE, PLAN, [], await options());
+  assert.equal(dep.addsDependency, true);
+});
+
+test('TC-421 a file that is not in touches fails, and another running part gives a conflict', async () => {
+  const result = checkSafety([textDiff('src/B.kt', ['x'])], PROFILE, PLAN, [{ part: 3, touches: ['src/B.kt'] }], await options());
+  assert.equal(result.status, 'FAILED');
+  assert.deepEqual(result.conflicts, [{ path: 'src/B.kt', part: 3 }]);
+  const alone = checkSafety([textDiff('src/B.kt', ['x'])], PROFILE, PLAN, [], await options());
+  assert.equal(alone.status, 'FAILED');
+  assert.deepEqual(alone.conflicts, []);
+});
+
+test('TC-421 without the files of the plan the touches check is NOT_VERIFIED, and the other checks still fail', async () => {
+  const noPlan: PartPlan = { part: 2, touches: [], task: '', noPlan: true };
+  const result = checkSafety([textDiff('src/B.kt', ['x'])], PROFILE, noPlan, [{ part: 3, touches: ['src/B.kt'] }], await options());
+  assert.equal(result.status, 'NOT_VERIFIED', result.reason);
+  assert.match(result.reason, /touches: the plan of part 2 has no tasks/);
+  assert.deepEqual(result.conflicts, []);
+  const protectedPath = checkSafety([textDiff('infra/main.tf', ['x'])], PROFILE, noPlan, [], await options());
+  assert.equal(protectedPath.status, 'FAILED');
+  assert.match(protectedPath.reason, /infra\/main\.tf/);
+});
+
+test('TC-421 files in touches (path, folder, glob), format changes and lock files of a touched build file pass', async () => {
+  const diffs = [
+    textDiff('src/A.kt', ['x']),
+    textDiff('src/main/deep/C.kt', ['x']),
+    textDiff('web/ui/x.ts', ['x']),
+    textDiff('docs/format.md', ['x']),
+    textDiff('package-lock.json', ['"resolved": "u"']),
+  ];
+  const result = checkSafety(diffs, PROFILE, PLAN, [], await options({ formatChanged: ['docs/format.md'], hasLicensesCommand: true }));
+  assert.equal(result.status, 'PASSED', result.reason);
+  const orphan = checkSafety([textDiff('sub/package-lock.json', ['x'])], PROFILE, PLAN, [], await options());
+  assert.equal(orphan.status, 'FAILED');
+});
+
+test('safety passes for an empty diff', async () => {
+  const result = checkSafety([], PROFILE, PLAN, [], await options());
+  assert.equal(result.status, 'PASSED');
+  assert.equal(result.gate, 5);
+});

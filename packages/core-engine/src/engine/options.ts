@@ -1,0 +1,36 @@
+import type { AdapterInstance, Clock, LeadAdvisor, PromptStore, RepoLocator, RunMode } from '@railhand/core-api';
+import type { Config } from '../config/types.ts';
+import type { Logger } from '../log/logger.ts';
+import type { Masker } from '../log/mask.ts';
+import type { OutputStream } from '../notify/console.ts';
+import type { Registry } from '../plugins/registry.ts';
+import type { GateService, KnowledgeStep, ProfileService, UnitService } from './services.ts';
+
+/** The options of `createOrchestrator` (FR-811.1). The service overrides are the seams of the tests. */
+export interface OrchestratorOptions {
+  /** The full config (core keys and module blocks). `user.name` should already be copied to `markdown.owner` (`prepareEngineConfig`). */
+  config: Config;
+  registry: Registry;
+  clock: Clock;
+  mode: RunMode;
+  /** The adapters of the started modules (`startModules(...).live`, all `instance.adapters`). */
+  adapters: readonly AdapterInstance[];
+  logger?: Logger;
+  masker?: Masker;
+  /** The environment for the sandbox and the secrets. Default: a copy of `process.env`. */
+  env?: Record<string, string | undefined>;
+  platform?: NodeJS.Platform;
+  /** Print each action as one JSON line and write nothing (AC-301.3). */
+  dryRun?: boolean;
+  /** Where the dry run prints. Default `process.stdout`. */
+  out?: (line: string) => void;
+  /** Where the console notifier writes. Default `process.stdout`. */
+  stdout?: OutputStream;
+  /** Replaces a service. Without `units` the prompts are loaded and checked and a `UnitRunner` is made. */
+  services?: { units?: UnitService; gates?: GateService; knowledge?: KnowledgeStep; profiles?: ProfileService };
+  advisor?: LeadAdvisor;
+  promptStore?: PromptStore;
+  locator?: RepoLocator;
+  gitUser?: { name: string; email: string };
+  maxAttachmentBytes?: number;
+}

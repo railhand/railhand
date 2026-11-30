@@ -1,0 +1,7 @@
+{
+  "summary": "Added the method shippingCents.",
+  "changedFiles": [
+    "src/main/java/com/example/pricing/PricingService.java"
+  ],
+  "notes": []
+}

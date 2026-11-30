@@ -1,0 +1,22 @@
+[
+  {
+    "type": "pull_request",
+    "ruleset_source_type": "Repository",
+    "ruleset_source": "yourcompany-oss/demo-service",
+    "ruleset_id": 2,
+    "parameters": { "required_approving_review_count": 1 }
+  },
+  {
+    "type": "required_status_checks",
+    "ruleset_source_type": "Repository",
+    "ruleset_source": "yourcompany-oss/demo-service",
+    "ruleset_id": 2,
+    "parameters": {
+      "strict_required_status_checks_policy": false,
+      "required_status_checks": [
+        { "context": "lint", "integration_id": 15368 },
+        { "context": "build" }
+      ]
+    }
+  }
+]

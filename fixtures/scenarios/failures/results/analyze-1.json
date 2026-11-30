@@ -1,0 +1,43 @@
+{
+  "kind": "feature",
+  "targetRepository": "fake:acme/node-mini",
+  "relatedRepositories": [],
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "text": "A function writes the label of a discount.",
+      "acceptanceCriteria": [
+        "The label has a minus sign, the percent and a percent sign."
+      ]
+    }
+  ],
+  "dorChecks": [
+    {
+      "id": "goal",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "acceptance-criteria",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "target-repository",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "contracts",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "open-questions",
+      "passed": true,
+      "note": ""
+    }
+  ],
+  "questions": [],
+  "glossaryConflicts": []
+}

@@ -1,0 +1,27 @@
+{
+  "sessionId": "8f5b64a8-9aa0-4bf8-b262-a234383da165",
+  "costUsd": 0.024447399999999998,
+  "turns": 1,
+  "isError": false,
+  "skills": [
+    "deep-research",
+    "design",
+    "design-sync",
+    "dataviz",
+    "update-config",
+    "verify",
+    "debug",
+    "code-review",
+    "simplify",
+    "batch",
+    "fewer-permission-prompts",
+    "doctor",
+    "loop",
+    "schedule",
+    "claude-api",
+    "workflow-authoring",
+    "run",
+    "run-skill-generator",
+    "plugin-authoring"
+  ]
+}

@@ -1,0 +1,15 @@
+# What the harness checks at the end of TC-2202 (test-strategy section 4).
+schemaVersion: 1
+snapshot:
+  state: HUMAN_REVIEW
+  parts: [HUMAN_REVIEW]
+  subtaskFiles: [TASK-0001-01.md]
+  # One approval round of the repository profile. This story has no question round of the analysis.
+  rounds:
+    - { name: round-01.md, status: answered }
+  pullRequests:
+    - { number: 1, branch: ai/task-0001-01-cent-part, merged: false, state: open, draft: true, labels: [] }
+  attentionEmpty: false
+# The sections of the bug spec (AC-319.1) and the skill that the Developer run must list (AC-319.1, TC-2202).
+specSections: [Symptom, Root Cause, Fix, Verification]
+developerSkill: bug-fix-test-first

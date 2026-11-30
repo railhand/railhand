@@ -1,0 +1,8 @@
+{
+  "summary": "Added orderTotal with two tests.",
+  "changedFiles": [
+    "src/order.js",
+    "test/order.test.js"
+  ],
+  "notes": []
+}

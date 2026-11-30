@@ -1,0 +1,23 @@
+# What the harness checks in TC-2206 for kotlin-maven (test-strategy section 4).
+schemaVersion: 1
+snapshot:
+  state: HUMAN_REVIEW
+  parts: [HUMAN_REVIEW]
+  subtaskFiles: [TASK-0001-01.md]
+  # One approval round of the repository profile. This story has no question round of the analysis.
+  rounds:
+    - { name: round-01.md, status: answered }
+  pullRequests:
+    - { number: 1, branch: ai/task-0001-01-farewell-endpoint, merged: false, state: open, draft: true, labels: [] }
+  attentionEmpty: false
+# The files that the pull request changes (the files of the plan) and the new method. The lines of the new method are in the first patch.
+changedFiles:
+  - src/main/kotlin/com/example/greeting/GreetingController.kt
+  - src/test/kotlin/com/example/greeting/GreetingControllerTest.kt
+newMethod: farewell
+newLines: [46, 47, 49]
+# The first round of Gate 3 fails with the coverage check. The limit of CRAP is lowered to 4 in the test, so the CRAP check fails
+# too: the new method has the complexity 2 and no coverage, so its CRAP is 6. With both tests it is 2, so the second round passes.
+firstRound:
+  coveragePattern: "coverage: new code coverage 0\\.0 % is under 90 %"
+  crapPattern: "crap: 1 methods are over the CRAP limit 4, highest farewell\\S* with 6\\.0"

@@ -1,0 +1,212 @@
+---
+type: spec
+status: Approved
+updated: 2026-11-14
+approved: 2026-10-25
+tags: [railhand, spec, package]
+---
+# core-engine: Repository knowledge
+
+| Field | Value |
+|---|---|
+| Package | `@railhand/core-engine`, folder `src/knowledge/` |
+| Milestone | M1 (task T-09) |
+| Index | [README](../../README.md) |
+
+## 1. Purpose
+
+The orchestrator does not know the technologies of a target repository in advance. Before it writes a story spec, it learns the repository and saves Markdown files in `<workDir>/repos/<repository>/knowledge/`. All stories of the repository reuse them. Nothing is written into the target repository.
+
+| File | Content | Used in |
+|---|---|---|
+| `profile.md` | Languages and versions, build tool, modules, frameworks and libraries with versions, test frameworks, code generation, commands, tools, commit format, protected and generated paths, autonomy | All steps. Gates read its front matter |
+| `standards.md` | Rules of formatters, linters, coverage and architecture checks, and conventions seen in the code, each rule in full | Spec, plan, coding, Gate 6 |
+| `limitations.md` | What the agent must not do: newer features and libraries, version pins, protected and generated files, tests that need an external environment, the "must" and "must not" rules of the AI instruction files | All steps, Gates 5 and 6 |
+| `glossary.md` | Domain terms with definitions and the names used in code | Requirements, spec, plan, coding |
+| `best-practices/<technology>.md` | Merged best practices for one technology and version line | Spec, plan, coding, Gate 6 |
+| `overrides.md` | Facts and rules from people. The orchestrator never writes it | All steps |
+| `inventory.json` | File list, found input files, hash of each input file | Cache check |
+| `history/` | Old versions | People |
+
+Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `standards.md`, then `best-practices/`. The prompts state this order (FR-2002).
+
+## 2. Requirements
+
+#### FR-501 Knowledge at story start
+- AC-501.1 WHEN a story reaches the knowledge step THE orchestrator SHALL take the repository lock (FR-802), then create the knowledge when `profile.md` is missing, refresh each expired file, and merge best practices.
+- AC-501.3 THE knowledge step SHALL work in `<workDir>/repos/<repository>/source/`, a full clone (not shallow) of the default branch, made at the first use (from the clone URL of the code host, AC-803.2) and updated with `git fetch` and `git reset --hard origin/<default>` before each knowledge step. The `tools[]` checks and the first `fullCheck` run there. The orchestrator never changes the user's own checkout.
+- AC-501.2 THE story record SHALL save the `updated` time of each knowledge file it uses (`knowledgeVersions`), and later steps of the story SHALL use these versions.
+
+#### FR-502 Inventory
+- AC-502.1 THE inventory SHALL list the files of `origin/<default branch>` with `git ls-tree -r --name-only` and SHALL match them against the patterns of `known-files.yaml` (build, dependency, lock, wrapper, tool config, CI, Markdown and AI instruction files) shipped in core-engine. The patterns use the glob rules of [quality-gates](../../packages/core-engine/quality-gates.md) (`**/x` needs a folder border, `{a,b}` is a brace group, a pattern that ends with `/` matches every file below).
+- AC-502.2 THE inventory SHALL write `inventory.json` with `schemaVersion`, `sourceCommit`, the file count per extension, and the SHA-256 of each matched input file.
+- AC-502.3 WHERE `knowledge.knownFiles` names an extra YAML file THE inventory SHALL add its patterns, so a new tool needs no code change.
+
+#### FR-503 Analysis
+- AC-503.1 WHEN the knowledge is missing THE orchestrator SHALL run `analyze-repository` (read-only) with the inventory, the build files, the tool settings, all Markdown and AI instruction files, and a sample of at most 30 source files (spread over modules), and SHALL write the four files of the result. A file goes to the run directory only WHEN it is a regular file inside the clone of at most 200 KB. A link, a special file and a file outside the clone are never read (D-37).
+- AC-503.2 WHEN the result lists differences between build files and Markdown files THE orchestrator SHALL write them to the section `## Differences` of `profile.md`.
+
+#### FR-504 Profile check
+- AC-504.1 AFTER the analysis and the approval of FR-512 THE orchestrator SHALL run each `tools[]` check of the profile (`command` and an expected version pattern) and IF a tool is missing THEN the story SHALL become `BLOCKED` with the tool name.
+- AC-504.2 AFTER the approval of FR-512 THE orchestrator SHALL run `commands.fullCheck` once with the `env` of the profile (for example `JAVA_HOME`) and SHALL set `verified: true` WHEN it exits 0.
+- AC-504.3 WHEN the check fails THE orchestrator SHALL run `fix-profile` with the log excerpt, at most 2 rounds, and IF it still fails THEN the story SHALL become `BLOCKED` with the message "complete overrides.md" and the path of the file.
+- AC-504.4 WHEN `fullCheck` times out or is stopped (it is not a fault of the profile) THE story SHALL become `BLOCKED` at once with a message that says so, and `fix-profile` SHALL NOT run.
+
+#### FR-505 File format and checks before save
+- AC-505.1 EACH knowledge file SHALL start with YAML front matter: `type: repo-knowledge`, `kind`, `repository`, `created`, `updated`, `validated`, `sourceCommit`, `inputsHash`, and for best practices `technology`, `technologyVersion`, `provider`, `libraryFiles[]`.
+- AC-505.2 BEFORE a save THE orchestrator SHALL check the required properties and sections (`## Rules` with IDs like `STD-012`, `LIM-003`, `BP-KOTLIN-007`, and `## Change log`), the size (at most `knowledge.maxFileKb` KB, two times for best practices), no `http://` or `https://` link, and a clean `gitleaks dir` scan of the temporary file.
+- AC-505.3 IF a check fails THEN THE orchestrator SHALL NOT save the file and SHALL treat it as a failed refresh (FR-511).
+- AC-505.4 THE orchestrator SHALL write knowledge files atomically (FR-806) and SHALL NOT write `overrides.md`.
+
+Additional rules (D-42):
+- The orchestrator always sets the front matter keys `type`, `kind`, `repository`, `created`, `updated`, `validated`, `sourceCommit` and `inputsHash`, whatever the agent wrote. The agent writes only `type`, `kind` and the profile keys.
+- `refresh-knowledge` and `fix-profile` keep the front matter keys of the old file that the agent leaves out (for example `modules`, `coverageFormat` or a key that a person added). Only the keys that the agent owns (`commands`, `env`, `tools`, `technologies`, `verified`, `languages`, `buildTool`) can be removed by the agent.
+- `profile.md` may have an optional front matter list `modules` (folders, `.` is the root). Gate 3 uses it to test only the changed modules. Without it a fix round runs `fullCheck`.
+- `overrides.md` has no fixed format. For the override rule of Gate 5 the engine reads the front matter key `paths` (a list) and the bullets under a heading `Paths` or `Protected paths`. An entry is a path, a folder (ends with `/`) or a glob. Other text of the file is not a path.
+
+#### FR-506 Freshness
+- AC-506.1 A file SHALL be fresh WHILE `validated` plus `knowledge.ttl` (default `7d`) is in the future, computed at read time.
+- AC-506.2 WHEN the SHA-256 over the current input files of a knowledge file differs from its `inputsHash` THE file SHALL be expired.
+
+#### FR-507 Incremental refresh
+- AC-507.1 WHEN a file is expired THE orchestrator SHALL run `refresh-knowledge` with the current file, `git log` and `git diff` of its input files between `sourceCommit` and the current commit, and the added and deleted input files.
+- AC-507.2 WHEN the result is `changed: false` THE orchestrator SHALL set only `validated` and `sourceCommit`.
+- AC-507.3 WHEN the result is `changed: true` THE orchestrator SHALL move the old file to `history/<name>-<updated>.md` with `:` replaced by `-` (for example `profile-2026-10-18T09-12-00Z.md`), save the new content, set `updated`, and add the `changeLogLine`.
+
+#### FR-508 Knowledge version per mode
+- AC-508.1 WHILE the mode is `local` or `service` A refresh SHALL NOT change the rules used by a running story (the story keeps its `knowledgeVersions`).
+- AC-508.2 WHILE the mode is `github-actions` THE story SHALL use the current files, and WHEN a file `updated` differs from the story record THE orchestrator SHALL log `knowledge-changed`, save the new time and list the file in the PR report.
+
+#### FR-509 Best-practices merge
+- AC-509.1 FOR each of the first `bestPractices.maxTechnologies` (default 6) entries of `technologies[]` in the profile THE orchestrator SHALL read `index.md`, `common.md` and the file of the version line through the `BestPracticesProvider` and write `best-practices/<technology>.md` with one `## Rules` section (common rules, then version rules) and `libraryFiles` (`<technology>/<file>@<updated>`). No agent run.
+- AC-509.2 THE version line SHALL come from `index.md` (`versionModel: minor` gives `4.1` for `4.1.3`, `versionModel: major` gives `21` for `21.0.4`).
+- AC-509.3 WHEN the version line file is missing THE orchestrator SHALL use `common.md` plus the newest older line for a newer version, or only `common.md` for an older version, and SHALL send an `ACTION NEEDED` notification of kind `best-practices-missing` with the command `railhand best-practices update <technology> --version <line>`.
+- AC-509.4 WHEN a library file in `libraryFiles` has a newer `updated` date THE orchestrator SHALL merge again. WHEN a library file is older than `bestPractices.maxAge` (default `90d`) THE PR report and the log SHALL have a warning.
+- AC-509.5 WHEN a technology leaves the profile THE orchestrator SHALL move its file to `history/`.
+
+#### FR-510 Commands
+- AC-510.1 `railhand knowledge refresh <repository>`, `knowledge show [<repository>]` and `knowledge clear <repository>` SHALL refresh, print the files with freshness, and move all files to `history/` (except `overrides.md`). `knowledge clear` also moves `approvals.json` and `profile-check.json` to `history/`, so the profile commands need a new approval after a clear.
+- AC-510.2 `railhand best-practices status` SHALL print the version lines, the age of each file, and the missing and old files for the known repositories.
+- AC-510.3 `railhand best-practices update <technology> [--version <line>] | --all` SHALL run `update-best-practices` with the tool profile `web-research`, only in local mode and only with an agent module that has `webSearch`, and ELSE it SHALL exit with code 2 and a message.
+- AC-510.4 THE update command SHALL check the result like AC-505.2, write the files through the provider (only when it is writable), print `git diff` of the provider folder, and SHALL NOT use `workDir` or its lock.
+
+#### FR-511 Failure
+- AC-511.1 WHEN a refresh fails THE orchestrator SHALL use the old file, log a warning and try again at the next story. Only a missing or failed `profile.md` SHALL block a story.
+
+#### FR-512 Command grammar and approval (D-27)
+- AC-512.1 A profile command SHALL be a YAML list of strings, or a string that is split at spaces with double quotes grouping words. `{module}` is the only placeholder. IF a command has `&&`, `||`, `|`, `;`, `>`, `<`, a backtick, `$(` or a leading `NAME=value` THEN THE profile check SHALL fail, and `fix-profile` SHALL get the reason.
+- AC-512.2 WHEN a profile is new, or its `commands`, `env` or `tools` changed (also by `fix-profile`, so each fix round needs a new approval), THE orchestrator SHALL post one question round to the owner that lists each command and asks "approve" or "change", and SHALL NOT run any profile command before the answer is "approve".
+- AC-512.3 THE approval SHALL be saved in `knowledge/approvals.json` with the SHA-256 of `commands`, `env` and `tools`, the user and the time. WHEN the hash is equal THE orchestrator SHALL NOT ask again.
+- AC-512.4 WHEN the answer is "change" with new command lines (`<name>: <command>`) THE orchestrator SHALL write these commands into `profile.md`, SHALL NOT write `overrides.md`, and SHALL ask again with the changed list.
+- AC-512.5 THE orchestrator SHALL read the option letters of the question as an answer: `A` is "approve", `B` is "change" (with the command lines), and `C` (other) is no answer. A note after the letter is fine.
+
+Additional rules (D-38):
+- The approval binds to what the owner saw. The question ID is `profile-approval-<hash>`. The hash covers `commands`, `env`, `tools`, `autonomy` (when it is not `full`) and `humanReviewAreas`, and the question shows them. An answer "approve" counts only when its question ID names the hash of the current profile. Otherwise nothing is approved and the owner gets a new round.
+- Gates and the knowledge step run profile commands only through one accessor that checks the approved hash. When `profile.md` changed after the approval, a running story keeps the approved copy from `history/`.
+- Build credentials that the profile commands need are named in the core config key `agent.buildCredentials` (a list of environment variable names, with Gradle property names allowed, see [config-and-plugins](../../packages/core-engine/config-and-plugins.md) section 3.1).
+
+## 3. Design
+
+### 3.1 Profile front matter (example)
+
+```yaml
+type: repo-knowledge
+kind: profile
+repository: demo-service
+languages: [kotlin]
+buildTool: maven
+technologies:
+  - { name: kotlin, version: "2.2.20" }
+  - { name: spring-boot, version: "3.5.6" }
+tools:
+  - { name: java, command: [java, -version], expect: "version \"21" }
+env: { JAVA_HOME: "" }          # empty means use the current value
+commands:
+  format: mvn ktlint:check
+  lint: ""
+  fastTest: mvn -pl {module} -am test
+  fullCheck: mvn clean verify
+  architecture: ""
+  complexity: ""
+  licenses: ""
+coverageReport: target/site/jacoco/jacoco.xml
+coverageFormat: jacoco
+testResults: [target/surefire-reports]
+skipTests: []
+protectedPaths: [deploy/]
+generatedPaths: [target/generated-sources/]
+commitFormat: "feat: {issueKey} {summary}"
+autonomy: full                  # full | build-only | unverified
+verified: true
+```
+
+### 3.2 File layout
+
+| File | Content |
+|---|---|
+| `src/knowledge/service.ts` | FR-501 flow |
+| `src/knowledge/inventory.ts`, `src/knowledge/known-files.yaml` | FR-502 |
+| `src/knowledge/files.ts` | Front matter read and write, checks (FR-505) |
+| `src/knowledge/freshness.ts` | FR-506 |
+| `src/knowledge/refresh.ts`, `src/knowledge/profile-check.ts` | FR-504, FR-507 |
+| `src/knowledge/best-practices.ts` | FR-509 |
+| `src/commands/knowledge.ts`, `src/commands/best-practices.ts` | FR-510 |
+
+### 3.3 Test seams
+
+| Unit | Signature | Test doubles |
+|---|---|---|
+| Freshness | `isFresh(meta: KnowledgeMeta, ttl: string, currentInputsHash: string, now: Date): boolean` | none |
+| Inventory | `buildInventory(files: string[], readFile: (p: string) => Promise<Buffer>, patterns: KnownFiles): Promise<Inventory>` | in-memory files |
+| File checks | `checkKnowledgeFile(content: string, kind: KnowledgeKind, maxKb: number): Finding[]` | fake secret scanner |
+| Version line | `versionLine(index: BpIndex, version: string): { line: string; fallback?: string }` | none |
+| Merge | `mergeBestPractices(index, common, version, meta): string` | none |
+| Service | `new KnowledgeService(git, units, provider, scanner, clock, fs)` with `prepare(repo, story): Promise<{ status: 'ready'; versions } \| { status: 'needs-approval'; round: QuestionRound } \| { status: 'blocked'; reason: string }>`. The workflow posts the round | fake git, fake unit runner, in-memory provider |
+
+## 4. Test cases
+
+| ID | Covers | Given | When | Then |
+|---|---|---|---|---|
+| TC-501 | AC-501.1, AC-503.1 | no knowledge, fake `analyze-repository` result | service run | four files written, then best practices merged |
+| TC-526 | AC-501.3 | the source of the step is a repository on a feature branch with changes | knowledge step | `source/` is a full clone on the default branch with `origin` = the real remote, the user's checkout unchanged |
+| TC-502 | AC-501.2, AC-508.1 | story started with `profile.md` updated T1, refresh during the story sets T2 | a unit run and Gate 1 of the story | both read T1 (from `history/`) |
+| TC-503 | AC-502.1, AC-502.2 | file list with `pom.xml`, `README.md`, `src/A.kt`, `.editorconfig` | inventory | three inputs with hashes, `kt: 1` count |
+| TC-504 | AC-502.3 | extra file with pattern `*.bazel` | inventory | `BUILD.bazel` is an input |
+| TC-505 | AC-503.2 | result with one difference "README says Java 17, pom says 21" | save | `## Differences` has the line |
+| TC-506 | AC-504.1 | tool `java` check output without "version \"21" | profile check | `BLOCKED` with `java` |
+| TC-507 | AC-504.2 to AC-504.4 | `fullCheck` fails twice, `fix-profile` gives two new profiles, both fail. Also a `fullCheck` that times out | profile check | 2 fix rounds, then `BLOCKED` with the `overrides.md` path. The timeout gives `BLOCKED` at once and no fix round |
+| TC-508 | AC-505.1, AC-505.2 | a file without `## Change log`, one of 21 KB, one with `https://x.example`, one with a fake leak | checks | four findings, nothing saved |
+| TC-509 | AC-505.3, AC-511.1 | refresh of `standards.md` fails checks | service run | old file kept, warning logged, story continues |
+| TC-510 | AC-505.4 | knowledge clear | command | `overrides.md` still exists, unchanged |
+| TC-511 | AC-506.1 | `validated` 2026-10-18T00:00Z, ttl `7d` | `isFresh` at 2026-10-24T23:59Z and 2026-10-25T00:01Z | true, false |
+| TC-512 | AC-506.2 | changed `pom.xml` hash | `isFresh` | false |
+| TC-513 | AC-507.1, AC-507.2 | refresh result `changed: false` | service | only `validated` and `sourceCommit` change, `updated` stays |
+| TC-514 | AC-507.3 | refresh result `changed: true` | service | old file in `history/`, `updated` set, change log line added |
+| TC-515 | AC-508.2 | GitHub Actions mode, `profile.md` updated differs from the record | unit run | `knowledge-changed` event in the run log, the new time saved in the record and the PR report line |
+| TC-516 | AC-509.1, AC-509.2 | index `versionModel: minor`, version `4.1.3`, files `common.md`, `4.1.md` | merge | one file, common rules first, `libraryFiles` with two entries |
+| TC-517 | AC-509.3 | version `4.3.0`, lines `4.1`, `4.2` | merge | uses `4.2.md`, notification kind `best-practices-missing` with the exact command |
+| TC-518 | AC-509.4 | library `common.md` updated after the merge, and a file older than 90 days | service | merge again, warning line |
+| TC-519 | AC-509.5 | `technologies` without `spring-boot` | service | `best-practices/spring-boot.md` moved to `history/` |
+| TC-520 | AC-510.1, AC-510.2 | two repositories with knowledge | `knowledge show`, `best-practices status` | freshness per file, missing and old files listed |
+| TC-521 | AC-510.3 | mode `service`, and an agent without `webSearch` | `best-practices update kotlin` | exit 2 with message in both cases |
+| TC-523 | AC-512.1 | commands `mvn verify && rm -rf x`, `FOO=1 mvn test`, and `[mvn, -pl, "{module}", test]` | profile check | two failures, the list form passes |
+| TC-524 | AC-512.2, AC-512.3 | a new profile, then the same commands at the next story, then a changed `fullCheck` | knowledge step | one approval round before any command runs, no round the second time, a new round after the change |
+| TC-525 | AC-512.4, AC-512.5 | the answer "change" with the line `fullCheck: mvn -B verify` | answers | `profile.md` has `fullCheck: mvn -B verify`, `overrides.md` is unchanged, and the new round lists `mvn -B verify` |
+| TC-522 | AC-510.4 | update result with two files, provider writable | command | files written, `git diff` printed, no `workDir/.lock` touched |
+
+## 5. Traceability
+
+| FR | TC | Task |
+|---|---|---|
+| FR-501 | TC-501, TC-502, TC-526 | T-09 |
+| FR-502 | TC-503, TC-504 | T-09 |
+| FR-503 | TC-501, TC-505 | T-09 |
+| FR-504 | TC-506, TC-507 | T-09 |
+| FR-505 | TC-508 to TC-510 | T-09 |
+| FR-506 | TC-511, TC-512 | T-09 |
+| FR-507 | TC-513, TC-514 | T-09 |
+| FR-508 | TC-502, TC-515 | T-09 |
+| FR-509 | TC-516 to TC-519 | T-09 |
+| FR-510 | TC-520 to TC-522 | T-09 |
+| FR-511 | TC-509 | T-09 |
+| FR-512 | TC-523 to TC-525 | T-09 |

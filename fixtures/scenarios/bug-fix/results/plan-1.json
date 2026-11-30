@@ -1,0 +1,20 @@
+{
+  "plan": "# Plan of part 1\n\n1. Write a test that shows the bug: `formatPrice(1205)` must be \"12.05\". It fails now.\n2. Change `formatPrice` so that the test passes.\n",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Test first, then the fix",
+      "requirementIds": [
+        "REQ-001"
+      ],
+      "testCaseIds": [
+        "TC-001"
+      ],
+      "touches": [
+        "src/prices.js",
+        "test/prices.test.js"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

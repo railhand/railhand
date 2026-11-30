@@ -1,0 +1,14 @@
+# What the harness checks in TC-2205 (test-strategy section 4).
+schemaVersion: 1
+# The rounds of the gates (the first run and the runs after each fix) before the part is blocked, and in all after the first resume
+# (AC-311.2, AC-318.2). The Team Lead blocks the part when two fix rounds in a row do not lower the number of failed gates (AC-703.3).
+gateRoundsBeforeBlock: 3
+gateRoundsAfterResume: 6
+# The headings of the report of a block (AC-705.1).
+reportParts:
+  - Goal and step
+  - What is already done outside
+  - Why it stopped
+  - Proposed next step
+  - What you can do
+finalState: CANCELLED

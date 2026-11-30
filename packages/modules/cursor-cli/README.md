@@ -1,0 +1,169 @@
+# @railhand/cursor-cli
+
+Agent module for `railhand` that runs tasks with the Cursor command line program (`agent`, or the older name `cursor-agent`).
+
+## Why this package exists
+
+`railhand` lets AI coding agents do small, bounded tasks, but the code of the orchestrator controls the flow. Each agent needs an adapter that starts the program, reads its output and reports the result. This module is that adapter for the Cursor CLI. It is a separate module, so a team that uses Cursor can choose it and the core does not depend on one vendor.
+
+## What it does
+
+- Starts the Cursor CLI as a subprocess for each task. It uses no SDK.
+- Finds the program: it tries `agent` first and then `cursor-agent`.
+- Reads the event stream and reports an outcome to the engine: completed, failed, crashed, timeout or stalled.
+- Supports a model choice and resumes a session.
+- Checks the setup with `railhand doctor`: it starts the program with `--version` and warns about versions that are not tested.
+- Works in `local` mode only. It cannot limit the tools of the agent, because the CLI runs with `--force`. The engine guards read-only runs instead.
+
+## Install
+
+This module is part of the `railhand` command. The package `@railhand/cli` lists it in its `dependencies`, so you need no extra step. To install the command, follow the [README of the cli package](../../cli/README.md).
+
+You also need the Cursor CLI on your `PATH` (the program `agent` or `cursor-agent`), and you must log in once with `agent login`. The Cursor CLI is not part of this repository.
+
+To work on the code, use Node.js 24.12 or newer and run this in the repository root:
+
+```bash
+npm ci --ignore-scripts
+```
+
+On a Mac with an older default Node.js, run `export PATH=/opt/homebrew/bin:$PATH` first.
+
+## Configure
+
+Select the module in your config file (`~/.railhand/config.yaml`):
+
+```yaml
+mode: local
+modules:
+  agent: cursor-cli
+cursorCli:
+  command: agent     # optional. Program name on PATH, or an absolute path
+```
+
+The module needs no secret. It uses your login in the Cursor CLI. You can omit the `cursorCli` block. Then the module uses `agent` and falls back to `cursor-agent`. For the details and the limits, see [Configuration reference](#configuration-reference) and [Limits per system](#limits-per-system).
+
+## Make changes
+
+Code is in `src/`. The main files:
+
+- `index.ts` (provider and exports), `runner.ts` (process and outcome), `config.ts`
+- `args.ts` (builds the argument list, pure), `stream.ts` (reads the event lines, pure), `outcome.ts` (outcome rules, pure)
+- `command.ts` (finds `agent` or `cursor-agent`), `check.ts` (`doctor`)
+- `test/helpers/` (a fake CLI program), `test/fixtures/<cli version>/` (event streams)
+
+Write the test first. Start the test name with its test case ID, see the root [AGENTS.md](../../../AGENTS.md). Tests never start the real Cursor CLI. The rules for this package are in [AGENTS.md](AGENTS.md).
+
+A typical change is support for a new CLI version or a changed flag. Change `args.ts` or `stream.ts` with a test first. The module has no list of supported versions. See [Recording the fixtures](#recording-the-fixtures-human-gate).
+
+## Check and build
+
+Run these from the repository root:
+
+```bash
+npm run typecheck -w @railhand/cursor-cli
+npx eslint packages/modules/cursor-cli
+npm test -w @railhand/cursor-cli
+npm run build -w @railhand/cursor-cli
+```
+
+Run one test file:
+
+```bash
+node --test --conditions=source packages/modules/cursor-cli/test/<file>.test.ts
+```
+
+## Package facts
+
+| Field | Value |
+|---|---|
+| Kind | Module (plugin). Module ID `cursor-cli`, port `AgentRunner`. |
+| Modes | `local` |
+| Milestone | M4 |
+| License | Apache 2.0 |
+| Spec | [agent-modules.md](../../../docs/spec/packages/agent-modules.md) |
+
+The module starts `agent` (or `cursor-agent`) as a subprocess (no SDK) and follows the run contract and the sandbox of the engine.
+
+Capabilities: `sessionResume`, `model`. No `effortLevels`: the CLI has no effort flag, and Cursor takes the effort and the context size in the text of the model, for example `claude-opus-4-8[context=1m,effort=high]`. Write them in `model`. A role with `effort` is refused at the start (D-63). No `webSearch`, no `skills` (D-13) and no `costReport` (D-12). Mode: `local` only (requirements section 4).
+
+Each run calls `agent -p --output-format stream-json --force`, with `--model <m>` when set and `--resume <session>` when given. It runs in `cwd` (the checkout) and the prompt is the content of `prompt.md` on stdin. When `agent` is not found, the module uses `cursor-agent` (AC-1303.1).
+
+## Configuration reference
+
+```yaml
+modules: { agent: cursor-cli }
+cursorCli:
+  command: agent     # program name on PATH, or an absolute path. Default "agent", with "cursor-agent" as fallback
+```
+
+The block is strict, an unknown key stops the start. The limits of a run (`agent.timeoutMinutes`, `agent.stallMinutes`) are core keys. The keys `agent.maxTurns` and `agent.maxCostUsd` have no effect, because the CLI has no flag for them.
+
+## Credentials
+
+- `local`: the login of the developer in the Cursor CLI (`agent login`). Nothing is stored by this module and the config has no secret.
+- The module reads no environment variable. It starts the CLI with the environment that the engine gives (`AgentRunInput.env`).
+
+## `doctor`
+
+`check()` runs `agent --version` (then `cursor-agent --version` when `agent` cannot start and the command is the default) and:
+
+- fails when no program starts or `--version` ends with a non-zero code,
+- reports the version and never warns about it.
+
+It does not check the login, because that needs a real model call.
+
+## Limits per system
+
+- `--force` allows all tools and commands without a question. The tool profile cannot limit the agent. Runs with the profile `read-only` or `web-research` rely on the read-only guard of the engine (AC-606.6, D-31). The guard reverts a changed checkout and fails the run.
+- The CLI has no flag for turns or budget, so `maxTurns` and `maxCostUsd` are not passed. The module passes the time limit `timeoutMs` and the stall limit `stallMs` to `ctx.exec`, which stops the process when one of them is reached.
+- No cost and no turn count are reported. `limits.maxStoryCostUsd` is `NOT_VERIFIED` with this module (D-12).
+- No skills folder. The engine lists the skills in `prompt.md` (D-13), the module sends the file unchanged.
+- The module never answers a question of the CLI. With `--force` the CLI asks no permission in headless mode.
+- An agent can call the real `git`. The engine guards against this (D-29).
+- Windows: a `.cmd` file works, because the engine `exec` helper runs it through `cmd.exe`.
+
+## Troubleshooting
+
+- `cannot start the Cursor CLI`: install the CLI so that `agent` or `cursor-agent` is on `PATH`, or set `cursorCli.command` to an absolute path.
+- Error kind `permanent` with a login text: run `agent login` once.
+- Error kind `transient`: the service answered with a status 429 or 5xx, or with a rate limit text. The engine retries by its rules.
+- Outcome `crashed`: the CLI ended with a non-zero code and no result event. Read `agent.log` in the run directory.
+- Outcome `failed` with "ended without a result event": the stream stopped early. Read `agent.log`.
+
+## Use the runner from code
+
+```ts
+import { createCursorCliRunner } from '@railhand/cursor-cli';
+
+// `ctx` is the ModuleContext of the calling module.
+const runner = createCursorCliRunner({ ctx, command: 'agent' });
+const outcome = await runner.run(input, signal);
+```
+
+## Chosen details
+
+The spec leaves these details open. Each one was chosen as the simplest solution that changes no contract, test or gate.
+
+- **Runner options.** `createCursorCliRunner({ ctx, command?, extraEnv?, extraArgs? })`. The runner needs the `exec` helper (FR-1307.1), so it takes the module context `ctx`. It uses `ctx.exec`, `ctx.clock` and `ctx.error` only. The config block has only `command`, so `extraEnv` and `extraArgs` are for code that wraps the runner.
+- **Finding the program.** Before the first run, the runner calls `<command> --version`. WHEN the command is the default `agent` and it cannot start, the runner tries `cursor-agent`. The found name is kept for the next runs. A command set in the config has no fallback.
+- **Resume flag.** `--resume <session id>`, from the public docs. A person confirms it when the fixtures are recorded.
+- **Prompt on stdin.** `agent -p` without a prompt argument is assumed to read stdin. A person confirms it when the fixtures are recorded. If the CLI does not read stdin, the call must change to pass the prompt as the last argument.
+- **Stream events used.** `system` with subtype `init` (`session_id`, `model`), `tool_call` with subtype `started` (counted) and `result` (`subtype`, `is_error`, `result` text, `session_id`). Other events are ignored. The session ID of `init` wins over the one of `result`.
+- **No waiting outcome.** `--force` runs in headless mode without permission questions, so the module has no `waiting-for-input` outcome. The stall limit stops a hanging CLI (outcome `stalled`).
+- **Errors.** A result with `is_error` or a non-zero exit gives kind `permanent` for a login text (`Not logged in`, `Authentication required`, `agent login`, status 401 or 403), kind `transient` for a rate limit text or a status 429 or 5xx, and else outcome `failed` (result) or `crashed` (no result). On a non-zero exit without result the last stderr line is checked for these texts. Exit code 0 without a result event gives `failed`.
+- **`agent.log`** is opened in the run directory when the run starts. The module appends each stdout and stderr line at once, so a run that is killed keeps its log.
+- **`version()` and `check()`** pass no `env` to `exec`, because they have no run input. The `exec` helper must find the program on `PATH` with its own default environment. A run passes the run environment to the probe.
+- **Fixture version.** The folder `test/fixtures/2025.10.02-handwritten/` is hand written from the public docs, and the version name is a placeholder. It becomes the real version string when a person records the fixtures (D-26).
+- **Review requests.** `AgentRunInput.untrustedCheckout` is not used, because the module knows no documented option of the Cursor CLI that ignores the rules or settings of the workspace. A review request with this module still loads rules from the checkout of the pull request.
+- **Fake CLI for tests.** `test/helpers/fake-cli.mjs` prints fixture lines. The helper `fake-cursor.ts` installs it as `agent`, `cursor-agent` (POSIX, with a shebang) or a `.cmd` file (Windows). The tests use the `exec` of `testModuleContext` from `core-testkit`, which supports `signal`, `onLine` and `stallMs`.
+
+## Recording the fixtures (human gate)
+
+This step needs a person (plan section 4). The folder `test/fixtures/2026.11.22-e9042b2/` holds the real output of `agent` 2026.11.22-e9042b2: a read-only run and an edit run in a scratch repository (the read-only run changed no file, the edit run made one). The flags and the event names of this module match that output. The other folder, `2025.10.02-handwritten`, is written by hand and is kept for the error cases that were not recorded. For a new CLI version, a person must:
+
+1. Log in with their own Cursor account and note `agent --version`.
+2. Record one read-only run and one edit run of a small task (two runs, at most 1 USD, D-26) with `agent -p --output-format stream-json --force` and save the stdout lines into `test/fixtures/<cli version>/` as `success.jsonl` and `edit-run.jsonl`. Record or keep the error fixtures for the login and API cases.
+3. Run `npm run scrub-fixture -- <folder>` before any commit.
+4. Compare the flags and event names with this module (`-p`, `--output-format stream-json`, `--force`, `--model`, `--resume`, prompt on stdin, `result` event fields, the version text) and update `expected.json` and `docs/spec/packages/agent-modules.md` when they differ (AC-1305.1: stop and ask).
+5. Check that a read-only run really changes nothing through the read-only guard (D-31), because `--force` allows all tools.

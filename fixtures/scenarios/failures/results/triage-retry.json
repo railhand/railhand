@@ -1,0 +1,5 @@
+{
+  "action": "retry",
+  "reason": "The agent stalled. A second start can work.",
+  "report": "The advisor chose retry. The agent stalled. A second start can work."
+}

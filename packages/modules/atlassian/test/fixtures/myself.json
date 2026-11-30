@@ -1,0 +1,9 @@
+{
+  "self": "https://yourcompany.atlassian.net/rest/api/3/user?accountId=jdoe",
+  "accountId": "jdoe",
+  "emailAddress": "jdoe@yourcompany.example",
+  "displayName": "Jane Doe",
+  "active": true,
+  "timeZone": "Europe/Berlin",
+  "locale": "en_US"
+}

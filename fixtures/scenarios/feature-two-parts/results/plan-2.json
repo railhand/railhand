@@ -1,0 +1,21 @@
+{
+  "plan": "# Plan of part 2\n\n1. Write the tests of `orderTotal`.\n2. Write `src/order.js`.\n",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Order total with tests",
+      "requirementIds": [
+        "REQ-002"
+      ],
+      "testCaseIds": [
+        "TC-003",
+        "TC-004"
+      ],
+      "touches": [
+        "src/order.js",
+        "test/order.test.js"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

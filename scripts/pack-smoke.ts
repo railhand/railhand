@@ -1,0 +1,116 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { exists } from './lib/files.ts';
+import type { PackageInfo, Runner } from './lib/pack.ts';
+import { checkDoctor, CLI_NAME, closureOf, NOT_BUNDLED, packOne, projectJson, readWorkspacePackages, spawnRunner } from './lib/pack.ts';
+import type { Log } from './lib/types.ts';
+import { consoleLog } from './lib/types.ts';
+
+/**
+ * Pack smoke test (gate G-10, TC-1001). It packs the workspace packages with `npm pack`, installs the
+ * `railhand` package from the tarballs into a fresh temp project, runs `railhand doctor` and checks that
+ * every bundled module and both packs are listed as loaded from the distribution.
+ */
+
+/** What `packSmoke` needs. */
+export interface SmokeOptions {
+  readonly root: string;
+  /** An empty folder for the tarballs, the temp project and the temp home. */
+  readonly workDir: string;
+  readonly cliName?: string;
+  readonly notBundled?: readonly string[];
+  readonly run: Runner;
+  readonly log: Log;
+  readonly env: NodeJS.ProcessEnv;
+}
+
+async function installProject(project: string, options: SmokeOptions): Promise<boolean> {
+  const common = ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'];
+  const first = await options.run('npm', [...common, '--offline'], { cwd: project, env: options.env });
+  if (first.code === 0) {
+    options.log('Install from the tarballs worked offline (npm cache for zod, yaml and the other libraries).');
+    return true;
+  }
+  options.log(`Install is not possible offline (${first.stderr.trim().split('\n')[0] ?? ''}). Trying again with the npm cache first and the registry for the missing libraries.`);
+  const second = await options.run('npm', [...common, '--prefer-offline'], { cwd: project, env: options.env });
+  if (second.code !== 0) options.log(`npm install failed: ${second.stderr.trim()}`);
+  else options.log('Install worked with the registry for external libraries only. The packages of this repository came from the tarballs.');
+  return second.code === 0;
+}
+
+/** A small config for `doctor`. It selects only modules that need no network, so the smoke test calls no external system. */
+function smokeConfig(home: string): string {
+  return JSON.stringify({ mode: 'local', user: { name: 'smoke' }, modules: { tracker: 'markdown', agent: 'claude-code' }, markdown: { dir: join(home, 'stories') } }, null, 2);
+}
+
+async function runInstalled(project: string, home: string, expected: readonly string[], options: SmokeOptions): Promise<string[]> {
+  const cliDir = join(project, 'node_modules', ...(options.cliName ?? CLI_NAME).split('/'));
+  const env = { ...options.env, HOME: home, USERPROFILE: home };
+  const findings: string[] = [];
+  const bin = join(project, 'node_modules', '.bin', process.platform === 'win32' ? 'railhand.cmd' : 'railhand');
+  if (!(await exists(bin))) return [`npm made no bin link at ${bin}`];
+  const help = await options.run(bin, ['--help'], { cwd: project, env });
+  if (help.code !== 0) findings.push(`railhand --help ended with exit code ${String(help.code)}: ${help.stderr.trim()}`);
+  const example = join(cliDir, 'examples', 'config', 'local-markdown.yaml');
+  const show = await options.run(bin, ['config', 'show', '--config', example], { cwd: project, env });
+  if (show.code !== 0) findings.push(`railhand config show of the installed example ended with exit code ${String(show.code)}: ${show.stderr.trim()}`);
+  const config = join(home, 'smoke-config.yaml');
+  await writeFile(config, smokeConfig(home));
+  const doctor = await options.run(bin, ['doctor', '--config', config], { cwd: project, env });
+  options.log(doctor.stdout.trim());
+  if (doctor.stderr.trim() !== '') options.log(doctor.stderr.trim());
+  // Exit code 1 is allowed: doctor also fails for a missing gitleaks or `claude`, which this test does not need.
+  if (doctor.code !== 0 && doctor.code !== 1) findings.push(`railhand doctor ended with exit code ${String(doctor.code)}`);
+  options.log(`railhand doctor exit code: ${String(doctor.code)}`);
+  return [...findings, ...checkDoctor(doctor.stdout, expected, options.notBundled ?? NOT_BUNDLED)];
+}
+
+/** Runs the whole smoke test. Returns the exit code: 0 pass, 1 fail. */
+export async function packSmoke(options: SmokeOptions): Promise<number> {
+  const cliName = options.cliName ?? CLI_NAME;
+  const packages = await readWorkspacePackages(options.root);
+  let closure: PackageInfo[];
+  try {
+    closure = closureOf(cliName, packages);
+  } catch (error) {
+    options.log((error as Error).message);
+    return 1;
+  }
+  const expected = closure.filter((entry) => entry.plugin && entry.name !== cliName).map((entry) => entry.name);
+  const tarDir = join(options.workDir, 'tarballs');
+  await mkdir(tarDir, { recursive: true });
+  const tarballs: Record<string, string> = {};
+  const findings: string[] = [];
+  for (const info of packages.filter((entry) => !entry.private)) {
+    const packed = await packOne(info, tarDir, options);
+    findings.push(...packed.findings);
+    if (packed.filename !== undefined) tarballs[info.name] = join(tarDir, packed.filename);
+  }
+  options.log(`Packed ${String(Object.keys(tarballs).length)} packages. Not installed (plugins): ${(options.notBundled ?? NOT_BUNDLED).join(', ')}`);
+  const installSet = Object.fromEntries(closure.filter((entry) => tarballs[entry.name] !== undefined).map((entry) => [entry.name, tarballs[entry.name] ?? '']));
+  const project = join(options.workDir, 'project');
+  const home = join(options.workDir, 'home');
+  await mkdir(project, { recursive: true });
+  await mkdir(home, { recursive: true });
+  await writeFile(join(project, 'package.json'), projectJson(cliName, installSet));
+  if (findings.length === 0 && (await installProject(project, options))) findings.push(...(await runInstalled(project, home, expected, options)));
+  else if (findings.length === 0) findings.push('npm install failed');
+  for (const line of findings) options.log(`FAIL: ${line}`);
+  options.log(findings.length === 0 ? `pack-smoke passed. Listed from the distribution: ${expected.join(', ')}` : `pack-smoke failed with ${String(findings.length)} finding(s).`);
+  return findings.length === 0 ? 0 : 1;
+}
+
+/** Entry point: runs the smoke test in a temp folder and removes the folder afterwards. */
+export async function main(root: string, log: Log): Promise<number> {
+  const workDir = await mkdtemp(join(tmpdir(), 'railhand-pack-smoke-'));
+  try {
+    return await packSmoke({ root, workDir, run: spawnRunner, log, env: process.env });
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.main) {
+  process.exitCode = await main(join(import.meta.dirname, '..'), consoleLog);
+}

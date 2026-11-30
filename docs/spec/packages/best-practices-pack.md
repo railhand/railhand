@@ -1,0 +1,66 @@
+---
+type: spec
+status: Approved
+updated: 2026-10-25
+approved: 2026-10-25
+tags: [railhand, spec, package]
+---
+# Best-practices pack: Specification
+
+| Field | Value |
+|---|---|
+| Package | `@railhand/best-practices`, folder `packages/packs/best-practices`, kind `best-practices-pack` |
+| Milestone | M1 (task T-18) |
+| Index | [README](../README.md) |
+
+## 1. Purpose
+
+General rules for one technology and version line, used when the repository has no rule of its own. A rule of the repository always wins. The content comes only from public sources.
+
+```
+best-practices/
+  <technology>/
+    index.md      versionModel, lines, latest checked release, date of the last check
+    common.md     rules true for all current version lines
+    <line>.md     rules of one version line: new features, deprecated and removed APIs, changed defaults, migration notes
+  history/        older files
+```
+
+## 2. Requirements
+
+#### FR-2101 Technologies and version lines
+- AC-2101.1 THE pack SHALL have folders for `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript` (D-06) and `junit` (lines 5 and 6, added on the decision of the owner of 2026-11-22, because many repositories still use JUnit 5 and new code uses the latest line).
+- AC-2101.2 EACH `index.md` SHALL have front matter `technology`, `versionModel` (`minor` for Kotlin, Spring Boot, gRPC, WebFlux, Python, TypeScript, `major` for Java, JUnit and JavaScript as ECMAScript editions), `lines[]`, `latest`, `checked`.
+- AC-2101.3 THE pack SHALL keep the latest version line that has a file and each line used by the two JVM fixture repositories, and SHALL keep older files in `history/`.
+
+#### FR-2102 File content
+- AC-2102.1 EACH file SHALL follow the knowledge file rules (FR-505): front matter with `updated`, rule IDs (`BP-<TECH>-NNN` in `common.md`, `BP-<TECH>-<LINE>-NNN` in a line file), each rule in full with a short good and bad example, no external links, at most 20 KB, and a `## Change log`.
+- AC-2102.2 THE pack SHALL declare `coreApi: 1` in its manifest and SHALL have no code.
+- AC-2102.3 THE first version of every file SHALL be created by the implementing agent from public official docs and reviewed by a person in the PR (human gate of T-18).
+
+## 3. Design
+
+Each rule block:
+
+```markdown
+### BP-KOTLIN-001 Use val by default
+Declare local variables and properties with `val`. Use `var` only when the value must change.
+Good: `val total = items.sumOf { it.price }`
+Bad: `var total = 0; items.forEach { total += it.price }`
+```
+
+## 4. Test cases
+
+| ID | Covers | Given | When | Then |
+|---|---|---|---|---|
+| TC-2101 | AC-2101.1, AC-2101.2 | the pack | a structure test | 9 folders, each `index.md` valid |
+| TC-2102 | AC-2101.3 | `index.md` lines and the fixture profiles | test | the fixture lines exist |
+| TC-2103 | AC-2102.1, AC-2102.2 | every file | `checkKnowledgeFile` of core-engine and the manifest schema | no finding |
+| TC-2104 | AC-2102.3 | the PR of T-18 | person review (`manual`) | approved by a person |
+
+## 5. Traceability
+
+| FR | TC | Task |
+|---|---|---|
+| FR-2101 | TC-2101 (T-18), TC-2102 (T-20, after the fixtures exist) | T-18, T-20 |
+| FR-2102 | TC-2103, TC-2104 | T-18 |

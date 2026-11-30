@@ -1,0 +1,118 @@
+import { createWriteStream } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext } from '@railhand/core-api';
+import { buildArgs, SKILLS_DIR, skillsEnv } from './args.ts';
+import { decideOutcome } from './outcome.ts';
+import { StreamParser } from './stream.ts';
+
+/** What the runner uses of the module context. */
+export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger'>;
+
+/** Options of `createCopilotRunner`. */
+export interface CopilotRunnerOptions {
+  ctx: RunnerContext;
+  /** The program to start. Default `copilot`. */
+  command?: string;
+  /** Added to the environment of the run. It wins over `AgentRunInput.env`. */
+  extraEnv?: Record<string, string>;
+  /** Added at the end of the argument list. */
+  extraArgs?: string[];
+}
+
+/** The values of `copilot --reasoning-effort` (CLI 1.0.115). Which of them a model accepts depends on the model, and the CLI refuses the others. */
+const EFFORT_LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+
+/** No cost report (D-12), no session resume and no web search. Skills come from `COPILOT_SKILLS_DIRS` (D-13). */
+const CAPABILITIES: AgentCapabilities = {
+  webSearch: false,
+  sessionResume: false,
+  model: true,
+  effortLevels: EFFORT_LEVELS,
+  skills: { dir: SKILLS_DIR },
+  costReport: false,
+};
+
+export const VERSION_TIMEOUT_MS = 20_000;
+
+/** Reads the version number from the output of `copilot --version`, for example `GitHub Copilot CLI 1.1.3.`. */
+export function parseVersion(output: string): string {
+  const text = output.trim();
+  return /\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/.exec(text)?.[0] ?? text;
+}
+
+/** Opens `agent.log` and appends each line at once, so a run that is killed keeps its log. */
+async function openLog(ctx: RunnerContext, path: string): Promise<{ add(line: string): void; close(): Promise<void> }> {
+  await writeFile(path, '');
+  const stream = createWriteStream(path, { flags: 'a' });
+  stream.on('error', (error) => {
+    ctx.logger.warn('agent.log cannot be written', { error: error.message });
+  });
+  return {
+    add: (line) => {
+      stream.write(`${line}\n`);
+    },
+    close: () => new Promise((resolve) => {
+      stream.end(() => {
+        resolve();
+      });
+    }),
+  };
+}
+
+/** Creates the `AgentRunner` for the GitHub Copilot CLI. */
+export function createCopilotRunner(options: CopilotRunnerOptions): AgentRunner {
+  const { ctx } = options;
+  const command = options.command ?? 'copilot';
+  return {
+    capabilities: CAPABILITIES,
+    async version(): Promise<string> {
+      const result = await ctx.exec(command, ['--version'], { timeoutMs: VERSION_TIMEOUT_MS });
+      if (result.exitCode !== 0) throw ctx.error('permanent', `"${command} --version" failed with exit code ${String(result.exitCode)}`, { stderr: result.stderr.slice(0, 300) });
+      return parseVersion(result.stdout);
+    },
+    run: (input, signal) => runOnce(options, command, input, signal),
+  };
+}
+
+async function runOnce(options: CopilotRunnerOptions, command: string, input: AgentRunInput, signal: AbortSignal): Promise<AgentRunOutcome> {
+  const { ctx } = options;
+  const logFile = join(input.runDir, 'agent.log');
+  const args = buildArgs(input, options.extraArgs === undefined ? {} : { extraArgs: options.extraArgs });
+  const parser = new StreamParser();
+  const log = await openLog(ctx, logFile);
+  let lastError: string | undefined;
+  const stopEarly = new AbortController();
+  const onLine = (line: string, stream: 'stdout' | 'stderr'): void => {
+    log.add(line);
+    input.onOutput(line);
+    if (stream === 'stderr') {
+      lastError = line;
+      return;
+    }
+    parser.push(line);
+    if (parser.summary().waiting !== undefined) stopEarly.abort();
+  };
+  try {
+    const result = await ctx.exec(command, args, {
+      cwd: input.cwd,
+      env: { ...input.env, ...skillsEnv(input.runDir), ...options.extraEnv },
+      timeoutMs: input.timeoutMs,
+      stallMs: input.stallMs,
+      signal: AbortSignal.any([signal, stopEarly.signal]),
+      onLine,
+    });
+    const decision = decideOutcome({
+      summary: parser.summary(),
+      exitCode: result.exitCode,
+      timedOut: result.timedOut,
+      stalled: result.stalled === true,
+      aborted: signal.aborted,
+      ...(lastError === undefined ? {} : { lastErrorLine: lastError }),
+    });
+    if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, decision.error.details);
+    return { ...decision.outcome, logFile };
+  } finally {
+    await log.close();
+  }
+}

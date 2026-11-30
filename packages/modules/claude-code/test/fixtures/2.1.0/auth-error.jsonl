@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","cwd":"/work/checkout","session_id":"s-1","tools":["Read","Grep","Glob","Write"],"mcp_servers":[],"model":"claude-sonnet-4-5","permissionMode":"dontAsk","slash_commands":["code-smells"],"apiKeySource":"none","skills":["code-smells"],"output_style":"default"}
+{"type":"result","subtype":"success","is_error":true,"duration_ms":81234,"duration_api_ms":70211,"num_turns":1,"result":"Invalid API key · Please run /login","session_id":"s-1","total_cost_usd":0,"usage":{"input_tokens":5400,"output_tokens":1800},"permission_denials":[]}

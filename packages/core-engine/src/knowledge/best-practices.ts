@@ -1,0 +1,83 @@
+import { z } from 'zod';
+import { parseDocument, renderDocument } from './frontmatter.ts';
+import type { KnowledgeMeta } from './types.ts';
+
+const IndexSchema = z.object({
+  technology: z.string().min(1),
+  versionModel: z.enum(['minor', 'major']),
+  lines: z.array(z.coerce.string()).default([]),
+  latest: z.coerce.string().optional(),
+  checked: z.coerce.string().optional(),
+});
+
+/** The front matter of `<technology>/index.md` of the library. */
+export type BpIndex = z.infer<typeof IndexSchema>;
+
+/** Reads `index.md`. A file without the needed keys gives `undefined`. */
+export function parseIndex(text: string): BpIndex | undefined {
+  const doc = parseDocument(text);
+  if (doc === undefined) return undefined;
+  const parsed = IndexSchema.safeParse(doc.data);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function numbers(line: string): number[] {
+  return line.split('.').map((part) => Number.parseInt(part, 10) || 0);
+}
+
+function compareLines(left: string, right: string): number {
+  const a = numbers(left);
+  const b = numbers(right);
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+/**
+ * The version line of a version (AC-509.2): `4.1` for `4.1.3` with `versionModel: minor`, `21` for `21.0.4` with `major`.
+ * When the line is not in the index and an older line exists, `fallback` is the newest older line (AC-509.3).
+ * A line that is not in the index and has no older line has no `fallback`: only `common.md` is used.
+ */
+export function versionLine(index: BpIndex, version: string): { line: string; fallback?: string } {
+  const match = /^v?(\d+)(?:\.(\d+))?/.exec(version.trim());
+  if (match?.[1] === undefined) return { line: version.trim() };
+  const line = index.versionModel === 'major' || match[2] === undefined ? match[1] : `${match[1]}.${match[2]}`;
+  if (index.lines.includes(line)) return { line };
+  const older = index.lines.filter((candidate) => compareLines(candidate, line) < 0).sort(compareLines).at(-1);
+  return older === undefined ? { line } : { line, fallback: older };
+}
+
+/** The rule blocks (`### <ID> <title>` with their text) of a library file, without its front matter and change log. */
+function ruleBlocks(text: string | undefined): string {
+  if (text === undefined) return '';
+  const lines = (parseDocument(text)?.body ?? text).split('\n');
+  const start = lines.findIndex((line) => /^###\s/.test(line));
+  if (start === -1) return '';
+  const rest = lines.slice(start);
+  const end = rest.findIndex((line) => /^##\s/.test(line));
+  return (end === -1 ? rest : rest.slice(0, end)).join('\n').trim();
+}
+
+/**
+ * Merges the library files of one technology into one knowledge file (AC-509.1):
+ * the common rules first, then the rules of the version line. `meta` holds the front matter. No agent runs.
+ */
+export function mergeBestPractices(index: BpIndex, common: string | undefined, version: string | undefined, meta: KnowledgeMeta): string {
+  const rules = [ruleBlocks(common), ruleBlocks(version)].filter((block) => block !== '').join('\n\n');
+  const sources = (meta.libraryFiles ?? []).join(', ');
+  const body = [
+    `# Best practices: ${index.technology} ${meta.technologyVersion ?? ''}`.trim(),
+    '',
+    '## Rules',
+    '',
+    rules,
+    '',
+    '## Change log',
+    '',
+    `- ${meta.updated.slice(0, 10)}: merged from ${sources === '' ? 'no library file' : sources}`,
+    '',
+  ].join('\n');
+  return renderDocument(meta, body);
+}

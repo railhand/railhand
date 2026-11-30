@@ -1,0 +1,58 @@
+schemaVersion: 1
+steps:
+  analyze-repository:
+    - result: ../_shared/results/analyze-repository.json
+  analyze-requirements:
+    - result: results/analyze-1.json
+    - result: results/analyze-2.json
+  write-spec:
+    - result: results/spec-1.json
+  review-spec:
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+  write-plan#1:
+    - result: results/plan-1.json
+  write-plan#2:
+    - result: results/plan-2.json
+  review-plan:
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+  implement-part#1:
+    - result: results/impl-1.json
+      patch: patches/part-1.diff
+      costUsd: 0.4
+  implement-part#2:
+    - result: results/impl-2.json
+      patch: patches/part-2.diff
+      costUsd: 0.3
+  review-code-spec:
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+  review-code-standards:
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+    - result: ../_shared/results/no-findings.json
+  write-pr-description#1:
+    - result: results/pr-1.json
+  write-pr-description#2:
+    - result: results/pr-2.json
+  handle-pr-comment#1:
+    - result: results/bot-fix-1.json
+      patch: patches/bot-fix-1.diff
+      costUsd: 0.2

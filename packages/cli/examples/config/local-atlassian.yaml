@@ -1,0 +1,63 @@
+# Local mode with Jira and Confluence, Claude Code and GitHub.
+# Copy this file to ~/.railhand/config.yaml and change the values.
+# Secrets are never written here. A key that ends with `Env` names an environment variable.
+#
+#   export RAILHAND_ATLASSIAN_EMAIL=jdoe@yourcompany.example
+#   export RAILHAND_ATLASSIAN_TOKEN=<your Atlassian API token>
+#   export RAILHAND_GITHUB_TOKEN=<your GitHub token>
+#   export SLACK_WEBHOOK_URL=<your Slack webhook URL>   # only when you turn on slack-webhook
+#   railhand atlassian check-workflow PAY
+#   railhand doctor
+#   railhand serve
+
+mode: local
+
+user:                                 # the git author of the commits of railhand
+  name: jdoe
+  githubLogin: jdoe
+  email: 12345+jdoe@users.noreply.github.com   # a public repository shows this address. Leave both out to use `git config --global`
+
+modules:
+  tracker: atlassian
+  agent: claude-code
+  notifiers: [desktop, jira-mention]  # jira-mention (one Jira comment that mentions you for each notification) is on with the tracker atlassian,
+                                      # also when you do not list it. Option: add slack-webhook (see the block at the end of this file)
+
+repositories:
+  roots: [~/projects]
+
+codeHosts:
+  - id: corp
+    type: github
+    apiUrl: https://github.yourcompany.example/api/v3
+    orgs: [yourcompany]
+    botReviewer: copilot
+    auth: { tokenEnv: RAILHAND_GITHUB_TOKEN }
+
+atlassian:
+  siteUrl: https://yourcompany.atlassian.net
+  auth:
+    method: api-token
+    emailEnv: RAILHAND_ATLASSIAN_EMAIL
+    tokenEnv: RAILHAND_ATLASSIAN_TOKEN
+  userEmail: jane.doe@yourcompany.example   # your Jira account. It is not the git author. The module tracks the stories of this account
+
+jira:
+  label: railhand                      # add this label to an issue to start the story
+  pollIntervalMinutes: 10
+  projects:
+    PAY: {}                           # one entry for each Jira project. Use `{}` for the default workflow
+
+confluence:
+  basePageId: "123456789"             # the page under which the spec pages are made
+  status: { review: Ready for review, approved: Approved, changes: Changes requested }
+
+claudeCode:
+  command: claude
+
+# To send a Slack message, add slack-webhook to modules.notifiers and remove the # signs below.
+# The value is the NAME of an environment variable, never the URL. The URL itself must be an https URL.
+# slackWebhook:
+#   webhooks:
+#     default: SLACK_WEBHOOK_URL        # used for a project without its own entry
+#     PAY: SLACK_WEBHOOK_PAY            # optional: another webhook for the Jira project PAY

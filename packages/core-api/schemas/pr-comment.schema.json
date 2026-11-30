@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "fix",
+        "reply"
+      ]
+    },
+    "reply": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "action",
+    "reply"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,89 @@
+# One phrase per item of AC-2002.2 to AC-2002.9 (prompt-pack spec, TC-2004).
+# The test checks that each phrase is in its prompt (case and line breaks do not matter).
+# A person reviews this list in the pull request.
+
+# AC-2002.2 write-spec
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'a "Review first" block' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'test seams' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'out of scope list' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'parts with `Delivers:` lines' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: '`REQ-001`' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: '`AC-001.1`' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: '`TC-001`' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'a `Covers` column' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'A list item that starts with a `TC-` ID is a test case too' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'EARS form with one `SHALL` and concrete values' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'mandatory sections of the story kind' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'Existing (do not recreate)' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'Choose few test seams and choose high ones' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'Given/When/Then with exact values' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'traceability table' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'an ID and a default' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'vertical slices' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'prefactoring first' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'expand-migrate-contract' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'A part fits one run' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'the diff limit' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'the exact values of the answers in `decisions.md`' }
+
+# AC-2002.6 review prompts read the requirements and the decisions
+- { prompt: review-plan, ac: AC-2002.6, phrase: '`requirements.md`' }
+- { prompt: review-plan, ac: AC-2002.6, phrase: '`decisions.md`' }
+- { prompt: review-code-spec, ac: AC-2002.6, phrase: '`requirements.md`' }
+- { prompt: review-code-spec, ac: AC-2002.6, phrase: '`decisions.md`' }
+
+# AC-2002.3 analyze-requirements
+- { prompt: analyze-requirements, ac: AC-2002.3, phrase: 'conflicts with `glossary.md`' }
+- { prompt: analyze-requirements, ac: AC-2002.3, phrase: 'has two meanings' }
+- { prompt: analyze-requirements, ac: AC-2002.3, phrase: 'says the code works in a way that it does not' }
+- { prompt: analyze-requirements, ac: AC-2002.3, phrase: 'Do not ask what the repository knowledge already answers' }
+- { prompt: analyze-requirements, ac: AC-2002.3, phrase: 'must not need another document' }
+- { prompt: analyze-requirements, ac: AC-2002.3, phrase: 'Do not use a letter, a number or a short code as the text of an option' }
+
+# AC-2002.4 review-spec
+- { prompt: review-spec, ac: AC-2002.4, phrase: 'cold read' }
+- { prompt: review-spec, ac: AC-2002.4, phrase: 'every place where a coding agent would have to guess' }
+- { prompt: review-spec, ac: AC-2002.4, phrase: 'split rules' }
+- { prompt: review-spec, ac: AC-2002.4, phrase: '`limitations.md`' }
+- { prompt: review-spec, ac: AC-2002.4, phrase: 'This run has no checkout of the repository' }
+
+# AC-2002.5 implement-part
+- { prompt: implement-part, ac: AC-2002.5, phrase: 'Edit and build only in the checkout' }
+- { prompt: implement-part, ac: AC-2002.5, phrase: 'Never commit, push or call `gh`' }
+- { prompt: implement-part, ac: AC-2002.5, phrase: 'Never change the spec or the plan' }
+- { prompt: implement-part, ac: AC-2002.5, phrase: 'Never edit generated code' }
+- { prompt: implement-part, ac: AC-2002.5, phrase: 'Never lower a threshold or turn off a check' }
+- { prompt: implement-part, ac: AC-2002.5, phrase: 'only features and libraries that the repository already uses' }
+- { prompt: implement-part, ac: AC-2002.5, phrase: '`planProblem`' }
+- { prompt: implement-part, ac: AC-2002.5, phrase: '`notes` is a list of short texts' }
+
+# AC-2002.6 review prompts
+- { prompt: review-spec, ac: AC-2002.6, phrase: 'Every finding has a `ruleId` and a `quote`' }
+- { prompt: review-plan, ac: AC-2002.6, phrase: 'Every finding has a `ruleId` and a `quote`' }
+- { prompt: review-code-spec, ac: AC-2002.6, phrase: 'Every finding has a `ruleId` and a `quote`' }
+- { prompt: review-code-standards, ac: AC-2002.6, phrase: 'Every finding has a `ruleId` and a `quote`' }
+- { prompt: review-code-spec, ac: AC-2002.6, phrase: 'Do not report what Gates 2 to 5 already check' }
+- { prompt: review-code-standards, ac: AC-2002.6, phrase: 'Do not report what Gates 2 to 5 already check' }
+
+# AC-2002.7 review-code-spec
+- { prompt: review-code-spec, ac: AC-2002.7, phrase: 'A missing, empty, disabled or skipped required test is a `HIGH` finding' }
+- { prompt: review-code-spec, ac: AC-2002.7, phrase: 'tests that are coupled to the implementation' }
+- { prompt: review-code-spec, ac: AC-2002.7, phrase: 'tests that compute the expected value in the same way as the code' }
+
+# AC-2002.8 lead-triage
+- { prompt: lead-triage, ac: AC-2002.8, phrase: 'Choose exactly one action of the allowed list in the incident file' }
+- { prompt: lead-triage, ac: AC-2002.8, phrase: 'Do not write a confidence value' }
+
+# AC-2002.9 update-best-practices
+- { prompt: update-best-practices, ac: AC-2002.9, phrase: 'only public names and versions of technologies in search queries' }
+- { prompt: update-best-practices, ac: AC-2002.9, phrase: 'Never put code or internal names in a search query' }
+
+# resolve-conflicts (validation M-2, listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9) (the sides of a rebase)
+- { prompt: resolve-conflicts, ac: AC-2002.2, phrase: 'The block between `<<<<<<< HEAD` and `=======` is the newest default branch' }
+- { prompt: resolve-conflicts, ac: AC-2002.2, phrase: 'is the commit of the part that the rebase replays now' }
+
+# FR-808 related repositories, listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9 (the two prompts say what the engine gives)
+- { prompt: write-spec, ac: AC-2002.2, phrase: '`related/<name>/README.md` and `related/<name>/files.txt`' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'cut at a size limit' }
+- { prompt: analyze-requirements, ac: AC-2002.2, phrase: '`related/<name>/README.md` and `related/<name>/files.txt`' }
+- { prompt: analyze-requirements, ac: AC-2002.2, phrase: 'In the first round the engine does not know the related repositories yet' }

@@ -1,0 +1,268 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const packageDir = join(here, '..');
+const workflowFile = join(packageDir, 'examples', 'github-actions', 'railhand.yml');
+const text = readFileSync(workflowFile, 'utf8');
+
+interface Step {
+  name?: string;
+  uses?: string;
+  if?: string;
+  run?: string;
+  env?: Record<string, string>;
+  with?: Record<string, string>;
+  'timeout-minutes'?: number;
+}
+
+interface Job {
+  if?: string;
+  needs?: string;
+  'timeout-minutes'?: number;
+  concurrency?: { group: string; 'cancel-in-progress'?: boolean };
+  strategy?: { 'max-parallel'?: number; matrix?: Record<string, string> };
+  permissions?: Record<string, string>;
+  steps: Step[];
+}
+
+interface Workflow {
+  on: {
+    schedule: { cron: string }[];
+    workflow_dispatch: { inputs: Record<string, unknown> };
+    issue_comment?: unknown;
+    pull_request_review?: unknown;
+  };
+  jobs: Record<string, Job>;
+}
+
+const workflow = parse(text) as Workflow;
+
+function job(name: string): Job {
+  const found = workflow.jobs[name];
+  assert.ok(found !== undefined, `the job ${name} exists`);
+  return found;
+}
+
+function stepsOf(name: string): Step[] {
+  return job(name).steps;
+}
+
+test('TC-1003 the triggers are a schedule every 10 minutes, a manual start with the input issue, and the two optional events', () => {
+  assert.ok(workflow.on.schedule.some((entry) => entry.cron === '*/10 * * * *'));
+  assert.ok('issue' in workflow.on.workflow_dispatch.inputs);
+  assert.ok('issue_comment' in workflow.on);
+  assert.ok('pull_request_review' in workflow.on);
+});
+
+test('TC-1003 the first job lists the due stories as JSON and the matrix job runs one story with a concurrency group and max-parallel 1', () => {
+  const list = stepsOf('list-due').map((step) => step.run ?? '').join('\n');
+  assert.match(list, /railhand run-once --list-due --json/);
+  const run = job('run');
+  assert.equal(run.needs, 'list-due');
+  const { strategy, concurrency } = run;
+  assert.ok(strategy !== undefined && concurrency !== undefined);
+  assert.equal(strategy['max-parallel'], 1);
+  assert.match(String(strategy.matrix?.key), /fromJson\(needs\.list-due\.outputs\.keys\)/);
+  assert.equal(concurrency.group, 'railhand-${{ matrix.key }}');
+  assert.equal(concurrency['cancel-in-progress'], false);
+  assert.ok(stepsOf('run').some((step) => /railhand run-once .*--issue/.test(step.run ?? '')));
+  assert.match(text, /# This number must equal limits\.maxParallelRuns/);
+});
+
+test('TC-1003 the matrix job uses an App token, the work folder, both caches, a step limit below the job limit and an upload that always runs', () => {
+  const steps = stepsOf('run');
+  assert.ok(steps.some((step) => step.uses?.startsWith('actions/create-github-app-token@') === true));
+  const agent = steps.find((step) => (step.run ?? '').includes('railhand run-once'));
+  assert.ok(agent !== undefined);
+  assert.equal(agent.env?.RAILHAND__WORK_DIR, '${{ runner.temp }}/railhand');
+  const caches = steps.filter((step) => step.uses?.startsWith('actions/cache@') === true);
+  const knowledge = caches.find((step) => step.with?.path?.includes('repos/*/knowledge') === true);
+  assert.match(knowledge?.with?.key ?? '', /github\.repository.*steps\.week\.outputs\.iso/);
+  const build = caches.find((step) => step.with?.path?.includes('~/.m2') === true);
+  for (const folder of ['~/.m2', '~/.gradle', '~/.npm']) assert.ok(build?.with?.path?.includes(folder) === true, folder);
+  assert.match(build?.with?.key ?? '', /github\.repository.*steps\.week\.outputs\.iso/);
+  const jobLimit = job('run')['timeout-minutes'];
+  assert.ok(agent['timeout-minutes'] !== undefined && jobLimit !== undefined && agent['timeout-minutes'] < jobLimit);
+  const upload = steps.find((step) => step.uses?.startsWith('actions/upload-artifact@') === true);
+  assert.equal(upload?.if, 'always()');
+});
+
+test('TC-1003 the watchdog runs on the second schedule with actions write and the GITHUB_TOKEN, and starts the workflow after 30 minutes', () => {
+  assert.equal(workflow.on.schedule.length, 2);
+  const watchdog = job('watchdog');
+  assert.equal(watchdog.permissions?.actions, 'write');
+  assert.equal(watchdog.if, `github.event.schedule == '${workflow.on.schedule[1]?.cron ?? ''}'`);
+  const step = watchdog.steps[0];
+  assert.ok(step !== undefined);
+  assert.equal(step.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}');
+  const script = step.run ?? '';
+  assert.match(script, /gh run list/);
+  assert.match(script, /-gt 1800/);
+  assert.match(script, /gh workflow run railhand\.yml/);
+  assert.ok((job('list-due').if ?? '').startsWith(`github.event.schedule != '${workflow.on.schedule[1]?.cron ?? ''}'`));
+});
+
+test('TC-1003 a comment or a review of a bot does not start the first job, so the own comments of the orchestrator make no loop', () => {
+  const condition = job('list-due').if ?? '';
+  assert.match(condition, /github\.event\.comment\.user\.type != 'Bot'/);
+  assert.match(condition, /github\.event\.review\.user\.type != 'Bot'/);
+});
+
+test('TC-1003 both global installs pin the version, the agent version is a placeholder to replace, and no install script runs', () => {
+  assert.match(text, /RAILHAND_CLAUDE_CODE_VERSION: "X\.Y\.Z"/);
+  const installs = Object.values(workflow.jobs).flatMap((entry) => entry.steps.map((step) => step.run ?? '')).filter((run) => run.includes('npm install'));
+  assert.ok(installs.length >= 2);
+  for (const run of installs) {
+    assert.doesNotMatch(run, /@anthropic-ai\/claude-code"/, 'the agent package has a version');
+    assert.match(run, /@railhand\/cli@\$\{RAILHAND_VERSION\}/);
+  }
+  assert.match(installs.join('\n'), /@anthropic-ai\/claude-code@\$\{RAILHAND_CLAUDE_CODE_VERSION\}/);
+  for (const run of installs) assert.match(run, /--ignore-scripts /);
+});
+
+test('TC-1003 secrets are used by name only, and input and matrix values go through environment variables, not into scripts', () => {
+  assert.doesNotMatch(text, /(ghp_|github_pat_|sk-ant-|-----BEGIN)/);
+  for (const [name, entry] of Object.entries(workflow.jobs)) {
+    for (const step of entry.steps) {
+      assert.doesNotMatch(step.run ?? '', /\$\{\{\s*(inputs|matrix|github\.event|secrets)\./, `${name}: ${step.name ?? step.run ?? ''}`);
+    }
+  }
+});
+
+test('TC-1005 the core guide has the section "Debug GitHub Actions mode locally" with the three ways', () => {
+  const guide = readFileSync(join(packageDir, '..', 'core-engine', 'README.md'), 'utf8');
+  const heading = '## Debug GitHub Actions mode locally';
+  assert.ok(guide.includes(heading), 'the heading exists');
+  const section = (guide.split(heading)[1] ?? '').split('\n## ')[0] ?? '';
+  assert.match(section, /railhand run-once --mode github-actions --fresh-work-dir/);
+  assert.match(section, /--issue/);
+  assert.match(section, /--dry-run/);
+  assert.match(section, /\bact\b/);
+});
+
+// The fake `gh` answers `run list` and `run view` from JSON files. It applies the `--jq` filter of the workflow with the real `jq`,
+// so a wrong filter in the workflow fails here. `gh workflow run` writes a line to `calls.txt`.
+const FAKE_GH = `#!/bin/bash
+set -euo pipefail
+jq_filter=""
+args=("$@")
+for ((i = 0; i < \${#args[@]}; i++)); do
+  if [ "\${args[$i]}" = "--jq" ]; then jq_filter="\${args[$((i + 1))]}"; fi
+done
+case "$1 $2" in
+  "run list") jq -r "\${jq_filter}" "\${FAKE_DIR}/runs.json" ;;
+  "run view") jq -r "\${jq_filter}" "\${FAKE_DIR}/jobs-$3.json" ;;
+  "workflow run") echo "dispatch $3" >> "\${FAKE_DIR}/calls.txt" ;;
+  *) echo "unexpected gh call: $*" >&2; exit 1 ;;
+esac
+`;
+
+interface FakeRun {
+  id: number;
+  minutesAgo: number;
+  /** Conclusion of the job `list-due`. A run of the watchdog has `skipped`. */
+  listDue: 'success' | 'skipped';
+}
+
+/** Runs the script of the watchdog with a fake `gh`. Returns true when it started the workflow. */
+function watchdogStarts(runs: FakeRun[]): boolean {
+  const dir = mkdtempSync(join(tmpdir(), 'railhand-watchdog-'));
+  try {
+    const now = Date.now();
+    const list = runs.map((run) => ({ databaseId: run.id, createdAt: new Date(now - run.minutesAgo * 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z') }));
+    writeFileSync(join(dir, 'runs.json'), JSON.stringify(list));
+    for (const run of runs) {
+      const jobs = [
+        { name: 'list-due', conclusion: run.listDue },
+        { name: 'run', conclusion: 'skipped' },
+        { name: 'watchdog', conclusion: run.listDue === 'success' ? 'skipped' : 'success' },
+      ];
+      writeFileSync(join(dir, `jobs-${String(run.id)}.json`), JSON.stringify({ jobs }));
+    }
+    const bin = join(dir, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'gh'), FAKE_GH);
+    chmodSync(join(bin, 'gh'), 0o755);
+    const script = job('watchdog').steps[0]?.run ?? '';
+    const result = spawnSync('bash', ['-c', script], { env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, FAKE_DIR: dir }, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const calls = join(dir, 'calls.txt');
+    return existsSync(calls) && readFileSync(calls, 'utf8').trim() === 'dispatch railhand.yml';
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('TC-1003 the watchdog ignores its own successful runs and counts only runs where list-due ended with success', () => {
+  assert.equal(spawnSync('jq', ['--version']).status, 0, 'This test needs the program jq. Install it and run the test again');
+  // The last work run is 3 hours old. The runs of the watchdog are newer, and they also ended with success.
+  assert.equal(
+    watchdogStarts([
+      { id: 5, minutesAgo: 3, listDue: 'skipped' },
+      { id: 4, minutesAgo: 33, listDue: 'skipped' },
+      { id: 3, minutesAgo: 180, listDue: 'success' },
+    ]),
+    true,
+  );
+  // A fresh work run is behind a newer watchdog run: nothing to do.
+  assert.equal(
+    watchdogStarts([
+      { id: 9, minutesAgo: 3, listDue: 'skipped' },
+      { id: 8, minutesAgo: 10, listDue: 'success' },
+    ]),
+    false,
+  );
+  // Only watchdog runs, or no run at all: start the workflow.
+  assert.equal(watchdogStarts([{ id: 7, minutesAgo: 3, listDue: 'skipped' }]), true);
+  assert.equal(watchdogStarts([]), true);
+});
+
+test('TC-1006 the manual start has the input action (run, resume, cancel) that runs the CLI command of the block report', () => {
+  const inputs = workflow.on.workflow_dispatch.inputs as Record<string, { options?: string[]; default?: string; type?: string } | undefined>;
+  const action = inputs.action;
+  assert.ok(action !== undefined);
+  assert.deepEqual(action.options, ['run', 'resume', 'cancel']);
+  assert.equal(action.default, 'run');
+  const run = stepsOf('run').map((step) => step.run ?? '').join('\n');
+  assert.match(run, /railhand resume "\$\{ISSUE_KEY\}" --mode github-actions/);
+  assert.match(run, /railhand cancel "\$\{ISSUE_KEY\}" --mode github-actions/);
+  assert.match(run, /railhand run-once --mode github-actions --issue "\$\{ISSUE_KEY\}"/);
+  const list = stepsOf('list-due').map((step) => step.run ?? '').join('\n');
+  assert.match(list, /ACTION/, 'an action other than run needs an issue');
+});
+
+test('TC-1006 both jobs install gitleaks, and the install of the agent runs its own postinstall script', () => {
+  for (const name of ['list-due', 'run']) {
+    assert.ok(stepsOf(name).some((step) => (step.run ?? '').includes('gitleaks_${GITLEAKS_VERSION}_linux_x64')), `${name} installs gitleaks`);
+  }
+  const install = stepsOf('run').map((step) => step.run ?? '').join('\n');
+  assert.match(install, /install\.cjs/);
+  assert.match(install, /claude --version/);
+});
+
+test('TC-1006 the knowledge cache has a new key for each run and story, and keeps repository.md next to knowledge', () => {
+  const knowledge = stepsOf('run').find((step) => step.uses?.startsWith('actions/cache@') === true && step.with?.path?.includes('repos/*/knowledge') === true);
+  assert.ok(knowledge !== undefined);
+  const path = knowledge.with?.path ?? '';
+  assert.ok(path.includes('repos/*/repository.md'), 'a restored folder keeps its name');
+  const key = knowledge.with?.key ?? '';
+  assert.match(key, /github\.run_id/, 'a cache is never overwritten, so each run saves its own');
+  assert.match(key, /matrix\.key/, 'the runs of the stories of one workflow run do not use one key');
+  const restore = knowledge.with?.['restore-keys'] ?? '';
+  assert.match(restore, /railhand-knowledge-\$\{\{ github\.repository \}\}-\$\{\{ steps\.week\.outputs\.iso \}\}-/);
+});
+
+test('TC-1006 the story folder is cached for each story, because the spec of a story in SPEC_REVIEW is a file of that folder', () => {
+  const story = stepsOf('run').find((step) => step.uses?.startsWith('actions/cache@') === true && step.with?.path?.includes('railhand/stories/') === true);
+  assert.ok(story !== undefined);
+  assert.match(story.with?.path ?? '', /stories\/\$\{\{ matrix\.key \}\}/);
+  assert.match(story.with?.key ?? '', /matrix\.key.*github\.run_id/);
+  assert.match(story.with?.['restore-keys'] ?? '', /matrix\.key/);
+});

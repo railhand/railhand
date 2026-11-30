@@ -1,0 +1,20 @@
+{
+  "startAt": 0,
+  "maxResults": 100,
+  "total": 2,
+  "isLast": true,
+  "values": [
+    {
+      "id": "20001",
+      "author": { "accountId": "alex", "displayName": "Alex Roe" },
+      "created": "2026-10-27T09:00:00.000+0100",
+      "items": [{ "field": "summary", "fromString": "Old", "toString": "Add discount endpoint" }]
+    },
+    {
+      "id": "20002",
+      "author": { "accountId": "jdoe", "displayName": "Jane Doe" },
+      "created": "2026-10-28T09:30:00.000+0100",
+      "items": [{ "field": "labels", "fromString": "backend", "toString": "backend railhand" }]
+    }
+  ]
+}

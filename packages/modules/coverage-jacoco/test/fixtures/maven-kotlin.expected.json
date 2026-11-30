@@ -1,0 +1,23 @@
+{
+  "files": [
+    {
+      "path": "com/example/greeting/Greeting.kt",
+      "coveredLines": [4, 5],
+      "missedLines": [],
+      "methods": [
+        { "name": "<init>", "firstLine": 4, "lastLine": 4, "lineCoverage": 1, "complexity": 1 },
+        { "name": "getMessage", "firstLine": 5, "lastLine": 5, "lineCoverage": 1, "complexity": 1 }
+      ]
+    },
+    {
+      "path": "com/example/greeting/GreetingController.kt",
+      "coveredLines": [12, 21, 22, 24, 25, 26, 27, 28, 31, 39],
+      "missedLines": [29],
+      "methods": [
+        { "name": "<init>", "firstLine": 12, "lastLine": 20, "lineCoverage": 1, "complexity": 1 },
+        { "name": "greet", "firstLine": 21, "lastLine": 38, "lineCoverage": 0.8888888888888888, "complexity": 5 },
+        { "name": "shout", "firstLine": 39, "lastLine": 39, "lineCoverage": 1, "complexity": 1 }
+      ]
+    }
+  ]
+}

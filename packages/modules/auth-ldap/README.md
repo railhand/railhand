@@ -1,0 +1,298 @@
+# @railhand/auth-ldap
+
+Lets people log in to the `railhand` web page with their user name and password from an LDAP directory such as Active Directory or OpenLDAP.
+
+## Why this package exists
+
+In service mode the web page can start actions and turn on the kill switch, so only known people may open it. Many companies keep their users in an LDAP directory. This plugin shows a login form and checks the user name and password against that directory over TLS. It is a separate plugin, not bundled with the `railhand` command, because only some teams use LDAP and the login code is security code that is easier to review alone.
+
+## What it does
+
+- Adds the login method `ldap` for the `web-ui` module.
+- Finds the user with a search filter and checks the password with a bind on its own connection.
+- Returns the user ID, name, e-mail address and groups from the directory.
+- Can limit access to members of a group, with one of two filter forms.
+- Limits failed logins by source address, by user name and source, and by user name (see [Limits of failed logins](#limits-of-failed-logins)).
+- Accepts `ldaps://` only. The certificate check cannot be switched off.
+- Works in the mode `service` only.
+
+## Install
+
+This plugin is not bundled in the `railhand` distribution. The install command is:
+
+```bash
+railhand plugin add @railhand/auth-ldap@0.1.0
+railhand doctor
+```
+
+The package has a runtime dependency (`ldapts`), so `railhand plugin add` needs the file `npm-shrinkwrap.json` in the package. That file is not yet in the repository, so the command stops with exit code 2 until a person adds it for a release. The steps are in [npm-shrinkwrap.json](#npm-shrinkwrapjson-not-in-the-package-yet).
+
+To work on the code of this repository, install the workspace from the repository root:
+
+```bash
+npm ci --ignore-scripts
+```
+
+## Configure
+
+> **Security.** This plugin decides who may open an admin page.
+> - Keep the password of the service account in an environment variable and never in the config file. The config holds only the name of the variable.
+> - Use `ldaps://` only. The plugin refuses `ldap://` and has no setting to switch off the certificate check.
+> - Without `groupFilter`, every user that `userFilter` finds can log in. Set `groupFilter` (and `allowedGroups` where it fits) to limit access.
+> - The limits of failed logins are kept in memory and use the address of the client from the web server. Behind a reverse proxy that address is the address of the proxy unless the web server sees the real one. Check this, or all users share one source limit. See [Limits of failed logins](#limits-of-failed-logins).
+> - The tests use a fake directory only. A person must run the [manual check](#manual-check-a-person-with-a-real-directory) with a real directory, and must review the security code before each merge: `src/provider.ts`, `src/login-limiter.ts`, `src/login-guard.ts`, `src/escape.ts`, `src/input.ts` and `src/ldapts-client.ts`.
+
+Add this to your config file (by default `~/.railhand/config.yaml`):
+
+```yaml
+mode: service
+
+web:
+  host: 0.0.0.0
+  auth: ldap
+  publicUrl: https://orch.yourcompany.example
+  sessionSecretEnv: RAILHAND_WEB_SECRET
+
+ldap:
+  url: ldaps://ldap.yourcompany.example
+  bindDn: cn=svc-orch,ou=services,dc=yourcompany,dc=example
+  bindPasswordEnv: RAILHAND_LDAP_PASSWORD
+  baseDn: dc=yourcompany,dc=example
+  userFilter: (uid={username})
+```
+
+Set the secrets before you start `railhand serve`:
+
+```bash
+export RAILHAND_LDAP_PASSWORD=<password of the service account>
+export RAILHAND_WEB_SECRET="$(openssl rand -base64 48)"
+```
+
+The service account only needs read rights. The page settings are in the README of [web-ui](../web-ui/README.md). All `ldap` keys and the two group filter forms are in [Configuration reference](#configuration-reference).
+
+## Make changes
+
+Code is in `src/`:
+
+- `src/index.ts`: the module provider. `makeProvider(connectorFor)` lets tests use a fake directory.
+- `src/provider.ts`: `LdapAuthProvider` (form login, search, user bind, groups, `checkService` for `doctor`). Security code.
+- `src/config.ts`: the strict `ldap` config block.
+- `src/escape.ts`: RFC 4515 escaping and filter helpers. Security code.
+- `src/login-limiter.ts`: `LoginLimiter`, one table of failures. Security code.
+- `src/login-guard.ts`: `LoginGuard`, the three tables together. Security code.
+- `src/input.ts`: form checks, the user name key and the source key.
+- `src/directory.ts`: attribute, group and user mapping.
+- `src/connection.ts` and `src/ldapts-client.ts`: the small directory interface and the only file that imports `ldapts`.
+- `test/`: `fake-ldap.ts` (an in-memory directory) and one test file for each source file.
+
+Write the test first, and see it fail, then write the code. The full rules are in [AGENTS.md](AGENTS.md). A person must review every change of the files that are marked as security code.
+
+The most typical change is a new attribute mapping, for example a different attribute for the display name:
+
+1. Write a failing test in `test/provider.test.ts` that uses the fake directory.
+2. Add the optional key to the `ldap` block in `src/config.ts` and use it in `src/directory.ts`.
+3. Add the key to [Configuration reference](#configuration-reference) and run the commands in the next section.
+
+## Check and build
+
+Run these from the repository root:
+
+```bash
+npm run typecheck -w @railhand/auth-ldap
+npx eslint packages/modules/auth-ldap
+npm test -w @railhand/auth-ldap
+npm run build -w @railhand/auth-ldap
+```
+
+Run one test file:
+
+```bash
+node --test --conditions=source packages/modules/auth-ldap/test/provider.test.ts
+```
+
+On a Mac whose default Node.js is older than 24.12, run `export PATH=/opt/homebrew/bin:$PATH` first.
+
+## Package facts
+
+| Field | Value |
+|---|---|
+| Kind | Module (plugin), not bundled. |
+| Module id | `ldap` |
+| Ports | `AuthProvider` (`ldap`) |
+| Modes | `service` |
+| Milestone | M5 |
+| License | Apache 2.0 |
+| Spec | [auth-plugins.md](../../../docs/spec/packages/auth-plugins.md) |
+
+The plugin adds the login method `ldap` to the web page (`web.auth: ldap`). It shows a login form and checks the user against an LDAP directory over TLS. It returns the user ID, name, email and groups. The `web-ui` module keeps the session, the CSRF tokens and the logout. This plugin never calls a tracker.
+
+**Security review.** This package is authentication code. A person must review `src/provider.ts`, `src/login-limiter.ts`, `src/login-guard.ts`, `src/escape.ts`, `src/input.ts` and `src/ldapts-client.ts` before a merge (plan section 7). The tests use a fake directory only. No real LDAP server was used, so a person must also run the manual check at the end of this file.
+
+## How a login works
+
+1. `GET /login` shows a form with the fields `username` and `password` (`web-ui` serves the form).
+2. `POST /login` calls `complete`. The plugin refuses an empty user name, an empty password or text with control characters. Then it asks the three limit tables whether this try is allowed.
+3. It binds with the service account (`ldap.bindDn` and the password in `ldap.bindPasswordEnv`) and searches the user with `ldap.userFilter`. The user name is escaped by RFC 4515 rules. The search must find exactly one entry. When `ldap.groupFilter` has no placeholder, the search uses `(&<userFilter><groupFilter>)` (see "Two forms of `groupFilter`").
+4. It opens a second connection and binds with the DN of the found entry and the typed password. The DN comes from the directory, never from the form.
+5. When `ldap.groupFilter` has a placeholder, the service account searches the groups with it (the DN is escaped too). If `ldap.allowedGroups` is set, the user must be in one of them.
+6. It returns `{ id, name, email?, groups }`.
+
+## Configuration reference
+
+```yaml
+ldap:
+  url: ldaps://ldap.yourcompany.example          # ldaps:// only
+  bindDn: cn=svc-orch,ou=services,dc=yourcompany,dc=example
+  bindPasswordEnv: RAILHAND_LDAP_PASSWORD         # name of an environment variable
+  baseDn: dc=yourcompany,dc=example
+  userFilter: (uid={username})                   # must contain {username}
+  groupFilter: (&(objectClass=groupOfNames)(member={dn}))   # optional, with {dn} or {username}, or without a placeholder (AND form)
+  caFile: ~/.railhand/ldap-ca.pem                 # optional, extra trusted CA certificate
+  idAttribute: uid                               # optional
+  nameAttribute: cn                              # optional
+  mailAttribute: mail                            # optional
+  groupNameAttribute: cn                         # optional
+  allowedGroups: []                              # optional, for example [orch-users]
+  timeoutSeconds: 10                             # optional, 1 to 120
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `url` | required | An `ldaps://host[:port]` URL. `ldap://` is refused by the config check, by `create` and by the connector. |
+| `bindDn` | required | The DN of the service account that searches users and groups. |
+| `bindPasswordEnv` | required | The name of the environment variable with the password of the service account. |
+| `baseDn` | required | The base of the subtree search for users and groups. |
+| `userFilter` | required | The filter that finds one user. It must start with `(`, end with `)` and contain `{username}`. |
+| `groupFilter` | not set | With `{dn}` or `{username}`: the filter that finds the groups of the user. Without a placeholder: a filter that is joined to `userFilter` by AND, so only members can log in. Without `groupFilter` the user has no groups. |
+| `caFile` | not set | A PEM file with one more trusted CA. The built-in CA list stays in use. |
+| `idAttribute` | `uid` | The attribute for `AuthUser.id`. Without a value the DN is the ID. |
+| `nameAttribute` | `cn` | The attribute for the name. Without a value the ID is the name. |
+| `mailAttribute` | `mail` | The attribute for the email. Without a value the user has no email. |
+| `groupNameAttribute` | `cn` | The attribute that names a group. Without a value the DN of the group is the name. |
+| `allowedGroups` | empty | When not empty, only users in one of these groups (name or DN, any letter case) may log in. Else the answer is "Access denied". Needs a `groupFilter` with `{dn}` or `{username}`. |
+| `timeoutSeconds` | `10` | Connect timeout and operation timeout. |
+
+The config key list of the module is `ldap`. A config without the `ldap` block makes no adapter. The config is strict: an unknown key is an error. There is no setting to switch off the certificate check.
+
+## Two forms of `groupFilter`
+
+| | AND form | Group search form |
+|---|---|---|
+| `groupFilter` | No `{dn}` and no `{username}` | Has `{dn}` or `{username}` |
+| User search | `(&<userFilter><groupFilter>)` | `userFilter` only |
+| Group check | Done by the directory in the user search. A user outside the group is not found | After the login. `allowedGroups` can refuse with "Access denied" |
+| Error for a user outside the group | "Wrong user name or password", the same as for a wrong password. No user bind is made. It counts for the lockout | "Access denied" (only with `allowedGroups`) |
+| `allowedGroups` | Refused by the config check | Allowed |
+| `AuthUser.groups` | Empty | Names of the groups found |
+
+Example of the AND form for a company directory, with a nested group match:
+
+```yaml
+ldap:
+  userFilter: (&(objectClass=user)(sAMAccountName={username}))
+  groupFilter: (memberOf:1.2.840.113556.1.4.1941:=CN=railhand-users,OU=Groups,DC=corp,DC=example,DC=com)
+```
+
+In the AND form `userFilter` and `groupFilter` must each be one filter with balanced parentheses. The user name is escaped inside the user part. The text of `groupFilter` comes from the config and is used as written.
+
+## Credentials
+
+| Secret | Where | Used for |
+|---|---|---|
+| Password of the service account | environment variable named by `ldap.bindPasswordEnv` | search of users and groups |
+
+The service account needs read rights on user and group entries below `baseDn`. It needs no write right. The password of a user is never stored and never logged. It is only passed to the bind call.
+
+## `doctor`
+
+`railhand doctor` calls `check`. It reads the secret, opens one TLS connection and binds the service account. It does not search and does not write. It reports one of: the service account can bind, the variable is not set, the directory refused the service account, or the directory is not reachable (with the error text of the TLS or network layer).
+
+## Limits per system
+
+- Directory: one connection for the service account and one for the user bind in each login. Both are closed at the end. The user search asks for at most 2 entries. The group search asks for at most 1000 entries. More is a transient error.
+- Limits of failed logins: see the next section. The tables are in memory, so a restart clears them. Each table holds at most 10000 keys.
+- Input: a user name has at most 256 characters, a password at most 1024.
+- Mode: `service` only (spec). The `web-ui` login routes need `publicUrl` over https.
+
+## Limits of failed logins
+
+The login has three limits. Each has its own table in memory, so a flood of one kind of key cannot remove the locks of the other tables. The numbers are constants of the plugin, because the `ldap` block has no similar keys. Each window and each lock lasts 15 minutes.
+
+| Table | Key | Limit | What it stops |
+|---|---|---|---|
+| Source | the address of the client (`remoteAddress`), only when the request has one. An IPv6 address counts by its first 64 bits (one /64 is one source) | 20 failures, for all user names together | Password spraying: one password tried on many user names from one place |
+| Pair | user name and source | 5 failures | Guessing the password of one user |
+| User name | user name | 50 failures from all sources together | Guessing from many sources |
+
+How it works:
+
+- A try counts as a failure from its start. It is taken back when the password was right or when the directory was down.
+- A try is refused when one table has a lock for its key. A refused try is not counted, so it does not make a lock longer.
+- The user is not locked out by a stranger. Failures from address A lock only the pair of the user name and A. The same user can log in from address B. A stranger can lock the user name for everyone only with 50 failures, and each source adds at most 5 in 15 minutes, so the stranger needs about 10 sources.
+- A refusal by the source limit shows the text "Wrong user name or password" and no wait time, and no directory call is made. A refusal by the pair or user name limit shows "Too many failed logins for this user" with the wait time. Neither text says whether the user name exists.
+- A good login clears the failures of its pair. It does not clear the source table or the user name table, it only takes back its own try. So a person with one good account cannot reset the counter of a spray.
+- A request without an address is not counted in the source table. It shares one pair for each user name.
+- Each table keeps at most 10000 keys. When a table is full, the oldest key goes first. A key with a lock goes last: it is removed only when every key of the table has a lock.
+
+The logs hold the reason (`locked` or `source-limit`) and a keyed hash of the user name. They hold no password and no address.
+
+Known limits: an attacker with many addresses (for example a whole IPv6 block) can get around the source limit, and the tables are lost at a restart. Put a rate limit in front of the web page when this matters.
+
+## Troubleshooting
+
+| Message or symptom | Cause and fix |
+|---|---|
+| "The login service is not set up correctly" | The service account was refused or its variable is not set. Run `railhand doctor`. The log has the reason. |
+| "The directory is not reachable, try again later" | Network, DNS or TLS problem. The log line `ldap directory problem` has the error name. For an unknown CA set `caFile`. These errors do not count as failed logins. |
+| "Wrong user name or password" for a good user | The `userFilter` finds no entry or more than one. The log line `ldap user filter is not unique` shows the second case. |
+| "Too many failed logins for this user" | The pair or user name limit is active. Wait for the time in the message, or log in from another address. A restart of the service also clears it. |
+| "Wrong user name or password" for a good user and a good password | The source limit may be active for the address of the client (20 failures in 15 minutes from it). Wait 15 minutes. The log has the reason `source-limit`. Behind a proxy check which address the web server sees. |
+| "Access denied" | The password is right but the user is in no group of `allowedGroups`. Check `groupFilter` and the group names. |
+| "Wrong user name or password" for a good user and `groupFilter` without placeholder | The user may not be in the group of `groupFilter`. The AND form gives the same error as a wrong password on purpose. Test the filter `(&<userFilter><groupFilter>)` with `ldapsearch`. |
+| The config check fails with "ldaps" | The URL starts with `ldap://`. Use `ldaps://`. |
+
+## Chosen details
+
+Details that the spec does not fix. Each entry says what was chosen and why.
+
+- **Extra config keys.** The spec lists `url`, `bindDn`, `bindPasswordEnv`, `baseDn`, `userFilter`, `groupFilter` and `caFile`. The module adds `idAttribute`, `nameAttribute`, `mailAttribute`, `groupNameAttribute`, `allowedGroups` and `timeoutSeconds`, all optional with defaults, because real directories differ and the brief asks for a group check. `groupFilter` is optional, because a directory without groups must still work.
+- **Placeholders.** `{username}` is allowed in both filters, `{dn}` only in `groupFilter`. A `groupFilter` without a placeholder is the AND form. A `userFilter` still needs `{username}`. Both values are escaped with RFC 4515 rules in one pass, so a value cannot add a placeholder. Any other `{...}` text stops the config check.
+- **No anonymous bind.** An empty password is refused before any call. The connector also refuses an empty DN or password. Many servers treat a simple bind with an empty password as an anonymous bind that succeeds.
+- **One message for two causes.** An unknown user and a wrong password give the same text, and both count as failed logins. A user name that matches more than one entry is a refusal too. The response time still differs a little, because an unknown user needs no second bind. A person who needs to hide this must add a delay.
+- **What counts as a failed login.** A try is counted when it starts and is removed again when the password was right or when the directory was down or the service account was refused. This way tries that run at the same time cannot get around the limit. A good login also forgets the earlier failures of that name. A refused try is not counted, so it does not make the lock longer. The key is the user name after trim, NFKC and lower case.
+- **Limits by source, pair and user name.** The first version locked by user name only. A stranger could lock any known user out with 5 bad logins, one source could spray many user names, and 10000 user names could push out the locks. Now the lock counts failures for each pair of user name and source, a higher ceiling of 50 locks the user name for everyone, and a source that fails 20 times is refused for all names. The IPv4 form `::ffff:a.b.c.d` is the same source as `a.b.c.d`. IPv6 addresses are not grouped by prefix.
+- **Logs.** A failed login logs the reason and a short code of the user name (an HMAC with a random key made at process start). The typed user name is not logged, because people sometimes type the password in that field.
+- **Two connections.** The user bind runs on its own connection, so the service identity of the first connection never changes. The group search runs on the service connection after the user bind succeeded.
+- **TLS.** `rejectUnauthorized` is always true, the oldest TLS version is 1.2 and the host name is checked by Node.js. `caFile` adds one CA to the built-in list.
+- **Error kinds.** Wrong credentials, lockout, "Access denied" and a bad setup are `permanent`. A directory that cannot be reached is `transient`. Messages go to the login page, so they never contain the password, the DN or a filter.
+- **Mode.** The manifest lists only `service`, as the spec table says.
+- **Seam.** `src/connection.ts` is the small interface to the directory. Only `src/ldapts-client.ts` imports `ldapts` (AC-1902.5). `makeProvider(connectorFor)` in `src/index.ts` lets tests use a fake directory.
+
+## `npm-shrinkwrap.json` (not in the package yet)
+
+`railhand plugin add` runs `npm ci --omit=dev --ignore-scripts` and stops with exit code 2 when a package with runtime dependencies has no `npm-shrinkwrap.json` (AC-211.2). This package has the runtime dependency `ldapts`, so it needs the file before release.
+
+The file is not committed, on purpose. `npm ci` also checks the `devDependencies` of `package.json`. They are `@railhand/core-api` and `@railhand/core-testkit`, which are not on npm before the core packages are published. A shrinkwrap made now would lack them and `npm ci` would fail (checked offline: `ENOTCACHED` for `@railhand/core-api`). A file with made-up entries would be wrong, so none was written.
+
+Steps for a person, after the core packages are published, in a clean copy of the package folder, with network access:
+
+```bash
+cd packages/modules/auth-ldap
+npm install --package-lock-only --ignore-scripts      # makes package-lock.json from package.json only
+mv package-lock.json npm-shrinkwrap.json
+npm run build                                         # dist/ must exist before packing
+npm pack                                              # the tarball must contain npm-shrinkwrap.json
+mkdir ../ldap-check && tar -xzf railhand-auth-ldap-*.tgz -C ../ldap-check && cd ../ldap-check/package
+npm ci --omit=dev --ignore-scripts                    # must pass
+```
+
+Run `npm install --package-lock-only` in a copy outside the workspace so the root `package-lock.json` does not change. The runtime part was tested this way: a `package.json` with only `ldapts` and the `zod` peer dependency gave a shrinkwrap with `ldapts` 9.2.0, `strict-event-emitter-types` 2.0.0 and `zod` 4.6.7 (peer), and `npm ci --omit=dev --ignore-scripts --offline` installed it. Another way is to publish without `devDependencies` in the packed `package.json`, then the runtime-only file is enough.
+
+## Manual check (a person, with a real directory)
+
+1. Set `RAILHAND_LDAP_PASSWORD`, add the `ldap` block and run `railhand doctor`. It must report that the service account can bind.
+2. Start the web page in service mode with `web.auth: ldap`. Log in with a good user. The page must show the groups.
+3. Log in with a wrong password 5 times from one computer. The sixth try from it must be refused for 15 minutes, also with the right password. The same user must still log in from another computer.
+4. Try the user name `a*)(uid=*`. The login must fail with the normal message.
+5. Point `url` to a server with an unknown CA. The login must fail with the "not reachable" message until `caFile` is set.
+6. Search the logs for the test password. It must not be there.

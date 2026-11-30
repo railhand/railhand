@@ -1,0 +1,145 @@
+/** What the runner needs from the JSON lines output of one `copilot` call. */
+export interface StreamSummary {
+  /** The session ID of the `result` event. */
+  sessionId?: string;
+  hasResult: boolean;
+  /** The `exitCode` of the `result` event. */
+  resultExitCode?: number;
+  /** Premium requests of the `result` usage. This is not a cost in USD (D-12). */
+  premiumRequests?: number;
+  /** Number of turns: `assistant.turn_start` events, else `assistant.message` events. `undefined` for none. */
+  turns?: number;
+  /** The last `session.error` event. */
+  error?: { type: string; message: string; status?: number };
+  /** Set when the agent asked the user a question. */
+  waiting?: { kind: 'question'; detail: string };
+  /** A permission request that has no answer yet, as `<kind>: <text>`. */
+  pendingPermission?: string;
+  /** Kinds of the permissions that the CLI denied. */
+  deniedTools: string[];
+  /** Number of lines that are not a JSON object. */
+  badLines: number;
+}
+
+type Json = Record<string, unknown>;
+
+function asObject(value: unknown): Json | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : undefined;
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+function asNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+interface OpenPermission {
+  kind: string;
+  text: string;
+}
+
+/** Reads the output line by line. The same class serves the live checks of the runner and `parseStream`. */
+export class StreamParser {
+  private readonly state: StreamSummary = { hasResult: false, deniedTools: [], badLines: 0 };
+  private turnStarts = 0;
+  private messages = 0;
+  private readonly open = new Map<string, OpenPermission>();
+
+  /** Reads one line. A line that is not a JSON object is counted and skipped. */
+  push(line: string): void {
+    let event: Json | undefined;
+    try {
+      event = asObject(JSON.parse(line));
+    } catch {
+      event = undefined;
+    }
+    if (event === undefined) {
+      this.state.badLines += 1;
+      return;
+    }
+    const data = asObject(event.data) ?? {};
+    switch (event.type) {
+      case 'assistant.turn_start':
+        this.turnStarts += 1;
+        break;
+      case 'assistant.message':
+        this.messages += 1;
+        break;
+      case 'session.error':
+        this.readError(data);
+        break;
+      case 'user_input.requested':
+        this.state.waiting ??= { kind: 'question', detail: asString(data.question) ?? 'the agent asked the user a question' };
+        break;
+      case 'permission.requested':
+        this.readPermissionRequest(data);
+        break;
+      case 'permission.completed':
+        this.readPermissionAnswer(data);
+        break;
+      case 'result':
+        this.readResult(event);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** The values found so far. */
+  summary(): StreamSummary {
+    const turns = this.turnStarts > 0 ? this.turnStarts : this.messages;
+    const pending = [...this.open.values()][0];
+    return {
+      ...this.state,
+      deniedTools: [...this.state.deniedTools],
+      ...(turns > 0 ? { turns } : {}),
+      ...(pending === undefined ? {} : { pendingPermission: `${pending.kind}: ${pending.text}` }),
+    };
+  }
+
+  private readError(data: Json): void {
+    const status = asNumber(data.statusCode);
+    this.state.error = {
+      type: asString(data.errorType) ?? 'error',
+      message: asString(data.message) ?? 'unknown error',
+      ...(status === undefined ? {} : { status }),
+    };
+  }
+
+  private readPermissionRequest(data: Json): void {
+    const request = asObject(data.permissionRequest) ?? {};
+    const id = asString(data.requestId) ?? `request-${String(this.open.size)}`;
+    const kind = asString(request.kind) ?? 'tool';
+    const text = asString(request.fullCommandText) ?? asString(request.intention) ?? kind;
+    this.open.set(id, { kind, text });
+  }
+
+  private readPermissionAnswer(data: Json): void {
+    const id = asString(data.requestId);
+    const request = id === undefined ? undefined : this.open.get(id);
+    if (id !== undefined) this.open.delete(id);
+    const answer = asString(asObject(data.result)?.kind) ?? '';
+    if (request !== undefined && answer.startsWith('denied') && !this.state.deniedTools.includes(request.kind)) {
+      this.state.deniedTools.push(request.kind);
+    }
+  }
+
+  private readResult(event: Json): void {
+    this.state.hasResult = true;
+    const sessionId = asString(event.sessionId);
+    if (sessionId !== undefined) this.state.sessionId = sessionId;
+    const exitCode = asNumber(event.exitCode);
+    if (exitCode !== undefined) this.state.resultExitCode = exitCode;
+    const premium = asNumber(asObject(event.usage)?.premiumRequests);
+    if (premium !== undefined) this.state.premiumRequests = premium;
+  }
+}
+
+/** Reads all lines of an output (AC-1304.2). Pure. */
+export function parseStream(lines: string[]): StreamSummary {
+  const parser = new StreamParser();
+  for (const line of lines) parser.push(line);
+  return parser.summary();
+}

@@ -1,0 +1,112 @@
+# Patterns of the input files of the repository knowledge (FR-502).
+# A pattern without a slash matches the file name at any depth.
+# A pattern with a slash matches the whole path from the repository root. `*` stays in one folder, `**` crosses folders.
+# A file goes to the first category that matches. Add more patterns with `knowledge.knownFiles` (same format).
+schemaVersion: 1
+categories:
+  ai:
+    - AGENTS.md
+    - CLAUDE.md
+    - GEMINI.md
+    - .cursorrules
+    - .windsurfrules
+    - .cursor/rules/**
+    - .github/copilot-instructions.md
+    - .github/instructions/**
+    - .claude/**/*.md
+  build:
+    - pom.xml
+    - build.gradle
+    - build.gradle.kts
+    - settings.gradle
+    - settings.gradle.kts
+    - package.json
+    - tsconfig.json
+    - tsconfig.*.json
+    - pyproject.toml
+    - setup.py
+    - setup.cfg
+    - Cargo.toml
+    - go.mod
+    - Makefile
+    - CMakeLists.txt
+    - "*.csproj"
+    - "*.sln"
+  dependency:
+    - requirements.txt
+    - requirements-*.txt
+    - Pipfile
+    - gradle.properties
+    - libs.versions.toml
+    - versions.toml
+    - dependencies.gradle
+    - .npmrc
+  lock:
+    - package-lock.json
+    - npm-shrinkwrap.json
+    - yarn.lock
+    - pnpm-lock.yaml
+    - poetry.lock
+    - Pipfile.lock
+    - gradle.lockfile
+    - Cargo.lock
+    - go.sum
+  wrapper:
+    - mvnw
+    - mvnw.cmd
+    - gradlew
+    - gradlew.bat
+    - maven-wrapper.properties
+    - gradle-wrapper.properties
+    - .mvn/jvm.config
+    - .mvn/maven.config
+    - .tool-versions
+    - .nvmrc
+    - .node-version
+    - .python-version
+    - .java-version
+    - .sdkmanrc
+  tool:
+    - .editorconfig
+    - .ktlint*
+    - detekt.yml
+    - detekt*.yml
+    - checkstyle*.xml
+    - spotless*.xml
+    - spotbugs*.xml
+    - pmd*.xml
+    - .eslintrc
+    - .eslintrc.*
+    - eslint.config.*
+    - .prettierrc
+    - .prettierrc.*
+    - prettier.config.*
+    - jest.config.*
+    - vitest.config.*
+    - .flake8
+    - ruff.toml
+    - mypy.ini
+    - tox.ini
+    - pytest.ini
+    - .pre-commit-config.yaml
+    - jacoco*.xml
+    - sonar-project.properties
+    - .gitattributes
+  ci:
+    - .github/workflows/*.yml
+    - .github/workflows/*.yaml
+    - .gitlab-ci.yml
+    - Jenkinsfile
+    - azure-pipelines.yml
+    - .circleci/config.yml
+    - .travis.yml
+    - Dockerfile
+    - docker-compose.yml
+    - docker-compose.yaml
+    - CODEOWNERS
+    - .github/PULL_REQUEST_TEMPLATE.md
+    - .github/dependabot.yml
+    - renovate.json
+  markdown:
+    - "*.md"
+    - "*.markdown"

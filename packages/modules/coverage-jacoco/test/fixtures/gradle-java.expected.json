@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "path": "com/example/pricing/PricingService.java",
+      "coveredLines": [4, 14, 15, 16, 17, 30, 33, 34, 36, 37],
+      "missedLines": [31],
+      "methods": [
+        { "name": "<init>", "firstLine": 4, "lastLine": 13, "lineCoverage": 1, "complexity": 1 },
+        { "name": "tierDiscountPercent", "firstLine": 14, "lastLine": 29, "lineCoverage": 1, "complexity": 3 },
+        { "name": "totalCents", "firstLine": 30, "lastLine": 37, "lineCoverage": 0.8333333333333334, "complexity": 3 }
+      ]
+    },
+    {
+      "path": "com/example/pricing/CustomerTier.java",
+      "coveredLines": [4, 6, 8, 10],
+      "missedLines": [],
+      "methods": [
+        { "name": "<clinit>", "firstLine": 4, "lastLine": 10, "lineCoverage": 1, "complexity": 1 }
+      ]
+    }
+  ]
+}

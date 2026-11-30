@@ -1,0 +1,68 @@
+{
+  "name": "railhand",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Free, open source orchestrator for AI coding agents (CLI: railhand).",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "kiryl-vd",
+    "url": "https://github.com/kiryl-vd"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/railhand/railhand.git"
+  },
+  "homepage": "https://github.com/railhand/railhand#readme",
+  "bugs": {
+    "url": "https://github.com/railhand/railhand/issues"
+  },
+  "engines": {
+    "node": ">=24.12",
+    "npm": ">=11.10"
+  },
+  "workspaces": [
+    "packages/core-api",
+    "packages/core-testkit",
+    "packages/core-engine",
+    "packages/modules/markdown",
+    "packages/modules/github",
+    "packages/modules/claude-code",
+    "packages/modules/best-practices-library",
+    "packages/modules/coverage-jacoco",
+    "packages/modules/desktop",
+    "packages/modules/web-ui",
+    "packages/modules/atlassian",
+    "packages/modules/slack-webhook",
+    "packages/modules/cursor-cli",
+    "packages/modules/copilot-cli",
+    "packages/modules/auth-oidc",
+    "packages/modules/auth-ldap",
+    "packages/packs/prompts",
+    "packages/packs/best-practices",
+    "packages/cli"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p scripts/tsconfig.json --noEmit && tsc -p e2e/tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "npm test --workspaces --if-present",
+    "test:scripts": "node --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=\"scripts/**/*.ts\" --test-coverage-exclude=\"scripts/test/**\" --test-coverage-lines=90 --test-coverage-branches=80 \"scripts/test/**/*.test.ts\"",
+    "check:repo": "node scripts/check-repo.ts",
+    "build": "npm run build --workspaces --if-present",
+    "e2e:fast": "node --test --conditions=source --test-concurrency=1 \"e2e/fast/**/*.test.ts\"",
+    "e2e:jvm": "node --test --conditions=source --test-concurrency=1 \"e2e/jvm/**/*.test.ts\"",
+    "pack:smoke": "node scripts/pack-smoke.ts",
+    "docker:context": "node scripts/docker-context.ts",
+    "docker:smoke": "node scripts/docker-smoke.ts",
+    "scrub-fixture": "node scripts/scrub-fixture.ts",
+    "install-gitleaks": "node scripts/install-gitleaks.ts",
+    "tc-index": "node scripts/build-tc-index.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.2",
+    "eslint": "10.13.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.0"
+  }
+}

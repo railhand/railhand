@@ -1,0 +1,38 @@
+import { spawn } from 'node:child_process';
+
+/** Output of a finished process. */
+export interface RunResult {
+  readonly code: number;
+  readonly stdout: Buffer;
+  readonly stderr: string;
+}
+
+/** Options of `runCapture`. */
+export interface RunOptions {
+  /** The full environment of the program. Default: the environment of this process. */
+  readonly env?: NodeJS.ProcessEnv;
+  /** The program is stopped after this time. Default: 10 minutes. */
+  readonly timeoutMs?: number;
+}
+
+const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
+
+/**
+ * Runs a program with an argument list (no shell) and collects its output.
+ * A program that cannot start gives the code 127. A program that is stopped by the timeout gives a code other than 0.
+ */
+export async function runCapture(command: string, args: string[], cwd: string, options: RunOptions = {}): Promise<RunResult> {
+  return await new Promise((resolve) => {
+    const child = spawn(command, args, { cwd, env: options.env, timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'pipe'] });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    child.stdout.on('data', (chunk: Buffer) => out.push(chunk));
+    child.stderr.on('data', (chunk: Buffer) => err.push(chunk));
+    child.on('error', (error) => {
+      resolve({ code: 127, stdout: Buffer.alloc(0), stderr: error.message });
+    });
+    child.on('close', (code) => {
+      resolve({ code: code ?? 1, stdout: Buffer.concat(out), stderr: Buffer.concat(err).toString('utf8') });
+    });
+  });
+}

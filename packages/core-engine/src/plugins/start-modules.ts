@@ -1,0 +1,89 @@
+import type { CheckResult, ModuleContext, ModuleInstance } from '@railhand/core-api';
+import { errorMessage } from '@railhand/core-api';
+import { expandPathValues } from '../config/paths.ts';
+import type { Config } from '../config/types.ts';
+import type { Registry } from './registry.ts';
+import { selectModules } from './selection.ts';
+import { moduleConfigOf } from './start-checks.ts';
+import type { LoadedPlugin, StartError } from './types.ts';
+import { pluginId } from './types.ts';
+
+/** A module that was created from the config. */
+export interface LiveModule {
+  plugin: LoadedPlugin;
+  instance: ModuleInstance;
+}
+
+/** The result of `check()` of one module. */
+export interface ModuleCheck {
+  moduleId: string;
+  packageName: string;
+  ok: boolean;
+  message: string;
+  warnings: string[];
+}
+
+/** What `startModules` gives back. */
+export interface StartedModules {
+  live: LiveModule[];
+  checks: ModuleCheck[];
+  errors: StartError[];
+}
+
+/** Options of `startModules`. */
+export interface StartModulesOptions {
+  config: Config;
+  registry: Registry;
+  /** `serve` and `doctor` run `check()`. `run-once` does not (AC-209.2). */
+  command: 'serve' | 'run-once' | 'doctor';
+  /** For the `~` of the module defaults. */
+  platform: NodeJS.Platform;
+  createContext(moduleId: string): ModuleContext | Promise<ModuleContext>;
+}
+
+function failure(plugin: LoadedPlugin, message: string): { check: ModuleCheck; error: StartError } {
+  const id = pluginId(plugin);
+  return {
+    check: { moduleId: id, packageName: plugin.packageName, ok: false, message, warnings: [] },
+    error: { code: 'module-check', package: plugin.packageName, message: `Module ${id}: ${message}` },
+  };
+}
+
+function describe(plugin: LoadedPlugin, result: CheckResult): ModuleCheck {
+  return { moduleId: pluginId(plugin), packageName: plugin.packageName, ok: result.ok, message: result.message, warnings: result.warnings ?? [] };
+}
+
+/**
+ * Creates the selected modules and, for `serve` and `doctor`, runs `check()` of each one (AC-209.2).
+ * A module that fails to start or whose check fails gives a start error. All modules are tried.
+ */
+export async function startModules(options: StartModulesOptions): Promise<StartedModules> {
+  const result: StartedModules = { live: [], checks: [], errors: [] };
+  for (const plugin of selectModules(options.config, options.registry).modules) {
+    const provider = plugin.provider;
+    if (provider === undefined) continue;
+    const parsed = provider.configSchema.safeParse(moduleConfigOf(options.config, plugin));
+    if (!parsed.success) {
+      const problem = failure(plugin, `its config is not valid: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join(', ')}`);
+      result.checks.push(problem.check);
+      result.errors.push(problem.error);
+      continue;
+    }
+    try {
+      const ctx = await options.createContext(pluginId(plugin));
+      // Defaults of the module schema can hold `~`, so the paths are expanded again (AC-201.3).
+      expandPathValues(parsed.data as Record<string, unknown>, [], options.platform, ctx.paths.home);
+      const instance = await provider.create(parsed.data, ctx);
+      result.live.push({ plugin, instance });
+      if (options.command === 'run-once') continue;
+      const check = describe(plugin, await provider.check(instance));
+      result.checks.push(check);
+      if (!check.ok) result.errors.push({ code: 'module-check', package: plugin.packageName, message: `Module ${check.moduleId}: ${check.message}` });
+    } catch (error) {
+      const problem = failure(plugin, errorMessage(error));
+      result.checks.push(problem.check);
+      result.errors.push(problem.error);
+    }
+  }
+  return result;
+}

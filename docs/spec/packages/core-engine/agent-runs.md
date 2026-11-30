@@ -1,0 +1,184 @@
+---
+type: spec
+status: Approved
+updated: 2026-11-28
+approved: 2026-10-25
+tags: [railhand, spec, package]
+---
+# core-engine: Agent runs, prompts, roles and skills
+
+| Field | Value |
+|---|---|
+| Package | `@railhand/core-engine`, folders `src/runs/`, `src/prompts/` |
+| Milestone | M1 (task T-05), plugin review checks M2 (task T-23) |
+| Index | [README](../../README.md) |
+
+## 1. Purpose
+
+One run contract for every agent module: input is files, output is one typed file, the sandbox is enforced by code. The prompt store finds prompts, roles and skills. A role is the setup of one run (duties, skills, model), never a separate process.
+
+```mermaid
+flowchart LR
+  U[Work unit] --> P[Render prompt: role charter, prompt, variables]
+  P --> D[Run directory: prompt.md, context/, skills, schema]
+  D --> S[Sandbox env and PATH wrappers]
+  S --> A[AgentRunner.run]
+  A --> R{result.json valid?}
+  R -- yes --> OK[Typed result]
+  R -- no --> F[One repair-result run] --> R2{valid?}
+  R2 -- yes --> OK
+  R2 -- no --> X[Failure kind agent]
+```
+
+## 2. Requirements
+
+#### FR-601 Run directory and result
+- AC-601.1 BEFORE a run THE orchestrator SHALL create `<story dir>/logs/agents/<unit id>/` (or under the sub-task directory) outside the checkout, with `prompt.md`, `context/` (issue text, comments, attachments, published spec, files of related repositories read through `locator.readFile` (AC-808.6), all already downloaded), `output-schema.json`, and the skills of the run.
+- AC-601.2 THE run SHALL be successful only WHEN `result.json` in the run directory exists and passes the `zod` schema of the prompt's `outputSchema`. Stdout and stderr SHALL only be saved as `agent.log`. THE orchestrator SHALL read `result.json` only WHEN it is a regular file inside the run directory (the agent can write there). A link or a special file counts as missing. A file over 5 MB is invalid and is not read (D-37).
+- AC-601.3 WHEN `result.json` is invalid THE orchestrator SHALL make one `repair-result` run with the validation errors, and only a second failure SHALL count as a failed round (failure kind `agent`).
+
+#### FR-602 Run limits and session reuse
+- AC-602.1 EACH run SHALL get `agent.maxTurns`, `agent.maxCostUsd` and `agent.timeoutMinutes`, and WHEN no output line arrives for `agent.stallMinutes` THE orchestrator SHALL stop the process tree (FR-805), save the log, and report outcome `stalled`.
+- AC-602.2 WHERE the agent module has `sessionResume` THE fix rounds of one part MAY continue the saved session. THE session of a stalled or crashed run SHALL be dropped.
+- AC-602.3 A review run SHALL never continue a session and SHALL use the tool profile `read-only`.
+
+#### FR-603 Prompt store and renderer
+- AC-603.1 THE store SHALL find a prompt by `id` (the file name) in any sub-folder, with the lookup order of FR-210, and the start SHALL fail on a duplicate ID.
+- AC-603.2 THE renderer SHALL replace `{{name}}` with the variable value, and the start check SHALL fail WHEN a prompt uses a variable that is not in its `variables` list or that the code does not provide.
+- AC-603.3 THE start check SHALL fail WHEN a prompt that the core or a loaded module needs is missing, an `outputSchema` is unknown, a `role` is unknown, or the pack's `coreApi` major differs.
+- AC-603.4 THE rendered `prompt.md` SHALL be: the role charter, the prompt body, the untrusted-input notice (FR-2001), `extraContext`, `leadHint` when set, and the list of context files.
+- AC-603.5 EACH run SHALL log the prompt ID, prompt version, pack name and version, content SHA-256, role, and the name and hash of each skill.
+
+#### FR-604 Roles
+- AC-604.1 THE store SHALL load `roles/<id>.md` with `id`, `title`, `description`, `skills[]`, `model` and `effort`, and `roles.<id>.model`, `roles.<id>.effort` and `roles.<id>.skills` in the config SHALL win or add.
+- AC-604.2 THE start check SHALL fail WHEN a review prompt has the same role as the prompt it reviews. Fixed pairs: `write-spec`/`review-spec`, `write-plan`/`review-plan`, `implement-part`/`review-code-spec`, `implement-part`/`review-code-standards`. A plugin review check SHALL NOT have the role `developer`.
+- AC-604.3 THE tool profile and the limits of a run SHALL come from the prompt kind in the core (table 3.2), never from the role file.
+- AC-604.4 WHERE the agent module has the `model` capability THE run SHALL use the model of its role, ELSE the default model of the module. The model of a role is the first value that is not empty of `roles.<id>.model`, the `model` of the role file and `agent.model`. The word `default` ends the search and passes no model, so the module uses its own (D-63).
+- AC-604.5 WHERE the agent module has `effortLevels` THE run SHALL pass the effort of its role, ELSE no effort. The effort of a role is the first value that is not empty of `roles.<id>.effort`, the `effort` of the role file and `agent.effort`. The word `default` ends the search and passes no effort. The value is a text that only the agent module knows. The core never lists levels. The `agent-run` event of the run log SHALL have the `effort` that was passed (D-63).
+- AC-604.6 THE start check SHALL fail WHEN the effective effort of a role is not one of the `effortLevels` of the agent module, WHEN a role sets an effort and the agent module has no `effortLevels`, and WHEN `agent.effort` is not one of the levels while the module has levels. An agent module without levels ignores `agent.effort`. The word `default` and an empty effort are always valid (D-63).
+
+#### FR-605 Skills
+- AC-605.1 AT start THE orchestrator SHALL copy the skills that the roles and prompts need to `<workDir>/skills/` and SHALL check each: `name` and `description` exist, the name equals the folder name, `SKILL.md` has at most 500 lines, and `gitleaks dir` finds nothing. `skills.json` SHALL keep the source, version and SHA-256 of each skill, and a skill SHALL be copied again only when its hash changed.
+- AC-605.2 A run SHALL get only the skills of its role (role file plus config) and of its prompt front matter, copied into the folder that the agent module names in `capabilities.skills.dir`.
+- AC-605.3 WHERE the agent module has no `skills` capability THE `prompt.md` SHALL have a list with the name, description and path of each `SKILL.md` and the text "Read this file when the task matches."
+- AC-605.4 A skill with `scripts/` SHALL be runnable only in runs with the tool profile `edit-build`.
+
+#### FR-606 Sandbox
+- AC-606.1 THE `spawn` of an agent SHALL get an explicit `env` object built from an allowlist (`PATH`, `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `SystemRoot`, `ComSpec`, `PATHEXT`, `LANG`, `TERM`, the profile `env`, the build credentials named in the config, and the model credential variable of the agent module), never `process.env`.
+- AC-606.2 THE `env` SHALL NOT have a variable whose name, split at `_`, has a part equal to `TOKEN`, `SECRET`, `KEY`, `APIKEY`, `PASSWORD`, `PAT` or `CREDENTIALS` (without case), except the model credential and the build credentials, and SHALL NOT have any variable that starts with `RAILHAND_`. The fixed names of AC-606.1 (for example `PATH`, `PATHEXT`) are always kept.
+- AC-606.3 THE `PATH` of a run SHALL start with a folder that has a `git` and a `gh` wrapper (a shell script on macOS and Linux, a `.cmd` file on Windows) that exits with code 1 and the message "blocked by railhand" for `git commit`, `git push` and every `gh` call, and passes every other `git` command to the real `git`.
+- AC-606.4 THE remote URL of a checkout SHALL have no credentials.
+- AC-606.7 THE orchestrator SHALL give the variables with the push token (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_n`, `GIT_CONFIG_VALUE_n`) only to `git fetch` and `git push`, and never to a local call such as `add`, `commit` or `rebase`. BEFORE `git rebase --continue` THE orchestrator SHALL refuse a todo list (`rebase-merge/git-rebase-todo`) that has a line other than a comment, an empty line, `noop` or a plain `pick`, because an `exec` line runs a program. The `safeGit` helper SHALL also set `http.sslVerify=true`, so that a proxy or a changed global config cannot read the token header (security review of 2026-11-22).
+- AC-606.6 AFTER each `read-only` or `web-research` run THE orchestrator SHALL check that `git status --porcelain` of the checkout is empty and the run directory has no new file except `result.json` and logs, and WHEN not, it SHALL revert the checkout (`git checkout -- .`, `git clean -fd`), delete the new files, and fail the run with kind `agent` (D-31).
+- AC-606.5 Local runs SHALL NOT load the user's own settings, skills, plugins and MCP servers (each agent module says how, FR-1301).
+
+Additional rules (D-37, they extend D-29):
+- Every `git` call of the orchestrator in a checkout or a clone that an agent could write SHALL go through one helper `safeGit`. It turns off hooks (`core.hooksPath` is the null device), `core.fsmonitor`, `core.sshCommand`, credential helpers, filters, diff drivers, merge drivers and the upload and receive pack settings of `.git/config`, and sets `GIT_CONFIG_NOSYSTEM=1` and `GIT_TERMINAL_PROMPT=0`. The caller cannot weaken these settings. The global config of the developer is kept.
+- The `git` wrapper of AC-606.3 also refuses `-c`, `--config-env`, `--exec-path` and every global option that it does not know, and runs the real `git` so that an alias cannot replace a command (for example `git -c alias.ci=commit ci`).
+- Before and after each run with a checkout the engine compares `.git/config`, `.git/hooks`, `.git/info`, `.git/modules`, `.git/worktrees`, `.git/rebase-merge`, `.git/rebase-apply` and `.git/sequencer` with a saved copy. A changed, added or removed file is put back from the copy, and the run fails with kind `agent`. A legal change of the config by the agent (for example `git branch --set-upstream-to`) also fails the run.
+- Symlinks and special files of a repository are never followed. The engine uses `lstat` and reads only regular files inside the clone.
+- The same rule holds for the run directory. WHEN `agent.log` is not a regular file inside the run directory (for example a link that the agent made), the engine removes it without following the link and writes a new `agent.log` with the outcome message.
+- WHEN a `git` config key of the repository can run a program and its name has an `=`, `safeGit` cannot neutralize it, because git splits a `-c` value at the first `=`. The call stops with a `permanent` error that names the key (fail closed).
+- `git diff`, `log` and `show` get `--no-ext-diff` and `--no-textconv`. `fetch`, `pull`, `ls-remote` and `clone` get `--upload-pack=git-upload-pack`, and `push` gets `--receive-pack=git-receive-pack`, because the settings `remote.<name>.uploadpack` and `receivepack` in `.git/config` win over a `-c` value.
+- Residual risk stays (D-29): the agent keeps the real `HOME`, and it can call the real `git` by its absolute path.
+
+#### FR-607 Plugin review checks (M2)
+- AC-607.1 THE Quality Engineer (or the role of the check) SHALL run each review check of the registry whose `appliesTo` matches a changed file, as a read-only run with output schema `findings`.
+- AC-607.2 A review check SHALL only add findings and SHALL NOT change a gate result or the next state.
+
+## 3. Design
+
+### 3.1 Units and the run service
+
+`UnitRunner.run(unit: UnitInput): Promise<UnitResult>` is the one entry for the workflow, the gates, the knowledge service and the Team Lead advisor. `UnitInput`: unit ID, prompt ID, variables, context files, checkout (optional), part, resume session. `UnitResult`: the typed result or a failure (`OrchError` kind `agent`).
+
+### 3.2 Tool profiles per prompt kind
+
+| Profile | Prompts | Allowed |
+|---|---|---|
+| `read-only` | analyze, review, write and fix of spec and plan, `write-pr-description`, `lead-triage`, `analyze-repository`, `refresh-knowledge`, `fix-profile` | Read, search, write only `result.json` in the run directory |
+| `edit-build` | `implement-part`, `fix-gate`, `fix-findings`, `resolve-conflicts`, `handle-pr-comment` | Read, edit and write in the checkout, run commands (build, tests), write `result.json` |
+| `web-research` | `update-best-practices` | Read, web search, web fetch, write `result.json` |
+
+`repair-result` runs with the profile of the failed run. Write and fix prompts of the spec and plan write their documents into `result.json` (fields `content`, `plan`), so they need no file writes.
+
+### 3.3 Prompt file front matter
+
+```markdown
+---
+id: analyze-requirements
+version: 3
+description: Checks a story against the Definition of Ready
+role: architect
+skills: []
+outputSchema: requirements-review
+variables: [issueKey, issueText, comments, repoKnowledge]
+---
+```
+
+Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary`, `spec`, `specPart`, `plan`, `tasks`, `findings`, `gateResults`, `failedCommand`, `logExcerpt`, `diff`, `conflictedFiles`, `newCommits`, `reviewTarget` (`part` or `pull-request`), `pullRequest`, `incident`, `currentFile`, `gitLog`, `technology`, `versionLine`, `leadHint`, `extraContext`.
+
+### 3.4 File layout
+
+| File | Content |
+|---|---|
+| `src/runs/unit-runner.ts` | FR-601, FR-602 |
+| `src/runs/run-dir.ts` | Run directory, context files |
+| `src/runs/sandbox.ts`, `src/runs/wrappers.ts` | FR-606 |
+| `src/prompts/store.ts`, `src/prompts/render.ts`, `src/prompts/checks.ts` | FR-603 |
+| `src/prompts/roles.ts`, `src/prompts/skills.ts` | FR-604, FR-605 |
+| `src/runs/review-checks.ts` | FR-607 |
+
+### 3.5 Test seams
+
+| Unit | Signature | Test doubles |
+|---|---|---|
+| Unit runner | `new UnitRunner(agent: AgentRunner, store: PromptStore, fs, clock)` | `FakeAgentRunner` of core-testkit |
+| Renderer | `render(template: string, vars: Record<string, string>): string` | none |
+| Prompt checks | `checkPrompts(store, needs: PromptNeeds, schemas): StartError[]` | fixture pack in `test/fixtures/pack/` |
+| Sandbox env | `buildAgentEnv(base: Record<string, string>, allow: EnvAllow): Record<string, string>` | none |
+| Wrappers | `writeWrappers(dir: string, platform: NodeJS.Platform, realGit: string): Promise<void>` | temp folder |
+
+## 4. Test cases
+
+| ID | Covers | Given | When | Then |
+|---|---|---|---|---|
+| TC-601 | AC-601.1 | a unit with 2 context files and 2 skills | run | run directory has `prompt.md`, `context/` with 2 files, `output-schema.json`, skills folder |
+| TC-602 | AC-601.2 | fake agent writes valid JSON to stdout but no `result.json` | run | failure kind `agent` |
+| TC-603 | AC-601.3 | first result invalid, repair valid. Second case: both invalid | run | first: success after one repair run. Second: failure after exactly 2 runs |
+| TC-604 | AC-602.1 | fake agent silent for 11 minutes, `stallMinutes: 10`, fake clock | run | `killTree` called, outcome `stalled`, log saved |
+| TC-605 | AC-602.2, AC-602.3 | fix round after a stalled run, and a review run | run | no `resumeSessionId` in both, review uses `read-only` |
+| TC-606 | AC-603.1 | two prompt files with id `write-spec` in different folders | start check | error names both paths |
+| TC-607 | AC-603.2 | prompt uses `{{foo}}` not in `variables` | start check | error names `foo` and the prompt |
+| TC-608 | AC-603.3 | pack with `coreApi: 2`, core is 1 | start check | error |
+| TC-609 | AC-603.4 | role charter, `extraContext` and `leadHint` set | render | the parts appear in the order of AC-603.4 |
+| TC-610 | AC-603.5 | a run | run log | one event with prompt ID, version, pack, hash, role, skill hashes |
+| TC-611 | AC-604.1, AC-604.4 | role file `model: a`, config `roles.quality-engineer.model: b`, agent with `model` capability | run | model `b` |
+| TC-612 | AC-604.2 | override sets `review-spec` role to `architect` | start check | error names the pair |
+| TC-613 | AC-604.3 | role file of `developer` with the extra key `tools: [web]` | start | start fails with "unknown key tools" (role files are strict). Without the key, `implement-part` runs with `edit-build` and no web tool |
+| TC-625 | AC-604.1, AC-604.4, AC-604.5 | role file `effort: low`, config `roles.developer.effort: high`, `agent.effort: medium`, then the word `default` in the config of one role, `agent.model: m` and a role without model | resolve the role | `high` for the developer, `low` for the role with the file value, `medium` for a role with none, no effort for `default`, the model of `agent.model` only for the role without model, and the word `default` gives none |
+| TC-626 | AC-604.4, AC-604.5 | agent with `effortLevels`, and one without, a role with an effort | run, then the run log | the input has `effort` only for the agent with levels, and the `agent-run` event has the same `effort` |
+| TC-627 | AC-604.6 | levels `low`, `medium`, `high` and `roles.developer.effort: extreme`, an unknown `agent.effort`, a role file with an unknown effort, an agent without levels | start check | an error for each, with the key and the known levels. The word `default` and an empty effort pass. An agent without levels ignores `agent.effort` and refuses the effort of a role |
+| TC-614 | AC-605.1 | skill with name `x` in folder `y`, and one with 501 lines | start | two errors. A valid skill copied once, second start copies nothing |
+| TC-615 | AC-605.2, AC-605.3 | agent with `skills.dir: .claude/skills`, and one without the capability | run | skills in `<run dir>/.claude/skills/`. Second: list in `prompt.md` |
+| TC-616 | AC-605.4 | skill with `scripts/` in a review run | run | `prompt.md` says scripts cannot run, tool profile `read-only` |
+| TC-617 | AC-606.1, AC-606.2 | `process.env` with `PATH`, `PATHEXT`, `GITHUB_TOKEN`, `GH_PAT`, `MY_API_KEY`, `KEYBOARD_LAYOUT`, `RAILHAND__X`, `ANTHROPIC_API_KEY` (agent credential) | `buildAgentEnv` | kept: `PATH`, `PATHEXT`, `ANTHROPIC_API_KEY`. `KEYBOARD_LAYOUT` is not on the allowlist, so it is dropped too |
+| TC-618 | AC-606.3 | wrappers on the current system (run in CI on all three) | `git commit -m x`, `git status`, `gh pr list` through the wrapper | exit 1, exit 0, exit 1 |
+| TC-619 | AC-606.4 | checkout created from a URL with a token | checkout | `git remote get-url origin` has no `@` user part |
+| TC-621 | AC-606.6 | a fake read-only run that edits `src/A.kt` and writes `notes.txt` in the run directory | run | `src/A.kt` restored, `notes.txt` deleted, failure kind `agent` |
+| TC-622 | AC-606.7 | the environment of a checkout with the token variables | a local git call, `fetch` and `push` | the local call has no `GIT_CONFIG_*` token variable, `fetch` and `push` keep them |
+| TC-623 | AC-606.7 | a rebase stopped by a conflict, an agent adds an `exec` line to the todo list | `continueRebase`, and the git state guard | the call is refused and the command does not run, a plain todo list goes on, the guard restores the todo list |
+| TC-624 | AC-606.7 | a global git config with `http.sslVerify = false` | `safeGit config --get http.sslVerify` | `true` |
+| TC-620 | AC-607.1, AC-607.2 | a review check returning one `HIGH` finding | Gate 6 | finding added, no other result changed |
+
+## 5. Traceability
+
+| FR | TC | Task |
+|---|---|---|
+| FR-601 | TC-601 to TC-603 | T-05 |
+| FR-602 | TC-604, TC-605 | T-05 |
+| FR-603 | TC-606 to TC-610 | T-05 |
+| FR-604 | TC-611 to TC-613, TC-625 to TC-627 | T-05 |
+| FR-605 | TC-614 to TC-616 | T-05 |
+| FR-606 | TC-617 to TC-619, TC-621 to TC-624, TC-1310 (AC-606.5) | T-05, T-14 |
+| FR-607 | TC-620 | T-23 |

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "profile": {
+      "type": "string"
+    },
+    "standards": {
+      "type": "string"
+    },
+    "limitations": {
+      "type": "string"
+    },
+    "glossary": {
+      "type": "string"
+    },
+    "differences": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "profile",
+    "standards",
+    "limitations",
+    "glossary",
+    "differences"
+  ],
+  "additionalProperties": false
+}

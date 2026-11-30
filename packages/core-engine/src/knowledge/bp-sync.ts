@@ -1,0 +1,146 @@
+import { createHash } from 'node:crypto';
+import type { LibraryFileRef } from '@railhand/core-api';
+import { errorMessage } from '@railhand/core-api';
+import { checkBeforeSave, describeFindings } from './checks.ts';
+import { mergeBestPractices, parseIndex, versionLine } from './best-practices.ts';
+import type { KnowledgeStore } from './files.ts';
+import { parseDuration } from './freshness.ts';
+import { isoSeconds } from './kinds.ts';
+import { readProfile } from './profile.ts';
+import type { Profile } from './profile.ts';
+import type { KnowledgeContext, KnowledgeMeta } from './types.ts';
+
+type Technology = Profile['technologies'][number];
+
+/** The name of a technology becomes a file name. The profile is written by an AI, so only a plain name is used. */
+const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+function refKey(ref: LibraryFileRef): string {
+  return `${ref.technology}/${ref.file}@${ref.updated ?? ''}`;
+}
+
+function warnOld(ctx: KnowledgeContext, refs: readonly LibraryFileRef[]): void {
+  const limit = parseDuration(ctx.options.config.bestPractices.maxAge);
+  for (const ref of refs) {
+    const updated = Date.parse(ref.updated ?? '');
+    if (Number.isNaN(updated) || ctx.clock.now().getTime() - updated <= limit) continue;
+    const text = `The best-practices file ${ref.technology}/${ref.file} is older than ${ctx.options.config.bestPractices.maxAge}`;
+    ctx.options.logger.warn(text, { repository: ctx.repo.name });
+    ctx.warnings.push(text);
+  }
+}
+
+async function notifyMissing(ctx: KnowledgeContext, tech: Technology, line: string): Promise<void> {
+  const command = `railhand best-practices update ${tech.name} --version ${line}`;
+  ctx.warnings.push(`The best-practices file for ${tech.name} ${line} is missing. Run: ${command}`);
+  await ctx.options.notifier?.notify({
+    kind: 'best-practices-missing',
+    storyKey: ctx.story.key,
+    title: `Best practices for ${tech.name} ${line} are missing`,
+    action: command,
+    where: `${tech.name}/${line}.md`,
+    recipients: [ctx.story.owner],
+  });
+}
+
+interface Selection {
+  index: NonNullable<ReturnType<typeof parseIndex>>;
+  line: string;
+  exact: boolean;
+  commonRef: LibraryFileRef | undefined;
+  lineRef: LibraryFileRef | undefined;
+}
+
+async function select(ctx: KnowledgeContext, refs: readonly LibraryFileRef[], tech: Technology): Promise<Selection | undefined> {
+  const own = refs.filter((ref) => ref.technology === tech.name);
+  const indexRef = own.find((ref) => ref.file === 'index.md');
+  const index = indexRef === undefined ? undefined : parseIndex((await ctx.provider.read(indexRef)) ?? '');
+  if (index === undefined) return undefined;
+  const selected = versionLine(index, tech.version);
+  const exact = index.lines.includes(selected.line);
+  const lineName = exact ? selected.line : selected.fallback;
+  return {
+    index,
+    line: selected.line,
+    exact,
+    commonRef: own.find((ref) => ref.file === 'common.md'),
+    lineRef: lineName === undefined ? undefined : own.find((ref) => ref.file === `${lineName}.md`),
+  };
+}
+
+function metaFor(ctx: KnowledgeContext, tech: Technology, libraryFiles: string[], created: string | undefined, now: string): KnowledgeMeta {
+  return {
+    type: 'repo-knowledge',
+    kind: 'best-practices',
+    repository: ctx.repo.name,
+    created: created ?? now,
+    updated: now,
+    validated: now,
+    sourceCommit: ctx.commit,
+    inputsHash: createHash('sha256').update(libraryFiles.join('\n')).digest('hex'),
+    technology: tech.name,
+    technologyVersion: tech.version,
+    provider: ctx.provider.id,
+    libraryFiles,
+  };
+}
+
+async function readRef(ctx: KnowledgeContext, ref: LibraryFileRef | undefined): Promise<string | undefined> {
+  return ref === undefined ? undefined : ctx.provider.read(ref);
+}
+
+/** Merges the library files of one technology. A technology without library files is skipped. */
+async function mergeOne(ctx: KnowledgeContext, store: KnowledgeStore, refs: readonly LibraryFileRef[], tech: Technology): Promise<void> {
+  if (!PLAIN_NAME.test(tech.name)) {
+    const message = `The technology name "${tech.name}" in profile.md is not a plain name, so no best-practices file was made for it`;
+    ctx.options.logger.warn(message, { repository: ctx.repo.name });
+    ctx.warnings.push(message);
+    return;
+  }
+  const chosen = await select(ctx, refs, tech);
+  if (chosen === undefined) return;
+  const used = [chosen.commonRef, chosen.lineRef].filter((ref): ref is LibraryFileRef => ref !== undefined);
+  warnOld(ctx, used);
+  const libraryFiles = used.map(refKey);
+  const name = `best-practices/${tech.name}.md`;
+  const existing = await store.read(name);
+  if (existing !== undefined && JSON.stringify(existing.meta?.libraryFiles ?? []) === JSON.stringify(libraryFiles)) return;
+  const now = isoSeconds(ctx.clock.now());
+  const meta = metaFor(ctx, tech, libraryFiles, existing?.meta?.created, now);
+  const text = mergeBestPractices(chosen.index, await readRef(ctx, chosen.commonRef), await readRef(ctx, chosen.lineRef), meta);
+  const findings = await checkBeforeSave(text, 'best-practices', ctx.options.config.knowledge.maxFileKb, ctx.scan);
+  if (findings.length > 0) {
+    const message = `${name} was not saved: ${describeFindings(findings)}`;
+    ctx.options.logger.warn(message, { repository: ctx.repo.name });
+    ctx.warnings.push(message);
+    return;
+  }
+  if (existing !== undefined) await store.archive(name, now);
+  await store.write(name, text);
+  if (!chosen.exact) await notifyMissing(ctx, tech, chosen.line);
+}
+
+/**
+ * Merges best practices (FR-509): for each of the first `maxTechnologies` technologies of the profile, one file
+ * `best-practices/<technology>.md` from `common.md` and the version line file. A file of a technology that left the
+ * profile moves to `history/` (AC-509.5). A failure keeps the old file (FR-511).
+ */
+export async function syncBestPractices(ctx: KnowledgeContext, store: KnowledgeStore): Promise<void> {
+  const file = await store.read('profile.md');
+  const read = file === undefined ? undefined : readProfile(file.text);
+  if (!read?.ok) return;
+  const technologies = read.profile.technologies.slice(0, ctx.options.config.bestPractices.maxTechnologies);
+  try {
+    const refs = await ctx.provider.list();
+    for (const tech of technologies) await mergeOne(ctx, store, refs, tech);
+  } catch (error) {
+    const message = `Best practices could not be merged: ${errorMessage(error)}`;
+    ctx.options.logger.warn(message, { repository: ctx.repo.name });
+    ctx.warnings.push(message);
+    return;
+  }
+  const keep = new Set(technologies.map((tech) => tech.name));
+  for (const name of await store.listBestPractices()) {
+    if (!keep.has(name)) await store.archive(`best-practices/${name}.md`, isoSeconds(ctx.clock.now()));
+  }
+}

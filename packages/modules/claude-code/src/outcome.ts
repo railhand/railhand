@@ -1,0 +1,92 @@
+import type { AgentRunOutcome, ErrorKind } from '@railhand/core-api';
+import { missingSkills } from './skills.ts';
+import type { StreamSummary } from './stream.ts';
+
+/** The facts of a finished process. */
+export interface Finished {
+  summary: StreamSummary;
+  exitCode: number;
+  timedOut: boolean;
+  /** True when the signal of the engine was aborted. */
+  aborted: boolean;
+  /** True when `exec` stopped the process because it wrote nothing for too long. */
+  stalled?: boolean;
+  expectedSkills: string[];
+  lastErrorLine?: string;
+}
+
+/** An error that the runner throws as an `OrchError` (AC-1301.6). */
+interface RunError {
+  kind: ErrorKind;
+  message: string;
+  details: Record<string, unknown>;
+}
+
+type Decision = { outcome: Omit<AgentRunOutcome, 'logFile'> } | { error: RunError };
+
+/** A login problem. A bare 401 or 403 in the text is not enough: only `API Error: 401` or `API Error: 403` counts. */
+const AUTH_PATTERN = /invalid api key|please run \/login|authentication_error|oauth token has expired|not logged in|api error:? \(?40[13]\b/i;
+
+/** The cost and the turns of a run that ends in an error. The outcome cannot carry them, so they go into the error details (D-12). */
+function spent(summary: StreamSummary): Record<string, unknown> {
+  return {
+    ...(summary.costUsd === undefined ? {} : { costUsd: summary.costUsd }),
+    ...(summary.turns === undefined ? {} : { turns: summary.turns }),
+  };
+}
+
+/** An error `result` event. An API or login error is thrown. Any other error is `crashed` with a non-zero exit code (AC-1301.6) and `failed` with exit code 0. */
+function classifyError(summary: StreamSummary, exitCode: number): Decision {
+  const text = (summary.resultText ?? '').trim();
+  const status = summary.apiStatus;
+  if (status !== undefined && (status === 429 || status >= 500)) {
+    return { error: { kind: 'transient', message: `Claude Code API error ${String(status)}: ${text.slice(0, 300)}`, details: { status, ...spent(summary) } } };
+  }
+  if (AUTH_PATTERN.test(text) || status === 401 || status === 403) {
+    return { error: { kind: 'permanent', message: `Claude Code login or API key problem: ${text.slice(0, 300)}`, details: { ...(status === undefined ? {} : { status }), ...spent(summary) } } };
+  }
+  const reason = text === '' ? (summary.resultSubtype ?? 'error') : text.slice(0, 300);
+  const message = `${summary.resultSubtype ?? 'error'}: ${reason}`;
+  if (exitCode !== 0) return { outcome: { status: 'crashed', message: `claude exited with exit code ${String(exitCode)}, ${message}`, ...common(summary) } };
+  return { outcome: { status: 'failed', message, ...common(summary) } };
+}
+
+function common(summary: StreamSummary): Pick<AgentRunOutcome, 'sessionId' | 'costUsd' | 'turns'> {
+  return {
+    ...(summary.sessionId === undefined ? {} : { sessionId: summary.sessionId }),
+    ...(summary.costUsd === undefined ? {} : { costUsd: summary.costUsd }),
+    ...(summary.turns === undefined ? {} : { turns: summary.turns }),
+  };
+}
+
+function early(done: Finished): Decision | undefined {
+  const { summary } = done;
+  const missing = summary.skills === undefined ? [] : missingSkills(done.expectedSkills, summary.skills);
+  if (missing.length > 0) {
+    return { outcome: { status: 'failed', message: `skills not loaded: ${missing.join(', ')}`, ...common(summary) } };
+  }
+  if (summary.waiting !== undefined) {
+    return { outcome: { status: 'waiting-for-input', message: summary.waiting.detail, ...common(summary) } };
+  }
+  if (done.stalled === true) return { outcome: { status: 'stalled', message: 'no output for too long', ...common(summary) } };
+  if (done.timedOut) return { outcome: { status: 'timeout', message: 'time limit reached', ...common(summary) } };
+  if (done.aborted) return { outcome: { status: 'failed', message: 'the run was stopped', ...common(summary) } };
+  return undefined;
+}
+
+/** Maps the facts of a finished process to an outcome or an error (AC-1301.4 to AC-1301.6). Pure. */
+export function decideOutcome(done: Finished): Decision {
+  const first = early(done);
+  if (first !== undefined) return first;
+  const { summary, exitCode } = done;
+  if (summary.hasResult && summary.isError === true) return classifyError(summary, exitCode);
+  if (summary.hasResult && exitCode === 0) {
+    const denied = summary.permissionDenials.length > 0 ? `tools denied by dontAsk: ${[...new Set(summary.permissionDenials)].join(', ')}` : undefined;
+    return { outcome: { status: 'completed', ...(denied === undefined ? {} : { message: denied }), ...common(summary) } };
+  }
+  if (exitCode !== 0) {
+    const tail = done.lastErrorLine === undefined ? '' : `: ${done.lastErrorLine.slice(0, 200)}`;
+    return { outcome: { status: 'crashed', message: `claude exited with exit code ${String(exitCode)}${tail}`, ...common(summary) } };
+  }
+  return { outcome: { status: 'failed', message: 'claude ended without a result event', ...common(summary) } };
+}

@@ -1,0 +1,20 @@
+diff --git a/src/test/kotlin/com/example/greeting/GreetingControllerTest.kt b/src/test/kotlin/com/example/greeting/GreetingControllerTest.kt
+index 205d88b..cd8c61b 100644
+--- a/src/test/kotlin/com/example/greeting/GreetingControllerTest.kt
++++ b/src/test/kotlin/com/example/greeting/GreetingControllerTest.kt
+@@ -35,4 +35,15 @@ class GreetingControllerTest {
+     fun `shouts in upper case`() {
+         assertEquals("HELLO, ADA!", controller.shout("Ada", "en").message)
+     }
++
++    @Test
++    fun `says goodbye`() {
++        assertEquals("Goodbye, Ada!", controller.farewell(" Ada ").message)
++    }
++
++    @Test
++    fun `rejects a blank name for goodbye`() {
++        val error = assertThrows(ResponseStatusException::class.java) { controller.farewell(" ") }
++        assertEquals(HttpStatus.BAD_REQUEST, error.statusCode)
++    }
+ }

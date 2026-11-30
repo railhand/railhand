@@ -1,0 +1,183 @@
+# @railhand/github
+
+Code host module for `railhand` that works with GitHub: clone data, branches, draft pull requests, checks, review threads, bot review and code search.
+
+## Why this package exists
+
+`railhand` must open pull requests, read the result of checks and answer review comments. All of this needs the GitHub API. This module holds that code, so the core does not depend on one code host and a team can later use another host. One module serves github.com and GitHub Enterprise Server at the same time.
+
+## What it does
+
+- Opens pull requests as drafts and never merges them. The workflow leaves them as drafts (a person marks them ready).
+- Reads pull requests, changed files, checks, job logs, review threads and reviews.
+- Posts review comments, replies to threads and resolves threads.
+- Asks for human reviewers and, when you choose it, for the Copilot review.
+- Searches code in the organizations that you list.
+- Logs in with a token or with a GitHub App. The config names the environment variables and never holds a secret.
+- Never runs `git`. The engine runs `git` with the login data that this module gives.
+
+## Install
+
+This module is part of the `railhand` command. The package `@railhand/cli` lists it in its `dependencies`, so you need no extra step. To install the command, follow the [README of the cli package](../../cli/README.md).
+
+To work on the code, use Node.js 24.12 or newer and run this in the repository root:
+
+```bash
+npm ci --ignore-scripts
+```
+
+On a Mac with an older default Node.js, run `export PATH=/opt/homebrew/bin:$PATH` first.
+
+## Configure
+
+This module has no `modules` entry. It is loaded for each entry of the core list `codeHosts` that has `type: github`. Add the entry to your config file (`~/.railhand/config.yaml`):
+
+```yaml
+codeHosts:
+  - id: public                           # the host ID in repository references, for example public:yourcompany-oss/my-repo
+    type: github
+    apiUrl: https://api.github.com       # GitHub Enterprise Server: https://github.yourcompany.example/api/v3
+    orgs: [yourcompany-oss]              # code search is limited to these organizations
+    botReviewer: copilot                 # copilot | none (default none)
+    auth: { tokenEnv: RAILHAND_GITHUB_TOKEN }   # the name of a variable, never the token itself
+```
+
+Then set the token in the shell that starts `railhand` and check the setup:
+
+```bash
+export RAILHAND_GITHUB_TOKEN=<token>
+railhand doctor
+```
+
+For a GitHub App, all keys and defaults, and the token rights, see [Configuration reference](#configuration-reference) and [Credentials](#credentials).
+
+## Make changes
+
+Code is in `src/`. The main files:
+
+- `index.ts` (provider with `create` and `check`), `config.ts` (schema), `site.ts` (API, GraphQL and web URLs)
+- `auth.ts` (token source and `gitAuthEnv`), `app-auth.ts` (PEM key and the JWT of a GitHub App)
+- `client.ts` (REST, paging and GraphQL helpers, every call goes through `ctx.http`)
+- `code-host.ts` (the `CodeHost` class) that calls `repo-info.ts`, `pulls.ts`, `pull-read.ts`, `reviewers.ts`, `checks.ts`, `threads.ts`, `bot-review.ts`, `reviews.ts` and `search.ts`
+- `test/fixtures/` (JSON answers written by hand from the public API docs), `test/helpers.ts` (fake HTTP server on `127.0.0.1`), `test/fake-github.ts`
+
+Write the test first. Start the test name with its test case ID, see the root [AGENTS.md](../../../AGENTS.md). Tests never call the real GitHub. The rules for this package are in [AGENTS.md](AGENTS.md).
+
+A typical change is a new `CodeHost` method: add a fixture, write the failing test against the fake server, add the function in a small file next to the others, and call it from `code-host.ts`.
+
+## Check and build
+
+Run these from the repository root:
+
+```bash
+npm run typecheck -w @railhand/github
+npx eslint packages/modules/github
+npm test -w @railhand/github
+npm run build -w @railhand/github
+```
+
+Run one test file:
+
+```bash
+node --test --conditions=source packages/modules/github/test/<file>.test.ts
+```
+
+## Package facts
+
+| Field | Value |
+|---|---|
+| Kind | Module (plugin). |
+| Module ID | `github` (adapter port `CodeHost`, one adapter for each `codeHosts[]` entry, with the ID of the entry) |
+| Modes | `local`, `github-actions`, `service` |
+| Milestone | M1 (token auth), M5 (GitHub App auth). |
+| License | Apache 2.0 |
+| Spec | [github.md](../../../docs/spec/packages/github.md) |
+
+The module makes one `CodeHost` for each `codeHosts[]` entry with `type: github`. It works with github.com and with GitHub Enterprise Server at the same time. It uses only the public REST and GraphQL APIs through `ModuleContext.http`. It never runs `git`. The engine runs `git` with the environment from `gitAuthEnv`. It never merges. Pull requests are opened as drafts.
+
+## Configuration reference
+
+The module reads the core list `codeHosts` (D-25). Entries of other types are ignored.
+
+```yaml
+codeHosts:
+  - id: public                           # required, the host ID in repository references (public:owner/name)
+    type: github                         # required
+    apiUrl: https://api.github.com       # for Enterprise Server: https://github.yourcompany.example/api/v3
+    orgs: [yourcompany-oss]              # default []. Code search is limited to these orgs
+    botReviewer: none                    # copilot | none, default none
+    reviewers: []                        # logins, default []. Empty: GitHub uses CODEOWNERS
+    reviewerTeams: []                    # team slugs, default []
+    auth: { tokenEnv: RAILHAND_GITHUB_TOKEN }   # required, the name of a variable, never the token
+    # or, for a GitHub App:
+    # auth: { appIdEnv: RAILHAND_GITHUB_APP_ID, privateKeyEnv: RAILHAND_GITHUB_APP_KEY, installationId: 123456 }  # installationId is optional
+```
+
+`apiUrl` is required, with no default, in the core schema of `codeHosts` and in the schema of this module. Write the key in every entry, so the site is always named on purpose.
+
+| Site | `apiUrl` | GraphQL URL |
+|---|---|---|
+| github.com | `https://api.github.com` | `https://api.github.com/graphql` |
+| Enterprise Server | `https://<host>/api/v3` | `https://<host>/api/graphql` |
+| Enterprise Cloud with data residency | `https://api.<name>.ghe.com` | `https://api.<name>.ghe.com/graphql` |
+
+`auth` is either `tokenEnv`, or `appIdEnv` and `privateKeyEnv` with an optional `installationId` (GitHub App, AC-1202.2).
+
+## Credentials
+
+- `auth.tokenEnv` names an environment variable with a GitHub token. The module reads it at each call, so a new token works without a restart.
+- A fine-grained personal access token needs these repository permissions: Contents (read and write), Pull requests (read and write), Issues (write, for labels), Commit statuses (read), Actions (read, for job logs), Metadata (read). A fine-grained personal access token has no `Checks` permission, because the check run endpoints support only GitHub App tokens. On a public repository the check runs are read without it. On a private repository use a GitHub App, or a classic token with the `repo` scope. For the required checks of a protected branch, Administration (read) is also useful. Without it the module logs a warning and reports no required checks from the protection (rules are still read).
+- A classic token needs the scope `repo`. For private organizations with single sign-on, authorize the token for the organization.
+- **GitHub App.** `appIdEnv` names a variable with the App ID. `privateKeyEnv` names a variable with the private key in PEM format (PKCS1 or PKCS8, one line with `\n` for the line breaks is also accepted, as secret stores often hold it). The module signs an RS256 JWT with `node:crypto` (`iat` 60 seconds in the past, `exp` 9 minutes ahead), finds the installation, asks for an installation token and keeps it until 5 minutes before its `expires_at`. Then it asks again. The App needs the rights Contents, Pull requests (read and write), Checks (read) and Actions (read), and it must be installed on the organization or the user. The key is read only from the variable, never from a file path in the config. Neither the key, the JWT nor the installation token is written to a log or into an error message.
+- The token is sent only in the `Authorization` header to the host of `apiUrl`. For git calls the token goes into `GIT_CONFIG_*` variables (an `http.<web origin>/.extraheader`), never into a URL or a command argument (D-24).
+
+## `doctor`
+
+`railhand doctor` and the start of `serve` call `check()`. It runs `GET /user` for each host and prints the login. For an App entry it runs `GET /app` with the JWT and prints the App slug. A 401 or 403 fails with the error kind `permanent` and stops the start. A missing token variable stops it with a message that names the variable. `run-once` does not run the check.
+
+## Limits per system
+
+- REST: 5000 requests per hour for a token (15000 for Enterprise Cloud). A rate limit answer (403 or 429 with `Retry-After` or `x-ratelimit-reset`) is an error of kind `transient` with the wait time. The core does not wait for a reset that is more than 60 seconds away, so the error comes at once and the Team Lead waits. To save requests, a GET sends `If-None-Match` with the ETag of its last answer (each page of a list too), and GitHub does not count a 304 answer in the limit. `repoInfo` is kept for 5 minutes for each repository. One read of an open pull request costs 8 REST requests and 1 GraphQL request without these two savings, so 8 stories in review used more than 5000 requests per hour with a poll of 30 seconds.
+- Code search: about 10 requests per minute, only the first 100 hits of each org, and one request per org.
+- Pull request files: GitHub lists at most 3000 files. Binary and very large files have no `patch`.
+- Review threads: 50 threads per page, up to 100 comments per thread. Lists stop at 100 pages.
+- Review body: GitHub accepts 65536 characters. The module cuts the body made from inline comments at 65000.
+- Job logs: GitHub keeps them 90 days. A missing log gives an empty text.
+
+## Troubleshooting
+
+- `The environment variable X is not set or empty`: export the variable that `auth.tokenEnv` names in the shell that starts `railhand`.
+- `check()` fails with HTTP 401: the token is wrong, expired or not authorized for single sign-on.
+- A 403 on `repoInfo` log line `Cannot read the branch protection`: the token has no Administration read right. Add it or accept that required checks come only from rules.
+- `apiUrl ... is not a GitHub API URL`: use `https://api.github.com` or `https://<host>/api/v3`.
+- The Copilot review does not start: set `botReviewer: copilot`, check that Copilot code review is on for the repository, and look for a log line about the GraphQL fallback.
+- A review has no inline comments: GitHub answered 422 (a line is not in the diff), so the module sent the comments in the review body and logged the reason.
+- `The page link points to another host`: an Enterprise Server answered with a link to another host. Check `apiUrl` and the proxy settings.
+- `The variable X does not hold a valid RSA private key in PEM format`: the variable of `privateKeyEnv` is empty, cut, or not a PEM key. Copy the whole file with the `BEGIN` and `END` lines.
+- `The App has no installation or several`: the entry has no `installationId` and no `orgs`, and the App is installed more than once. Set `installationId` or list the organization in `orgs`.
+- `HTTP 401` on `GET /app`: the App ID does not match the key, or the clock of the machine is wrong by more than a minute.
+
+## Chosen details
+
+The spec leaves these details open. Each one was chosen as the simplest solution that changes no contract, test or gate.
+
+- **Config.** `configSchema` is `{ codeHosts: [...] }` (strict). `botReviewer` defaults to `none`, so no bot request happens by accident. `orgs`, `reviewers` and `reviewerTeams` default to `[]`.
+- **Extra files.** `site.ts` (URL rules), `config.ts` (schema), `types.ts` (parts of the REST answers), `pull-read.ts`, `reviewers.ts` and `bot-review.ts` were added to the file list of the spec to keep each file small.
+- **Web origin.** `https://github.com` for `api.github.com`, the host of `apiUrl` without `/api/v3` for Enterprise Server, and without `api.` for data residency hosts. The git extra header key is `http.<web origin>/.extraheader`.
+- **`parsePullRequestUrl`** also accepts URLs that go on after the number, such as `/pull/12/files`.
+- **`parseRepositoryUrl`** (AC-1201.3) reads `https://<web host>/<owner>/<name>` with an optional `.git` and an optional last `/`. A URL with more or fewer path parts, a URL of another host and text that is not a URL give `undefined`. The engine uses it to turn the `repository` of a story into `host:owner/name`.
+- **`repoInfo`.** The clone URL is `clone_url` of the API with user and password removed. A 404 on the protection means no protection. A non-rate-limit 403 logs a warning and means no required checks from the protection. Check names from the protection and from rules are joined without duplicates, protection first.
+- **Paging.** The module follows the `Link: rel="next"` header and only to the same origin as `apiUrl`, so the token never goes to another host.
+- **`readPullRequest`.** `mergeable` is false only for `mergeable_state` `dirty`. `behind` is true only for `behind`. The state `unknown` (GitHub still computes it) counts as mergeable and not behind. The engine reads again at the next tick.
+- **`requestReviewers`.** When the call has no users and no teams, the lists of the config entry are used. With no reviewer at all, there is no call. The pull request author is removed from the users, because GitHub refuses the whole request otherwise (in local mode the person and the orchestrator can use one login). A team may be written as `org/slug` and only the slug is sent.
+- **`markReady`** reads the pull request first and does nothing when it is not a draft.
+- **`requestBotReview`.** After the REST call the requested reviewers are read back. The bot is found by a login that starts with `copilot` (GitHub lists it as `Copilot`). A 422 on the REST call also goes to the GraphQL fallback. `latestBotReview` reads the reviews even when `botReviewer` is `none`.
+- **`readCheckLog`.** It returns the last `maxLines` lines, because the error is at the end. A check is a GitHub Actions job when its URL has `/actions/runs/<id>`. The job ID is taken from `/job/<id>` or else from the check ID. A 404 or 410 gives an empty text.
+- **`replyToThread`** reads the first comment of the thread with GraphQL and then uses the REST reply endpoint for that comment.
+- **`searchCode`** makes one request per org and returns no hits (with a warning) when `orgs` is empty, because the search would cover the whole host.
+- **`createReview`** uses `commitSha` of the input, else the head SHA of the pull request.
+- **`listReviews`** gives the submitted reviews of a pull request, oldest first, with their bodies. The engine uses it to look for a hidden marker before it posts a review again. A review that is not submitted yet (pending) is not listed.
+- **POST calls that are not idempotent.** A new pull request, a review and a reply to a thread are sent once (`retries: 0`), because a repeat could post twice. When the call fails, the engine repeats the whole action.
+- **`resolveThread`** stops with a `permanent` error when the repository belongs to another code host ID.
+- **GitHub App.** The code is in `src/app-auth.ts` (key parsing and the JWT) and `createTokenSource` in `src/auth.ts`. The installation is found with `GET /orgs/<first org>/installation`, and with `GET /users/<first org>/installation` when the answer is 404. Without `orgs` the module uses `GET /app/installations` and accepts exactly one installation. So only the first entry of `orgs` picks the installation. An App that works in several organizations needs one `codeHosts` entry for each. Concurrent calls share one token request. `TokenSource.checkToken()` gives the JWT for `GET /app`, because an installation token cannot read it.
+- **Real calls.** Tests use only the fake HTTP server on `127.0.0.1` with fixtures written by hand from the public API docs and with RSA keys that the tests generate. The first call against a real GitHub test repository and the first use of a real GitHub App key are human steps (plan section 4) and are not done yet.

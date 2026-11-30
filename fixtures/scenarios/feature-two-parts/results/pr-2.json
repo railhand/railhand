@@ -1,0 +1,4 @@
+{
+  "title": "Add the order total",
+  "body": "Adds `orderTotal(items, percent)` with tests.\n\nIt uses `applyDiscount` of part 1."
+}

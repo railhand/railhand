@@ -1,0 +1,24 @@
+{
+  "index": "# Label of a discount\n\nThe story has one part (REQ-001).\n",
+  "parts": [
+    {
+      "number": 1,
+      "title": "Discount label",
+      "slug": "discount-label",
+      "delivers": "The function discountLabel",
+      "content": "# Part 1: Discount label\n\n## API Endpoints\n\nThe module `src/label.js` exports `discountLabel(percent)`. It returns the text of the discount, for example `-10 %`.\n\n## Data Models\n\nNot applicable: the code works on plain numbers and lists.\n\n## Error Handling\n\nNot applicable: the function trusts its input.\n\n## Test Scenarios\n\n| ID | Covers | Given | When | Then |\n|---|---|---|---|---|\n| TC-001 | AC-001.1 | the percent 10 | `discountLabel` runs | the text is `-10 %` |\n\n## Acceptance Criteria\n\n- AC-001.1 THE function `discountLabel` SHALL return a minus sign, the percent, a space and a percent sign.\n\n## Out of Scope\n\nOther languages and number formats.\n",
+      "requirementIds": [
+        "REQ-001"
+      ],
+      "acceptanceCriteriaIds": [
+        "AC-001.1"
+      ],
+      "testCaseIds": [
+        "TC-001"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "assumptions": [],
+  "questions": []
+}

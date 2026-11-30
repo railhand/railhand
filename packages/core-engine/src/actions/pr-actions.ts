@@ -1,0 +1,73 @@
+import { OrchError } from '@railhand/core-api';
+import type { PartRecord } from '@railhand/core-api';
+import { matchesAny } from '../gates/glob.ts';
+import type { OpenOrUpdatePrAction } from '../workflow/actions.ts';
+import { readReports, settingsOf } from './code-gates.ts';
+import { externalWrite } from './context.ts';
+import type { ExecContext } from './context.ts';
+import { readPrText, saveDelivery, savePrText } from './delivery.ts';
+import { changedNames, gitContext } from './git.ts';
+import { readKnowledgeChanges, readKnowledgeWarnings } from './knowledge-read.ts';
+import { findPart, partEnv } from './part-env.ts';
+import type { PartEnv } from './part-env.ts';
+import { composePrBody, labelsOf } from './pr-body.ts';
+import type { BodyLink } from './pr-body.ts';
+import { readSpecLinks } from './spec-files.ts';
+
+async function issueUrl(ctx: ExecContext, key: string): Promise<string | undefined> {
+  const issue = await ctx.ports.tracker.readIssue(key).catch(() => undefined);
+  return issue?.url;
+}
+
+/** The links of the pull request body: sub-task, story, spec part and the pull requests of the blocking parts (AC-312.3). */
+async function linksOf(ctx: ExecContext, env: PartEnv): Promise<BodyLink[]> {
+  const links: BodyLink[] = [];
+  const subTaskUrl = await issueUrl(ctx, env.subTaskKey);
+  links.push({ label: 'Sub-task', url: subTaskUrl ?? env.subTaskKey });
+  links.push({ label: 'Story', url: (await issueUrl(ctx, env.record.key)) ?? env.record.key });
+  const spec = (await readSpecLinks(ctx.paths.storyDir(env.record.key)))?.parts.find((entry) => entry.number === env.part.number)?.link;
+  if (spec !== undefined) links.push({ label: 'Spec part', url: spec });
+  for (const number of env.part.dependsOn) {
+    const blocker = env.record.parts.find((entry) => entry.number === number);
+    if (blocker?.pr !== undefined) links.push({ label: `Blocking part ${String(number).padStart(2, '0')}`, url: blocker.pr.url });
+  }
+  return links;
+}
+
+async function addLabels(ctx: ExecContext, env: PartEnv, number: number, autonomy: Parameters<typeof labelsOf>[0], areas: readonly string[], baseBranch: string): Promise<void> {
+  const git = gitContext(ctx, env.checkoutDir, {});
+  const names = areas.length === 0 ? [] : await changedNames(git, `origin/${baseBranch}`).catch(() => [] as string[]);
+  const labels = labelsOf(autonomy, names.some((name) => matchesAny(areas, name)));
+  if (labels.length > 0) await env.host.addLabels(env.repo, number, labels);
+}
+
+/**
+ * Opens a draft pull request, or updates the one that exists for the branch (AC-312.2). The code host is asked first, so a retry
+ * after a crash opens no second pull request. The body has the description, the links and the gate report, and no tool mark (AC-312.3).
+ * The labels follow the profile (AC-312.6, AC-312.7).
+ */
+export async function openOrUpdatePr(ctx: ExecContext, action: OpenOrUpdatePrAction): Promise<void> {
+  const env = await partEnv(ctx, action.storyKey, action.part);
+  const branch = env.part.branch;
+  if (branch === undefined) throw new OrchError('permanent', `Part ${String(action.part)} has no branch`, { system: 'code-host' });
+  if (action.text !== undefined) await savePrText(env.subTaskDir, action.text);
+  const text = action.text ?? (await readPrText(env.subTaskDir));
+  if (text === undefined) throw new OrchError('permanent', `Part ${String(action.part)} has no text for the pull request`, { system: 'code-host' });
+  const delivery = await saveDelivery(env.subTaskDir, (old) => ({ ...old, warnings: [...new Set([...(old.warnings ?? []), ...action.warnings])] }));
+  const settings = await settingsOf(ctx, env.repository);
+  const body = composePrBody({ autonomy: settings.autonomy, reports: await readReports(env.subTaskDir), warnings: [...(delivery.warnings ?? []), ...(await readKnowledgeWarnings(ctx.paths.storyDir(action.storyKey))), ...(await readKnowledgeChanges(ctx.paths.storyDir(action.storyKey)))], openComments: action.openComments, description: text.body, links: await linksOf(ctx, env) });
+  const info = await env.host.repoInfo(env.repo);
+  const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'code-host', target: branch, action: 'open-or-update-pr', idempotencyKey: action.idempotencyKey };
+  const number = await externalWrite(ctx, event, async () => {
+    const existing = await env.host.findPullRequest(env.repo, branch);
+    if (existing === undefined) return (await env.host.openDraftPullRequest(env.repo, { title: text.title, body, head: branch, base: info.defaultBranch })).number;
+    await env.host.updatePullRequest(env.repo, existing.number, { title: text.title, body });
+    return existing.number;
+  });
+  const pr = await env.host.readPullRequest(env.repo, number);
+  await ctx.update(action.storyKey, (record) => {
+    const part: PartRecord = findPart(record, action.part);
+    part.pr = { number: pr.number, url: pr.url };
+  });
+  await addLabels(ctx, env, number, settings.autonomy, settings.humanReviewAreas, info.defaultBranch);
+}

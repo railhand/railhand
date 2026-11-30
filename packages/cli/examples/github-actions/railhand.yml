@@ -1,0 +1,265 @@
+# Railhand in GitHub Actions mode (FR-1002).
+#
+# How it works:
+#   1. Job `list-due` asks `railhand run-once --list-due --json` which stories need work. It writes nothing.
+#   2. Job `run` has one matrix entry for each story key and runs `railhand run-once --issue <key>`.
+#   3. Job `watchdog` starts this workflow again when the last successful work run is older than 30 minutes.
+#      A work run is a run where the job `list-due` ended with success. The runs of the watchdog itself do not count.
+#
+# Set up (all names are placeholders, change them for your organization):
+#   - Put your config at `.github/railhand.yaml`. Start from `examples/config/github-actions.yaml` of the package.
+#   - Add these repository secrets: ANTHROPIC_API_KEY, RAILHAND_ATLASSIAN_EMAIL, RAILHAND_ATLASSIAN_TOKEN,
+#     RAILHAND_GITHUB_APP_ID, RAILHAND_GITHUB_APP_KEY. Never write a value into this file.
+#   - Add the repository variable RAILHAND_GITLEAKS_SHA256 (SHA-256 of the gitleaks archive, see the install step).
+#   - The GitHub App needs the rights contents, pull requests, checks (read) and actions (read).
+#   - Pin every `uses:` line to a full commit SHA before you use this file in production.
+#   - Set RAILHAND_CLAUDE_CODE_VERSION below to the exact version of `@anthropic-ai/claude-code` that you tested.
+#     The value `X.Y.Z` is a placeholder on purpose, so the install fails until you pin a real version.
+
+name: railhand
+
+on:
+  schedule:
+    - cron: "*/10 * * * *" # the work
+    - cron: "7,37 * * * *" # the watchdog
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Story key to run now (for example PAY-123). Empty: run what is due."
+        required: false
+        type: string
+      action:
+        description: "What to do for the issue: run it (default), resume a blocked story, or cancel it. Resume and cancel need the input issue."
+        required: false
+        type: choice
+        options: [run, resume, cancel]
+        default: run
+  # Optional. These two events make the orchestrator react at once to a comment or a review.
+  # Delete them when ten minutes of delay is fine. The workflow never reads the text of a comment.
+  issue_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+env:
+  RAILHAND_VERSION: "0.1.0"
+  # Placeholder. Replace it with the exact tested version, see the set up list above.
+  RAILHAND_CLAUDE_CODE_VERSION: "X.Y.Z"
+  RAILHAND_CONFIG: ${{ github.workspace }}/.github/railhand.yaml
+  # RAILHAND__WORK_DIR is set in the steps that run railhand, because the runner context is not known at this level.
+
+jobs:
+  list-due:
+    # The orchestrator writes comments and reviews with the App token. They must not start a new run (a loop).
+    if: >-
+      github.event.schedule != '7,37 * * * *' &&
+      github.event.comment.user.type != 'Bot' &&
+      github.event.review.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      keys: ${{ steps.due.outputs.keys }}
+      has-work: ${{ steps.due.outputs.has-work }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - name: Install railhand
+        run: npm install --global --ignore-scripts "@railhand/cli@${RAILHAND_VERSION}"
+      # Every start checks the skills of the prompt pack with gitleaks, also this read-only job.
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: "8.28.0"
+          GITLEAKS_SHA256: ${{ vars.RAILHAND_GITLEAKS_SHA256 }}
+        run: |
+          set -euo pipefail
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "${RUNNER_TEMP}/${file}" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${file}"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${file}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${file}" -C "${RUNNER_TEMP}" gitleaks
+          sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
+      - name: List the stories that are due
+        id: due
+        env:
+          RAILHAND__WORK_DIR: ${{ runner.temp }}/railhand
+          ISSUE_INPUT: ${{ inputs.issue }}
+          ACTION: ${{ inputs.action }}
+          RAILHAND_ATLASSIAN_EMAIL: ${{ secrets.RAILHAND_ATLASSIAN_EMAIL }}
+          RAILHAND_ATLASSIAN_TOKEN: ${{ secrets.RAILHAND_ATLASSIAN_TOKEN }}
+          RAILHAND_GITHUB_APP_ID: ${{ secrets.RAILHAND_GITHUB_APP_ID }}
+          RAILHAND_GITHUB_APP_KEY: ${{ secrets.RAILHAND_GITHUB_APP_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ISSUE_INPUT}" ] && [ "${ACTION:-run}" != "run" ]; then
+            echo "The action ${ACTION} needs the input issue." >&2
+            exit 1
+          fi
+          if [ -n "${ISSUE_INPUT}" ]; then
+            if ! printf '%s' "${ISSUE_INPUT}" | grep -Eq '^[A-Z][A-Z0-9]*-[0-9]+$'; then
+              echo "The input issue must look like PAY-123." >&2
+              exit 1
+            fi
+            keys=$(jq -cn --arg key "${ISSUE_INPUT}" '[$key]')
+          else
+            keys=$(railhand run-once --list-due --json)
+          fi
+          echo "keys=${keys}" >> "${GITHUB_OUTPUT}"
+          if [ "${keys}" = "[]" ]; then
+            echo "has-work=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "has-work=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+  run:
+    needs: list-due
+    if: needs.list-due.outputs.has-work == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      # This number must equal limits.maxParallelRuns in the railhand config.
+      max-parallel: 1
+      matrix:
+        key: ${{ fromJson(needs.list-due.outputs.keys) }}
+    concurrency:
+      group: railhand-${{ matrix.key }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - name: Get a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.RAILHAND_GITHUB_APP_ID }}
+          private-key: ${{ secrets.RAILHAND_GITHUB_APP_KEY }}
+      - name: Get the ISO week
+        id: week
+        run: echo "iso=$(date -u +%G-W%V)" >> "${GITHUB_OUTPUT}"
+      - name: Restore the repository knowledge
+        uses: actions/cache@v6
+        with:
+          # A cache is never overwritten, so the key has the run and the story. A later run restores the newest one.
+          # repository.md keeps the folder name of the repository. Without it a restored folder gets a new name.
+          path: |
+            ${{ runner.temp }}/railhand/repos/*/knowledge
+            ${{ runner.temp }}/railhand/repos/*/repository.md
+          key: railhand-knowledge-${{ github.repository }}-${{ steps.week.outputs.iso }}-${{ github.run_id }}-${{ matrix.key }}
+          restore-keys: |
+            railhand-knowledge-${{ github.repository }}-${{ steps.week.outputs.iso }}-
+            railhand-knowledge-${{ github.repository }}-
+      - name: Restore the story folder
+        uses: actions/cache@v6
+        with:
+          # The spec, the plan and the results of the units are files of the story folder. The tracker keeps the
+          # record only. Without this cache the next run does not find the spec of a story in SPEC_REVIEW.
+          path: ${{ runner.temp }}/railhand/stories/${{ matrix.key }}
+          key: railhand-story-${{ github.repository }}-${{ matrix.key }}-${{ github.run_id }}
+          restore-keys: |
+            railhand-story-${{ github.repository }}-${{ matrix.key }}-
+      - name: Restore the build caches
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2
+            ~/.gradle
+            ~/.npm
+          key: railhand-build-${{ github.repository }}-${{ steps.week.outputs.iso }}
+          restore-keys: |
+            railhand-build-${{ github.repository }}-
+      - name: Install railhand and the agent
+        run: |
+          npm install --global --ignore-scripts "@railhand/cli@${RAILHAND_VERSION}" "@anthropic-ai/claude-code@${RAILHAND_CLAUDE_CODE_VERSION}"
+          # --ignore-scripts also skips the postinstall that installs the native binary of the agent. Run only that script.
+          node "$(npm root --global)/@anthropic-ai/claude-code/install.cjs"
+          claude --version
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: "8.28.0"
+          GITLEAKS_SHA256: ${{ vars.RAILHAND_GITLEAKS_SHA256 }}
+        run: |
+          set -euo pipefail
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "${RUNNER_TEMP}/${file}" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${file}"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${file}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${file}" -C "${RUNNER_TEMP}" gitleaks
+          sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
+      - name: Run railhand for one story
+        # The step limit is lower than the job limit, so the log upload and the cache save still have time.
+        timeout-minutes: 90
+        env:
+          RAILHAND__WORK_DIR: ${{ runner.temp }}/railhand
+          ISSUE_KEY: ${{ matrix.key }}
+          ACTION: ${{ inputs.action }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RAILHAND_ATLASSIAN_EMAIL: ${{ secrets.RAILHAND_ATLASSIAN_EMAIL }}
+          RAILHAND_ATLASSIAN_TOKEN: ${{ secrets.RAILHAND_ATLASSIAN_TOKEN }}
+          RAILHAND_GITHUB_APP_ID: ${{ secrets.RAILHAND_GITHUB_APP_ID }}
+          RAILHAND_GITHUB_APP_KEY: ${{ secrets.RAILHAND_GITHUB_APP_KEY }}
+        run: |
+          case "${ACTION:-run}" in
+            resume) railhand resume "${ISSUE_KEY}" --mode github-actions ;;
+            cancel) railhand cancel "${ISSUE_KEY}" --mode github-actions ;;
+            *) railhand run-once --mode github-actions --issue "${ISSUE_KEY}" ;;
+          esac
+      - name: Upload the run log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: railhand-log-${{ matrix.key }}
+          path: |
+            ${{ runner.temp }}/railhand/logs/
+            ${{ runner.temp }}/railhand/stories/*/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  watchdog:
+    if: github.event.schedule == '7,37 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the workflow when the last successful work run is too old
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # A run of the watchdog also ends with success, but its job list-due is skipped. Only a run where
+          # list-due ended with success is a work run. gh lists the newest runs first.
+          runs=$(gh run list --workflow railhand.yml --status success --limit 30 --json databaseId,createdAt \
+            --jq '.[] | "\(.databaseId) \(.createdAt | fromdateiso8601)"')
+          last=""
+          while read -r id created; do
+            [ -n "${id}" ] || continue
+            worked=$(gh run view "${id}" --json jobs \
+              --jq '[.jobs[] | select(.name == "list-due" and .conclusion == "success")] | length')
+            if [ "${worked}" -gt 0 ]; then
+              last="${created}"
+              break
+            fi
+          done <<< "${runs}"
+          now=$(date -u +%s)
+          if [ -z "${last}" ]; then
+            age=999999
+          else
+            age=$(( now - last ))
+          fi
+          if [ "${age}" -gt 1800 ]; then
+            echo "The last successful work run is ${age} seconds old. Starting the workflow."
+            gh workflow run railhand.yml
+          else
+            echo "The last successful work run is ${age} seconds old. Nothing to do."
+          fi

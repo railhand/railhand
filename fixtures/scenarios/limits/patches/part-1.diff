@@ -1,0 +1,27 @@
+diff --git a/src/label.js b/src/label.js
+new file mode 100644
+index 0000000..1b9897c
+--- /dev/null
++++ b/src/label.js
+@@ -0,0 +1,8 @@
++/**
++ * Writes the label of a discount, for example 10 gives "-10%".
++ * @param {number} percent the discount, from 0 to 100
++ * @returns {string} the label with a minus sign and a percent sign
++ */
++export function discountLabel(percent) {
++  return `-${percent}%`;
++}
+diff --git a/test/label.test.js b/test/label.test.js
+new file mode 100644
+index 0000000..48a3f76
+--- /dev/null
++++ b/test/label.test.js
+@@ -0,0 +1,7 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { discountLabel } from '../src/label.js';
++
++test('discountLabel writes a minus sign and a percent sign', () => {
++  assert.equal(discountLabel(10), '-10 %');
++});

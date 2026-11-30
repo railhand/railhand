@@ -1,0 +1,180 @@
+# @railhand/best-practices
+
+General best-practices rules for 9 technologies as Markdown files, used when a repository has no rule of its own.
+
+## Why this package exists
+
+An AI agent writes better code when it knows the common good practices of the language and the framework version of a repository. Many repositories have no written rules, so `railhand` needs a default set. This pack is that set, written as plain Markdown files with no code. Teams that want other rules can add their own rules on top of it. It is a separate package so that the rules can change without a change of the program.
+
+## What it does
+
+- Gives rules for Kotlin, Java, Spring Boot, gRPC, WebFlux, Python, JavaScript, TypeScript and JUnit (about 390 rules).
+- Keeps the rules per version line of a technology, for example Kotlin 2.4 or Java 25, and a `common.md` for rules that are true for all lines.
+- Gives each rule an ID, a short text, one good example and one bad example.
+- Is read by the module `best-practices-library`. A rule of the repository always wins over a rule of this pack.
+- Needs a review by a person before the rules are trusted (see [Status](#status)).
+
+## Install
+
+The pack is part of the `railhand` distribution. [`@railhand/cli`](../../cli/README.md) lists it in `dependencies`, so a normal install of `railhand` has it. Nothing else is needed.
+
+To use your own rules, set `bestPracticesLibrary.overrideDir` (your rules replace rules of this pack by rule ID) or, in local mode, `bestPracticesLibrary.dir`. See [Configure](#configure). Another pack package must be named in `bestPracticesLibrary.pack` and must be found by its name from the module (the module uses `import.meta.resolve`). The packages are not on the npm registry before release 1.0.
+
+To work on this repository you need Node.js 24.12 or newer and npm 11.10 or newer:
+
+```bash
+export PATH=/opt/homebrew/bin:$PATH   # only when your default Node.js is older than 24.12
+npm ci --ignore-scripts
+```
+
+## Configure
+
+The pack has no config block of its own. The module `best-practices-library` reads it. This is the default and needs no change:
+
+```yaml
+modules:
+  bestPractices: library
+bestPracticesLibrary:
+  pack: "@railhand/best-practices"
+```
+
+The keys `dir` and `overrideDir` are described in the README of [best-practices-library](../../modules/best-practices-library/README.md). A short summary is in [Configuration](#configuration) below.
+
+## Make changes
+
+Layout of `packages/packs/best-practices`:
+
+- `<technology>/index.md` lists the version lines and the latest checked version
+- `<technology>/common.md` has the rules for all lines
+- `<technology>/<line>.md` has the rules of one version line, for example `kotlin/2.4.md`
+- `<technology>/history/` is for older line files. It does not exist yet
+- `test/` structure tests, provider tests, `test/helpers.ts` and `test/fixture-lines.test.ts`
+- `src/index.ts` is empty on purpose, because the pack has no code
+
+The technologies are `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript` and `junit`. Read the rules in [AGENTS.md](AGENTS.md) before you start. Write the rules in your own words and do not add a link. A person must review each content change, see [Review steps](#review-steps).
+
+To add a rule or a version line:
+
+1. Add a rule at the end of the file with the next free number. Never reuse the number of a removed rule.
+2. For a new version line: add `<line>.md`, add the line to `lines` of `index.md` (oldest first), and set `latest` and `checked`. Move a file that is no longer needed to `history/` and remove its line from `lines`.
+3. Set `updated` in the front matter and add a line to `## Change log`. The core merges again when `updated` is newer.
+4. Run the tests. They check the structure, the IDs, the front matter, the size, links and secrets.
+
+For a new technology, add its folder to `files` in `package.json` and to `TECHNOLOGIES` in `test/helpers.ts` first. The test then fails until the folder is complete.
+
+## Check and build
+
+```bash
+npm run typecheck -w @railhand/best-practices
+npx eslint packages/packs/best-practices
+npm test -w @railhand/best-practices
+npm run build -w @railhand/best-practices
+```
+
+Run one test file:
+
+```bash
+node --test --conditions=source packages/packs/best-practices/test/structure.test.ts
+```
+
+## Package facts
+
+| Field | Value |
+|---|---|
+| Kind | Content pack (no code), manifest kind `best-practices-pack`. |
+| Milestone | M1 |
+| License | Apache 2.0 |
+| Spec | [best-practices-pack.md](../../../docs/spec/packages/best-practices-pack.md) |
+
+## Status
+
+The first version of the content is written by an agent from public official documentation. A person must review it before the rules are trusted (manual step, test case TC-2104). See "Review steps" below.
+
+The pack holds general rules for one technology and one version line. They are used when a repository has no rule of its own. A rule of the repository always wins. The module `best-practices-library` reads the files, and the core merges `common.md` and the file of the version line into `best-practices/<technology>.md` of a repository (FR-509).
+
+## Content
+
+| Folder | Version model | Lines | Latest checked |
+|---|---|---|---|
+| `kotlin` | minor | 2.3, 2.4 | 2.4.21 |
+| `java` | major | 21, 25 | 25 (LTS, the latest line with a file) |
+| `spring-boot` | minor | 3.5, 4.0, 4.1, 4.2 | 4.2.0 |
+| `grpc` | minor | 1.85, 1.86 | 1.86.0 |
+| `webflux` | minor | 6.2, 7.0, 7.1 (Spring Framework) | 7.1 |
+| `python` | minor | 3.13, 3.14, 3.15 | 3.15.2 |
+| `javascript` | major | 2024, 2025, 2026 (ECMAScript editions) | 2026 |
+| `typescript` | minor | 5.9, 6.0, 7.0 | 7.0.2 |
+| `junit` | major | 5, 6 | 6.1.3 (use the line of the repository, the latest line for new code) |
+
+About 390 rules. Each folder has `index.md`, `common.md` and one file for each line. The folder `history/` is for older files and does not exist yet, because no line has been retired.
+
+## Configuration
+
+The pack has no config block. It is read by `best-practices-library` (key `bestPracticesLibrary.pack`, default `@railhand/best-practices`). To use another pack or a local folder, set `bestPracticesLibrary.pack`, `dir` or `overrideDir` as described in the README of that module.
+
+## Credentials
+
+None.
+
+## `doctor`
+
+`railhand doctor` runs the check of `best-practices-library`. It fails when this package cannot be resolved with `import.meta.resolve("@railhand/best-practices/package.json")`. The package keeps the export `./package.json` for this reason.
+
+## Limits per system
+
+- A file has at most 20 KB (AC-2102.1, `knowledge.maxFileKb`). The merged file of a repository may have 40 KB (AC-505.2). The prompt `update-best-practices` also says 20 KB, because the engine checks a pack file with the one-times limit.
+- No `http://` or `https://` link in a file. Describe a source in words.
+- The technology folders are directly in the package root. Only `<technology>/<file>.md` is read. The folder `history` is ignored.
+- Rule IDs are `BP-<TECH>-NNN` in `common.md` and `BP-<TECH>-<LINE>-NNN` in a line file. `<TECH>` is the folder name in capital letters without a dash (`SPRINGBOOT`). IDs are unique in the whole pack.
+- A rule starts with `### <ID> <title>`, has a short text and one `Good:` and one `Bad:` line.
+
+## Troubleshooting
+
+- `kotlin/2.5.md is missing` notification: the repository uses a line that has no file. The core uses the newest older line. Add the file with `railhand best-practices update kotlin --version 2.5` or write it by hand.
+- A test names a rule ID: fix the ID, a heading or a missing `Good:` or `Bad:` line in that file.
+- `checkKnowledgeFile` finds a link or a missing `## Change log`: remove the link or add the section.
+
+## Minimal example
+
+```markdown
+---
+technology: kotlin
+updated: "2026-10-31"
+---
+# Kotlin: common rules
+
+## Rules
+
+### BP-KOTLIN-001 Use val by default
+Declare local variables and properties with `val`. Use `var` only when the value must change.
+Good: `val total = items.sumOf { it.price }`
+Bad: `var total = 0; items.forEach { total += it.price }`
+
+## Change log
+
+- 2026-10-31: first version.
+```
+
+## Review steps
+
+This is the manual test TC-2104. A person with knowledge of the technology does this in the pull request. The result is a written approval in the pull request.
+
+1. Open `index.md` of each technology. Compare `lines`, `latest` and `checked` with the official release page of the technology. Change the values when they are wrong.
+2. Read each rule against the official documentation. Check version facts (what is new, deprecated, removed or changed in a default), option names, class names and property names. The most risky files are the ones for the newest lines: `kotlin/2.4.md`, `spring-boot/4.0.md`, `spring-boot/4.1.md`, `webflux/7.0.md`, `python/3.15.md`, `javascript/2026.md` and `typescript/7.0.md`. The agent could read some sources only in part.
+3. Check that each rule is correct, useful and not a matter of taste. Remove a rule that you would not enforce in a review.
+4. Check that no text is copied from a book, a blog or the documentation. Each rule must be written in your own words.
+5. Check the English: plain words, no long dash, no semicolon in prose, no link.
+6. Run the tests (`npm test -w @railhand/best-practices`) and add a `## Change log` line for each change.
+7. Approve the pull request only when all steps are done.
+
+## Chosen details
+
+- **Rule ID part for Spring Boot.** The folder is `spring-boot` and the ID part is `SPRINGBOOT`, because the check of the core accepts letters and digits in the parts.
+- **`webflux` lines.** WebFlux is a part of Spring Framework, so its lines are `6.2` and `7.0` of Spring Framework. The index tells how to map a Spring Boot version to a line.
+- **`java` lines.** Only the LTS versions 21 and 25 have files. The file `25.md` also holds features that became final in Java 22 to 24. Java 26 and 27 are not LTS and use `25.md` through the fallback of the core. `latest` is `25`, because AC-2101.3 needs a file for the latest line (test `TC-2101 ... keeps the latest version line`, for all 9 technologies). Decision of the owner (OD-02, closed): there is no `27.md`, and AC-2101.3 says "latest line that has a file". A new LTS file (`29.md`) is added when Java 29 is out.
+- **`javascript` lines.** The line is the ECMAScript edition year (`2024` to `2026`), as `versionModel: major` takes the first number of a version.
+- **`grpc` has one line.** The rules for contracts and operations are in `common.md`. `1.85.md` has the changes of gRPC Java 1.84 and 1.85 that were found in the release notes.
+- **Both examples.** The test requires a `Good:` and a `Bad:` line in every rule, as AC-2102.1 asks for a short good and bad example.
+- **Fixture lines (TC-2102).** `test/fixture-lines.test.ts` reads `fixtures/technologies.json` (Kotlin 2.4.21, Spring Boot 4.1.2 and Java 21) and checks that each version has its own line in the index, with its file and `common.md`. It also checks that the file matches `pom.xml` and `build.gradle.kts` of the fixtures. When a line is retired, change the fixtures too.
+- **Development dependencies.** The tests use `core-engine` (checks), `core-api` (manifest schema), `core-testkit` and `best-practices-library` (provider test) as dev dependencies. The package has no runtime dependency and no code. `src/index.ts` is an empty export on purpose. It stays so that the package builds and type checks like the others, and no test or manifest depends on its content.
+- **Secret scan.** `gitleaks` is not needed. The test uses a small list of patterns. The core runs the real `gitleaks dir` scan when it saves a merged file.

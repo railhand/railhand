@@ -1,0 +1,15 @@
+[
+  {
+    "url": "https://api.github.com/repos/yourcompany-oss/demo-service/pulls/7",
+    "id": 1,
+    "node_id": "PR_kwDOAAAB7s5abcdef",
+    "html_url": "https://github.com/yourcompany-oss/demo-service/pull/7",
+    "number": 7,
+    "state": "open",
+    "draft": true,
+    "title": "PROJ-12 part 1: add the greeting endpoint",
+    "user": { "login": "octocat", "type": "User" },
+    "head": { "label": "yourcompany-oss:proj-12-part-1", "ref": "proj-12-part-1", "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e" },
+    "base": { "label": "yourcompany-oss:main", "ref": "main", "sha": "0b7b5b2f0f6f3a4a4c9a1f5c5d2d3b4a5c6d7e8f" }
+  }
+]

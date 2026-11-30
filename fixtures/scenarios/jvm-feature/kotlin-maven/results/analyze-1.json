@@ -1,0 +1,44 @@
+{
+  "kind": "feature",
+  "targetRepository": "fake:acme/kotlin-maven",
+  "relatedRepositories": [],
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "text": "The controller says goodbye to a name.",
+      "acceptanceCriteria": [
+        "The method returns the text Goodbye, the trimmed name and an exclamation mark.",
+        "A blank name is rejected with the status 400."
+      ]
+    }
+  ],
+  "dorChecks": [
+    {
+      "id": "goal",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "acceptance-criteria",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "target-repository",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "contracts",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "open-questions",
+      "passed": true,
+      "note": ""
+    }
+  ],
+  "questions": [],
+  "glossaryConflicts": []
+}

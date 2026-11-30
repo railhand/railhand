@@ -1,0 +1,11 @@
+# Used in the build context that scripts/docker-context.ts makes. The context needs only
+# package.json, package-lock.json and tarballs/. Everything else is kept out of the build.
+**/node_modules
+**/.git
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/coverage
+**/*.log
+.railhand

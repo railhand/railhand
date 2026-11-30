@@ -1,0 +1,35 @@
+{
+  "files": [
+    {
+      "path": "com/example/app/Greeter.kt",
+      "coveredLines": [5, 6, 8, 9, 10, 20],
+      "missedLines": [11, 14, 15, 21],
+      "methods": [
+        { "name": "<init>", "firstLine": 5, "lastLine": 7, "lineCoverage": 1, "complexity": 1 },
+        { "name": "greet", "firstLine": 8, "lastLine": 13, "lineCoverage": 0.75, "complexity": 2 },
+        { "name": "shout", "firstLine": 14, "lastLine": 19, "lineCoverage": 0, "complexity": 1 },
+        { "name": "create", "firstLine": 20, "lastLine": 21, "lineCoverage": 0.5, "complexity": 1 }
+      ]
+    },
+    {
+      "path": "com/example/app/Service.java",
+      "coveredLines": [3, 7, 8, 10, 15, 16],
+      "missedLines": [9],
+      "methods": [
+        { "name": "<init>", "firstLine": 3, "lastLine": 6, "lineCoverage": 1, "complexity": 1 },
+        { "name": "process", "firstLine": 7, "lastLine": 14, "lineCoverage": 0.75, "complexity": 3 },
+        { "name": "isReady", "firstLine": 15, "lastLine": 16, "lineCoverage": 1, "complexity": 1 }
+      ]
+    },
+    {
+      "path": "com/example/util/Strings.java",
+      "coveredLines": [8, 9, 11],
+      "missedLines": [4, 10],
+      "methods": [
+        { "name": "<init>", "firstLine": 4, "lastLine": 7, "lineCoverage": 0, "complexity": 1 },
+        { "name": "blank", "firstLine": 8, "lastLine": 9, "lineCoverage": 1, "complexity": 2 },
+        { "name": "lambda$blank$0", "firstLine": 10, "lastLine": 11, "lineCoverage": 0.5, "complexity": 1 }
+      ]
+    }
+  ]
+}

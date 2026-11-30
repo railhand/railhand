@@ -1,0 +1,47 @@
+# AGENTS.md for @railhand/copilot-cli
+
+## Purpose
+
+Agent module for the GitHub Copilot CLI.
+
+Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the spec note before you change anything here.
+
+## Boundaries
+
+- Skills come from `COPILOT_SKILLS_DIRS` (D-13). The module has no `costReport` capability (D-12).
+- Read-only runs rely on `--deny-tool shell` and on the read-only guard of the engine (D-31). Never remove the guard assumption.
+- The module never reads `process.env` and never runs the real `copilot` in tests. Tests use the fake binary.
+- Do not import another module. The runner code is a copy of the pattern of `claude-code` on purpose.
+- Import other packages only by package name, never by a relative path outside this folder.
+- Use only the placeholders `yourcompany`, `github.yourcompany.example` and `yourcompany.atlassian.net`.
+- Change files outside this package only where the plan allows it (shared files: add lines only).
+
+## Layout
+
+- `src/index.ts` (provider and exports), `src/config.ts` (zod config block), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/runner.ts` (`createCopilotRunner`), `src/check.ts` (`doctor`)
+- `test/fixtures/<cli version>/` (hand written until a person records them, D-26), `test/helpers/` (fake `copilot` binary, real `exec`, setup)
+
+## Check commands
+
+```bash
+npm run typecheck -w @railhand/copilot-cli
+npm test -w @railhand/copilot-cli   # coverage at least 90 % lines and 80 % branches (G-03)
+npx eslint packages/modules/copilot-cli
+node --test --conditions=source packages/modules/copilot-cli/test/<file>.test.ts   # one test file
+```
+
+Before a pull request also run `npm run check:repo` and `npm run build -w @railhand/copilot-cli`.
+
+## Rules
+
+- Write the test first. A test name starts with its test case ID, for example `test('TC-301 decide is pure', ...)`.
+- Tests use `node:test` and `node:assert/strict`. Use doubles only at port seams. File system and `git` are real, in temp folders.
+- Never weaken, skip or delete a failing test. Never lower a coverage threshold. Never turn off a lint rule.
+- Use `spawn` with an argument list. Never `child_process.exec` and never a shell.
+- Allowed runtime libraries: `zod`, `yaml`, `marked`, `ldapts`. Do not add a dependency. Ask first.
+- No prompt text in TypeScript. No string literal over 400 characters in non-test code.
+- Limits are lint errors: 400 lines per file (tests excluded), 80 lines per function, complexity 15.
+- Lint style is `stylisticTypeChecked`: use `interface` for object types, `import type` for types, and `.ts` extensions in relative imports.
+- Docs and comments use plain English at B1 level. No long dash, no semicolons in prose.
+- Update `README.md` (config block, credentials, doctor, limits, troubleshooting, example, chosen details) and this file when you change the package.
+- The `railhand` manifest field of `package.json` (ID `copilot-cli`, mode `local` only, config key `copilotCli`) must stay equal to the provider in `src/index.ts`. A contract test checks this.

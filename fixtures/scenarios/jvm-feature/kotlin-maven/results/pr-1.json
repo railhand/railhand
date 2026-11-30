@@ -1,0 +1,4 @@
+{
+  "title": "Add the farewell endpoint",
+  "body": "Adds `GreetingController.farewell(name)` and two tests.\n\nA blank name gives the status 400."
+}

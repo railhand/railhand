@@ -1,0 +1,39 @@
+# Local mode with Markdown stories, Claude Code and GitHub.
+# Copy this file to ~/.railhand/config.yaml and change the values.
+# Secrets are never written here. A key that ends with `Env` names an environment variable.
+#
+#   export RAILHAND_GITHUB_TOKEN=<your GitHub token>
+#   railhand doctor
+#   railhand serve
+
+mode: local
+
+user:
+  name: jdoe                          # your name, used as the owner of your stories and as the git author
+  githubLogin: jdoe
+  email: 12345+jdoe@users.noreply.github.com   # the git author e-mail. A public repository shows it. Leave it out to use `git config --global`
+
+modules:
+  tracker: markdown
+  agent: claude-code
+  notifiers: [desktop]                # a desktop message when a person must act
+
+# Folders with your local clones. The orchestrator also makes the folder railhand-checkouts/ in the first one, with one clone for each part of a story.
+repositories:
+  roots: [~/projects]
+
+codeHosts:
+  - id: public                        # used in repository references, for example public:yourcompany-oss/my-repo
+    type: github
+    apiUrl: https://api.github.com    # GitHub Enterprise Server: https://github.yourcompany.example/api/v3
+    orgs: [yourcompany-oss]
+    botReviewer: none                 # copilot | none
+    auth: { tokenEnv: RAILHAND_GITHUB_TOKEN }
+
+markdown:
+  dir: ~/railhand              # people and the orchestrator share this folder
+  keyPrefix: TASK                     # story keys look like TASK-0001
+  pollSeconds: 60
+
+claudeCode:
+  command: claude                     # uses the login of the Claude Code CLI

@@ -1,0 +1,18 @@
+{
+  "total_count": 2,
+  "incomplete_results": false,
+  "items": [
+    {
+      "name": "greeting.ts",
+      "path": "src/greeting.ts",
+      "sha": "d7212f9d9e4e7d3b4f4e1b3b1f6a9a1f5a5b2d3c",
+      "repository": { "id": 1296269, "name": "demo-service", "full_name": "yourcompany-oss/demo-service", "owner": { "login": "yourcompany-oss" } }
+    },
+    {
+      "name": "client.ts",
+      "path": "src/client.ts",
+      "sha": "e7212f9d9e4e7d3b4f4e1b3b1f6a9a1f5a5b2d3d",
+      "repository": { "id": 1296270, "name": "demo-client", "full_name": "yourcompany-oss/demo-client", "owner": { "login": "yourcompany-oss" } }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "issues": [
+    {
+      "id": "10007",
+      "key": "PAY-7",
+      "fields": {
+        "summary": "Add discount endpoint",
+        "issuetype": { "id": "10001", "name": "Story", "subtask": false },
+        "priority": { "id": "4", "name": "Medium" },
+        "reporter": { "accountId": "alex", "displayName": "Alex Roe" }
+      }
+    }
+  ],
+  "isLast": true
+}

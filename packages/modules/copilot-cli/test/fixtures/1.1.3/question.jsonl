@@ -1,0 +1,2 @@
+{"type":"assistant.turn_start","data":{"turnId":"0"},"id":"e-01","timestamp":"2026-10-28T10:00:00.000Z","parentId":null}
+{"type":"user_input.requested","ephemeral":true,"data":{"requestId":"input_01","question":"Which environment should I deploy to?","choices":["staging","production"],"allowFreeform":false},"id":"e-02","timestamp":"2026-10-28T10:00:01.000Z","parentId":"e-01"}

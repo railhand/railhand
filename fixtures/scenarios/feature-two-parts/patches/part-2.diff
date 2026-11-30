@@ -1,0 +1,39 @@
+diff --git a/src/order.js b/src/order.js
+new file mode 100644
+index 0000000..6e2a68c
+--- /dev/null
++++ b/src/order.js
+@@ -0,0 +1,12 @@
++import { applyDiscount } from './discount.js';
++
++/**
++ * Adds up the lines of an order and applies a percent discount to the sum.
++ * @param {{ cents: number, quantity: number }[]} items the order lines
++ * @param {number} percent the discount, from 0 to 100
++ * @returns {number} the total in cents
++ */
++export function orderTotal(items, percent) {
++  const sum = items.reduce((total, item) => total + item.cents * item.quantity, 0);
++  return applyDiscount(sum, percent);
++}
+diff --git a/test/order.test.js b/test/order.test.js
+new file mode 100644
+index 0000000..471d1d3
+--- /dev/null
++++ b/test/order.test.js
+@@ -0,0 +1,15 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { orderTotal } from '../src/order.js';
++
++test('orderTotal adds the lines and takes the discount off', () => {
++  const items = [
++    { cents: 500, quantity: 2 },
++    { cents: 250, quantity: 4 },
++  ];
++  assert.equal(orderTotal(items, 10), 1800);
++});
++
++test('orderTotal of an empty order is 0', () => {
++  assert.equal(orderTotal([], 50), 0);
++});

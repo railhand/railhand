@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","cwd":"/work/checkout","session_id":"s-1","tools":["Read","Grep","Glob","Write"],"mcp_servers":[],"model":"claude-sonnet-4-5","permissionMode":"dontAsk","slash_commands":["code-smells"],"apiKeySource":"none","skills":["code-smells"],"output_style":"default"}
+{"type":"assistant","message":{"id":"msg_01","type":"message","role":"assistant","model":"claude-sonnet-4-5","content":[{"type":"text","text":"I need to run a command."}],"stop_reason":"end_turn","usage":{"input_tokens":120,"output_tokens":30}},"session_id":"s-1"}
+{"type":"control_request","request_id":"req-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"npm test"}}}

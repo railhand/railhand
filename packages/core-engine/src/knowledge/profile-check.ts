@@ -1,0 +1,175 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { QuestionRound } from '@railhand/core-api';
+import { z } from 'zod';
+import { atomicWrite } from '../platform/files.ts';
+import { approvalRound, readApprovals } from './approval.ts';
+import { overridesContext } from './context-files.ts';
+import type { KnowledgeFile, KnowledgeStore } from './files.ts';
+import { parseDocument, renderDocument } from './frontmatter.ts';
+import { approvalHash, checkProfileCommands, parseCommand, readProfile } from './profile.ts';
+import type { Profile } from './profile.ts';
+import { excerptOf, runProfileCommand } from './profile-run.ts';
+import { prepareProfile, saveCoreFile, withChangeLog } from './save.ts';
+import type { KnowledgeContext } from './types.ts';
+
+/** The most fix rounds of `fix-profile` (AC-504.3). */
+export const MAX_FIX_ROUNDS = 2;
+
+/** What the profile gate decided. `ok` means the profile is approved and checked. */
+export type ProfileGateOutcome = { status: 'ok' } | { status: 'needs-approval'; round: QuestionRound } | { status: 'blocked'; reason: string };
+
+/** What the gate gives when a stop, the kill switch or `cancel` aborted the step. The caller discards it. */
+const STOPPED: ProfileGateOutcome = { status: 'blocked', reason: 'The profile check was stopped' };
+
+function stopped(ctx: KnowledgeContext): boolean {
+  return ctx.signal?.aborted === true;
+}
+
+const StateSchema = z.object({ schemaVersion: z.literal(1), fixRounds: z.number().int().min(0) });
+
+async function readFixRounds(dir: string): Promise<number> {
+  try {
+    const parsed = StateSchema.safeParse(JSON.parse(await readFile(join(dir, 'profile-check.json'), 'utf8')));
+    return parsed.success ? parsed.data.fixRounds : 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function writeFixRounds(dir: string, fixRounds: number): Promise<void> {
+  await atomicWrite(join(dir, 'profile-check.json'), `${JSON.stringify({ schemaVersion: 1, fixRounds })}\n`);
+}
+
+function blockedForOverrides(store: KnowledgeStore, why: string): ProfileGateOutcome {
+  return { status: 'blocked', reason: `${why}. Complete overrides.md: ${store.path('overrides.md')}` };
+}
+
+/** Runs the check of each tool of the profile (AC-504.1). Returns the name of the first tool that fails. */
+async function failedTool(ctx: KnowledgeContext, profile: Profile): Promise<string | undefined> {
+  for (const tool of profile.tools) {
+    const parsed = parseCommand(tool.command);
+    if (!parsed.ok) return tool.name;
+    try {
+      const result = await runProfileCommand(ctx, profile, parsed.argv);
+      if (result.exitCode !== 0) return tool.name;
+      if (tool.expect !== undefined && !matchesExpect(tool.expect, result.output)) return tool.name;
+    } catch {
+      return tool.name;
+    }
+  }
+  return undefined;
+}
+
+/** A pattern with a group that has a quantifier inside and is repeated again, such as `(a+)+`. It can take very long to match (ReDoS). */
+const NESTED_QUANTIFIER = /\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)\s*[+*{]/;
+const MAX_PATTERN_LENGTH = 200;
+
+/**
+ * True when the output has the `expect` text of a tool. The text is a regular expression. The AI writes it, so a long pattern or one that
+ * repeats a repeated group is compared as plain text, and a pattern that is not valid is plain text too.
+ */
+export function matchesExpect(pattern: string, output: string): boolean {
+  if (pattern.length > MAX_PATTERN_LENGTH || NESTED_QUANTIFIER.test(pattern)) return output.includes(pattern);
+  try {
+    return new RegExp(pattern).test(output);
+  } catch {
+    return output.includes(pattern);
+  }
+}
+
+async function markVerified(store: KnowledgeStore, file: KnowledgeFile): Promise<void> {
+  const doc = parseDocument(file.text);
+  if (doc !== undefined) await store.write(file.name, renderDocument({ ...doc.data, verified: true }, doc.body));
+}
+
+/** One `fix-profile` round. Returns a blocked result, or `undefined` when a new profile was saved and the loop must start again. */
+async function fixRound(ctx: KnowledgeContext, store: KnowledgeStore, file: KnowledgeFile, failedCommand: string, excerpt: string): Promise<ProfileGateOutcome | undefined> {
+  const used = await readFixRounds(store.dir);
+  if (used >= MAX_FIX_ROUNDS) {
+    await writeFixRounds(store.dir, 0);
+    return blockedForOverrides(store, `The profile check still fails after ${String(MAX_FIX_ROUNDS)} fix rounds`);
+  }
+  await writeFixRounds(store.dir, used + 1);
+  const run = await ctx.units.fixProfile({
+    storyKey: ctx.story.key,
+    repository: ctx.repo.name,
+    round: used + 1,
+    sourceDir: ctx.sourceDir,
+    variables: { currentFile: file.text, failedCommand, logExcerpt: excerpt },
+    contextFiles: await overridesContext(store),
+    ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),
+  });
+  if (stopped(ctx)) return STOPPED;
+  if (!run.ok || !run.result.changed || run.result.content === undefined) {
+    await writeFixRounds(store.dir, 0);
+    return blockedForOverrides(store, `fix-profile gave no new profile (${run.ok ? 'no change' : run.message})`);
+  }
+  const content = prepareProfile(withChangeLog(run.result.content, ctx, run.result.changeLogLine), []);
+  const saved = await saveCoreFile(ctx, store, 'profile', content, file);
+  if (!saved.ok) {
+    await writeFixRounds(store.dir, 0);
+    return blockedForOverrides(store, saved.message);
+  }
+  return undefined;
+}
+
+async function pending(ctx: KnowledgeContext, store: KnowledgeStore, profile: Profile, hash: string): Promise<ProfileGateOutcome | undefined> {
+  const approvals = await readApprovals(store.dir);
+  if (approvals.approved?.hash === hash) return undefined;
+  return { status: 'needs-approval', round: await approvalRound(ctx, store.dir, profile, hash) };
+}
+
+/**
+ * The profile gate (FR-504, FR-512). In a loop: check the command grammar, ask for approval when the hash of
+ * `commands`, `env` and `tools` is new, check the tools, and run `fullCheck` once (`verified: true`).
+ * A failure starts `fix-profile`, at most 2 rounds. Each fix gives a new profile, and a new profile needs a new approval,
+ * so the gate can return `needs-approval` in the middle of the rounds. The count is kept in `profile-check.json`.
+ */
+export async function gateProfile(ctx: KnowledgeContext, store: KnowledgeStore): Promise<ProfileGateOutcome> {
+  for (;;) {
+    if (stopped(ctx)) return STOPPED;
+    const file = await store.read('profile.md');
+    if (file === undefined) return { status: 'blocked', reason: 'profile.md is missing' };
+    const read = readProfile(file.text);
+    if (!read.ok) return blockedForOverrides(store, read.reason);
+    const { profile } = read;
+    const problems = checkProfileCommands(profile);
+    if (problems.length > 0) {
+      const blocked = await fixRound(ctx, store, file, 'profile commands', problems.map((problem) => problem.reason).join('\n'));
+      if (blocked !== undefined) return blocked;
+      continue;
+    }
+    const waiting = await pending(ctx, store, profile, approvalHash(profile));
+    if (waiting !== undefined) return waiting;
+    const tool = await failedTool(ctx, profile);
+    if (stopped(ctx)) return STOPPED;
+    if (tool !== undefined) return { status: 'blocked', reason: `The tool ${tool} is missing or has the wrong version. Install it, or change tools in profile.md` };
+    const outcome = await verify(ctx, store, file, profile);
+    if (outcome !== 'retry') return outcome;
+  }
+}
+
+async function verify(ctx: KnowledgeContext, store: KnowledgeStore, file: KnowledgeFile, profile: Profile): Promise<ProfileGateOutcome | 'retry'> {
+  if (profile.verified === true) {
+    await writeFixRounds(store.dir, 0);
+    return { status: 'ok' };
+  }
+  const full = profile.commands.fullCheck;
+  const parsed = full === undefined ? undefined : parseCommand(full);
+  if (!parsed?.ok) {
+    ctx.options.logger.warn('The profile has no fullCheck command, so it stays unverified', { repository: ctx.repo.name });
+    ctx.warnings.push('The profile has no fullCheck command and is not verified');
+    return { status: 'ok' };
+  }
+  const result = await runProfileCommand(ctx, profile, parsed.argv);
+  if (stopped(ctx)) return STOPPED;
+  if (result.exitCode === 0) {
+    await markVerified(store, file);
+    await writeFixRounds(store.dir, 0);
+    return { status: 'ok' };
+  }
+  if (result.timedOut || result.exitCode === -1) return { status: 'blocked', reason: `The command ${parsed.argv.join(' ')} timed out or was stopped, so it is not a fault of the profile. Run it again` };
+  const blocked = await fixRound(ctx, store, file, parsed.argv.join(' '), excerptOf(ctx, result.output));
+  return blocked ?? 'retry';
+}

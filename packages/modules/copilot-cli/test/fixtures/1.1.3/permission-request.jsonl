@@ -1,0 +1,3 @@
+{"type":"assistant.turn_start","data":{"turnId":"0"},"id":"e-01","timestamp":"2026-10-28T10:00:00.000Z","parentId":null}
+{"type":"assistant.message","data":{"messageId":"m-1","content":"","toolRequests":[{"toolCallId":"call_01","name":"bash","arguments":{"command":"rm -rf build/"},"type":"function"}],"outputTokens":20,"phase":"response"},"id":"e-02","timestamp":"2026-10-28T10:00:01.000Z","parentId":"e-01"}
+{"type":"permission.requested","data":{"requestId":"perm_01","permissionRequest":{"kind":"shell","fullCommandText":"rm -rf build/","intention":"Clean build output"}},"id":"e-03","timestamp":"2026-10-28T10:00:01.100Z","parentId":"e-02"}

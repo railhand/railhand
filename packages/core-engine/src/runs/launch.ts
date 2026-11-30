@@ -1,0 +1,200 @@
+import { readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { AgentRunInput, AgentRunOutcome, OrchError } from '@railhand/core-api';
+import { errorMessage, isOrchError } from '@railhand/core-api';
+import type { Masker } from '../log/mask.ts';
+import { isRegularFileInside } from '../platform/regular-file.ts';
+import { checkGitState, snapshotGitState } from './git-state.ts';
+import { checkReadOnly, snapshotRun } from './guard.ts';
+import type { RunSnapshot } from './guard.ts';
+import type { PreparedRun } from './prepare.ts';
+import { isGuarded, isReviewPrompt } from './profiles.ts';
+import type { RunServices, RunSpec } from './run-types.ts';
+import { buildAgentEnv, prependPath } from './sandbox.ts';
+import { startWatchdog } from './watchdog.ts';
+import type { TripReason } from './watchdog.ts';
+
+const DEFAULT_GRACE_MS = 10_000;
+const MAX_MASK_BYTES = 20_000_000;
+
+/** True when a saved session may be continued (AC-602.2, AC-602.3). */
+export function canResume(services: RunServices, spec: RunSpec): boolean {
+  const id = spec.resumeSessionId;
+  return id !== undefined && services.agent.capabilities.sessionResume && !isReviewPrompt(spec.prompt.id) && !services.dropped.has(id);
+}
+
+/** The model of a run: the model of its role, only for an agent with the `model` capability (AC-604.4). */
+export function modelOf(services: RunServices, spec: RunSpec): string | undefined {
+  return services.agent.capabilities.model && spec.role.model !== '' ? spec.role.model : undefined;
+}
+
+/** The effort of a run: the effort of its role, only for an agent that has effort levels (AC-604.5). */
+export function effortOf(services: RunServices, spec: RunSpec): string | undefined {
+  const levels = services.agent.capabilities.effortLevels;
+  const effort = spec.role.effort ?? '';
+  return levels !== undefined && levels.length > 0 && effort !== '' ? effort : undefined;
+}
+
+/** The sandbox env of a run: the allowlist, then the folder of the `git` and `gh` wrappers first on `PATH` (FR-606). */
+export async function sandboxEnv(services: RunServices, spec: RunSpec): Promise<Record<string, string>> {
+  const { deps } = services;
+  const platform = deps.platform ?? process.platform;
+  const env = buildAgentEnv(deps.baseEnv, {
+    ...deps.envAllow,
+    platform,
+    ...(spec.profileEnv === undefined ? {} : { profileEnv: spec.profileEnv }),
+  });
+  return prependPath(env, await services.wrapperDir(), platform);
+}
+
+function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun, env: Record<string, string>, onOutput: () => void): AgentRunInput {
+  const model = modelOf(services, spec);
+  const effort = effortOf(services, spec);
+  return {
+    unit: spec.unit,
+    runDir: spec.runDir,
+    cwd: spec.checkout ?? spec.runDir,
+    ...(spec.untrustedCheckout === true ? { untrustedCheckout: true } : {}),
+    promptFile: prepared.promptFile,
+    toolProfile: spec.profile,
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
+    maxTurns: spec.limits.maxTurns,
+    maxCostUsd: spec.limits.maxCostUsd,
+    timeoutMs: spec.limits.timeoutMs,
+    stallMs: spec.limits.stallMs,
+    ...(canResume(services, spec) && spec.resumeSessionId !== undefined ? { resumeSessionId: spec.resumeSessionId } : {}),
+    env,
+    onOutput,
+  };
+}
+
+function numberOf(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * The outcome of a run that ended with a thrown error. An `OrchError` of the module (HTTP 429, 5xx, a login problem) keeps its
+ * kind outside this outcome (see `Executed.error`). The module puts the cost and the turns of the run in `error.details`,
+ * so they are copied here and `limits.maxStoryCostUsd` counts a failed run too (D-12).
+ */
+function crashed(runDir: string, error: unknown): AgentRunOutcome {
+  const message = isOrchError(error) ? `${error.kind}: ${error.message}` : errorMessage(error);
+  const costUsd = isOrchError(error) ? numberOf(error.details?.costUsd) : undefined;
+  const turns = isOrchError(error) ? numberOf(error.details?.turns) : undefined;
+  return { status: 'crashed', logFile: join(runDir, 'agent.log'), message, ...(costUsd === undefined ? {} : { costUsd }), ...(turns === undefined ? {} : { turns }) };
+}
+
+const TRIP_TEXT: Record<TripReason, string> = {
+  stalled: 'No output line arrived for the stall time, so the run was stopped',
+  timeout: 'The run was longer than the time limit, so it was stopped',
+};
+
+/**
+ * Calls the agent module with a watchdog (AC-602.1). The watchdog aborts the signal when no output line arrives
+ * for `stallMs` or the run is longer than `timeoutMs`. The module stops the process tree on abort (FR-805).
+ * The status of such a run is `stalled` or `timeout`, whatever the module reports.
+ */
+async function callAgent(services: RunServices, spec: RunSpec, input: AgentRunInput, controller: AbortController, tripped: Promise<void>): Promise<AgentRunOutcome | 'grace'> {
+  const { clock } = services.deps;
+  const grace = new AbortController();
+  const graceWait = tripped.then(() => clock.sleep(services.deps.graceMs ?? DEFAULT_GRACE_MS, grace.signal)).then(
+    () => 'grace' as const,
+    () => 'ended' as const,
+  );
+  const signal = spec.signal === undefined ? controller.signal : AbortSignal.any([controller.signal, spec.signal]);
+  try {
+    const result = await Promise.race([services.agent.run(input, signal), graceWait]);
+    return result === 'ended' ? 'grace' : result;
+  } finally {
+    grace.abort();
+  }
+}
+
+async function runWithWatchdog(services: RunServices, spec: RunSpec, prepared: PreparedRun, env: Record<string, string>): Promise<{ outcome: AgentRunOutcome; error?: OrchError }> {
+  const controller = new AbortController();
+  let trip: () => void = () => undefined;
+  const tripped = new Promise<void>((resolve) => {
+    trip = resolve;
+  });
+  const watchdog = startWatchdog({
+    clock: services.deps.clock,
+    stallMs: spec.limits.stallMs,
+    timeoutMs: spec.limits.timeoutMs,
+    onTrip: () => {
+      controller.abort();
+      trip();
+    },
+  });
+  const input = agentInput(services, spec, prepared, env, () => {
+    watchdog.touch();
+  });
+  let outcome: AgentRunOutcome;
+  let thrown: OrchError | undefined;
+  try {
+    const called = await callAgent(services, spec, input, controller, tripped);
+    outcome = called === 'grace' ? { status: 'crashed', logFile: join(spec.runDir, 'agent.log'), message: 'The agent did not stop after the process tree was stopped' } : called;
+  } catch (error) {
+    outcome = crashed(spec.runDir, error);
+    if (isOrchError(error)) thrown = error;
+  } finally {
+    watchdog.stop();
+  }
+  const reason = watchdog.tripped();
+  // A run that the watchdog stopped is a stall or a time out, whatever error the stop caused.
+  if (reason !== undefined) return { outcome: { ...outcome, status: reason, message: TRIP_TEXT[reason] } };
+  return thrown === undefined ? { outcome } : { outcome, error: thrown };
+}
+
+/**
+ * Makes sure that `agent.log` exists and hides secrets in it (AC-804.3). A very large log is not rewritten.
+ * The agent can write the run directory, so a log that is a link or a special file is replaced and never written through.
+ */
+async function saveLog(runDir: string, outcome: AgentRunOutcome, masker: Masker): Promise<AgentRunOutcome> {
+  const own = join(runDir, 'agent.log');
+  const logFile = outcome.logFile === '' ? own : outcome.logFile;
+  if (!(await isRegularFileInside(runDir, logFile))) {
+    await rm(own, { force: true });
+    await writeFile(own, `${masker.mask(outcome.message ?? `The agent run ended with the status ${outcome.status}`)}\n`);
+    return { ...outcome, logFile: own };
+  }
+  if ((await stat(logFile)).size < MAX_MASK_BYTES) {
+    const text = await readFile(logFile, 'utf8');
+    const masked = masker.mask(text);
+    if (masked !== text) await writeFile(logFile, masked);
+  }
+  return { ...outcome, logFile };
+}
+
+/** The end of one agent run. */
+export interface Executed {
+  outcome: AgentRunOutcome;
+  /** The `OrchError` that the agent module threw (HTTP 429 or 5xx, a login problem). Its kind, system and status reach the Team Lead (AC-702.1, AC-702.7). */
+  error?: OrchError;
+  /** The problems that the read-only guard found and fixed (D-31). */
+  violations: string[];
+  /** The changes of `.git/config`, `.git/hooks`, `.git/info`, `.git/modules` or `.git/worktrees` that the agent made. They were restored (D-37). */
+  gitChanges?: string[];
+}
+
+/**
+ * Starts the agent, waits for its end, saves the log, and for a read-only or web research run
+ * checks and reverts changes of the checkout and the run directory (AC-606.6).
+ */
+export async function launchRun(services: RunServices, spec: RunSpec, prepared: PreparedRun): Promise<Executed> {
+  const env = await sandboxEnv(services, spec);
+  const gitState = spec.checkout === undefined ? undefined : await snapshotGitState(spec.checkout);
+  const snapshot: RunSnapshot | undefined = isGuarded(spec.profile) ? await snapshotRun(spec.runDir, spec.checkout) : undefined;
+  const { outcome: started, error } = await runWithWatchdog(services, spec, prepared, env);
+  // A failed log save must not skip the checks below, so its error is thrown after them.
+  let saveError: Error | undefined;
+  const outcome = await saveLog(spec.runDir, started, services.deps.masker).catch((error: unknown) => {
+    saveError = error instanceof Error ? error : new Error(String(error));
+    return started;
+  });
+  // The git settings are checked and restored first, so no later `git` call of the orchestrator can run code of the agent.
+  const gitChanges = gitState === undefined ? [] : await checkGitState(gitState);
+  const report = snapshot === undefined ? undefined : await checkReadOnly(snapshot, spec.runDir, spec.checkout);
+  if (saveError !== undefined) throw saveError;
+  return { outcome, violations: report?.violations ?? [], gitChanges, ...(error === undefined ? {} : { error }) };
+}

@@ -1,0 +1,33 @@
+diff --git a/src/discount.js b/src/discount.js
+new file mode 100644
+index 0000000..7053c5d
+--- /dev/null
++++ b/src/discount.js
+@@ -0,0 +1,10 @@
++/**
++ * Applies a percent discount to a price in cents.
++ * The result is rounded down to a whole cent.
++ * @param {number} cents the price in cents
++ * @param {number} percent the discount, from 0 to 100
++ * @returns {number} the discounted price in cents
++ */
++export function applyDiscount(cents, percent) {
++  return Math.floor((cents * (100 - percent)) / 100);
++}
+diff --git a/test/discount.test.js b/test/discount.test.js
+new file mode 100644
+index 0000000..5b23267
+--- /dev/null
++++ b/test/discount.test.js
+@@ -0,0 +1,11 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { applyDiscount } from '../src/discount.js';
++
++test('applyDiscount takes the percent off the price', () => {
++  assert.equal(applyDiscount(1000, 10), 900);
++});
++
++test('applyDiscount rounds down to a whole cent', () => {
++  assert.equal(applyDiscount(999, 10), 899);
++});

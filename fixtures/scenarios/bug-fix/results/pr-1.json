@@ -1,0 +1,4 @@
+{
+  "title": "Fix the zero of the cents in the price text",
+  "body": "The cent part of `formatPrice` now has two digits.\n\nThe new test failed before the fix."
+}

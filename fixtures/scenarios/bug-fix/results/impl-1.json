@@ -1,0 +1,8 @@
+{
+  "summary": "Added a failing test, then fixed formatPrice.",
+  "changedFiles": [
+    "src/prices.js",
+    "test/prices.test.js"
+  ],
+  "notes": []
+}

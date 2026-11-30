@@ -1,0 +1,79 @@
+{
+  "name": "@railhand/auth-ldap",
+  "version": "0.1.0",
+  "description": "Login plugin for LDAP over TLS (module id `ldap`).",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "kiryl-vd",
+    "url": "https://github.com/kiryl-vd"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/railhand/railhand.git",
+    "directory": "packages/modules/auth-ldap"
+  },
+  "homepage": "https://github.com/railhand/railhand#readme",
+  "bugs": {
+    "url": "https://github.com/railhand/railhand/issues"
+  },
+  "engines": {
+    "node": ">=24.12"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "railhand": {
+    "kind": "module",
+    "id": "ldap",
+    "coreApi": 1,
+    "modes": [
+      "service"
+    ],
+    "configKeys": [
+      "ldap"
+    ],
+    "provides": {
+      "adapters": [
+        {
+          "port": "AuthProvider",
+          "id": "ldap"
+        }
+      ],
+      "prompts": [],
+      "roles": [],
+      "skills": [],
+      "reviewChecks": [],
+      "commands": []
+    },
+    "replaces": []
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "node --test --test-timeout=60000 --conditions=source --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-exclude=\"test/**\" --test-coverage-lines=90 --test-coverage-branches=80 \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "ldapts": "9.2.0"
+  },
+  "peerDependencies": {
+    "zod": ">=4.0.0 <5"
+  },
+  "devDependencies": {
+    "@railhand/core-api": "0.1.0",
+    "@railhand/core-testkit": "0.1.0"
+  }
+}

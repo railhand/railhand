@@ -1,0 +1,11 @@
+{
+  "summary": "The plan cannot work.",
+  "changedFiles": [],
+  "notes": [],
+  "planProblem": {
+    "reason": "The plan says to extend src/format.js, but this file does not exist.",
+    "missing": [
+      "src/format.js"
+    ]
+  }
+}

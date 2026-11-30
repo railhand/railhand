@@ -1,0 +1,35 @@
+[
+  {
+    "id": 80,
+    "node_id": "MDE3OlB1bGxSZXF1ZXN0UmV2aWV3ODA=",
+    "user": { "login": "octocat", "type": "User" },
+    "body": "Looks fine.",
+    "state": "APPROVED",
+    "html_url": "https://github.com/yourcompany-oss/demo-service/pull/7#pullrequestreview-80",
+    "submitted_at": "2026-10-28T08:00:00Z"
+  },
+  {
+    "id": 81,
+    "user": { "login": "copilot-pull-request-reviewer[bot]", "type": "Bot" },
+    "body": "Copilot reviewed 3 out of 3 changed files and generated 1 comment.",
+    "state": "COMMENTED",
+    "html_url": "https://github.com/yourcompany-oss/demo-service/pull/7#pullrequestreview-81",
+    "submitted_at": "2026-10-28T08:30:00Z"
+  },
+  {
+    "id": 82,
+    "user": { "login": "copilot-pull-request-reviewer[bot]", "type": "Bot" },
+    "body": "Copilot reviewed 3 out of 3 changed files and generated 2 comments.",
+    "state": "COMMENTED",
+    "html_url": "https://github.com/yourcompany-oss/demo-service/pull/7#pullrequestreview-82",
+    "submitted_at": "2026-10-28T09:30:00Z"
+  },
+  {
+    "id": 83,
+    "user": { "login": "copilot-pull-request-reviewer[bot]", "type": "Bot" },
+    "body": "",
+    "state": "PENDING",
+    "html_url": "https://github.com/yourcompany-oss/demo-service/pull/7#pullrequestreview-83",
+    "submitted_at": null
+  }
+]

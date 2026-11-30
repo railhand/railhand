@@ -1,0 +1,179 @@
+import { join } from 'node:path';
+import { errorMessage, formatRepoRef } from '@railhand/core-api';
+import type { StartRequest, StoryRecord } from '@railhand/core-api';
+import { closeRecordsOfCancel } from '../lead/records.ts';
+import { readRunLog } from '../log/run-log.ts';
+import { atomicWrite } from '../platform/files.ts';
+import type { AcceptStartAction, DecisionEntry, LogAction, RecordDecisionsAction, RecordPatch, ScheduleAction, SetStateAction, UpdateRecordAction } from '../workflow/actions.ts';
+import { externalWrite } from './context.ts';
+import type { ExecContext } from './context.ts';
+import { readTextOr } from './json-file.ts';
+
+/** The first record of a story (AC-302.1). */
+export function newStoryRecord(key: string, request: StartRequest, owner: string, now: Date): StoryRecord {
+  const time = now.toISOString();
+  return {
+    schemaVersion: 1,
+    revision: 0,
+    key,
+    kind: request.kind,
+    state: 'ANALYZING',
+    owner,
+    priority: request.priority,
+    ...(request.repository === undefined ? {} : { repository: request.repository }),
+    ...(request.pullRequestUrl === undefined ? {} : { pullRequestUrl: request.pullRequestUrl }),
+    counters: { refinementRounds: 0, specFixRounds: 0, adviceCalls: 0, restarts: {}, transientRetries: {} },
+    expected: { status: 'ANALYZING' },
+    knowledgeVersions: {},
+    handled: { commentIds: [], fileHashes: {} },
+    due: [],
+    decisions: [],
+    history: [{ time, to: 'ANALYZING', reason: 'start' }],
+    parts: [],
+  };
+}
+
+/**
+ * Adds IDs to `handled.commentIds` once. A question round marker that is new also counts in `counters.refinementRounds`,
+ * so a repeated save never counts a round twice. Approval rounds are not counted (AC-303.5).
+ */
+export function addHandled(record: StoryRecord, ids: readonly string[] | undefined): void {
+  const prefix = `railhand:${record.key}:round-`;
+  for (const id of ids ?? []) {
+    if (record.handled.commentIds.includes(id)) continue;
+    record.handled.commentIds.push(id);
+    if (id.startsWith(prefix) && /^\d+$/.test(id.slice(prefix.length))) record.counters.refinementRounds += 1;
+  }
+}
+
+/** Applies the changes of a patch to a record. */
+export function applyPatch(record: StoryRecord, patch: RecordPatch | undefined): void {
+  if (patch === undefined) return;
+  if (patch.repository !== undefined) record.repository = patch.repository;
+  if (patch.kind !== undefined) record.kind = patch.kind;
+  if (patch.pullRequestUrl !== undefined) record.pullRequestUrl = patch.pullRequestUrl;
+  if (patch.knowledgeVersions !== undefined) record.knowledgeVersions = { ...patch.knowledgeVersions };
+  if (patch.counters?.refinementRounds !== undefined) record.counters.refinementRounds = patch.counters.refinementRounds;
+  if (patch.counters?.specFixRounds !== undefined) record.counters.specFixRounds = patch.counters.specFixRounds;
+}
+
+/** The repository of a start as `host:owner/name` (AC-814.2). A `pr-fix` story takes it from its pull request URL (AC-321.1). */
+function startRepository(ctx: ExecContext, request: StartRequest): string | undefined {
+  const found = request.kind === 'pr-fix' && request.pullRequestUrl !== undefined ? ctx.ports.codeHostOfUrl?.(request.pullRequestUrl) : undefined;
+  if (found !== undefined) return formatRepoRef(found.repo);
+  return request.repository === undefined ? undefined : (ctx.options.resolveRepository?.(request.repository) ?? request.repository);
+}
+
+/**
+ * Takes a start request (AC-302.1): the tracker takes the file or issue and gives the key, the record is saved
+ * with the repository as `host:owner/name` (AC-814.2),
+ * the tracker status becomes `ANALYZING`, and the start goes to the run log. A story that already has a record is a duplicate (AC-302.2).
+ */
+export async function acceptStart(ctx: ExecContext, action: AcceptStartAction): Promise<void> {
+  const { request } = action;
+  const known = request.key === undefined ? undefined : await ctx.state.load(request.key);
+  if (known !== undefined) {
+    await ctx.runLog(known.key).append({ kind: 'duplicate-start', storyKey: known.key, ref: request.ref });
+    return;
+  }
+  const key = await ctx.ports.tracker.acceptStart(request);
+  const write = { storyKey: key, user: action.owner, tool: 'tracker', target: request.ref, action: 'accept-start', idempotencyKey: action.idempotencyKey };
+  await ctx.logWrite({ ...write, result: 'ok' });
+  const repository = startRepository(ctx, request);
+  const resolved = repository === undefined ? request : { ...request, repository };
+  await ctx.state.save(newStoryRecord(key, resolved, action.owner, ctx.clock.now()));
+  await ctx.runLog(key).append({ kind: 'start', storyKey: key, owner: action.owner, title: request.title, storyKind: request.kind });
+  const expected = await externalWrite(ctx, { ...write, action: 'set-status ANALYZING' }, () => ctx.ports.tracker.setStatus(key, 'ANALYZING'));
+  await ctx.update(key, (record) => {
+    record.expected = expected;
+  });
+}
+
+/** True when the state change answers a request of a person: `refine` (the round of questions), `cancel` or `resume` (AC-317.3). */
+function usesRequest(action: SetStateAction): boolean {
+  return action.to === 'NEEDS_REFINEMENT' || action.to === 'CANCELLED' || action.reason === 'resume';
+}
+
+/** Removes the `request` of the tracker after it was used, so the next poll does not read it again. A failure is only logged. */
+async function clearTrackerRequest(ctx: ExecContext, storyKey: string): Promise<void> {
+  try {
+    await ctx.ports.tracker.clearRequest?.(storyKey);
+  } catch (error) {
+    ctx.options.logger?.warn('The request of the story could not be cleared', { storyKey, error: errorMessage(error) });
+  }
+}
+
+/**
+ * Changes the state. The new state is saved first, then the tracker status is set, then the status is saved (principle 4).
+ * A restart after the first save finds the new state and only sets the status again.
+ */
+export async function setState(ctx: ExecContext, action: SetStateAction): Promise<void> {
+  const time = ctx.clock.now().toISOString();
+  const saved = await ctx.update(action.storyKey, (record) => {
+    if (record.state !== action.to) {
+      record.history.push({ time, from: record.state, to: action.to, reason: action.reason });
+      if (record.state === 'NEEDS_REFINEMENT') record.due = record.due.filter((entry) => !entry.unit.includes(':reminder:'));
+      record.state = action.to;
+    }
+    if (action.stateBefore === undefined) delete record.stateBefore;
+    else record.stateBefore = action.stateBefore;
+    applyPatch(record, action.patch);
+    addHandled(record, action.handle);
+  });
+  const event = { storyKey: action.storyKey, user: saved.owner, tool: 'tracker', target: action.storyKey, action: `set-status ${action.to}`, idempotencyKey: action.idempotencyKey };
+  const expected = await externalWrite(ctx, event, () => ctx.ports.tracker.setStatus(action.storyKey, action.to));
+  await ctx.update(action.storyKey, (record) => {
+    record.expected = expected;
+  });
+  await ctx.runLog(action.storyKey).append({ kind: 'state', storyKey: action.storyKey, to: action.to, reason: action.reason });
+  if (usesRequest(action)) await clearTrackerRequest(ctx, action.storyKey);
+  if (action.to === 'CANCELLED') await closeRecordsOfCancel(ctx.runLog(action.storyKey), await readRunLog(ctx.paths.runLog(action.storyKey)).catch(() => []));
+}
+
+/** Changes the record without a tracker write. */
+export async function updateRecord(ctx: ExecContext, action: UpdateRecordAction): Promise<void> {
+  await ctx.update(action.storyKey, (record) => {
+    applyPatch(record, action.patch);
+    addHandled(record, action.handle);
+  });
+}
+
+/** Saves a due time. The same unit has only one due time. */
+export async function schedule(ctx: ExecContext, action: ScheduleAction): Promise<void> {
+  await ctx.update(action.storyKey, (record) => {
+    record.due = [...record.due.filter((entry) => entry.unit !== action.unit), { unit: action.unit, time: action.time }];
+  });
+}
+
+/** Writes an event to the run log. */
+export async function logEvent(ctx: ExecContext, action: LogAction): Promise<void> {
+  await ctx.runLog(action.storyKey).append({ kind: action.event, storyKey: action.storyKey, ...action.details });
+}
+
+/** The text of one decision. A reader needs no other file to know what was asked and what the answer means (AC-304.2). */
+function decisionBlock(entry: DecisionEntry): string {
+  const lines = [`## ${entry.id}`, `Question ${entry.questionId}: ${entry.question}`];
+  if (entry.context !== undefined && entry.context !== '') lines.push(`Context: ${entry.context}`);
+  if (entry.options !== undefined && entry.options.length > 0) lines.push('Options:', ...entry.options.map((option) => `- ${option}`));
+  lines.push(`Answer: ${entry.answer}`);
+  if (entry.chosen !== undefined) lines.push(`Chosen option: ${entry.chosen}`);
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Appends the answers of a person to `decisions.md`. An entry that is already in the file is not added again.
+ * The hidden marker of the action (its `idempotencyKey`) ends the entries of one round, so a kill after the write and a repeat
+ * of the action never add the same answers under new IDs (NFR-04).
+ */
+export async function recordDecisions(ctx: ExecContext, action: RecordDecisionsAction): Promise<void> {
+  const file = join(ctx.paths.storyDir(action.storyKey), 'decisions.md');
+  const old = await readTextOr(file, '');
+  const seal = `<!-- ${action.idempotencyKey} -->\n`;
+  if (old.includes(seal)) return;
+  const fresh = action.entries.filter((entry) => !old.includes(`## ${entry.id}\n`));
+  if (fresh.length === 0) return;
+  const blocks = fresh.map(decisionBlock);
+  const head = old === '' ? '# Decisions\n\n' : `${old.trimEnd()}\n\n`;
+  await atomicWrite(file, `${head}${blocks.join('\n')}${seal}`);
+  await ctx.runLog(action.storyKey).append({ kind: 'decisions', storyKey: action.storyKey, ids: fresh.map((entry) => entry.id) });
+}

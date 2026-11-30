@@ -1,0 +1,76 @@
+---
+type: spec
+status: Approved
+updated: 2026-10-31
+approved: 2026-10-25
+tags: [railhand, spec, package]
+---
+# distribution (cli): Specification
+
+| Field | Value |
+|---|---|
+| Package | `@railhand/cli`, folder `packages/cli` |
+| Milestone | M1 (task T-19), GitHub Actions and service M5 (tasks T-32, T-33) |
+| Depends on | `core-engine` and all open source modules and packs |
+| Index | [README](../README.md) |
+
+## 1. Purpose
+
+The installable product: the `railhand` binary with all open source modules and packs, example configs, the GitHub Actions example workflow, and the Linux Docker image for service mode.
+
+## 2. Requirements
+
+#### FR-1001 Package and binary
+- AC-1001.1 THE package SHALL have `"bin": { "railhand": "./dist/bin.js" }`, and `bin.js` SHALL only call `main(process.argv.slice(2), { distributionDir })` of `core-engine`, where `distributionDir` is the package folder (from `import.meta.url`). Tests pass their own folder.
+- AC-1001.2 `npm install --global @railhand/cli` followed by `railhand doctor` SHALL list the bundled modules (every open source module except `auth-oidc` and `auth-ldap`, which are plugins installed with `plugin add`) and both packs as loaded. Each module task adds its package to the `dependencies` of `packages/cli/package.json`.
+- AC-1001.3 THE package SHALL ship `examples/config/local-markdown.yaml`, `local-atlassian.yaml`, `github-actions.yaml` and `service.yaml` with placeholder values only, and each SHALL pass `railhand config show --config <file>` with the needed environment variables set to dummy values.
+
+#### FR-1002 GitHub Actions example (M5)
+- AC-1002.1 `examples/github-actions/railhand.yml` SHALL have the triggers `schedule` (every 10 minutes), `workflow_dispatch` with the input `issue` and the input `action` (`run`, `resume` or `cancel`, default `run`), and optional `issue_comment` and `pull_request_review`. WHEN the action is `resume` or `cancel` THE workflow SHALL run `railhand resume <key>` or `railhand cancel <key>` for the input `issue`, because there is no running process that could read a request. THE workflow SHALL install `gitleaks` in both jobs, because every start scans the skills of the prompt pack, and SHALL run the `install.cjs` of `@anthropic-ai/claude-code` after the install with `--ignore-scripts`, because the native binary of the agent is installed by it.
+- AC-1002.2 THE workflow SHALL have a first job that runs `railhand run-once --list-due --json` (AC-809.4), and a matrix job that runs `railhand run-once --issue <key>` with `concurrency: railhand-<key>` and `max-parallel: 1`, with a comment that this number must equal `limits.maxParallelRuns`.
+- AC-1002.3 THE workflow SHALL get a GitHub App token with `actions/create-github-app-token`, set `RAILHAND__WORK_DIR` to `${{ runner.temp }}/railhand`, restore `<workDir>/repos/*/knowledge` and `<workDir>/repos/*/repository.md` with `actions/cache` (key: repository, ISO week, run and story key, because a cache is never overwritten, and a restore key with the repository and the week, so that a run restores the newest one), restore `<workDir>/stories/<key>` of the story with `actions/cache` (key: repository, story key and run, restore key: repository and story key), because the spec and the results of the units are files of that folder and a story in `SPEC_REVIEW` cannot go on without them and the build caches (`~/.m2`, `~/.gradle`, `~/.npm`), set `timeout-minutes` of the agent step lower than the job timeout, and upload the run log as an artifact with `if: always()`.
+- AC-1002.4 THE workflow SHALL have a watchdog job on a second schedule that, with `GITHUB_TOKEN` and `permissions: actions: write`, starts `workflow_dispatch` WHEN the last successful run is older than 30 minutes.
+- AC-1002.5 THE core user guide SHALL have the section "Debug GitHub Actions mode locally": `railhand run-once --mode github-actions --fresh-work-dir [--issue KEY]`, `--dry-run`, and optional `act`.
+
+#### FR-1003 Docker image (M5)
+- AC-1003.1 THE `Dockerfile` SHALL build from `node:26-bookworm-slim`, install `git` and a pinned `gitleaks` release with a SHA-256 check, install the package with `npm ci --omit=dev --ignore-scripts`, run as user `orch` (UID 10001), and use `/app` for the code, `/app/plugins` for plugins and the volume `/data` for `workDir` and build caches (D-17).
+- AC-1003.2 THE image SHALL have `ENTRYPOINT ["railhand"]`, `CMD ["serve"]`, and the environment `RAILHAND__MODE=service` and `RAILHAND__WORK_DIR=/data/work`.
+- AC-1003.3 THE README SHALL show a Kubernetes example with one replica, a `Recreate` strategy, a persistent volume, liveness and readiness probes that run `railhand health`, `terminationGracePeriodSeconds: 30`, and secrets from environment variables.
+- AC-1003.4 THE README SHALL show how a team adds its toolchains with its own `FROM` image.
+
+Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-256 is per CPU. The release builds `linux/amd64`. The image has no agent CLI, and teams add it with their own `FROM` image (D-17). The image has no `tini`. Run it with `docker run --init` or with `shareProcessNamespace` in Kubernetes, so that finished child processes of agent runs are collected. The release workflow calls `ci.yml` only (`workflow_call`), so a release needs all CI jobs.
+
+#### FR-1004 Release
+- AC-1004.1 THE `release.yml` workflow SHALL publish the packages to the public npm registry with npm provenance (trusted publishing), only from a tag `v*` on `main`, and only after all CI jobs pass.
+
+## 3. Design
+
+| File | Content |
+|---|---|
+| `packages/cli/src/bin.ts` | FR-1001 |
+| `packages/cli/examples/config/*.yaml` | AC-1001.3 |
+| `packages/cli/examples/github-actions/railhand.yml` | FR-1002 |
+| `packages/cli/Dockerfile`, `packages/cli/.dockerignore` | FR-1003 |
+| `.github/workflows/release.yml` | FR-1004 |
+
+`run-once --list-due --json` is defined in AC-809.4.
+
+## 4. Test cases
+
+| ID | Covers | Given | When | Then |
+|---|---|---|---|---|
+| TC-1001 | AC-1001.1, AC-1001.2 | `npm pack` of all packages, global install in a temp prefix | `railhand doctor` | all modules and packs listed (CI job `pack-smoke`, Linux) |
+| TC-1002 | AC-1001.3 | each example config with dummy env values | `config show` | exit 0 |
+| TC-1003 | AC-1002.1 to AC-1002.4 | the example workflow | a test parses the YAML | triggers, jobs, `concurrency`, cache keys, `if: always()` upload and the watchdog exist |
+| TC-1004 | AC-1003.1, AC-1003.2 | `docker build` in the CI job `docker` (Linux) | `docker run --rm image doctor` and `id -u` | doctor lists modules, UID 10001 |
+| TC-1005 | AC-1002.5, AC-1003.3, AC-1003.4, AC-1004.1 | docs and workflow files | `package-docs` check and a YAML test | the sections exist, release job needs the CI jobs and runs only on `v*` tags |
+| TC-1006 | AC-1002.1, AC-1002.3 | the example workflow | a test parses the YAML | the input `action` has the options `run`, `resume`, `cancel`, the run step calls `railhand resume` and `railhand cancel`, both jobs install gitleaks, the agent install runs `install.cjs`, and the knowledge cache has the key with the run and the story key, the restore keys, the path with `repository.md`, and a cache of the story folder for each story |
+
+## 5. Traceability
+
+| FR | TC | Task |
+|---|---|---|
+| FR-1001 | TC-1001, TC-1002 | T-19 |
+| FR-1002 | TC-1003, TC-1005, TC-1006 | T-32 |
+| FR-1003 | TC-1004, TC-1005 | T-33 |
+| FR-1004 | TC-1005 | T-33 |

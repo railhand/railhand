@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","apiKeySource":"login","cwd":"/work/checkout","session_id":"c-1","model":"Claude 4 Sonnet","permissionMode":"default"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"I started but the stream ends."}]},"session_id":"c-1"}

@@ -1,0 +1,21 @@
+{
+  "plan": "# Plan of part 1, version 1\n\n1. Write the test of `discountLabel`.\n2. Write `src/label.js`.\n",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Label function with a test",
+      "requirementIds": [
+        "REQ-001"
+      ],
+      "testCaseIds": [
+        "TC-001"
+      ],
+      "touches": [
+        "src/label.js",
+        "src/format.js",
+        "test/label.test.js"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

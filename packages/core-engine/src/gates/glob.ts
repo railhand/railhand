@@ -1,0 +1,124 @@
+/**
+ * Glob matching without a regular expression, so a pattern from an agent cannot make the matcher slow.
+ * The time is the pattern length times the path length, whatever the stars are.
+ */
+
+/** More brace options than this, or a longer pattern, is not a real glob. Such a pattern matches every path. */
+const MAX_OPTIONS = 64;
+const MAX_PATTERN_LENGTH = 512;
+
+type Token =
+  | { readonly kind: 'char'; readonly char: string }
+  | { readonly kind: 'one' }
+  | { readonly kind: 'star' }
+  | { readonly kind: 'deep' }
+  | { readonly kind: 'folders' };
+
+/** The options of the first `{a,b}` group, recursively. `undefined` when there are too many options. */
+function expandBraces(pattern: string): string[] | undefined {
+  const open = pattern.indexOf('{');
+  const close = open < 0 ? -1 : pattern.indexOf('}', open);
+  if (open < 0 || close < 0) return [pattern];
+  const head = pattern.slice(0, open);
+  const tail = pattern.slice(close + 1);
+  const result: string[] = [];
+  for (const option of pattern.slice(open + 1, close).split(',')) {
+    const inner = expandBraces(head + option + tail);
+    if (inner === undefined) return undefined;
+    result.push(...inner);
+    if (result.length > MAX_OPTIONS) return undefined;
+  }
+  return result;
+}
+
+function tokenize(pattern: string): Token[] {
+  const tokens: Token[] = [];
+  let index = 0;
+  while (index < pattern.length) {
+    const char = pattern.charAt(index);
+    if (char === '*' && pattern.charAt(index + 1) === '*') {
+      const folders = pattern.charAt(index + 2) === '/';
+      tokens.push({ kind: folders ? 'folders' : 'deep' });
+      index += folders ? 3 : 2;
+    } else {
+      tokens.push(char === '*' ? { kind: 'star' } : char === '?' ? { kind: 'one' } : { kind: 'char', char });
+      index += 1;
+    }
+  }
+  return tokens;
+}
+
+/** What a token and everything after it give at one position. `step` is true when a path character is left. */
+interface Cell {
+  readonly here: string | undefined;
+  /** The rest of the pattern matches from the next position. */
+  readonly next: boolean;
+  /** The rest of the pattern matches from this position (the token matches nothing). */
+  readonly same: boolean;
+  /** This token and the rest match from the next position. */
+  readonly again: boolean;
+  /** The text from here has a slash that is followed by a match of the rest. */
+  readonly slash: boolean;
+}
+
+function cellMatches(token: Token, cell: Cell): boolean {
+  const step = cell.here !== undefined;
+  const inFolder = step && cell.here !== '/';
+  switch (token.kind) {
+    case 'char':
+      return cell.here === token.char && cell.next;
+    case 'one':
+      return inFolder && cell.next;
+    case 'star':
+      return cell.same || (inFolder && cell.again);
+    case 'deep':
+      return cell.same || (step && cell.again);
+    case 'folders':
+      return cell.same || cell.slash;
+  }
+}
+
+/** One row of the table: does the token and everything after it match the path from each position? */
+function rowOf(token: Token, path: string, after: readonly boolean[]): boolean[] {
+  const size = path.length;
+  const row = new Array<boolean>(size + 1).fill(false);
+  // `folders` is `**` plus `/`: zero folders, or any text that ends with a slash.
+  let slash = false;
+  for (let at = size; at >= 0; at -= 1) {
+    const here = at < size ? path.charAt(at) : undefined;
+    const next = after[at + 1] === true;
+    slash = here !== undefined && ((here === '/' && next) || slash);
+    row[at] = cellMatches(token, { here, next, same: after[at] === true, again: row[at + 1] === true, slash });
+  }
+  return row;
+}
+
+function matchTokens(tokens: readonly Token[], path: string): boolean {
+  let after = new Array<boolean>(path.length + 1).fill(false);
+  after[path.length] = true;
+  for (let index = tokens.length - 1; index >= 0; index -= 1) {
+    const token = tokens[index];
+    if (token !== undefined) after = rowOf(token, path, after);
+  }
+  return after[0] === true;
+}
+
+/**
+ * Matches a path with `/` separators against a glob. Supported: `*` (no `/`), `**`, `**` plus `/` (zero or more folders),
+ * `?` and `{a,b}`. A pattern that ends with `/` matches every file below that folder.
+ * A pattern with more than 64 brace options or more than 512 characters is not a real glob and matches every path.
+ * Every caller reads a match as the careful answer: two parts may touch the same file, a protected path changed, a check applies.
+ */
+export function globMatch(pattern: string, path: string): boolean {
+  const normal = pattern.startsWith('./') ? pattern.slice(2) : pattern;
+  const full = normal.endsWith('/') ? `${normal}**` : normal;
+  if (full.length > MAX_PATTERN_LENGTH) return true;
+  const options = expandBraces(full);
+  if (options === undefined) return true;
+  return options.some((option) => matchTokens(tokenize(option), path));
+}
+
+/** True when at least one glob matches the path. */
+export function matchesAny(patterns: readonly string[], path: string): boolean {
+  return patterns.some((pattern) => globMatch(pattern, path));
+}

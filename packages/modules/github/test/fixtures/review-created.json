@@ -1,0 +1,9 @@
+{
+  "id": 84,
+  "node_id": "MDE3OlB1bGxSZXF1ZXN0UmV2aWV3ODQ=",
+  "user": { "login": "octocat", "type": "User" },
+  "body": "Review of the orchestrator.",
+  "state": "COMMENTED",
+  "html_url": "https://github.com/yourcompany-oss/demo-service/pull/7#pullrequestreview-84",
+  "commit_id": "6dcb09b5b57875f334f61aebed695e2e4193db5e"
+}

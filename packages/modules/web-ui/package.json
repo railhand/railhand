@@ -1,0 +1,87 @@
+{
+  "name": "@railhand/web-ui",
+  "version": "0.1.0",
+  "description": "Optional web page with a control API client, kill switch and failure list.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "kiryl-vd",
+    "url": "https://github.com/kiryl-vd"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/railhand/railhand.git",
+    "directory": "packages/modules/web-ui"
+  },
+  "homepage": "https://github.com/railhand/railhand#readme",
+  "bugs": {
+    "url": "https://github.com/railhand/railhand/issues"
+  },
+  "engines": {
+    "node": ">=24.12"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "static",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "railhand": {
+    "kind": "module",
+    "id": "web-ui",
+    "coreApi": 1,
+    "modes": [
+      "local",
+      "service"
+    ],
+    "configKeys": [
+      "web"
+    ],
+    "provides": {
+      "adapters": [
+        {
+          "port": "WebUi",
+          "id": "web-ui"
+        },
+        {
+          "port": "Notifier",
+          "id": "web-ui"
+        },
+        {
+          "port": "AuthProvider",
+          "id": "none"
+        }
+      ],
+      "prompts": [],
+      "roles": [],
+      "skills": [],
+      "reviewChecks": [],
+      "commands": []
+    },
+    "replaces": []
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "node --test --test-timeout=60000 --conditions=source --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-exclude=\"test/**\" --test-coverage-lines=90 --test-coverage-branches=80 \"test/**/*.test.ts\"",
+    "demo": "node --conditions=source test/demo.ts"
+  },
+  "peerDependencies": {
+    "zod": ">=4.0.0 <5"
+  },
+  "devDependencies": {
+    "@railhand/core-api": "0.1.0",
+    "@railhand/core-testkit": "0.1.0"
+  }
+}

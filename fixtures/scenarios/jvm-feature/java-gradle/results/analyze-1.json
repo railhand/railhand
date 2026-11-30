@@ -1,0 +1,44 @@
+{
+  "kind": "feature",
+  "targetRepository": "fake:acme/java-gradle",
+  "relatedRepositories": [],
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "text": "The service gives the shipping cost of an order.",
+      "acceptanceCriteria": [
+        "An order of 50.00 or more has free shipping.",
+        "An order under 50.00 pays the flat shipping cost of 4.99."
+      ]
+    }
+  ],
+  "dorChecks": [
+    {
+      "id": "goal",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "acceptance-criteria",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "target-repository",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "contracts",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "open-questions",
+      "passed": true,
+      "note": ""
+    }
+  ],
+  "questions": [],
+  "glossaryConflicts": []
+}

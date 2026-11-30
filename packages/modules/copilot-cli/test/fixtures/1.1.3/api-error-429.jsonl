@@ -1,0 +1,3 @@
+{"type":"assistant.turn_start","data":{"turnId":"0"},"id":"e-01","timestamp":"2026-10-28T10:00:00.000Z","parentId":null}
+{"type":"session.error","data":{"errorType":"rate_limit","message":"Too many requests","statusCode":429},"id":"e-02","timestamp":"2026-10-28T10:00:01.000Z","parentId":"e-01"}
+{"type":"result","timestamp":"2026-10-28T10:00:01.100Z","sessionId":"s-1","exitCode":1,"usage":{"premiumRequests":0,"totalApiDurationMs":0,"sessionDurationMs":1100}}

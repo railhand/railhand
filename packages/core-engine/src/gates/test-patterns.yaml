@@ -1,0 +1,82 @@
+# Patterns of Gate 5 (quality-gates AC-408.3, AC-408.5, AC-408.6).
+# Each regular expression is tested against one line of a diff. `files` are globs with `/` separators.
+schemaVersion: 1
+
+# Test files per language. `cases` count the test cases in a line, `skips` find a marker that turns a test off.
+languages:
+  - id: java-kotlin
+    files: ['**/src/test/**', '**/*Test.java', '**/*Tests.java', '**/*Test.kt', '**/*Tests.kt', '**/*Spec.kt']
+    cases: ['@Test\b', '@ParameterizedTest\b', '@RepeatedTest\b', '@TestFactory\b']
+    skips: ['@Disabled\b', '@Ignore\b']
+  - id: javascript-typescript
+    files: ['**/*.{test,spec}.{ts,tsx,js,jsx,mjs,cjs,mts,cts}', '**/__tests__/**']
+    cases: ['\b(?:it|test)\s*\(', '\b(?:it|test)\.each\b']
+    skips: ['\b(?:it|test|describe)\.(?:skip|todo|only)\b', '\bx(?:it|test|describe)\s*\(', '\bskip\s*:\s*true\b', '\btodo\s*:\s*true\b']
+  - id: python
+    files: ['**/test_*.py', '**/*_test.py', '**/tests/**/*.py']
+    cases: ['^\s*(?:async\s+)?def\s+test_']
+    skips: ['@pytest\.mark\.(?:skip|skipif|xfail)\b', '@unittest\.skip', '\bpytest\.skip\(', '\bself\.skipTest\(']
+  - id: go
+    files: ['**/*_test.go']
+    cases: ['^func\s+Test\w*\(']
+    skips: ['\bt\.Skip(?:Now|f)?\(']
+  - id: rust
+    files: ['**/tests/**/*.rs']
+    cases: ['#\[(?:tokio::)?test\]']
+    skips: ['#\[ignore\b']
+  - id: csharp
+    files: ['**/*Tests.cs', '**/*Test.cs']
+    cases: ['\[(?:Fact|Theory|Test|TestMethod)\b']
+    skips: ['Skip\s*=', '\[Ignore\b']
+
+# A file that adds a dependency when one of its added lines matches `added`.
+dependencies:
+  - files: ['**/pom.xml']
+    added: ['^\s*<dependency>']
+  - files: ['**/build.gradle', '**/build.gradle.kts']
+    added: ['^\s*(?:api|implementation|compileOnly|runtimeOnly|testImplementation|testRuntimeOnly|testCompileOnly|annotationProcessor|kapt|classpath)\b']
+  - files: ['**/package.json']
+    added: ['^\s*"(?!(?:version|name|node|npm|pnpm|yarn|main|types|module)")[@\w./-]+"\s*:\s*"(?:[\^~<>=*]*\d|workspace:|file:|git|github:|npm:|latest|\*)[^"]*",?\s*$']
+  - files: ['**/requirements*.txt']
+    added: ['^\s*[A-Za-z0-9_.-]+(?:\[[^\]]*\])?\s*(?:==|>=|~=|<=|>|<)']
+  - files: ['**/go.mod']
+    added: ['^\s*(?:require\s+)?[\w.-]+\.[\w.-]+/\S+\s+v\d']
+  - files: ['**/Cargo.toml']
+    added: ['^\s*(?!(?:name|version|edition|description|license|authors|rust-version|publish|readme|repository)\s*=)[A-Za-z0-9_-]+\s*=\s*(?:"|\{)']
+  - files: ['**/pyproject.toml']
+    added: ['^\s*["''][A-Za-z0-9_.-]+(?:\[[^\]]*\])?\s*(?:==|>=|~=|<=|!=|>|<)', '^\s*(?!(?:name|version|description|readme|license|authors|requires-python|python|packages|include|exclude|homepage|repository|documentation|keywords|classifiers|scripts|build-backend|requires)\s*=)[A-Za-z0-9_.-]+\s*=\s*(?:"|\{)']
+  - files: ['**/composer.json']
+    added: ['^\s*"[a-z0-9_.-]+/[a-z0-9_.-]+"\s*:\s*"']
+  - files: ['**/composer.lock']
+    added: ['^\s*"name"\s*:\s*"[a-z0-9_.-]+/[a-z0-9_.-]+"']
+  - files: ['**/*.versions.toml']
+    added: ['^\s*[A-Za-z0-9_.-]+\s*=\s*(?:"|\{)']
+  - files: ['**/Gemfile']
+    added: ['^\s*gem\s+[''"]']
+  - files: ['**/package-lock.json']
+    added: ['"resolved"\s*:']
+  - files: ['**/yarn.lock']
+    added: ['^\s+resolved\s']
+  - files: ['**/pnpm-lock.yaml']
+    added: ['^\s+resolution:']
+  - files: ['**/go.sum']
+    added: ['^\S+\s+v\S+']
+  - files: ['**/Cargo.lock', '**/poetry.lock', '**/uv.lock']
+    added: ['^name\s*=']
+  - files: ['**/Gemfile.lock']
+    added: ['^\s{4}[A-Za-z0-9_.-]+\s\(']
+  - files: ['**/gradle.lockfile']
+    added: ['^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:']
+
+# Lock file name to the name of its build file in the same folder (AC-408.6).
+lockFiles:
+  package-lock.json: package.json
+  yarn.lock: package.json
+  pnpm-lock.yaml: package.json
+  go.sum: go.mod
+  Cargo.lock: Cargo.toml
+  poetry.lock: pyproject.toml
+  uv.lock: pyproject.toml
+  Gemfile.lock: Gemfile
+  gradle.lockfile: build.gradle
+  composer.lock: composer.json

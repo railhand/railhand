@@ -1,0 +1,87 @@
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { isDir, renameWithRetry } from '../platform/files.ts';
+import { requireRegularFileInside } from '../platform/regular-file.ts';
+import { safeGit } from '../platform/safe-git.ts';
+import { stripCredentials } from '../work/checkouts.ts';
+import type { InputHistory, KnowledgeGit, RepoRef } from './types.ts';
+
+/** The most characters of `git diff` that go to the agent. */
+export const MAX_DIFF_CHARS = 200_000;
+
+function lines(text: string): string[] {
+  return text.split('\n').map((line) => line.trim()).filter((line) => line !== '');
+}
+
+/** The paths of the regular files of `git ls-tree -r -z`. Symlinks (mode 120000) and submodules (160000) are left out (D-37). */
+function blobPaths(text: string): string[] {
+  const paths: string[] = [];
+  for (const entry of text.split('\0')) {
+    const tab = entry.indexOf('\t');
+    if (tab < 0) continue;
+    const mode = entry.slice(0, entry.indexOf(' '));
+    if (mode === '100644' || mode === '100755') paths.push(entry.slice(tab + 1));
+  }
+  return paths;
+}
+
+async function clone(repo: RepoRef, dir: string): Promise<void> {
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dirname(dir), { recursive: true });
+  const temp = join(dirname(dir), `.source.${randomBytes(4).toString('hex')}.tmp`);
+  const env = repo.gitEnv;
+  const git = (args: string[], cwd?: string): Promise<string> => safeGit(args, { ...(cwd === undefined ? {} : { cwd }), ...(env === undefined ? {} : { env }) });
+  try {
+    await git(['clone', '--branch', repo.defaultBranch, '--', repo.sourceUrl, temp]);
+    await git(['remote', 'set-url', 'origin', stripCredentials(repo.remoteUrl ?? repo.sourceUrl)], temp);
+    await renameWithRetry(temp, dir);
+  } catch (error) {
+    await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    throw error;
+  }
+}
+
+/**
+ * The real `git` calls of the knowledge step. The clone `source/` is a full clone of the default branch,
+ * made at the first use from `sourceUrl` with `origin` set to the real remote, and updated before each step
+ * with `git fetch` and a hard reset to `origin/<default>` (AC-501.3). The user's own checkout is never touched.
+ */
+export function createSourceGit(): KnowledgeGit {
+  return {
+    async sync(repo, dir) {
+      const options = repo.gitEnv === undefined ? {} : { env: repo.gitEnv };
+      if (await isDir(join(dir, '.git'))) {
+        await safeGit(['fetch', '--prune', 'origin'], { cwd: dir, ...options });
+      } else await clone(repo, dir);
+      await safeGit(['checkout', '-f', '-B', repo.defaultBranch, `origin/${repo.defaultBranch}`], { cwd: dir, ...options });
+      await safeGit(['reset', '--hard', `origin/${repo.defaultBranch}`], { cwd: dir, ...options });
+      await safeGit(['clean', '-fd'], { cwd: dir, ...options });
+      return (await safeGit(['rev-parse', `origin/${repo.defaultBranch}`], { cwd: dir, ...options })).trim();
+    },
+    async listFiles(dir, branch) {
+      return blobPaths(await safeGit(['ls-tree', '-r', '-z', `origin/${branch}`], { cwd: dir }));
+    },
+    async readFile(dir, path) {
+      const file = join(dir, path);
+      await requireRegularFileInside(dir, file);
+      return readFile(file);
+    },
+    async history(dir, from, to, paths): Promise<InputHistory> {
+      if (paths.length === 0 || from === to) return { log: '', diff: '', added: [], deleted: [] };
+      // A name that starts with `-` would be read as an option by `git log` or `git diff`.
+      if (from.startsWith('-') || to.startsWith('-')) return { log: 'The history between the two commits is not available in the clone.', diff: '', added: [], deleted: [] };
+      const range = `${from}..${to}`;
+      try {
+        const log = await safeGit(['log', '--format=%h %ad %s', '--date=short', range, '--', ...paths], { cwd: dir });
+        const diff = await safeGit(['diff', from, to, '--', ...paths], { cwd: dir });
+        const status = lines(await safeGit(['diff', '--name-status', '--diff-filter=AD', from, to, '--', ...paths], { cwd: dir }));
+        const named = (kind: string): string[] => status.filter((line) => line.startsWith(`${kind}\t`)).map((line) => line.slice(2));
+        const clipped = diff.length > MAX_DIFF_CHARS ? `${diff.slice(0, MAX_DIFF_CHARS)}\n[The diff was cut at ${String(MAX_DIFF_CHARS)} characters]\n` : diff;
+        return { log, diff: clipped, added: named('A'), deleted: named('D') };
+      } catch {
+        return { log: 'The history between the two commits is not available in the clone.', diff: '', added: [], deleted: [] };
+      }
+    },
+  };
+}

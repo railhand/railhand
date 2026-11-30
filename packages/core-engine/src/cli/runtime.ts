@@ -1,0 +1,153 @@
+import { OrchError, errorMessage } from '@railhand/core-api';
+import type { HttpInit, ModuleContext } from '@railhand/core-api';
+import type { Config } from '../config/types.ts';
+import { createOrchestrator } from '../engine/orchestrator.ts';
+import type { Orchestrator } from '../engine/orchestrator.ts';
+import { prepareEngineConfig } from '../engine/config-defaults.ts';
+import { createLogger } from '../log/logger.ts';
+import type { Logger } from '../log/logger.ts';
+import type { Masker } from '../log/mask.ts';
+import { createModuleContext } from '../platform/module-context.ts';
+import type { PreparedStart } from '../plugins/start.ts';
+import { startChecks } from '../plugins/start-checks.ts';
+import { startModules } from '../plugins/start-modules.ts';
+import type { StartedModules } from '../plugins/start-modules.ts';
+import { ensureWorkDir, workPaths } from '../work/layout.ts';
+import type { LockInfo } from '../work/lock.ts';
+import type { CliContext } from './context.ts';
+import { withStopSignal } from './stop-signal.ts';
+
+/** A started orchestrator with the parts that the commands also need. */
+export interface Runtime {
+  config: Config;
+  orch: Orchestrator;
+  started: StartedModules;
+  logger: Logger;
+  masker: Masker;
+}
+
+/** The exit code of an error: `details.exitCode` of an `OrchError` (usage errors are 2), else 1. */
+export function exitCodeOf(error: unknown): number {
+  const code = error instanceof OrchError ? error.details?.exitCode : undefined;
+  return typeof code === 'number' ? code : 1;
+}
+
+/** Prepares the config and the registry. Prints the error lines and returns `undefined` on a problem (exit code 2). */
+export async function prepareOrReport(ctx: CliContext): Promise<PreparedStart | undefined> {
+  const result = await ctx.prepare();
+  if (result.ok) return result.value;
+  for (const line of result.error) ctx.io.err(line);
+  return undefined;
+}
+
+/** The start checks of AC-209.1 and the keychain check. Returns the config for the engine, or the exit code 2 after the messages. */
+export function checkStart(ctx: CliContext, prepared: PreparedStart): { config: Config } | { code: number } {
+  const { config } = prepared.loaded;
+  const errors = startChecks(config, prepared.registry, config.mode);
+  for (const error of errors) ctx.io.err(`Start problem: ${error.message}`);
+  if (errors.length > 0) return { code: 2 };
+  try {
+    return { config: prepareEngineConfig(config, ctx.platform) };
+  } catch (error) {
+    ctx.io.err(errorMessage(error));
+    return { code: 2 };
+  }
+}
+
+/** The name that requests and logs use for the person. */
+export function userOf(ctx: CliContext, config: Config): string {
+  return config.user.name ?? ctx.env.USER ?? ctx.env.USERNAME ?? 'unknown';
+}
+
+/** Makes every `exec` and `http` call of the module stop when `signal` aborts, also together with the signal of the call itself. */
+function stoppable(ctx: ModuleContext, signal: AbortSignal): ModuleContext {
+  const join = (own?: AbortSignal | null): AbortSignal => (own ? AbortSignal.any([signal, own]) : signal);
+  const init = (value?: HttpInit): HttpInit => ({ ...value, signal: join(value?.signal) });
+  const { http } = ctx;
+  return {
+    ...ctx,
+    exec: (command, args, options) => ctx.exec(command, args, { ...options, signal: join(options?.signal) }),
+    http: { json: <T>(url: string, value?: HttpInit) => http.json<T>(url, init(value)), text: (url, value) => http.text(url, init(value)), request: (url, value) => http.request(url, init(value)) },
+  };
+}
+
+/**
+ * Makes the function that gives each module its `ModuleContext` (AC-812.1). One logger and one masker are shared.
+ * With a `signal`, the `exec` and `http` calls of the modules stop when it aborts (AC-801.2).
+ */
+export function contextFactory(ctx: CliContext, config: Config, logger: Logger, masker: Masker, signal?: AbortSignal): (moduleId: string) => Promise<ModuleContext> {
+  return async (moduleId) => {
+    const module = await createModuleContext(moduleId, { mode: config.mode, workDir: config.workDir, clock: ctx.clock, logger, masker, env: ctx.env, platform: ctx.platform });
+    return signal === undefined ? module : stoppable(module, signal);
+  };
+}
+
+/** Options of `bootRuntime`. */
+export interface BootOptions {
+  /** `serve` runs the `check()` of each module, `run-once` does not (AC-209.2). */
+  command: 'serve' | 'run-once';
+  /** True when the logger also writes to the output. Short commands keep the output clean and use the log file only. */
+  logToOutput: boolean;
+  dryRun?: boolean;
+  /** The lock of a process that crashed, taken over by this command. The crash is recorded after the start (AC-802.2). */
+  staleFrom?: LockInfo;
+}
+
+/**
+ * Creates the logger, the modules and the orchestrator from a checked config (FR-811.1). A module that cannot start gives
+ * the exit code 2 after its message. `ctx.orchestrator` can replace the adapters and services (tests).
+ */
+export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, config: Config, options: BootOptions): Promise<Runtime | { code: number }> {
+  await ensureWorkDir(config.workDir);
+  const { masker } = ctx;
+  const logger = createLogger({
+    clock: ctx.clock,
+    masker,
+    file: workPaths(config.workDir).logFile,
+    stdout: options.logToOutput ? (line) => { ctx.io.out(line.replace(/\n$/, '')); } : false,
+  });
+  const started = await startModules({
+    config,
+    registry: prepared.registry,
+    command: options.command,
+    platform: ctx.platform,
+    createContext: contextFactory(ctx, config, logger, masker),
+  });
+  for (const error of started.errors) ctx.io.err(`Start problem: ${error.message}`);
+  if (started.errors.length > 0) return { code: 2 };
+  const seam = ctx.orchestrator ?? {};
+  const orch = await createOrchestrator({
+    config,
+    registry: prepared.registry,
+    clock: ctx.clock,
+    mode: config.mode,
+    adapters: started.live.flatMap((module) => module.instance.adapters),
+    logger,
+    masker,
+    env: ctx.env,
+    platform: ctx.platform,
+    ...(ctx.stdout === undefined ? {} : { stdout: ctx.stdout }),
+    ...(options.dryRun === true ? { dryRun: true, out: (line: string) => { ctx.io.out(line); } } : {}),
+    ...seam,
+  });
+  return { config, orch, started, logger, masker };
+}
+
+/** Checks the start, boots the orchestrator, runs `work` and stops all units at the end. SIGINT and SIGTERM stop the units (AC-801.2). */
+export async function withRuntime(ctx: CliContext, options: BootOptions, work: (runtime: Runtime, prepared: PreparedStart) => Promise<number>): Promise<number> {
+  const prepared = await prepareOrReport(ctx);
+  if (prepared === undefined) return 2;
+  const checked = checkStart(ctx, prepared);
+  if ('code' in checked) return checked.code;
+  const runtime = await bootRuntime(ctx, prepared, checked.config, options);
+  if ('code' in runtime) return runtime.code;
+  try {
+    if (options.staleFrom !== undefined) await runtime.orch.recordStaleLock(options.staleFrom);
+    return await withStopSignal(ctx.proc, (signal) => {
+      signal.addEventListener('abort', () => void runtime.orch.stop().catch(() => undefined), { once: true });
+      return work(runtime, prepared);
+    });
+  } finally {
+    await runtime.orch.stop();
+  }
+}

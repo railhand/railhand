@@ -1,0 +1,9 @@
+{"type":"assistant.turn_start","data":{"turnId":"0"},"id":"e-01","timestamp":"2026-10-28T10:00:00.000Z","parentId":null}
+{"type":"assistant.message","data":{"messageId":"m-1","content":"","toolRequests":[{"toolCallId":"call_01","name":"bash","arguments":{"command":"rm -rf build/"},"type":"function"}],"outputTokens":20,"phase":"response"},"id":"e-02","timestamp":"2026-10-28T10:00:01.000Z","parentId":"e-01"}
+{"type":"permission.requested","data":{"requestId":"perm_01","permissionRequest":{"kind":"shell","fullCommandText":"rm -rf build/","intention":"Clean build output"}},"id":"e-03","timestamp":"2026-10-28T10:00:01.100Z","parentId":"e-02"}
+{"type":"permission.completed","data":{"requestId":"perm_01","result":{"kind":"denied-by-rules"}},"id":"e-04","timestamp":"2026-10-28T10:00:01.200Z","parentId":"e-03"}
+{"type":"assistant.turn_end","data":{"turnId":"0"},"id":"e-05","timestamp":"2026-10-28T10:00:01.300Z","parentId":"e-04"}
+{"type":"assistant.turn_start","data":{"turnId":"1"},"id":"e-06","timestamp":"2026-10-28T10:00:01.400Z","parentId":"e-05"}
+{"type":"assistant.message","data":{"messageId":"m-2","content":"I could not run the command. Result written without it.","toolRequests":[],"outputTokens":14,"phase":"response"},"id":"e-07","timestamp":"2026-10-28T10:00:02.000Z","parentId":"e-06"}
+{"type":"assistant.turn_end","data":{"turnId":"1"},"id":"e-08","timestamp":"2026-10-28T10:00:02.100Z","parentId":"e-07"}
+{"type":"result","timestamp":"2026-10-28T10:00:02.200Z","sessionId":"s-1","exitCode":0,"usage":{"premiumRequests":1,"totalApiDurationMs":1500,"sessionDurationMs":2200,"codeChanges":{"linesAdded":0,"linesRemoved":0,"filesModified":[]}}}

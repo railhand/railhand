@@ -1,0 +1,19 @@
+[
+  {
+    "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+    "node_id": "C_kwDOAAAB7toAKDZkY2IwOWI1",
+    "commit": {
+      "message": "Add the greeting function",
+      "author": { "name": "Mona Lisa", "email": "mona@example.com", "date": "2026-10-28T09:00:00Z" }
+    },
+    "author": { "login": "octocat", "type": "User" }
+  },
+  {
+    "sha": "7a8b9c0d1e2f30415263748596a7b8c9d0e1f203",
+    "commit": {
+      "message": "Use the greeting in the server",
+      "author": { "name": "Mona Lisa", "email": "mona@example.com", "date": "2026-10-28T09:05:00Z" }
+    },
+    "author": null
+  }
+]

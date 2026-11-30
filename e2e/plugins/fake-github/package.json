@@ -1,0 +1,23 @@
+{
+  "name": "e2e-fake-github",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Test-only code host for the end-to-end tests. It keeps its state in a JSON file and in a bare git repository. Never part of the cli package.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "railhand": {
+    "kind": "module",
+    "id": "fake-github",
+    "coreApi": 1,
+    "modes": ["local"],
+    "configKeys": ["codeHosts", "fakeGithub"],
+    "provides": {
+      "adapters": [{ "port": "CodeHost", "id": "fake-github" }]
+    }
+  },
+  "peerDependencies": {
+    "zod": ">=4.0.0 <5"
+  }
+}

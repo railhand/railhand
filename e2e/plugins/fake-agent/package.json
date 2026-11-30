@@ -1,0 +1,23 @@
+{
+  "name": "e2e-fake-agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Test-only module for the end-to-end tests. It wraps FakeAgentRunner of core-testkit. Never part of the cli package.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "railhand": {
+    "kind": "module",
+    "id": "fake-agent",
+    "coreApi": 1,
+    "modes": ["local"],
+    "configKeys": ["fakeAgent"],
+    "provides": {
+      "adapters": [{ "port": "AgentRunner", "id": "fake-agent" }]
+    }
+  },
+  "peerDependencies": {
+    "zod": ">=4.0.0 <5"
+  }
+}

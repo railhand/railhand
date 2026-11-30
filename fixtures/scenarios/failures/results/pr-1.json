@@ -1,0 +1,4 @@
+{
+  "title": "Add the label of a discount",
+  "body": "Adds `discountLabel(percent)` with a test."
+}

@@ -1,0 +1,53 @@
+{
+  "name": "@railhand/core-engine",
+  "version": "0.1.0",
+  "description": "The orchestrator core: config, plugin loader, state machines, quality gates, agent runs, Team Lead and CLI commands.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "kiryl-vd",
+    "url": "https://github.com/kiryl-vd"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/railhand/railhand.git",
+    "directory": "packages/core-engine"
+  },
+  "homepage": "https://github.com/railhand/railhand#readme",
+  "bugs": {
+    "url": "https://github.com/railhand/railhand/issues"
+  },
+  "engines": {
+    "node": ">=24.12"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "postbuild": "node scripts/copy-assets.mjs",
+    "test": "node --test --test-timeout=60000 --conditions=source --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-exclude=\"test/**\" --test-coverage-lines=90 --test-coverage-branches=80 \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@railhand/core-api": "0.1.0",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@railhand/core-testkit": "0.1.0"
+  }
+}

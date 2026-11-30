@@ -1,0 +1,47 @@
+{
+  "index": "# Discount on the order total\n\nThe story has two parts. Decision DEC-001 says that the discounted price is rounded down to a whole cent.\n\n1. Discount function (REQ-001)\n2. Order total (REQ-002), it needs part 1\n",
+  "parts": [
+    {
+      "number": 1,
+      "title": "Discount function",
+      "slug": "discount-function",
+      "delivers": "The function applyDiscount",
+      "content": "# Part 1: Discount function\n\n## API Endpoints\n\nThe module `src/discount.js` exports `applyDiscount(cents, percent)`. It returns the price in cents after the discount.\n\n## Data Models\n\nNot applicable: the code works on plain numbers and lists.\n\n## Error Handling\n\nNot applicable: this part trusts its input. A later change can add checks.\n\n## Test Scenarios\n\n| ID | Covers | Given | When | Then |\n|---|---|---|---|---|\n| TC-001 | AC-001.1 | price 1000 and percent 10 | `applyDiscount` runs | the result is 900 |\n| TC-002 | AC-001.2 | price 999 and percent 10 | `applyDiscount` runs | the result is 899 |\n\n## Acceptance Criteria\n\n- AC-001.1 THE function `applyDiscount` SHALL return the price in cents without the given percent.\n- AC-001.2 THE function `applyDiscount` SHALL round the result down to a whole cent (DEC-001).\n\n## Out of Scope\n\nTax, currency conversion and a discount per order line.\n",
+      "requirementIds": [
+        "REQ-001"
+      ],
+      "acceptanceCriteriaIds": [
+        "AC-001.1",
+        "AC-001.2"
+      ],
+      "testCaseIds": [
+        "TC-001",
+        "TC-002"
+      ],
+      "dependsOn": []
+    },
+    {
+      "number": 2,
+      "title": "Order total",
+      "slug": "order-total",
+      "delivers": "The function orderTotal",
+      "content": "# Part 2: Order total\n\n## API Endpoints\n\nThe module `src/order.js` exports `orderTotal(items, percent)`. Each item has `cents` and `quantity`.\n\n## Data Models\n\nNot applicable: the code works on plain numbers and lists.\n\n## Error Handling\n\nNot applicable: an empty list of items is a valid order with the total 0.\n\n## Test Scenarios\n\n| ID | Covers | Given | When | Then |\n|---|---|---|---|---|\n| TC-003 | AC-002.1 | two lines that cost 500 and 250 with the quantities 2 and 4, percent 10 | `orderTotal` runs | the result is 1800 |\n| TC-004 | AC-002.2 | no items and percent 50 | `orderTotal` runs | the result is 0 |\n\n## Acceptance Criteria\n\n- AC-002.1 THE function `orderTotal` SHALL add `cents` times `quantity` of all items and apply `applyDiscount` to the sum.\n- AC-002.2 THE function `orderTotal` SHALL return 0 for an order without items.\n\n## Out of Scope\n\nTax, currency conversion and a discount per order line.\n",
+      "requirementIds": [
+        "REQ-002"
+      ],
+      "acceptanceCriteriaIds": [
+        "AC-002.1",
+        "AC-002.2"
+      ],
+      "testCaseIds": [
+        "TC-003",
+        "TC-004"
+      ],
+      "dependsOn": [
+        1
+      ]
+    }
+  ],
+  "assumptions": [],
+  "questions": []
+}

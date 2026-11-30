@@ -1,0 +1,21 @@
+{
+  "plan": "# Plan of part 1\n\n1. Write the tests of `applyDiscount`.\n2. Write `src/discount.js`.\n",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Discount function with tests",
+      "requirementIds": [
+        "REQ-001"
+      ],
+      "testCaseIds": [
+        "TC-001",
+        "TC-002"
+      ],
+      "touches": [
+        "src/discount.js",
+        "test/discount.test.js"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

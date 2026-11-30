@@ -1,0 +1,94 @@
+{
+  "name": "@railhand/markdown",
+  "version": "0.1.0",
+  "description": "Tracker setup in local Markdown files: story folders, inbox, questions, spec review and attention files.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "kiryl-vd",
+    "url": "https://github.com/kiryl-vd"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/railhand/railhand.git",
+    "directory": "packages/modules/markdown"
+  },
+  "homepage": "https://github.com/railhand/railhand#readme",
+  "bugs": {
+    "url": "https://github.com/railhand/railhand/issues"
+  },
+  "engines": {
+    "node": ">=24.12"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "railhand": {
+    "kind": "module",
+    "id": "markdown",
+    "coreApi": 1,
+    "modes": [
+      "local"
+    ],
+    "configKeys": [
+      "markdown"
+    ],
+    "provides": {
+      "adapters": [
+        {
+          "port": "IssueTracker",
+          "id": "markdown"
+        },
+        {
+          "port": "StateStore",
+          "id": "markdown"
+        },
+        {
+          "port": "DocsStore",
+          "id": "markdown"
+        },
+        {
+          "port": "Notifier",
+          "id": "markdown-attention"
+        }
+      ],
+      "prompts": [],
+      "roles": [],
+      "skills": [],
+      "reviewChecks": [],
+      "commands": [
+        "start",
+        "review"
+      ]
+    },
+    "replaces": []
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-templates.mjs",
+    "test": "node --test --test-timeout=60000 --conditions=source --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-exclude=\"test/**\" --test-coverage-lines=90 --test-coverage-branches=80 \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
+  "peerDependencies": {
+    "zod": ">=4.0.0 <5"
+  },
+  "devDependencies": {
+    "@railhand/core-api": "0.1.0",
+    "@railhand/core-testkit": "0.1.0"
+  }
+}

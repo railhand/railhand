@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AgentRunInput } from '@railhand/core-api';
+import { buildAgentRunInput } from '@railhand/core-testkit';
+import { buildArgs, skillsEnv } from '../src/index.ts';
+
+const RUN_DIR = '/work/run-1';
+
+function input(overrides: Partial<AgentRunInput> = {}): AgentRunInput {
+  return buildAgentRunInput({ ...{ runDir: RUN_DIR, cwd: '/work/checkout' }, ...overrides });
+}
+
+test('TC-1308 an edit-build run has the short prompt, add-dir, json output, no-ask-user and allow-all-tools', () => {
+  const args = buildArgs(input({ toolProfile: 'edit-build' }), {});
+  assert.deepEqual(args, [
+    '-p', `Read ${RUN_DIR}/prompt.md and follow the instructions in it.`,
+    '--add-dir', RUN_DIR,
+    '--output-format', 'json',
+    '--no-ask-user',
+    '--allow-all-tools',
+  ]);
+});
+
+test('TC-1308 a read-only run denies shell and allows only the write tool for result.json', () => {
+  const args = buildArgs(input({ toolProfile: 'read-only' }), {});
+  assert.ok(args.includes('--no-ask-user'));
+  assert.ok(!args.includes('--allow-all-tools'));
+  const deny = args.indexOf('--deny-tool');
+  assert.equal(args[deny + 1], 'shell');
+  const allow = args.indexOf('--allow-tool');
+  assert.equal(args[allow + 1], 'write');
+  assert.ok(!args.includes('url'));
+});
+
+test('TC-1308 a web-research run denies shell and also allows url', () => {
+  const args = buildArgs(input({ toolProfile: 'web-research' }), {});
+  assert.equal(args[args.indexOf('--deny-tool') + 1], 'shell');
+  const allowed = args.flatMap((arg, index) => (arg === '--allow-tool' ? [args[index + 1]] : []));
+  assert.deepEqual(allowed, ['write', 'url']);
+});
+
+test('TC-1308 the model is passed when set, the resume ID and the cost limits are not, extraArgs go last', () => {
+  const args = buildArgs(input({ toolProfile: 'edit-build', model: 'gpt-5.4', resumeSessionId: 'old', maxCostUsd: 3, maxTurns: 9 }), { extraArgs: ['--log-level', 'debug'] });
+  assert.equal(args[args.indexOf('--model') + 1], 'gpt-5.4');
+  assert.deepEqual(args.slice(-2), ['--log-level', 'debug']);
+  for (const forbidden of ['--resume', 'old', '--max-turns', '--max-budget-usd', '--bare', '-s', '--silent']) assert.ok(!args.includes(forbidden), forbidden);
+  assert.ok(!buildArgs(input({ model: '' }), {}).includes('--model'));
+});
+
+test('TC-1308 a trailing slash in runDir does not double the slash and COPILOT_SKILLS_DIRS points to <runDir>/skills', () => {
+  const args = buildArgs(input({ runDir: `${RUN_DIR}/` }), {});
+  assert.equal(args[1], `Read ${RUN_DIR}/prompt.md and follow the instructions in it.`);
+  assert.deepEqual(skillsEnv(`${RUN_DIR}/`), { COPILOT_SKILLS_DIRS: `${RUN_DIR}/skills` });
+});
+
+test('TC-1314 the effort goes to --reasoning-effort after the model, and it is left out when it is not set', () => {
+  const args = buildArgs(input({ toolProfile: 'edit-build', model: 'gpt-5', effort: 'xhigh' }), {});
+  const at = args.indexOf('--model');
+  assert.deepEqual(args.slice(at, at + 4), ['--model', 'gpt-5', '--reasoning-effort', 'xhigh']);
+  assert.ok(!buildArgs(input({ model: 'm' }), {}).includes('--reasoning-effort'));
+  assert.deepEqual(buildArgs(input({ effort: 'none' }), { extraArgs: ['--foo'] }).slice(-3), ['--reasoning-effort', 'none', '--foo']);
+});

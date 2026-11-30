@@ -1,0 +1,8 @@
+{
+  "summary": "Added discountLabel with a test.",
+  "changedFiles": [
+    "src/label.js",
+    "test/label.test.js"
+  ],
+  "notes": []
+}

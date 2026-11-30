@@ -1,0 +1,28 @@
+diff --git a/src/discount.js b/src/discount.js
+index 7053c5d..1379225 100644
+--- a/src/discount.js
++++ b/src/discount.js
+@@ -4,7 +4,11 @@
+  * @param {number} cents the price in cents
+  * @param {number} percent the discount, from 0 to 100
+  * @returns {number} the discounted price in cents
++ * @throws {RangeError} when the percent is under 0 or over 100
+  */
+ export function applyDiscount(cents, percent) {
++  if (percent < 0 || percent > 100) {
++    throw new RangeError('percent must be from 0 to 100');
++  }
+   return Math.floor((cents * (100 - percent)) / 100);
+ }
+diff --git a/test/discount.test.js b/test/discount.test.js
+index 5b23267..d7117e4 100644
+--- a/test/discount.test.js
++++ b/test/discount.test.js
+@@ -9,3 +9,7 @@ test('applyDiscount takes the percent off the price', () => {
+ test('applyDiscount rounds down to a whole cent', () => {
+   assert.equal(applyDiscount(999, 10), 899);
+ });
++
++test('applyDiscount refuses a percent over 100', () => {
++  assert.throws(() => applyDiscount(1000, 101), RangeError);
++});

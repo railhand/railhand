@@ -1,0 +1,64 @@
+# Service mode: one long running `railhand serve` process, for example in a container (see the Dockerfile).
+# The image sets RAILHAND__MODE=service and RAILHAND__WORK_DIR=/data/work.
+# All secrets come from environment variables, for example from Kubernetes secrets.
+#
+# The web page needs a login plugin in service mode. Install one first with `railhand plugin add`
+# (@railhand/auth-oidc or @railhand/auth-ldap), then remove the `#` of the block below.
+
+mode: service
+
+# The author of the commits of the agent (docs/identities.md). Without both values, git stops with "Author identity unknown".
+user:
+  name: railhand-bot
+  email: railhand-bot@yourcompany.example
+
+modules:
+  tracker: atlassian
+  agent: claude-code
+  notifiers: [jira-mention, slack-webhook]   # jira-mention (a Jira comment that mentions the person) is on with the tracker atlassian, also when you do not list it
+
+limits:
+  maxParallelRuns: 2
+  maxParallelParts: 2
+
+codeHosts:
+  - id: corp
+    type: github
+    apiUrl: https://api.github.com
+    orgs: [yourcompany]
+    botReviewer: copilot
+    auth:
+      appIdEnv: RAILHAND_GITHUB_APP_ID
+      privateKeyEnv: RAILHAND_GITHUB_APP_KEY
+      installationId: 123456
+
+atlassian:
+  siteUrl: https://yourcompany.atlassian.net
+  auth:
+    method: api-token
+    emailEnv: RAILHAND_ATLASSIAN_EMAIL
+    tokenEnv: RAILHAND_ATLASSIAN_TOKEN
+
+jira:
+  label: railhand
+  pollIntervalMinutes: 10
+  projects:
+    PAY: {}
+
+confluence:
+  basePageId: "123456789"
+
+claudeCode:
+  command: claude
+  authEnv: ANTHROPIC_API_KEY
+
+slackWebhook:
+  webhooks:
+    default: SLACK_WEBHOOK_URL        # the name of a variable, never the URL
+
+# web:
+#   host: 0.0.0.0
+#   port: 8787
+#   auth: oidc                        # oidc | ldap, needs the plugin and its own block
+#   sessionSecretEnv: RAILHAND_WEB_SECRET
+#   publicUrl: https://orch.yourcompany.example

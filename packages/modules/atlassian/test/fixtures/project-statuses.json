@@ -1,0 +1,28 @@
+[
+  {
+    "id": "10001",
+    "name": "Story",
+    "subtask": false,
+    "statuses": [
+      { "id": "1", "name": "To Do" },
+      { "id": "3", "name": "In Progress" },
+      { "id": "10", "name": "Ready for Review" },
+      { "id": "11", "name": "BLOCKED" },
+      { "id": "12", "name": "Done" }
+    ]
+  },
+  {
+    "id": "10002",
+    "name": "Sub-task",
+    "subtask": true,
+    "statuses": [
+      { "id": "1", "name": "To Do" },
+      { "id": "3", "name": "In Progress" },
+      { "id": "13", "name": "Ready for Development" },
+      { "id": "10", "name": "Ready for Review" },
+      { "id": "14", "name": "Ready for Testing" },
+      { "id": "11", "name": "BLOCKED" },
+      { "id": "15", "name": "Closed" }
+    ]
+  }
+]

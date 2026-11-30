@@ -1,0 +1,31 @@
+diff --git a/src/main/java/com/example/pricing/PricingService.java b/src/main/java/com/example/pricing/PricingService.java
+index a32eda7..fe43a7c 100644
+--- a/src/main/java/com/example/pricing/PricingService.java
++++ b/src/main/java/com/example/pricing/PricingService.java
+@@ -3,6 +3,8 @@ package com.example.pricing;
+ /** Computes prices in cents. The service keeps no state and calls no other system. */
+ public final class PricingService {
+     private static final int PERCENT = 100;
++    private static final long FREE_SHIPPING_FROM_CENTS = 5000;
++    private static final long SHIPPING_CENTS = 499;
+ 
+     /**
+      * Returns the discount in percent for a customer tier.
+@@ -36,4 +38,17 @@ public final class PricingService {
+         final long gross = unitPriceCents * quantity;
+         return gross * (PERCENT - tierDiscountPercent(tier)) / PERCENT;
+     }
++
++    /**
++     * Returns the shipping cost of an order.
++     *
++     * @param orderCents the total of the order in cents
++     * @return 0 for an order of 50.00 or more, else the flat shipping cost
++     */
++    public long shippingCents(final long orderCents) {
++        if (orderCents >= FREE_SHIPPING_FROM_CENTS) {
++            return 0;
++        }
++        return SHIPPING_CENTS;
++    }
+ }

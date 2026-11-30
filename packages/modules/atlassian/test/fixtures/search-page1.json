@@ -1,0 +1,7 @@
+{
+  "issues": [
+    { "id": "10001", "key": "PAY-1", "fields": { "updated": "2026-10-28T10:30:00.000+0100" } },
+    { "id": "10002", "key": "PAY-2", "fields": { "updated": "2026-10-28T10:31:00.000+0100" } }
+  ],
+  "nextPageToken": "page-2-token"
+}

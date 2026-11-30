@@ -1,0 +1,4 @@
+{
+  "title": "Add the shipping cost",
+  "body": "Adds `PricingService.shippingCents(orderCents)` and a test.\n\nOrders from 50.00 ship for free."
+}

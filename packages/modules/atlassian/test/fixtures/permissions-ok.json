@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "CREATE_ATTACHMENTS": { "id": "19", "key": "CREATE_ATTACHMENTS", "name": "Create Attachments", "havePermission": true },
+    "LINK_ISSUES": { "id": "21", "key": "LINK_ISSUES", "name": "Link Issues", "havePermission": true }
+  }
+}

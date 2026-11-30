@@ -1,0 +1,145 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Clock, CoverageReader, Finding, ModuleLogger, ReviewCheck } from '@railhand/core-api';
+import type { CoreConfig } from '../config/core-schema.ts';
+import { crapSection } from '../gates/excerpt.ts';
+import { runGates } from '../gates/runner.ts';
+import { runGate1 } from '../gates/spec-gates.ts';
+import type { GateDeps, GateExec, GateResult, ReviewRunner } from '../gates/types.ts';
+import { knowledgeDirOf } from '../knowledge/kinds.ts';
+import { buildAgentEnv } from '../runs/sandbox.ts';
+import { forAutonomy } from '../workflow/autonomy.ts';
+import type { FileProfileService } from './profile-service.ts';
+import { readOverridePaths } from './override-paths.ts';
+import { runPullRequestGates } from './review-gates.ts';
+import type { CodeGateRequest, GateReport, GateRequest, GateService, PullRequestGateRequest, PullRequestGateResult, SpecGateRequest } from './services.ts';
+import { readTextOr } from '../actions/json-file.ts';
+
+/** What the gate adapter needs from the composition root. */
+export interface GateAdapterOptions {
+  workDir: string;
+  config: Pick<CoreConfig, 'gates' | 'limits'>;
+  exec: GateExec;
+  coverage: readonly CoverageReader[];
+  agents: ReviewRunner;
+  clock: Clock;
+  logger?: ModuleLogger;
+  profiles: FileProfileService;
+  reviewChecks: readonly ReviewCheck[];
+  /** A copy of `process.env` for the sandbox filter. */
+  baseEnv: Record<string, string>;
+  /** Names of build credentials (`buildCredentials` of the sandbox). */
+  buildCredentials?: readonly string[];
+  folderOf: (repository: string) => string;
+}
+
+const KNOWLEDGE_FILES = ['profile.md', 'standards.md', 'limitations.md', 'overrides.md'];
+
+/** The knowledge text of a repository for the reviews: the rule files and the best practices. */
+export async function knowledgeText(workDir: string, folder: string): Promise<string> {
+  const dir = knowledgeDirOf(workDir, folder);
+  const parts: string[] = [];
+  for (const name of KNOWLEDGE_FILES) {
+    const content = await readTextOr(join(dir, name), '');
+    if (content !== '') parts.push(`<!-- file: ${name} -->\n${content}`);
+  }
+  const practices = await readdir(join(dir, 'best-practices')).catch(() => [] as string[]);
+  for (const name of practices.filter((entry) => entry.endsWith('.md')).sort()) {
+    parts.push(`<!-- file: best-practices/${name} -->\n${await readTextOr(join(dir, 'best-practices', name), '')}`);
+  }
+  return parts.join('\n\n');
+}
+
+function allFindings(result: GateResult): Finding[] {
+  return [...(result.scriptFindings ?? []), ...(result.reviews ?? []).flatMap((review) => review.findings)];
+}
+
+/** Makes the `GateReport` of one `GateResult`. Gate 5 gives `conflicts`, Gate 3 gives `notRun`, Gates 1 and 6 give all findings. */
+export function toReport(result: GateResult): GateReport {
+  return {
+    gate: result.gate,
+    status: result.status,
+    command: result.command,
+    ...(result.exitCode === undefined ? {} : { exitCode: result.exitCode }),
+    durationMs: result.durationMs,
+    excerpt: [result.excerpt, crapSection(result)].filter((part) => part !== '').join('\n\n'),
+    reason: result.reason,
+    findings: allFindings(result),
+    name: result.name,
+    ...(result.conflicts === undefined ? {} : { conflicts: result.conflicts }),
+    ...(result.notRun === undefined ? {} : { notRun: result.notRun }),
+    checks: result.checks,
+    ...(result.reviews === undefined ? {} : { reviews: result.reviews }),
+    ...(result.scriptFindings === undefined ? {} : { scriptFindings: result.scriptFindings }),
+  };
+}
+
+/** The `GateService` of the executor: Gate 1 for the spec, and Gates 2 to 6 for the code of a part (FR-401, AC-312.7). */
+export class GateAdapter implements GateService {
+  readonly #options: GateAdapterOptions;
+
+  constructor(options: GateAdapterOptions) {
+    this.#options = options;
+  }
+
+  async run(input: GateRequest): Promise<GateReport[]> {
+    return input.gate === 'code' ? this.#code(input) : [await this.#spec(input)].map(toReport);
+  }
+
+  /** The diff only checks of a review request. No command of the profile runs (AC-320.4). */
+  async runPullRequest(input: PullRequestGateRequest): Promise<PullRequestGateResult> {
+    const { config, profiles, reviewChecks, baseEnv, buildCredentials } = this.#options;
+    const facts = await profiles.facts(input.repository);
+    const env = buildAgentEnv(baseEnv, { profileEnv: facts.env, ...(buildCredentials === undefined ? {} : { buildCredentials }) });
+    const overridePaths = await readOverridePaths(this.#options.workDir, this.#options.folderOf(input.repository));
+    return runPullRequestGates({ deps: this.#deps, profile: facts.gate, settings: { gates: config.gates, maxFixRounds: config.limits.maxFixRounds }, env, overridePaths, reviewChecks, toReport }, input);
+  }
+
+  get #deps(): GateDeps {
+    const { exec, coverage, agents, clock, logger } = this.#options;
+    return { exec, coverage, agents, clock, ...(logger === undefined ? {} : { logger }) };
+  }
+
+  async #spec(input: SpecGateRequest): Promise<GateResult> {
+    const { workDir, clock, agents, logger, folderOf } = this.#options;
+    const name = input.repository === undefined ? undefined : folderOf(input.repository);
+    const repoKnowledge = input.repoKnowledge ?? (name === undefined ? '' : await knowledgeText(workDir, name));
+    const settings = { ...this.#options.config.gates.spec, sections: { ...this.#options.config.gates.spec.sections, [input.storyKind === 'bug' ? 'bug' : 'feature']: input.sections }, vagueWords: input.vagueWords };
+    return runGate1({ storyKey: input.storyKey, round: input.round, baseDir: input.baseDir, files: input.spec, kind: input.storyKind, decisions: input.decisions, settings, repoKnowledge }, agents, clock, logger);
+  }
+
+  async #code(input: CodeGateRequest): Promise<GateReport[]> {
+    const { workDir, config, profiles, reviewChecks, baseEnv, buildCredentials, folderOf } = this.#options;
+    const facts = await (input.stage === 'review' ? profiles.facts(input.repository) : profiles.approvedFacts(input.repository));
+    const profile = forAutonomy(facts.gate, input.autonomy);
+    const folder = folderOf(input.repository);
+    const env = buildAgentEnv(baseEnv, { profileEnv: facts.env, ...(buildCredentials === undefined ? {} : { buildCredentials }) });
+    const gates = input.stage === 'review' ? ([6] as const) : ([2, 3, 4, 5] as const);
+    const results = await runGates(
+      {
+        storyKey: input.storyKey,
+        partNumber: input.partNumber,
+        round: input.round,
+        checkout: input.checkout,
+        baseDir: input.baseDir,
+        baseRef: input.baseRef,
+        profile,
+        settings: { gates: config.gates, maxFixRounds: config.limits.maxFixRounds },
+        plan: input.plan,
+        others: input.others,
+        changedModules: [],
+        overridePaths: await readOverridePaths(workDir, folder),
+        testMode: input.stage === 'pre-pr' ? 'pre-pr' : 'fix',
+        gates,
+        env,
+        specPart: input.specPart,
+        repoKnowledge: input.repoKnowledge === '' ? await knowledgeText(workDir, folder) : input.repoKnowledge,
+        ...(input.gateResults === undefined ? {} : { gateResults: input.gateResults }),
+        ...(input.contextFiles === undefined ? {} : { contextFiles: input.contextFiles }),
+        reviewChecks,
+      },
+      this.#deps,
+    );
+    return results.map(toReport);
+  }
+}

@@ -1,0 +1,102 @@
+import { assertNever, errorMessage } from '@railhand/core-api';
+import type { LeadDecision } from '@railhand/core-api';
+import type { ExecContext } from '../actions/context.ts';
+import { setPartState } from '../actions/part-handlers.ts';
+import { partMarker } from '../workflow/ids.ts';
+import { advisorBudgetReason } from './advisor-budget.ts';
+import { buildIncident, reviewAdvice } from './advisor.ts';
+import { applyBlock } from './apply-block.ts';
+import { consumeFailure, markApplied, saveDecision } from './apply-decision.ts';
+import { countersFor } from './failures.ts';
+import { failureId, updateFailureRecord } from './records.ts';
+import { adviseTracked, leadOf } from './runtime.ts';
+import { leadStoryOf } from './snapshot.ts';
+import type { AskLeadAction, Failure, LeadChoice, ReleaseLeadAction, ResolveLeadAction } from './types.ts';
+
+/** Sends the part back to `PLANNING` after a `replan` (AC-704.3). Only a part in `CODING` can be replanned. */
+async function replan(ctx: ExecContext, storyKey: string, failure: Failure): Promise<void> {
+  const number = failure.partNumber;
+  if (number === undefined) return;
+  const record = await ctx.load(storyKey);
+  const part = record.parts.find((candidate) => candidate.number === number);
+  if (part !== undefined) {
+    const patch = { counters: { replans: part.counters.replans + 1 } };
+    await setPartState(ctx, { kind: 'set-part-state', storyKey, part: number, to: 'PLANNING', reason: 'The Team Lead chose to replan', patch, idempotencyKey: partMarker(storyKey, 'state-replan', number, part.counters.replans + 1) });
+  }
+  await consumeFailure(ctx, storyKey, failure);
+}
+
+async function applyChoice(ctx: ExecContext, storyKey: string, failure: Failure, choice: LeadChoice): Promise<void> {
+  switch (choice.action) {
+    case 'wait': {
+      const time = choice.waitUntil ?? ctx.clock.now().toISOString();
+      await ctx.update(storyKey, (record) => {
+        record.due = [...record.due.filter((entry) => entry.unit !== failure.unitId), { unit: failure.unitId, time }];
+      });
+      break;
+    }
+    case 'replan':
+      await replan(ctx, storyKey, failure);
+      break;
+    case 'block':
+      await applyBlock(ctx, { type: 'block', storyKey, rule: choice.rule, reason: choice.reason, reportBy: 'template', failure, inputs: {}, ...(choice.report === undefined ? {} : { report: choice.report }), ...(failure.partNumber === undefined ? {} : { partNumber: failure.partNumber }) });
+      return;
+    case 'retry':
+    case 'retry-with-hint':
+    case 'fresh-session':
+      await consumeFailure(ctx, storyKey, failure, { freshSession: choice.action === 'fresh-session' });
+      break;
+    default:
+      return assertNever(choice.action);
+  }
+  await markApplied(ctx, storyKey, failure.unitId);
+}
+
+/** Saves the choice for a failure and runs it (AC-704.7). A choice that is saved already is only run. */
+export async function applyResolve(ctx: ExecContext, action: ResolveLeadAction): Promise<void> {
+  if (!action.saved) await saveDecision(ctx, action.storyKey, action.failure, action.choice, action.inputs);
+  await applyChoice(ctx, action.storyKey, action.failure, action.choice);
+}
+
+/** The wait of a failure is over. The failed outcome is used and the unit starts again with the next round. */
+export async function applyRelease(ctx: ExecContext, action: ReleaseLeadAction): Promise<void> {
+  const record = await ctx.load(action.storyKey);
+  const decision = record.decisions.find((entry) => entry.unit === action.failure.unitId);
+  await consumeFailure(ctx, action.storyKey, action.failure);
+  await updateFailureRecord(ctx.runLog(action.storyKey), failureId(action.failure.unitId), 'retrying', { reason: 'The wait is over, the unit starts again.' });
+  await ctx.runLog(action.storyKey).append({ kind: 'lead-decision', storyKey: action.storyKey, unit: action.failure.unitId, rule: decision?.rule ?? 'LEAD-TRANSIENT', action: 'retry', reason: 'The wait is over.' });
+}
+
+async function askAdvisor(ctx: ExecContext, action: AskLeadAction): Promise<LeadChoice> {
+  const lead = leadOf(ctx);
+  const over = await advisorBudgetReason(ctx, action.storyKey);
+  if (over !== undefined) return { rule: 'LEAD-BUDGET', action: 'block', reason: over };
+  const after = await ctx.update(action.storyKey, (record) => {
+    record.counters.adviceCalls += 1;
+  });
+  const counters = { ...countersFor(leadStoryOf(after, { outcomes: [], pending: [] }), action.failure), adviceCalls: after.counters.adviceCalls };
+  const incident = buildIncident(action.failure, { counters, story: after, cfg: lead.cfg, mask: (text) => lead.mask(text) });
+  let decision: LeadDecision;
+  try {
+    decision = await adviseTracked(ctx, action.storyKey, incident);
+  } catch (error) {
+    const reason = `The advisor failed or gave no valid answer: ${errorMessage(error)}`;
+    return { rule: 'LEAD-ADVISOR-FAILED', action: 'block', reason };
+  }
+  const reviewed = reviewAdvice(decision, action.failure, counters, lead.cfg, ctx.clock.now());
+  const { decision: checked } = reviewed;
+  return {
+    rule: reviewed.rule,
+    action: checked.action,
+    reason: checked.reason,
+    report: checked.report,
+    ...(checked.hint === undefined ? {} : { hint: checked.hint }),
+    ...(checked.waitUntil === undefined ? {} : { waitUntil: checked.waitUntil }),
+  };
+}
+
+/** Asks the advisor, checks the advice with code, saves the result and runs it (FR-704). */
+export async function applyAsk(ctx: ExecContext, action: AskLeadAction): Promise<void> {
+  const choice = await askAdvisor(ctx, action);
+  await applyResolve(ctx, { type: 'resolve', storyKey: action.storyKey, failure: action.failure, choice, saved: false, inputs: action.inputs });
+}

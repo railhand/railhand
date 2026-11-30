@@ -1,0 +1,68 @@
+{
+  "name": "@railhand/cli",
+  "version": "0.1.0",
+  "description": "The installable `railhand` command with all open source modules and packs, example configs and the Docker image.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "kiryl-vd",
+    "url": "https://github.com/kiryl-vd"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/railhand/railhand.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/railhand/railhand#readme",
+  "bugs": {
+    "url": "https://github.com/railhand/railhand/issues"
+  },
+  "engines": {
+    "node": ">=24.12"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "railhand": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "node --test --test-timeout=60000 --conditions=source \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@railhand/atlassian": "0.1.0",
+    "@railhand/best-practices": "0.1.0",
+    "@railhand/best-practices-library": "0.1.0",
+    "@railhand/claude-code": "0.1.0",
+    "@railhand/copilot-cli": "0.1.0",
+    "@railhand/core-api": "0.1.0",
+    "@railhand/core-engine": "0.1.0",
+    "@railhand/coverage-jacoco": "0.1.0",
+    "@railhand/cursor-cli": "0.1.0",
+    "@railhand/desktop": "0.1.0",
+    "@railhand/github": "0.1.0",
+    "@railhand/markdown": "0.1.0",
+    "@railhand/prompts": "0.1.0",
+    "@railhand/slack-webhook": "0.1.0",
+    "@railhand/web-ui": "0.1.0"
+  },
+  "devDependencies": {
+    "@railhand/core-testkit": "0.1.0"
+  }
+}

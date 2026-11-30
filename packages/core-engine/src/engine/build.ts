@@ -1,0 +1,160 @@
+import { join } from 'node:path';
+import type { CodeHost, LeadAdvisor, Notifier } from '@railhand/core-api';
+import type { CoreConfig } from '../config/core-schema.ts';
+import { createLogger } from '../log/logger.ts';
+import type { Logger } from '../log/logger.ts';
+import { Masker } from '../log/mask.ts';
+import { RunLog } from '../log/run-log.ts';
+import { createConsoleNotifier } from '../notify/console.ts';
+import { createNotifyDispatcher } from '../notify/dispatch.ts';
+import { RepoNames } from '../repos/names.ts';
+import { RepositoryLocator } from '../repos/locator.ts';
+import { snapshotEnv } from '../runs/sandbox.ts';
+import { checkoutsOption, workPaths } from '../work/layout.ts';
+import type { WorkPaths } from '../work/layout.ts';
+import { KeyedMutex } from '../work/keyed-mutex.ts';
+import { AgentAdvisor, NoneAdvisor } from '../lead/advisor.ts';
+import { BreakerBook } from '../lead/breaker.ts';
+import { writeBreakers } from '../lead/breaker-file.ts';
+import { leadConfig } from '../lead/config.ts';
+import { LeadFailureSink } from '../lead/sink.ts';
+import type { LeadRuntime } from '../lead/runtime.ts';
+import type { LeadConfig } from '../lead/types.ts';
+import { workflowConfig } from '../workflow/types.ts';
+import type { WorkflowConfig } from '../workflow/types.ts';
+import { ActionExecutor } from '../actions/executor.ts';
+import { hostOfUrl } from '../actions/review-url.ts';
+import type { ExecutorPorts } from '../actions/context.ts';
+import type { KnowledgeService } from '../knowledge/service.ts';
+import { bootPrompts } from './boot.ts';
+import { gitUserOf } from './git-user.ts';
+import type { OrchestratorOptions } from './options.ts';
+import { createServices } from './services-build.ts';
+import { pickAdapters } from './ports.ts';
+import type { AdapterSet } from './ports.ts';
+import { repositoryResolver } from './repo-resolve.ts';
+import { RepoSources } from './repo-sources.ts';
+import type { ExecutorServices, UnitService } from './services.ts';
+import { RunningUnits } from './unit-adapter.ts';
+
+/** All parts of one orchestrator. */
+export interface Engine {
+  core: CoreConfig;
+  options: OrchestratorOptions;
+  adapters: AdapterSet;
+  logger: Logger;
+  masker: Masker;
+  paths: WorkPaths;
+  names: RepoNames;
+  sources: RepoSources;
+  running: RunningUnits;
+  sink: LeadFailureSink;
+  breakers: BreakerBook;
+  /** The settings of the Team Lead. `killSwitch` changes at run time. */
+  leadCfg: LeadConfig;
+  lead: LeadRuntime;
+  workflow: WorkflowConfig;
+  executor: ActionExecutor;
+  services: ExecutorServices;
+  notifier: Notifier;
+  processLog: RunLog;
+  runLog: (key: string) => RunLog;
+  mutex: KeyedMutex;
+  baseEnv: Record<string, string>;
+  hosts: CodeHost[];
+  /** The knowledge service. Missing when a test gave its own `KnowledgeStep`. */
+  knowledgeService?: KnowledgeService;
+}
+
+function makeLogger(options: OrchestratorOptions, masker: Masker, paths: WorkPaths): Logger {
+  return options.logger ?? createLogger({ clock: options.clock, masker, file: join(paths.logsDir, 'railhand.log') });
+}
+
+function recipients(core: CoreConfig): LeadRuntime['recipients'] {
+  const name = core.user.name;
+  return name === undefined ? [] : [{ id: name, name, ...(core.user.email === undefined ? {} : { email: core.user.email }) }];
+}
+
+function makeNotifier(options: OrchestratorOptions, core: CoreConfig, logger: Logger, masker: Masker, others: Notifier[]): Notifier {
+  const consoleNotifier = createConsoleNotifier({
+    mode: options.mode,
+    logger,
+    ...(options.stdout === undefined ? {} : { stdout: options.stdout }),
+    ...(options.env === undefined ? {} : { env: options.env }),
+    terminalSignals: core.notify.console.terminalSignals,
+  });
+  return createNotifyDispatcher({ console: consoleNotifier, others, logger, masker });
+}
+
+/** Registers an advisor call in the running units, so every stop path of the units reaches it. */
+function beginAdvice(running: RunningUnits, storyKey: string, agentSystem: string, startedAt: string): { signal: AbortSignal; end: () => void } {
+  const id = `${storyKey}:advisor`;
+  const { signal } = running.begin({ id, storyKey, agent: true, needs: [agentSystem], startedAt });
+  return {
+    signal,
+    end: () => {
+      running.end(id);
+    },
+  };
+}
+
+function makeAdvisor(options: OrchestratorOptions, core: CoreConfig, adapters: AdapterSet, units: UnitService, paths: WorkPaths, masker: Masker): LeadAdvisor {
+  const given = options.advisor ?? adapters.advisors.find((advisor) => advisor.id === core.teamLead.advisor);
+  if (given !== undefined) return given;
+  return core.teamLead.advisor === 'none' ? new NoneAdvisor() : new AgentAdvisor(units, { maxLogLines: core.teamLead.maxLogLines, baseDirOf: (key) => paths.storyDir(key), mask: (text) => masker.mask(text) });
+}
+
+/** In `github-actions` mode a story reads the current knowledge files, otherwise the versions of its record (AC-508). */
+function knowledgeModeOf(mode: OrchestratorOptions['mode']): 'pinned' | 'current' {
+  return mode === 'github-actions' ? 'current' : 'pinned';
+}
+
+/** Builds every service from the config and the adapters with constructor injection (FR-811.1, architecture section 6). */
+export async function buildEngine(options: OrchestratorOptions, onFailure: () => void): Promise<Engine> {
+  const core = options.config as CoreConfig;
+  const paths = workPaths(core.workDir);
+  const masker = options.masker ?? new Masker();
+  const logger = makeLogger(options, masker, paths);
+  const adapters = pickAdapters(options.adapters, core);
+  const baseEnv = snapshotEnv(options.env ?? process.env);
+  const runLog = (key: string): RunLog => new RunLog(paths.runLog(key), { clock: options.clock, masker });
+  const processLog = new RunLog(paths.processLog, { clock: options.clock, masker });
+  const names = new RepoNames(core.workDir);
+  await names.load();
+  const hosts = adapters.codeHosts;
+  const locator = options.locator ?? adapters.locator ?? new RepositoryLocator({ workDir: core.workDir, mode: options.mode, clock: options.clock, logger, hosts, config: core.repositories });
+  const sources = new RepoSources({ codeHost: (id) => hosts.find((host) => host.hostId === id), names });
+  const running = new RunningUnits();
+  const mutex = new KeyedMutex();
+  const notifier = makeNotifier(options, core, logger, masker, adapters.notifiers);
+  const built = await createServices({ options, core, adapters, paths, logger, masker, baseEnv, names, sources, running, mutex, notifier, runLog, hosts, boot: bootPrompts });
+  const sink = new LeadFailureSink(onFailure);
+  const leadCfg = leadConfig(core, { costReport: adapters.agent?.capabilities.costReport ?? false });
+  const breakers = new BreakerBook();
+  const lead: LeadRuntime = { cfg: leadCfg, advisor: makeAdvisor(options, core, adapters, built.tracked, paths, masker), processLog, mask: (text) => masker.mask(text), stopRun: (id) => void running.stop(id), beginAdvice: (key) => beginAdvice(running, key, core.modules.agent, options.clock.now().toISOString()), breakers, saveBreakers: () => writeBreakers(core.workDir, breakers.states()), recipients: recipients(core), place: { mode: core.mode, tracker: core.modules.tracker } };
+  const services: ExecutorServices = { units: built.units, gates: built.gates, knowledge: built.knowledge, failures: sink, profiles: built.profiles };
+  const ports: ExecutorPorts = { tracker: adapters.tracker, docs: adapters.docs, notifier, locator, codeHost: (id) => hosts.find((host) => host.hostId === id), codeHostOfUrl: (url) => hostOfUrl(hosts, url) };
+  const git = gitUserOf(core, options.gitUser);
+  const executor = new ActionExecutor(ports, services, adapters.state, runLog, options.clock, {
+    workDir: core.workDir,
+    logger,
+    lead,
+    costs: built.costs,
+    slots: { begin: (unit) => (running.size >= leadCfg.maxParallelRuns ? undefined : running.begin(unit)), end: (id) => {
+        running.end(id);
+      },
+    },
+    resolveRepository: repositoryResolver(core.repositories.catalog, hosts),
+    ...checkoutsOption(core.repositories.roots, core.modules.tracker),
+    repoFolder: (repository) => names.folderOf(repository),
+    knowledgeMode: knowledgeModeOf(options.mode),
+    stopRuns: (key, part) => Promise.resolve(void running.stopStory(key, part)),
+    signalOf: (id) => running.signalOf(id),
+    ...(options.dryRun === true ? { dryRun: true } : {}),
+    ...(options.out === undefined ? {} : { out: options.out }),
+    ...(git === undefined ? {} : { gitUser: git }),
+    ...(options.maxAttachmentBytes === undefined ? {} : { maxAttachmentBytes: options.maxAttachmentBytes }),
+  });
+  const workflow = workflowConfig(core, (url) => hosts.some((host) => host.parsePullRequestUrl(url) !== undefined));
+  return { core, options, adapters, logger, masker, paths, names, sources, running, sink, breakers: lead.breakers, leadCfg, lead, workflow, executor, services, notifier, processLog, runLog, mutex, baseEnv, hosts, ...(built.knowledgeService === undefined ? {} : { knowledgeService: built.knowledgeService }) };
+}

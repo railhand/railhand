@@ -1,0 +1,2 @@
+{"type":"session.error","data":{"errorType":"authentication","message":"Authentication failed. Run copilot login.","statusCode":401},"id":"e-01","timestamp":"2026-10-28T10:00:00.000Z","parentId":null}
+{"type":"result","timestamp":"2026-10-28T10:00:00.100Z","sessionId":"s-1","exitCode":1,"usage":{"premiumRequests":0,"totalApiDurationMs":0,"sessionDurationMs":100}}

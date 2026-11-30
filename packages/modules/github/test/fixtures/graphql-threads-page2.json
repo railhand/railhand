@@ -1,0 +1,39 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "reviewThreads": {
+          "pageInfo": { "hasNextPage": false, "endCursor": "Y3Vyc29yOnYyOpK5MjAyNi0xMC0yOQ==" },
+          "nodes": [
+            {
+              "id": "PRRT_kwDOAAAB7s5ccc",
+              "isResolved": true,
+              "isOutdated": true,
+              "path": "src/server.ts",
+              "line": null,
+              "originalLine": 4,
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDOAAAB7s5ddd",
+                    "databaseId": 502,
+                    "body": "Please rename this.",
+                    "createdAt": "2026-10-28T09:40:00Z",
+                    "author": { "__typename": "User", "login": "jdoe" }
+                  },
+                  {
+                    "id": "PRRC_kwDOAAAB7s5eee",
+                    "databaseId": 503,
+                    "body": "Done.",
+                    "createdAt": "2026-10-28T09:50:00Z",
+                    "author": null
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

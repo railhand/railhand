@@ -1,0 +1,21 @@
+[
+  {
+    "sha": "bbcd538c8e72b8c175046e27cc8f907076331401",
+    "filename": "src/greeting.ts",
+    "status": "added",
+    "additions": 8,
+    "deletions": 0,
+    "changes": 8,
+    "blob_url": "https://github.com/yourcompany-oss/demo-service/blob/6dcb09b/src/greeting.ts",
+    "patch": "@@ -0,0 +1,8 @@\n+export function greeting(name: string): string {\n+  return `Hello ${name}`;\n+}"
+  },
+  {
+    "sha": "1e8a7f0a4a4b9c9d9e9f0a1b2c3d4e5f60718293",
+    "filename": "src/server.ts",
+    "status": "modified",
+    "additions": 3,
+    "deletions": 1,
+    "changes": 4,
+    "patch": "@@ -1,3 +1,5 @@\n import { createServer } from 'node:http';\n+import { greeting } from './greeting.ts';"
+  }
+]

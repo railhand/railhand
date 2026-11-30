@@ -1,0 +1,20 @@
+diff --git a/src/main/kotlin/com/example/greeting/GreetingController.kt b/src/main/kotlin/com/example/greeting/GreetingController.kt
+index 4673289..d526800 100644
+--- a/src/main/kotlin/com/example/greeting/GreetingController.kt
++++ b/src/main/kotlin/com/example/greeting/GreetingController.kt
+@@ -37,4 +37,15 @@ class GreetingController {
+         @PathVariable name: String,
+         @RequestParam(defaultValue = "en") lang: String,
+     ): Greeting = Greeting(greet(name, lang).message.uppercase())
++
++    /** Says goodbye to [name]. */
++    @GetMapping("/{name}/farewell")
++    fun farewell(
++        @PathVariable name: String,
++    ): Greeting {
++        if (name.isBlank()) {
++            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The name must not be blank")
++        }
++        return Greeting("Goodbye, ${name.trim()}!")
++    }
+ }

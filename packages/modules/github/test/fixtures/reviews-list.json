@@ -1,0 +1,67 @@
+[
+  {
+    "id": 80,
+    "node_id": "MDE3OlB1bGxSZXF1ZXN0UmV2aWV3ODA=",
+    "user": {
+      "login": "octocat",
+      "id": 1,
+      "node_id": "MDQ6VXNlcjE=",
+      "type": "User",
+      "site_admin": false
+    },
+    "body": "Here is the body for the review.",
+    "state": "APPROVED",
+    "html_url": "https://github.com/yourcompany-oss/demo-service/pull/7#pullrequestreview-80",
+    "pull_request_url": "https://api.github.com/repos/yourcompany-oss/demo-service/pulls/7",
+    "submitted_at": "2026-10-28T08:00:00Z",
+    "commit_id": "ecdd80bb57125d7ba9641ffaa4d7d2c19d3f3091",
+    "author_association": "COLLABORATOR"
+  },
+  {
+    "id": 81,
+    "node_id": "MDE3OlB1bGxSZXF1ZXN0UmV2aWV3ODE=",
+    "user": {
+      "login": "railhand-bot",
+      "id": 2,
+      "node_id": "MDQ6VXNlcjI=",
+      "type": "Bot",
+      "site_admin": false
+    },
+    "body": "Review of the part.\n\n<!-- railhand:review:0123456789abcdef -->",
+    "state": "COMMENTED",
+    "html_url": "https://github.com/yourcompany-oss/demo-service/pull/7#pullrequestreview-81",
+    "pull_request_url": "https://api.github.com/repos/yourcompany-oss/demo-service/pulls/7",
+    "submitted_at": "2026-10-28T09:00:00Z",
+    "commit_id": "ecdd80bb57125d7ba9641ffaa4d7d2c19d3f3091",
+    "author_association": "NONE"
+  },
+  {
+    "id": 82,
+    "node_id": "MDE3OlB1bGxSZXF1ZXN0UmV2aWV3ODI=",
+    "user": null,
+    "body": null,
+    "state": "DISMISSED",
+    "html_url": "https://github.com/yourcompany-oss/demo-service/pull/7#pullrequestreview-82",
+    "pull_request_url": "https://api.github.com/repos/yourcompany-oss/demo-service/pulls/7",
+    "submitted_at": "2026-10-28T09:30:00Z",
+    "commit_id": "ecdd80bb57125d7ba9641ffaa4d7d2c19d3f3091",
+    "author_association": "NONE"
+  },
+  {
+    "id": 83,
+    "node_id": "MDE3OlB1bGxSZXF1ZXN0UmV2aWV3ODM=",
+    "user": {
+      "login": "railhand-bot",
+      "id": 2,
+      "node_id": "MDQ6VXNlcjI=",
+      "type": "Bot",
+      "site_admin": false
+    },
+    "body": "A draft that was never sent.",
+    "state": "PENDING",
+    "html_url": "https://github.com/yourcompany-oss/demo-service/pull/7#pullrequestreview-83",
+    "pull_request_url": "https://api.github.com/repos/yourcompany-oss/demo-service/pulls/7",
+    "commit_id": "ecdd80bb57125d7ba9641ffaa4d7d2c19d3f3091",
+    "author_association": "NONE"
+  }
+]

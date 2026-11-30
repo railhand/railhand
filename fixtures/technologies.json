@@ -1,0 +1,14 @@
+{
+  "kotlin-maven": {
+    "technologies": [
+      { "name": "kotlin", "version": "2.4.21" },
+      { "name": "spring-boot", "version": "4.1.2" },
+      { "name": "java", "version": "21" }
+    ]
+  },
+  "java-gradle": {
+    "technologies": [
+      { "name": "java", "version": "21" }
+    ]
+  }
+}

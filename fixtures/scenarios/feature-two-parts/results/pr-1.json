@@ -1,0 +1,4 @@
+{
+  "title": "Add the discount function",
+  "body": "Adds `applyDiscount(cents, percent)` with tests.\n\nIt rounds down to a whole cent."
+}

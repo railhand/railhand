@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { test } from 'node:test';
+import type { Runner, RunnerResult } from '../lib/pack.ts';
+import { checkDoctor, checkTarballFiles, closureOf, projectJson, readWorkspacePackages } from '../lib/pack.ts';
+import { packSmoke } from '../pack-smoke.ts';
+import { makeTree, pkg } from './helpers.ts';
+
+const manifest = { railhand: { kind: 'module', id: 'x', coreApi: 1 } };
+
+function tree(): Record<string, string> {
+  return {
+    'package.json': JSON.stringify({ name: 'root', private: true, workspaces: ['packages/api', 'packages/mod', 'packages/login', 'packages/cli', 'packages/hidden'] }),
+    'packages/api/package.json': pkg({ name: '@s/api' }),
+    'packages/mod/package.json': pkg({ name: '@s/mod', dependencies: { '@s/api': '0.1.0' }, ...manifest }),
+    'packages/login/package.json': pkg({ name: '@s/login', dependencies: { '@s/api': '0.1.0' }, ...manifest }),
+    'packages/cli/package.json': pkg({ name: '@s/cli', dependencies: { '@s/mod': '0.1.0', '@s/api': '0.1.0', zod: '4.6.7' } }),
+    'packages/hidden/package.json': pkg({ name: '@s/hidden', private: true }),
+  };
+}
+
+test('TC-1001 readWorkspacePackages reads the names, the dependencies and the plugin flag', async (t) => {
+  const root = await makeTree(t, tree());
+  const packages = await readWorkspacePackages(root);
+  assert.deepEqual(packages.map((entry) => entry.name), ['@s/api', '@s/mod', '@s/login', '@s/cli', '@s/hidden']);
+  const mod = packages.find((entry) => entry.name === '@s/mod');
+  assert.ok(mod);
+  assert.equal(mod.plugin, true);
+  assert.deepEqual(mod.dependencies, ['@s/api']);
+  assert.equal(packages.find((entry) => entry.name === '@s/hidden')?.private, true);
+  assert.equal(packages.find((entry) => entry.name === '@s/cli')?.plugin, false);
+});
+
+test('TC-1001 closureOf follows workspace dependencies only', async (t) => {
+  const packages = await readWorkspacePackages(await makeTree(t, tree()));
+  assert.deepEqual(closureOf('@s/cli', packages).map((entry) => entry.name).sort(), ['@s/api', '@s/cli', '@s/mod']);
+  assert.throws(() => closureOf('@s/none', packages), /@s\/none/);
+});
+
+test('TC-1001 projectJson points every workspace package to its tarball with overrides', () => {
+  const text = projectJson('@s/cli', { '@s/cli': '/t/cli.tgz', '@s/api': '/t/api.tgz' });
+  const parsed = JSON.parse(text) as { dependencies: Record<string, string>; overrides: Record<string, string> };
+  assert.deepEqual(parsed.dependencies, { '@s/cli': 'file:/t/cli.tgz' });
+  assert.deepEqual(parsed.overrides, { '@s/api': 'file:/t/api.tgz' });
+});
+
+test('TC-1001 checkTarballFiles needs dist, and for the cli the bin and the four examples', () => {
+  const lib = { name: '@s/api', isCli: false };
+  assert.deepEqual(checkTarballFiles(lib, ['package.json', 'dist/index.js']), []);
+  assert.match(checkTarballFiles(lib, ['package.json'])[0] ?? '', /@s\/api.*dist/);
+  const cli = { name: '@s/cli', isCli: true };
+  const good = ['dist/bin.js', 'dist/index.js', ...['local-markdown', 'local-atlassian', 'github-actions', 'service'].map((name) => `examples/config/${name}.yaml`)];
+  assert.deepEqual(checkTarballFiles(cli, good), []);
+  const findings = checkTarballFiles(cli, ['dist/index.js']);
+  assert.ok(findings.some((line) => line.includes('dist/bin.js')));
+  assert.ok(findings.some((line) => line.includes('examples/config/service.yaml')));
+});
+
+const LISTING = [
+  'Plugins:',
+  '@s/mod 0.1.0 (module x, distribution)',
+  '  sha256: abc',
+  '@s/pack 0.1.0 (prompt-pack, distribution)',
+  'Module checks:',
+  '  x: ok (fine)',
+].join('\n');
+
+test('TC-1001 checkDoctor accepts a complete listing', () => {
+  assert.deepEqual(checkDoctor(LISTING, ['@s/mod', '@s/pack'], ['@s/login']), []);
+});
+
+test('TC-1001 checkDoctor names a missing module, a login plugin that is listed and a start problem', () => {
+  const missing = checkDoctor(LISTING, ['@s/mod', '@s/pack', '@s/other'], []);
+  assert.equal(missing.length, 1);
+  assert.match(missing[0] ?? '', /@s\/other is not listed/);
+  assert.match(checkDoctor(`${LISTING}\n@s/login 0.1.0 (module y, plugins-dir)`, ['@s/mod'], ['@s/login']).join('\n'), /@s\/login must not be bundled/);
+  assert.match(checkDoctor(`${LISTING}\nStart problem: a is listed but is not installed`, ['@s/mod'], []).join('\n'), /Start problem/);
+  assert.match(checkDoctor(LISTING.replace('distribution', 'plugins-dir'), ['@s/mod'], []).join('\n'), /@s\/mod is not from the distribution/);
+});
+
+interface Call {
+  command: string;
+  args: string[];
+  cwd: string;
+  json?: string;
+}
+
+/** A runner that fakes npm and the installed `railhand`. `failOffline` makes the offline install fail. */
+function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: string; doctorCode?: number; installCode?: number } = {}): Runner {
+  return async (command, args, run): Promise<RunnerResult> => {
+    calls.push({ command, args, cwd: run.cwd, ...(args[0] === 'install' ? { json: await readFile(join(run.cwd, 'package.json'), 'utf8') } : {}) });
+    if (args[0] === 'pack') {
+      const name = (JSON.parse(await readFile(join(run.cwd, 'package.json'), 'utf8')) as { name: string }).name;
+      const cli = name === '@s/cli';
+      const files = ['package.json', 'dist/index.js', ...(cli ? ['dist/bin.js', ...['local-markdown', 'local-atlassian', 'github-actions', 'service'].map((entry) => `examples/config/${entry}.yaml`)] : [])];
+      const filename = `${name.replace('@', '').replace('/', '-')}-0.1.0.tgz`;
+      return { code: 0, stdout: JSON.stringify([{ name, filename, files: files.map((path) => ({ path })) }]), stderr: '' };
+    }
+    if (args[0] === 'install') {
+      if (options.installCode !== undefined) return { code: options.installCode, stdout: '', stderr: 'boom' };
+      if (options.failOffline === true && args.includes('--offline')) return { code: 1, stdout: '', stderr: 'ENOTCACHED' };
+      const bin = join(run.cwd, 'node_modules', '.bin');
+      await mkdir(bin, { recursive: true });
+      await writeFile(join(bin, 'railhand'), '#!/bin/sh\n', { mode: 0o755 });
+      const cliDir = join(run.cwd, 'node_modules', '@s', 'cli');
+      await mkdir(join(cliDir, 'dist'), { recursive: true });
+      await mkdir(join(cliDir, 'examples', 'config'), { recursive: true });
+      await writeFile(join(cliDir, 'dist', 'bin.js'), '');
+      await writeFile(join(cliDir, 'examples', 'config', 'local-markdown.yaml'), 'mode: local\n');
+      return { code: 0, stdout: 'added', stderr: '' };
+    }
+    return { code: options.doctorCode ?? 0, stdout: options.doctor ?? LISTING, stderr: '' };
+  };
+}
+
+async function makeRoot(t: Parameters<typeof makeTree>[0]): Promise<string> {
+  return await makeTree(t, tree());
+}
+
+async function run(t: Parameters<typeof makeTree>[0], runner: Runner, extra: { root?: string } = {}): Promise<{ code: number; log: string[] }> {
+  const log: string[] = [];
+  const root = extra.root ?? (await makeRoot(t));
+  const work = await makeTree(t, {});
+  const code = await packSmoke({ root, workDir: work, cliName: '@s/cli', notBundled: ['@s/login'], run: runner, log: (line) => log.push(line), env: { PATH: '/bin' } });
+  return { code, log };
+}
+
+test('TC-1001 packSmoke packs every public package, but installs only the cli closure', async (t) => {
+  const calls: Call[] = [];
+  const { code, log } = await run(t, fakeRunner(calls, { doctor: '@s/mod 0.1.0 (module x, distribution)' }));
+  assert.equal(code, 0, log.join('\n'));
+  const packs = calls.filter((call) => call.args[0] === 'pack');
+  assert.deepEqual(packs.map((call) => basename(call.cwd)).sort(), ['api', 'cli', 'login', 'mod']);
+  const install = calls.find((call) => call.args[0] === 'install');
+  assert.ok(install !== undefined);
+  assert.ok(install.json?.includes('s-mod-0.1.0.tgz') === true);
+  assert.ok(install.json.includes('s-cli-0.1.0.tgz'));
+  assert.ok(!install.json.includes('login'));
+});
+
+test('TC-1001 packSmoke passes when doctor lists the bundled plugins', async (t) => {
+  const calls: Call[] = [];
+  const { code, log } = await run(t, fakeRunner(calls, { doctor: '@s/mod 0.1.0 (module x, distribution)\nModule checks:\n  none' }));
+  assert.equal(code, 0, log.join('\n'));
+  const install = calls.find((call) => call.args[0] === 'install');
+  assert.ok(install?.args.includes('--ignore-scripts') && install.args.includes('--offline'));
+  assert.ok(log.some((line) => line.includes('offline')));
+});
+
+test('TC-1001 packSmoke falls back to the registry for the external libraries and says so', async (t) => {
+  const calls: Call[] = [];
+  const { code, log } = await run(t, fakeRunner(calls, { failOffline: true, doctor: '@s/mod 0.1.0 (module x, distribution)' }));
+  assert.equal(code, 0, log.join('\n'));
+  assert.equal(calls.filter((call) => call.args[0] === 'install').length, 2);
+  assert.ok(calls.some((call) => call.args.includes('--prefer-offline')));
+  assert.ok(log.some((line) => line.includes('not possible offline')));
+});
+
+test('TC-1001 packSmoke fails when the install fails or doctor ends with a bad exit code', async (t) => {
+  assert.equal((await run(t, fakeRunner([], { installCode: 1 }))).code, 1);
+  const bad = await run(t, fakeRunner([], { doctor: '@s/mod 0.1.0 (module x, distribution)', doctorCode: 2 }));
+  assert.equal(bad.code, 1);
+  assert.match(bad.log.join('\n'), /exit code 2/);
+});
+
+test('TC-1001 packSmoke fails when a tarball has no dist', async (t) => {
+  const runner: Runner = async (command, args, options) => {
+    if (args[0] === 'pack') return { code: 0, stdout: JSON.stringify([{ name: 'x', filename: 'x.tgz', files: [{ path: 'package.json' }] }]), stderr: '' };
+    return await fakeRunner([])(command, args, options);
+  };
+  const { code, log } = await run(t, runner);
+  assert.equal(code, 1);
+  assert.match(log.join('\n'), /has no dist/);
+});
+
+test('TC-1001 packSmoke stops when the cli package is not in the workspace', async (t) => {
+  const root = await makeTree(t, { 'package.json': JSON.stringify({ name: 'r', workspaces: [] }) });
+  const { code, log } = await run(t, fakeRunner([]), { root });
+  assert.equal(code, 1);
+  assert.match(log.join('\n'), /@s\/cli/);
+});
+
+test('TC-1001 packSmoke reports a finding when npm pack prints text that is not JSON', async (t) => {
+  const runner: Runner = async (command, args, options) => {
+    if (args[0] === 'pack') return { code: 0, stdout: 'npm warn something\n', stderr: '' };
+    return await fakeRunner([])(command, args, options);
+  };
+  const { code, log } = await run(t, runner);
+  assert.equal(code, 1);
+  assert.match(log.join('\n'), /FAIL: npm pack of @s\/\w+ printed no JSON/);
+});

@@ -1,0 +1,173 @@
+---
+type: spec
+status: Approved
+updated: 2026-11-22
+approved: 2026-10-25
+tags: [railhand, spec, package]
+---
+# core-engine: Quality gates
+
+| Field | Value |
+|---|---|
+| Package | `@railhand/core-engine`, folder `src/gates/` |
+| Milestone | M1 (task T-08) |
+| Index | [README](../../README.md) |
+
+## 1. Purpose
+
+The orchestrator runs every gate itself and never trusts what an agent reports. Gates 2 to 5 are deterministic and use only the tools of the target repository (from `profile.md`) plus `gitleaks`. Gate 6 is an AI review that can only reject.
+
+| Gate | When | Checks | Type |
+|---|---|---|---|
+| 0 Definition of Ready | After the analysis | Goal, acceptance criteria, target repository, needed contracts, no open questions | `dorChecks` of `analyze-requirements` |
+| 1 Story spec | After the spec | Script checks, then the cold read `review-spec` | Script and LLM |
+| 2 Static analysis | After each code change | `commands.format` (check mode) and `commands.lint` | Deterministic |
+| 3 Build and tests | After each code change | `commands.fastTest` or `commands.fullCheck`, repository thresholds, new code coverage, CRAP | Deterministic |
+| 4 Architecture | After each code change | `commands.architecture` (for example ArchUnit, Konsist, dependency-cruiser) | Deterministic |
+| 5 Safety | After Gates 2 to 4 in each round, and again before the commit | Diff size, blocked paths, deleted or weaker tests, secret scan, new dependencies and licenses, `touches` match | Deterministic |
+| 6 AI code review | After Gates 2 to 5 pass | `review-code-spec`, `review-code-standards`, review checks of plugins | LLM, can only reject |
+
+## 2. Requirements
+
+#### FR-401 Gate runner and results
+- AC-401.1 THE gate runner SHALL return one `GateResult` per gate with `status` `PASSED`, `FAILED`, `NOT_VERIFIED` or `ERROR`, the command, the exit code, the duration, a log excerpt and a reason.
+- AC-401.2 IF a command of a gate is empty or missing in the profile THEN THE gate SHALL be `NOT_VERIFIED` with the reason "no command in profile".
+- AC-401.3 IF the tool itself fails (the command cannot start, exits by a signal, times out, or `gitleaks` exits with a code other than 0 or 3) THEN THE gate SHALL be `ERROR`, which goes to the Team Lead as kind `transient` and never to a fix agent.
+- AC-401.4 THE orchestrator SHALL NOT lower a threshold, turn off a check or add a tool to the target repository.
+
+#### FR-402 Gates 0 and 1
+- AC-402.1 Gate 0 SHALL pass only WHEN every `dorChecks[]` item has `passed: true` and `questions[]` is empty.
+- AC-402.2 THE Gate 1 script SHALL fail WHEN a mandatory section of the spec kind is missing. Feature: `API Endpoints`, `Data Models`, `Error Handling`, `Test Scenarios`, `Acceptance Criteria`, `Out of Scope`. Bug: `Symptom`, `Root Cause`, `Fix`, `Verification`. A section with the text `Not applicable: <reason>` passes. `gates.spec.sections` replaces the defaults.
+- AC-402.3 THE Gate 1 script SHALL fail on `TBD`, `TODO`, `???`, empty placeholders `<...>`, and the words of `gates.spec.vagueWords` (default `fast`, `robust`, `as needed`, `etc.`, `user-friendly`, `appropriate`, `scalable`) when the same sentence has no number.
+- AC-402.4 THE Gate 1 script SHALL find the IDs of D-33 (`REQ-001`, `AC-001.1`, `TC-001`) and SHALL fail WHEN an acceptance criterion has no test case, a test case has no acceptance criterion, or a decision `DEC-NNN` of `decisions.md` is not referenced. A test case that needs a `Covers` link is a table row or a list item that starts with `TC-NNN`. A Markdown heading such as `### TC-001` is a detail heading only and SHALL NOT count as a test case without a criterion.
+- AC-402.5 WHEN the script passes THE orchestrator SHALL run `review-spec` with only the spec and the knowledge files (no issue history), and Gate 1 SHALL pass only with no `CRITICAL` or `HIGH` finding.
+
+#### FR-403 Gate 2
+- AC-403.1 THE gate SHALL run `commands.format` and then `commands.lint` in the checkout, and SHALL be `FAILED` on a non-zero exit code.
+- AC-403.2 WHEN the format command changed files THE orchestrator SHALL keep the changes and commit them with the part.
+
+#### FR-404 Gate 3
+- AC-404.1 BEFORE Gate 3 THE orchestrator SHALL delete the file of `coverageReport` and the test result folders of `testResults` from the profile. A path outside the checkout, the folder `.git` (or a path under it, without case), or a path that has tracked files SHALL NOT be deleted, and the gate SHALL be `ERROR` with the reason. A failed `git ls-files` counts as tracked. A folder with untracked files is deleted.
+- AC-404.2 IN fix rounds THE gate SHALL run `commands.fastTest` with `{module}` replaced by each changed module, and before the PR it SHALL run `commands.fullCheck` once.
+- AC-404.3 THE PR report SHALL list the test groups of `skipTests` as "not run".
+- AC-404.4 WHEN `fullCheck` fails before the PR THE part SHALL go to `FIXING`, and the round SHALL count in the gate loop.
+
+#### FR-405 New code coverage
+- AC-405.1 THE core SHALL compute the new code coverage as covered added lines divided by coverable added lines of the git diff against the merge base, using the `CoverageReader` of `coverageFormat`. THE diff SHALL be read with fixed prefixes (`a/` and `b/`), with `--text` (so an attribute of the repository cannot hide a file as binary), without external diff drivers and text conversion, and with the system attributes disabled (D-37). It SHALL be read once per round, after Gate 2 and before Gate 3, so that the build output of the tests is not in it.
+- AC-405.2 WHEN the value is under `gates.newCodeCoverage` (default 90 %) THE gate SHALL be `FAILED`.
+- AC-405.3 IF no installed reader has the format, or the report file is missing after the build, THEN the check SHALL be `NOT_VERIFIED` and the report SHALL name the missing reader or file.
+
+#### FR-406 CRAP score
+- AC-406.1 THE core SHALL compute `CRAP = CC² × (1 − coverage)³ + CC` for each method that overlaps a changed line, with `CC` from the coverage model, else from `commands.complexity` output (JSON lines `{ "path", "method", "firstLine", "complexity" }`).
+- AC-406.2 WHEN a method has a CRAP score over `gates.maxCrap` (default 8) THE gate SHALL be `FAILED`, and the excerpt of the gate report (which the fix agent reads) SHALL list the methods sorted by CRAP score, highest first.
+- AC-406.3 IF no complexity data exists THEN THE CRAP check SHALL be `NOT_VERIFIED`.
+
+#### FR-407 Gate 4
+- AC-407.1 THE gate SHALL run `commands.architecture` and be `FAILED` on a non-zero exit code.
+
+#### FR-408 Gate 5
+- AC-408.1 WHEN the diff has more than `gates.maxDiffLines` (default 1000) added plus deleted lines THE gate SHALL be `FAILED`.
+- AC-408.2 WHEN the diff changes a file under `.github/`, a path of `protectedPaths`, a path of `overrides.md` or a generated folder THE gate SHALL be `FAILED`.
+- AC-408.3 WHEN the diff deletes a test file, lowers the number of test cases of a test file, or adds a skip marker (patterns per language in `test-patterns.yaml` of core-engine: for example `@Disabled`, `@Ignore`, `it.skip`, `@pytest.mark.skip`) THE gate SHALL be `FAILED`.
+- AC-408.4 THE gate SHALL scan the diff with `gitleaks stdin` (D-14), and WHEN a leak is found it SHALL be `FAILED` with the file and line, and SHALL NOT log the secret. THE scan SHALL use the `.gitleaks.toml` of the base commit (`git show <merge base>:.gitleaks.toml`), written to a temp file outside the checkout and given with `--config`, and never the file of the checkout, because the agent can write it (D-48). WHEN the base commit has no such file THE scan SHALL use the defaults of gitleaks. THE program SHALL run in a temp folder, which also holds the report, and the folder SHALL be deleted after the scan.
+- AC-408.7 THE gate SHALL also scan each added or changed file that is binary (a NUL byte in its first 8000 bytes, or listed as binary in the diff, for example a new large file or an archive) with `gitleaks dir` in a temp folder outside the checkout, with the same config as AC-408.4 and `--max-archive-depth 3`. THE folder SHALL hold a raw copy of the file and a text copy (ending `.txt`) of its printable runs (at least 8 characters), so a key inside a compiled file and a key inside an archive are found. THE copy names SHALL come from a number, never from the path, so two paths cannot meet in one name. A leak SHALL be `FAILED` with the path and no line. A file over 50 MB and a link SHALL NOT be scanned, and then the check SHALL be `NOT_VERIFIED` and name the file, unless a leak was found. A file that cannot be copied for the scan (for example an unreadable file) SHALL give `ERROR` and name the file.
+- AC-408.5 WHEN the diff of a build or lock file adds a dependency THE gate SHALL run `commands.licenses`, and IF that command is empty THEN the check SHALL be `NOT_VERIFIED`.
+- AC-408.6 WHEN the diff changes a file that is not in the `touches` list of the part plan (files changed by the format command, and lock files whose build file is in `touches`, do not count) THE gate SHALL be `FAILED`, and WHEN the file is in the `touches` of another running part, THE orchestrator SHALL add a dependency and stop the later part (FR-308). IF the plan of the part has no tasks (its plan files are missing, for example after the work folder was rebuilt) THEN the `touches` check SHALL be `NOT_VERIFIED` with the reason, and no file SHALL fail it, because a fix agent can not repair a missing plan.
+
+Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths of `overrides.md`, `touches`, `appliesTo` of review checks and the patterns of the inventory (FR-502) SHALL support `*` (no `/`), `**`, `**/` (zero or more folders), `?` and `{a,b}`. A pattern that ends with `/` matches every file below that folder. The matching time SHALL grow with the pattern length times the path length only, so a pattern from an agent cannot make it slow. A pattern with more than 64 brace options or more than 512 characters is not a real glob and SHALL match every path, because every caller reads a match as the careful answer.
+
+#### FR-409 Gate 6
+- AC-409.1 THE gate SHALL run `review-code-spec` and `review-code-standards` in separate read-only runs, plus one run per plugin review check whose `appliesTo` matches a changed file.
+- AC-409.2 THE orchestrator SHALL drop a finding without `ruleId` and log it.
+- AC-409.3 THE review input SHALL have the results of Gates 2 to 5, and the reviews SHALL NOT report what Gates 2 to 5 already check.
+- AC-409.4 THE gate SHALL be `FAILED` WHEN at least one `CRITICAL` or `HIGH` finding is left. `MEDIUM` and `LOW` findings SHALL go to the PR report only.
+
+#### FR-410 Fix agent input
+- AC-410.1 THE prompt of the fix agent SHALL get the failed command, the log excerpt of at most 200 lines (the lines with `error`, `FAIL`, `Exception` and their 5 neighbor lines first, then the last lines), and the tasks of the plan, each as its own variable (`failedCommand`, `logExcerpt`, `tasks`).
+
+#### FR-411 Round limits
+- AC-411.1 THE orchestrator SHALL keep one counter per loop (gates and AI review, CI checks, bot comments, rebase), compare each with `limits.maxFixRounds` (default 3), and at the limit set the part to `BLOCKED`, except the bot comment loop, which continues to `HUMAN_REVIEW` (AC-313.4).
+
+#### FR-412 Gate report
+- AC-412.1 THE gate report SHALL be Markdown with one row per gate (status, command, duration, reason), the spec findings and the standards findings in separate lists, the tests not run, and warnings (missing or old best-practices files, `NOT_VERIFIED` budget).
+
+## 3. Design
+
+### 3.1 Profile commands
+
+`profile.md` front matter `commands`: `format`, `lint`, `build`, `fastTest` (with `{module}`), `fullCheck`, `architecture`, `complexity`, `licenses`. Other keys: `coverageReport`, `coverageFormat`, `testResults[]`, `skipTests[]`, `protectedPaths[]`, `generatedPaths[]`, `commitFormat`, `autonomy`, `timeouts` (minutes per command, default 30, `fullCheck` 60).
+
+### 3.2 File layout
+
+| File | Content |
+|---|---|
+| `src/gates/runner.ts` | Order, results, `ERROR` mapping |
+| `src/gates/spec-check.ts` | Gate 0 and Gate 1 script |
+| `src/gates/commands.ts` | Gates 2, 3, 4 command runs with timeouts |
+| `src/gates/coverage.ts`, `src/gates/crap.ts` | FR-405, FR-406 |
+| `src/gates/diff.ts` | Unified diff parser, added lines per file |
+| `src/gates/safety.ts`, `src/gates/test-patterns.yaml` | Gate 5 |
+| `src/gates/review.ts` | Gate 6 runs and finding checks |
+| `src/gates/excerpt.ts`, `src/gates/report.ts` | FR-410, FR-412 |
+
+### 3.3 Test seams
+
+| Unit | Signature | Test doubles |
+|---|---|---|
+| Gate runner | `runGates(input: GateInput, deps: { exec; coverage: CoverageReader[]; agents: UnitRunner }): Promise<GateResult[]>` | Fake `exec` with scripted exit codes and output, fake `UnitRunner` with recorded findings |
+| Spec check | `checkSpec(files: SpecFiles, kind: StoryKind, decisions: string, cfg): Finding[]` | none |
+| Coverage | `newCodeCoverage(model: CoverageModel, diff: FileDiff[]): number \| undefined` | none |
+| CRAP | `crap(cc: number, coverage: number): number` | none |
+| Safety | `checkSafety(diff: FileDiff[], profile, plan, others: PlanTouches[]): GateResult` | none |
+| Excerpt | `excerpt(log: string, max: number): string` | none |
+
+## 4. Test cases
+
+| ID | Covers | Given | When | Then |
+|---|---|---|---|---|
+| TC-401 | AC-401.1, AC-401.2 | profile without `architecture` | run gates | Gate 4 `NOT_VERIFIED`, reason "no command in profile" |
+| TC-402 | AC-401.3 | fake `exec` throws `ENOENT` for the lint tool, and `gitleaks` exits 1 | run gates | Gate 2 `ERROR`, Gate 5 `ERROR`, no fix action |
+| TC-403 | AC-402.1 | `dorChecks` with one `passed: false` | Gate 0 | `FAILED` |
+| TC-404 | AC-402.2 | feature spec without `Data Models`, and one with `## Data Models` and `Not applicable: no data` | Gate 1 script | first fails naming the section, second passes |
+| TC-405 | AC-402.3 | sentences "The API must be fast." and "The API must be fast: p95 under 200 ms." | Gate 1 script | first is a finding, second is not |
+| TC-406 | AC-402.4 | `AC-002.1` without a test case, `DEC-003` not referenced. Also a table row `TC-001` with `AC-001.1` and a heading `### TC-001` with detail text | Gate 1 script | two findings for the first case. No finding for the heading when the table row has `Covers` |
+| TC-407 | AC-402.5 | script passes, `review-spec` returns one `HIGH` | Gate 1 | `FAILED`, the run got no issue comments in its context |
+| TC-408 | AC-403.1, AC-403.2 | format changes 2 files, lint exits 0 | Gate 2 | `PASSED`, the 2 files are in the commit list |
+| TC-409 | AC-404.1, AC-404.2, AC-404.4, AC-405.1 | profile `fastTest: mvn -pl {module} -am test`, fix round in module `api`, old `jacoco.xml` present, and later a failing `fullCheck`. Also a profile path `.git` and a path with tracked files, and a test that writes build output | Gate 3 | old file deleted before the run, command `mvn -pl api -am test`. The failing `fullCheck` gives `FIXING` and gate round +1. `.git` and the tracked path are not deleted and give `ERROR`. The build output is not in the diff |
+| TC-410 | AC-404.3 | `skipTests: [smoke]` | report | line "smoke: not run" |
+| TC-411 | AC-405.1, AC-405.2 | 10 coverable added lines, 8 covered, threshold 90 | coverage | 80 %, `FAILED` |
+| TC-412 | AC-405.3 | `coverageFormat: lcov`, no lcov reader | Gate 3 | coverage `NOT_VERIFIED`, report names "no CoverageReader for lcov" |
+| TC-413 | AC-406.1 | CC 4, coverage 0.5 | `crap` | 6.0 |
+| TC-414 | AC-406.2 | methods with CRAP 30, 12, 5 | Gate 3, then the gate report | `FAILED`, the report excerpt lists 30 then 12 |
+| TC-415 | AC-406.3 | model without complexity, no `complexity` command | Gate 3 | CRAP `NOT_VERIFIED` |
+| TC-416 | AC-407.1 | architecture command exits 1 | Gate 4 | `FAILED` |
+| TC-417 | AC-408.1, AC-408.2 | diff of 1001 lines, and a diff of `.github/workflows/ci.yml` | Gate 5 | both `FAILED` with the reason |
+| TC-418 | AC-408.3 | a test diff that adds `@Disabled` | Gate 5 | `FAILED` naming the file |
+| TC-419 | AC-408.4 | `gitleaks` exits 3 with a report of one leak | Gate 5 | `FAILED` with file and line, the log has no secret value |
+| TC-420 | AC-408.5 | `pom.xml` adds a dependency, no `licenses` command | Gate 5 | license check `NOT_VERIFIED`, gate not failed by it |
+| TC-421 | AC-408.6 | diff changes `B.kt`, not in `touches`, and `B.kt` is in the plan of running part 3. A second case: the plan of the part has no tasks | Gate 5 | `FAILED`, action to add dependency and stop part 3. Second case: the `touches` check is `NOT_VERIFIED`, no conflict, and another failed check (a protected path) still fails the gate |
+| TC-422 | AC-409.1 | review check with `appliesTo: ["**/*.kt"]` and a diff of only `.md` files | Gate 6 | the check does not run |
+| TC-423 | AC-409.2, AC-409.4 | findings: one without `ruleId`, one `MEDIUM` | Gate 6 | first dropped and logged, gate `PASSED`, `MEDIUM` in the report |
+| TC-424 | AC-409.3 | Gate 5 results | Gate 6 input | the context has the Gate 2 to 5 results file |
+| TC-425 | AC-410.1 | a log of 5000 lines with one `ERROR` at line 1200 | `excerpt` | at most 200 lines, the error line and its 5 neighbors included |
+| TC-426 | AC-411.1 | each of the four loops at its limit | decide | gates, CI and rebase loops give `BLOCKED`, the bot loop gives `HUMAN_REVIEW` |
+| TC-427 | AC-412.1 | gate results with spec and standards findings | report | two separate lists and one row per gate |
+| TC-428 | AC-401.4 | profile `fullCheck: mvn clean verify` | run gates | fake `exec` records exactly `mvn clean verify` (no added flag such as `-DskipTests` or `-Djacoco.skip`), and the gate runner writes no file in the checkout |
+| TC-429 | AC-408.7 | a new file `assets/data.bin` with NUL bytes and a made-up access key inside, a file over the limit, a link, two paths whose copy names would meet, an unreadable file | Gate 5 | `gitleaks dir` runs in a temp folder with the raw copy and the printable text, the leak is `FAILED` with the path and no line, the large file and the link are skipped and named, both colliding paths are scanned, the unreadable file gives `ERROR` |
+
+## 5. Traceability
+
+| FR | TC | Task |
+|---|---|---|
+| FR-401 | TC-401, TC-402, TC-428 | T-08 |
+| FR-402 | TC-403 to TC-407 | T-08 |
+| FR-403 | TC-408 | T-08 |
+| FR-404 | TC-409, TC-410 | T-08 |
+| FR-405 | TC-411, TC-412 | T-08 |
+| FR-406 | TC-413 to TC-415 | T-08 |
+| FR-407 | TC-416 | T-08 |
+| FR-408 | TC-417 to TC-421, TC-429 | T-08 |
+| FR-409 | TC-422 to TC-424 | T-08 |
+| FR-410 | TC-425 | T-08 |
+| FR-411 | TC-426 | T-08 |
+| FR-412 | TC-427 | T-08 |

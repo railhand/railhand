@@ -1,0 +1,171 @@
+import { errorMessage } from '@railhand/core-api';
+import type { StartRequest, StoryRecord, TrackerUser } from '@railhand/core-api';
+import { readRunLog } from '../log/run-log.ts';
+import { decideLead } from '../lead/decide.ts';
+import { leadStoryOf } from '../lead/snapshot.ts';
+import { leadToActions } from '../lead/to-actions.ts';
+import type { LeadAction, LeadSnapshot, LeadStory, ReadyUnit } from '../lead/types.ts';
+import { ensureStoryDir } from '../work/layout.ts';
+import type { Action } from '../workflow/actions.ts';
+import { decide, decideStart } from '../workflow/decide.ts';
+import type { Observation, Outcome } from '../workflow/types.ts';
+import type { Engine } from './build.ts';
+import { configuredTrackerUser } from './tracker-user.ts';
+import { observeStory } from './observe.ts';
+import type { ObservePorts } from './observe.ts';
+import { readyUnitOf, splitActions, startUnitId } from './tick.ts';
+import type { UnitStart } from './tick.ts';
+import { writeStoryFiles } from './story-files.ts';
+import type { SignalBox } from './requests.ts';
+
+/** One story after `observe` and `decide`. */
+export interface Prepared {
+  record: StoryRecord;
+  obs: Observation;
+  outcomes: Outcome[];
+  instant: Action[];
+  units: UnitStart[];
+}
+
+/** What a tick did. */
+export interface TickReport {
+  /** The keys of the stories that were observed. */
+  stories: string[];
+  /** The number of actions that the executor ran in the tick (without the units that run in the background). */
+  executed: number;
+  /** The IDs of the units that the Team Lead started. */
+  started: string[];
+  failedStories: string[];
+  /** The stories that `observe` could not read. */
+  unreadable: string[];
+  /** The start requests that were handled. */
+  starts: number;
+}
+
+/** What the tick shares with the orchestrator. */
+export interface TickShared {
+  signals: SignalBox;
+  extraStarts: StartRequest[];
+  /** Unit IDs of the last process that were running when it stopped (`scanRunningUnits`). */
+  orphans: Set<string>;
+  /** Unit IDs whose failed outcome was deleted after a stop. Their failure is not given to the Team Lead. */
+  discarded: Set<string>;
+  /** Unit IDs that ended since the current tick began. The tick read its stories before, so it does not know their outcome yet. */
+  endedInTick: Set<string>;
+}
+
+/** Reads, decides and acts for all stories (FR-811.2). It does not wait for the units that it starts. */
+export class TickRunner {
+  readonly #engine: Engine;
+  readonly #shared: TickShared;
+  readonly #readySince = new Map<string, string>();
+  #trackerUser: TrackerUser | undefined;
+
+  constructor(engine: Engine, shared: TickShared) {
+    this.#engine = engine;
+    this.#shared = shared;
+  }
+
+  get #ports(): ObservePorts {
+    const { adapters, paths, hosts, core } = this.#engine;
+    return {
+      paths,
+      tracker: adapters.tracker,
+      docs: adapters.docs,
+      codeHost: (id) => hosts.find((host) => host.hostId === id),
+      hostFacts: (id) => {
+        const host = core.codeHosts.find((entry) => entry.id === id);
+        return { botReviewer: host?.botReviewer ?? 'none', reviewers: host?.reviewers ?? [], reviewerTeams: host?.reviewerTeams ?? [] };
+      },
+      requestSignals: (key) => this.#shared.signals.of(key),
+    };
+  }
+
+  /** Handles the new start requests of the tracker and of the request files (AC-302.1). Returns the number handled. */
+  async handleStarts(poll: boolean, only?: string): Promise<number> {
+    const { adapters, workflow, executor } = this.#engine;
+    const wanted = (request: StartRequest): boolean => only === undefined || request.key === only;
+    const extras = this.#shared.extraStarts.filter(wanted);
+    for (const request of extras) this.#shared.extraStarts.splice(this.#shared.extraStarts.indexOf(request), 1);
+    const requests = [...(poll ? (await adapters.tracker.findStarts()).filter(wanted) : []), ...extras];
+    if (requests.length > 0) this.#trackerUser ??= await configuredTrackerUser(adapters.tracker);
+    const actions: Action[] = [];
+    for (const request of requests) {
+      const existing = request.key === undefined ? undefined : await adapters.state.load(request.key);
+      const issue = request.key === undefined ? undefined : await adapters.tracker.readIssue(request.key).catch(() => undefined);
+      actions.push(...decideStart({ request, ...(existing === undefined ? {} : { existing }), ...(issue === undefined ? {} : { issue }), ...(this.#trackerUser === undefined ? {} : { trackerUser: this.#trackerUser }) }, workflow));
+    }
+    await executor.execute(actions);
+    return requests.length;
+  }
+
+  /** Reads and decides one story. A story that cannot be read is skipped and logged. */
+  async prepare(key: string, dry: boolean): Promise<Prepared | undefined> {
+    const { adapters, paths, options, masker, names, workflow, logger } = this.#engine;
+    const record = await adapters.state.load(key);
+    if (record === undefined) return undefined;
+    try {
+      if (!dry) {
+        await ensureStoryDir(this.#engine.core.workDir, key, { clock: options.clock, masker, known: true });
+        if (record.repository !== undefined) await names.assign(record.repository);
+        await writeStoryFiles(paths, record, (repository) => names.folderOf(repository));
+      }
+      const observed = await observeStory(record, this.#ports, options.clock.now());
+      const { instant, units } = splitActions(decide(record, observed.observation, workflow, options.clock.now()));
+      return { record, obs: observed.observation, outcomes: observed.outcomes, instant, units };
+    } catch (error) {
+      logger.warn('The story could not be read', { storyKey: key, error: errorMessage(error) });
+      return undefined;
+    }
+  }
+
+  async #leadStory(item: Prepared, failures: ReturnType<Engine['sink']['drain']>): Promise<LeadStory> {
+    const { paths } = this.#engine;
+    const events = await readRunLog(paths.runLog(item.record.key)).catch(() => []);
+    const extraFailures = failures.filter((failure) => failure.storyKey === item.record.key && !this.#shared.discarded.has(failure.unitId));
+    return leadStoryOf(item.record, { outcomes: item.outcomes, pending: item.obs.outcomes, extraFailures, events });
+  }
+
+  /** The ready units of the stories that are not running now. A unit keeps its ready time until it starts. */
+  #ready(items: readonly Prepared[], skip: ReadonlySet<string>): ReadyUnit[] {
+    const { options, running, core } = this.#engine;
+    const now = options.clock.now().toISOString();
+    const ready: ReadyUnit[] = [];
+    const seen = new Set<string>();
+    for (const item of items.filter((entry) => !skip.has(entry.record.key))) {
+      for (const action of item.units) {
+        const unit = readyUnitOf(action, { record: item.record, obs: item.obs, agentSystem: core.modules.agent, readySince: this.#readySince.get(startUnitId(action)) ?? now, orphan: this.#shared.orphans.has(startUnitId(action)) });
+        // A unit that ended after the stories were read has an outcome that this tick did not see. The next tick starts from it.
+        if (running.has(unit.id) || this.#shared.endedInTick.has(unit.id)) continue;
+        this.#readySince.set(unit.id, unit.readySince);
+        seen.add(unit.id);
+        ready.push(unit);
+      }
+    }
+    for (const id of [...this.#readySince.keys()]) if (!seen.has(id)) this.#readySince.delete(id);
+    return ready;
+  }
+
+  /** Builds the snapshot of the Team Lead from the prepared stories (AC-701.1). `successes` are the systems of units that ended well. `peek` leaves the failures of the sink in place (the `lead status` command). */
+  async snapshot(items: readonly Prepared[], successes: string[], skip: ReadonlySet<string> = new Set(), peek = false): Promise<LeadSnapshot> {
+    const { sink, running, breakers } = this.#engine;
+    const failures = peek ? [...sink.pending()] : sink.drain();
+    const stories: LeadStory[] = [];
+    for (const item of items) stories.push(await this.#leadStory(item, failures));
+    return { stories, ready: this.#ready(items, skip), running: running.list(), breakers: breakers.states(), successes: peek ? successes : [...successes, ...breakers.takeSuccesses()] };
+  }
+
+  /** The decision of the Team Lead for a snapshot, split into the units to start and the actions to run now. */
+  decideLead(snapshot: LeadSnapshot): { starts: ReadyUnit[]; now: Action[]; all: LeadAction[] } {
+    const { options, leadCfg } = this.#engine;
+    const all = decideLead(snapshot, leadCfg, options.clock.now());
+    const others = all.filter((action) => action.type !== 'start');
+    return { starts: all.flatMap((action) => (action.type === 'start' ? [action.unit] : [])), now: leadToActions(others), all };
+  }
+
+  /** The orphan flag ends when the unit starts. */
+  started(unit: ReadyUnit): void {
+    this.#shared.orphans.delete(unit.id);
+    this.#readySince.delete(unit.id);
+  }
+}

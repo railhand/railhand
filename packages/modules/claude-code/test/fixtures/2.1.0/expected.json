@@ -1,0 +1,10 @@
+{
+  "sessionId": "s-1",
+  "costUsd": 0.42,
+  "turns": 12,
+  "isError": false,
+  "skills": [
+    "code-smells",
+    "tdd"
+  ]
+}

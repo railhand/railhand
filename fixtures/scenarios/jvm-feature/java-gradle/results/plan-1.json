@@ -1,0 +1,21 @@
+{
+  "plan": "# Plan of part 1\n\n1. Write the new method.\n2. Write the tests.\n",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Method shippingCents with tests",
+      "requirementIds": [
+        "REQ-001"
+      ],
+      "testCaseIds": [
+        "TC-001",
+        "TC-002"
+      ],
+      "touches": [
+        "src/main/java/com/example/pricing/PricingService.java",
+        "src/test/java/com/example/pricing/PricingServiceTest.java"
+      ],
+      "dependsOn": []
+    }
+  ]
+}

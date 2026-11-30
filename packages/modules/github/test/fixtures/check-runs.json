@@ -1,0 +1,18 @@
+{
+  "total_count": 1,
+  "check_runs": [
+    {
+      "id": 4,
+      "name": "build",
+      "node_id": "MDg6Q2hlY2tSdW40",
+      "head_sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+      "status": "completed",
+      "conclusion": "failure",
+      "started_at": "2026-10-28T09:10:00Z",
+      "completed_at": "2026-10-28T09:12:00Z",
+      "html_url": "https://github.com/yourcompany-oss/demo-service/runs/4",
+      "details_url": "https://github.com/yourcompany-oss/demo-service/actions/runs/9001/job/4",
+      "app": { "slug": "github-actions", "name": "GitHub Actions" }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "summary": "Added applyDiscount with two tests.",
+  "changedFiles": [
+    "src/discount.js",
+    "test/discount.test.js"
+  ],
+  "notes": []
+}

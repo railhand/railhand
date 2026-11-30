@@ -1,0 +1,153 @@
+import { OrchError } from '@railhand/core-api';
+import { runGit } from './git.ts';
+import type { RunGitOptions } from './git.ts';
+
+/**
+ * `git` calls of the orchestrator in a checkout that an agent could write (D-29, D-37).
+ * An agent with a shell can write `.git/hooks/*` and `.git/config`. Plain `git add`, `commit`, `push`,
+ * `status` or `reset` would then run that code with the push token in the environment.
+ * `safeGit` turns off every known way to run a program from repository config, and ignores `.git/hooks`.
+ */
+
+const NULL_DEVICE = process.platform === 'win32' ? 'NUL' : '/dev/null';
+
+/** Fixed values that never run repository code. Command line `-c` values win over `.git/config`. */
+const STATIC_CONFIG: [string, string][] = [
+  ['core.hooksPath', NULL_DEVICE],
+  ['core.fsmonitor', 'false'],
+  ['core.sshCommand', 'ssh'],
+  ['credential.helper', ''],
+  ['core.askPass', ''],
+  ['core.pager', 'cat'],
+  ['core.editor', 'true'],
+  ['sequence.editor', 'true'],
+  ['protocol.ext.allow', 'never'],
+  ['protocol.git.allow', 'never'],
+  ['submodule.recurse', 'false'],
+  // A proxy or a changed global config must not read the token header of a fetch or a push (AC-606.7).
+  ['http.sslVerify', 'true'],
+];
+
+/** Env that the caller cannot weaken. */
+const SAFE_ENV: Record<string, string> = {
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_ATTR_NOSYSTEM: '1',
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_EDITOR: 'true',
+  GIT_SEQUENCE_EDITOR: 'true',
+  GIT_PAGER: 'cat',
+};
+
+const DIFF_FLAGS = ['--no-ext-diff', '--no-textconv'];
+const FLAGS: Record<string, string[] | undefined> = {
+  diff: DIFF_FLAGS,
+  log: DIFF_FLAGS,
+  show: DIFF_FLAGS,
+  fetch: ['--upload-pack=git-upload-pack'],
+  pull: ['--upload-pack=git-upload-pack'],
+  'ls-remote': ['--upload-pack=git-upload-pack'],
+  clone: ['--upload-pack=git-upload-pack'],
+  push: ['--receive-pack=git-receive-pack'],
+};
+
+function gpgProgram(key: string): string {
+  const lower = key.toLowerCase();
+  if (lower.endsWith('ssh.program')) return 'ssh-keygen';
+  return lower.endsWith('x509.program') ? 'gpgsm' : 'gpg';
+}
+
+function neutralFilter(key: string): [string, string][] {
+  const base = key.slice(0, key.lastIndexOf('.'));
+  return [[key, ''], [`${base}.required`, 'false']];
+}
+
+/** Rules for keys of the repository config whose names are chosen by the writer, so they cannot be listed up front. */
+const RULES: [RegExp, (key: string) => [string, string][]][] = [
+  [/^filter\..+\.(clean|smudge|process)$/i, neutralFilter],
+  [/^diff\..+\.textconv$/i, (key) => [[key, 'cat']]],
+  [/^diff\..+\.command$/i, (key) => [[key, '']]],
+  [/^merge\..+\.driver$/i, (key) => [[key, '']]],
+  [/^credential\.(.+\.)?helper$/i, (key) => [[key, '']]],
+  [/^pager\..+$/i, (key) => [[key, 'false']]],
+  [/^core\.alternaterefscommand$/i, (key) => [[key, 'true']]],
+  [/^gpg\.(.+\.)?program$/i, (key) => [[key, gpgProgram(key)]]],
+  [/^gpg\.ssh\.defaultkeycommand$/i, (key) => [[key, 'false']]],
+  [/^trailer\..+\.(cmd|command)$/i, (key) => [[key, '']]],
+];
+
+/**
+ * The `-c` arguments for the keys of the local and worktree config that can run a program.
+ * Git splits a `-c` value at the first `=`, so a dangerous key that has an `=` cannot be switched off.
+ * Such a key stops the call (fail closed, D-37).
+ */
+export function neutralizeKeys(keys: string[]): string[] {
+  const out: string[] = [];
+  for (const key of keys) {
+    for (const [pattern, make] of RULES) {
+      if (!pattern.test(key)) continue;
+      if (key.includes('=')) throw new OrchError('permanent', `The git config key ${JSON.stringify(key)} can run a program and cannot be neutralized. Remove it from .git/config.`, { system: 'git' });
+      for (const [name, value] of make(key)) out.push('-c', `${name}=${value}`);
+    }
+  }
+  return out;
+}
+
+/** The names of the keys in the local and worktree config of the repository in `cwd`. Empty when `cwd` is not a repository. */
+async function localKeys(cwd: string | undefined): Promise<string[]> {
+  try {
+    const out = await runGit(['config', '--list', '-z', '--show-scope', '--name-only'], {
+      ...(cwd === undefined ? {} : { cwd }),
+      env: { GIT_CONFIG_NOSYSTEM: '1' },
+    });
+    const parts = out.split('\0');
+    const keys: string[] = [];
+    for (let index = 0; index + 1 < parts.length; index += 2) {
+      if (parts[index] === 'local' || parts[index] === 'worktree') keys.push(parts[index + 1] ?? '');
+    }
+    return keys;
+  } catch {
+    return [];
+  }
+}
+
+/** Index of the subcommand: the first word that is not `-c <value>` or another option. */
+function subcommandIndex(args: string[]): number {
+  let index = 0;
+  while (index < args.length) {
+    const word = args[index] ?? '';
+    if (word === '-c' || word === '-C') index += 2;
+    else if (word.startsWith('-')) index += 1;
+    else return index;
+  }
+  return -1;
+}
+
+/**
+ * Options that a `-c` value cannot set. `git diff`, `log` and `show` get `--no-ext-diff --no-textconv`, so no diff driver runs.
+ * Network commands get the fixed `--upload-pack` or `--receive-pack`, because `remote.<name>.uploadpack` in the repository
+ * config wins over a `-c` value. A local remote path would run that command in a shell.
+ */
+function withFlags(args: string[]): string[] {
+  const index = subcommandIndex(args);
+  const name = args[index] ?? '';
+  const flags = FLAGS[name];
+  return flags === undefined ? args : [...args.slice(0, index + 1), ...flags, ...args.slice(index + 1)];
+}
+
+/** Like `runGit`, but safe for a checkout that an agent could write. Same options and errors as `runGit`. */
+export async function safeGit(args: string[], options: RunGitOptions = {}): Promise<string> {
+  const statics = STATIC_CONFIG.flatMap(([key, value]) => ['-c', `${key}=${value}`]);
+  const dynamic = neutralizeKeys(await localKeys(options.cwd));
+  try {
+    return await runGit([...statics, ...dynamic, ...withFlags(args)], { ...options, env: { ...options.env, ...SAFE_ENV } });
+  } catch (error) {
+    // `runGit` names the first argument, which is `-c` here, so name the real subcommand again.
+    if (!(error instanceof OrchError)) throw error;
+    const name = args[subcommandIndex(args)] ?? '';
+    throw new OrchError(error.kind, error.message.replace(/^git -c failed/, `git ${name} failed`), {
+      system: error.system,
+      cause: error,
+      ...(error.details === undefined ? {} : { details: error.details }),
+    });
+  }
+}

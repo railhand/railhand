@@ -1,0 +1,160 @@
+---
+type: spec
+status: Approved
+updated: 2026-10-31
+approved: 2026-10-25
+tags: [railhand, spec, package]
+---
+# core-engine: Team Lead
+
+| Field | Value |
+|---|---|
+| Package | `@railhand/core-engine`, folder `src/lead/` |
+| Milestone | M1 (task T-10) |
+| Index | [README](../../README.md) |
+
+## 1. Purpose
+
+The supervisor of one orchestrator process. It watches all stories and parts, starts ready work units in priority order, and handles failures, stalls, crash loops, budgets and outages. It writes no code. Most decisions are fixed rules. It asks an AI advisor only for a failure that the rules cannot classify, and code checks the advice.
+
+```mermaid
+flowchart LR
+  W[Poll, unit ended, due time, request] --> T[Tick: observe, check health]
+  T --> F{New failure?}
+  F -- rule decides --> A[retry, wait or block]
+  F -- unclear --> L[LeadAdvisor: lead-triage] --> C[Code checks action and limits] --> A
+  F -- no --> S[Start ready units by priority]
+  A --> S --> R[Report and notify]
+```
+
+## 2. Requirements
+
+#### FR-701 Tick
+- AC-701.1 THE function `decideLead(snapshot: LeadSnapshot, cfg: LeadConfig, now: Date): LeadAction[]` SHALL be pure, and each tick SHALL decide from the current snapshot only (level-triggered), so a lost wake-up, a duplicate tick or a restart changes nothing.
+- AC-701.2 THE orchestrator SHALL run one tick after each poll in `serve`, one per `run-once`, one at once after a work unit ends, and one when a request file arrives.
+- AC-701.3 EACH decision SHALL be logged in `run-log.jsonl` with the rule ID (for example `LEAD-TRANSIENT`) or `ai`, the reason and the inputs.
+- AC-701.4 A tick reads all its stories first and starts units later. A unit that ends in between has an outcome that the tick did not read, so THE tick SHALL NOT start a unit that ended after the tick began. The next tick starts from the outcome. Without this rule one unit can run twice (for example `resolve-conflicts` or a review, twice the cost) when many stories are active.
+
+#### FR-702 Failure handling
+- AC-702.1 THE default action per error kind SHALL be: `transient` gives `wait` and then retry, not counted as a fix round: the wait is `retryAfterMs` as given (at most `teamLead.maxWaitMinutes`), else 10 s doubled each time up to 5 minutes. After `teamLead.maxTransientRetries` (default 10) retries of one unit family (the unit ID without the round) the action is `block`. The number of retries is a counter in the story record (`counters.transientRetries`, key: the unit family). The Team Lead adds 1 when it saves a `LEAD-TRANSIENT` decision. It removes the key when the block `LEAD-TRANSIENT-LIMIT` is saved, so a `resume` starts with a new count, and when a unit of the family ended well. The limit SHALL NOT depend on the list `decisions`, which keeps only the last 20 entries. `permanent` gives `block` at once. `agent` and `unknown` give `ask`.
+- AC-702.2 WHERE `teamLead.onError` maps a kind to `retry`, `ask` or `block` THE mapping SHALL replace the default.
+- AC-702.3 WHEN a round limit is reached THE action SHALL be `block` (except the bot comment loop, AC-313.4), and the advisor SHALL only write the report.
+- AC-702.4 EACH agent run that a Team Lead action starts SHALL count as a round of the same loop (`limits.maxFixRounds`). A failed run of an agent unit SHALL count as a round too, WHEN its failure kind is not `transient` (an HTTP 429 stays `transient`, AC-702.7). It adds 1 to the counter that a successful run of the unit would add to. A unit that has no counter of its own counts in the loop of its part (`gateRounds`) or, for a story unit, of its story (`specFixRounds`). So three failed runs in a row reach the limit and the Team Lead blocks the unit with the rule `LEAD-LIMIT`.
+- AC-702.5 A `wait` SHALL save a due time in the story record, not a timer, so a restart keeps it.
+- AC-702.6 A failure SHALL stop only its own work unit. Other parts and stories SHALL continue.
+- AC-702.7 WHEN an agent module returns HTTP 429 THE orchestrator SHALL make all units of that module wait.
+
+#### FR-703 Health checks
+- AC-703.1 WHEN a unit is in an orchestrator state, no process runs it, and it has no due time THE Team Lead SHALL start it again and count a restart.
+- AC-703.2 WHEN an agent outcome is `waiting-for-input` THE unit SHALL be blocked at once.
+- AC-703.3 WHEN two fix rounds in a row do not lower the count of failed gates plus `CRITICAL` and `HIGH` findings, or a finding fingerprint comes back THE fix loop SHALL end and the unit SHALL be blocked.
+- AC-703.4 WHEN the same unit was cut off by a restart `limits.maxRestarts` (default 3) times without a new saved state THE unit SHALL be blocked with reason `restart-limit`. A new saved state SHALL reset the count.
+- AC-703.5 THE Team Lead SHALL NOT start an agent unit WHEN the story cost plus `agent.maxCostUsd` is over `limits.maxStoryCostUsd` (default 50), and SHALL block the story instead, so the story cost never goes over the limit. Without `costReport` the check SHALL be `NOT_VERIFIED` (D-12).
+- AC-703.6 WHEN `teamLead.breaker.failures` (default 5) `transient` failures in a row come from one system (tracker, code host or agent module) THE breaker SHALL open: no new unit that needs this system for `teamLead.breaker.cooldownMinutes` (default 10), then one test unit. Running units SHALL continue. One notification SHALL go out when it opens and one when it closes.
+- AC-703.7 WHILE `killSwitch` is true THE Team Lead SHALL start no unit and SHALL stop the running agent runs. A running call of the advisor counts as a running unit (`<story key>:advisor`), so the kill switch, `cancel` and the stop of the process also stop it.
+
+#### FR-704 Advisor
+- AC-704.1 THE `agent` advisor SHALL make one run of the prompt `lead-triage` with tool profile `read-only`, no web search, no session reuse, `teamLead.maxTurns` (default 20), `teamLead.maxCostUsd` (default 1), and the model `roles.team-lead.model` when set. The `none` advisor SHALL turn every `ask` into `block`.
+- AC-704.2 THE incident file SHALL have the story, part, step, state, error kind and message, the masked log excerpt (at most `teamLead.maxLogLines`, default 200), the round and restart counters, the limits left, the last decisions of the unit, and the allowed actions.
+- AC-704.3 THE allowed actions SHALL be `retry`, `retry-with-hint` (the hint goes to the next run of the same unit as `{{leadHint}}`), `fresh-session`, `replan` (only after `planProblem`, and at most `limits.maxFixRounds` times for one part), `wait` (at most `teamLead.maxWaitMinutes`, default 60) and `block`. Code SHALL turn an action that is not allowed for this failure, or that the counters do not allow, into `block`. WHEN the advisor asks for a `replan` after the last allowed one, THE action SHALL be `block` with the rule `LEAD-LIMIT` and a reason that names the limit, and the people SHALL be notified (NFR-05).
+- AC-704.4 WHEN the advisor fails, times out or returns an invalid result THE action SHALL be `block`.
+- AC-704.5 WHEN a failure has the same fingerprint as the last failure of the unit (step, kind and SHA-256 of the normalized message) THE action SHALL be `block` without a new advisor call.
+- AC-704.6 THE Team Lead SHALL call the advisor at most `teamLead.maxAdviceCalls` (default 5) times per story, then `block`.
+- AC-704.7 THE decision SHALL be saved in the story record before the action runs.
+
+#### FR-705 Report on block
+- AC-705.1 WHEN the Team Lead sets `BLOCKED` THE notification and the tracker message SHALL have: the goal and the step, what is already done outside (branch, PR, comments, sub-tasks with links), why it stopped with a short log excerpt, the proposed next step marked as a proposal, and what the person must do with 2 or 3 options and how to resume. The options SHALL name the CLI command (`railhand resume <key>`, `railhand cancel <key>`) and the place where it runs, for the mode of the run: the computer of the orchestrator for `local`, the container or pod that runs `serve` for `service`, and a manual start of the workflow with the input `issue` and the input `action` for `github-actions`. WHERE the tracker is `markdown` the options SHALL also name `request: resume` and `request: cancel` of the story file. The options SHALL NOT name a label or a status of the tracker as a way to resume. WHEN the failure has no log excerpt THE message of the failure SHALL be the excerpt. Without an advisor a template SHALL write it.
+
+#### FR-706 Failure records
+- AC-706.1 EVERY error and crash SHALL be a record with ID, time, story and part, step, `what` (`error`, `stall`, `agent crash`, `process crash`, `crash loop`, `breaker`, `limit`), kind, message (masked, at most 500 characters), attempt and limit, decision, status (`retrying`, `waiting`, `resolved`, `blocked`, `cancelled`), the log excerpt and the path of the full log.
+- AC-706.2 Records SHALL be events appended to the story `run-log.jsonl`, or to `<workDir>/logs/process.jsonl` when they belong to no story. The status of a record SHALL be its last event.
+- AC-706.3 WHEN the start finds a lock of a process that no longer runs THE Team Lead SHALL record a `process crash` with the last heartbeat time and the units that were running. An uncaught exception or rejection SHALL be written with the stack trace to `process.jsonl` before the process exits.
+- AC-706.4 WHEN a story is cancelled THE orchestrator SHALL close each failure record of the story that is still `retrying` or `waiting` with the status `cancelled` and the reason "The story was cancelled.". Records with the status `resolved` or `blocked` SHALL stay as they are. A cancelled story is not read by the Team Lead again, so no other rule closes these records.
+
+#### FR-707 Priority
+- AC-707.1 THE Team Lead SHALL fill free slots (`limits.maxParallelRuns`, default 1, and `limits.maxParallelParts` per story) in this order: tier (1 fixes of open PRs in `PR_REVIEW` or `REBASING`, 2 review requests, 3 coding, gates and fixes, 4 plans, 5 story spec, 6 analysis and knowledge), then story priority from the tracker (1 is the highest, 5 the lowest), then part number, then ready time (oldest first).
+- AC-707.2 A unit that has been ready for longer than `teamLead.maxReadyHours` (default 8) SHALL run before all others.
+- AC-707.3 `railhand lead status` SHALL print the running units, the queue with the reason of each position (for example "tier 1: CI failed on PR #42"), the open breakers, the blocked units with the reason, and the failures of the last 24 hours.
+
+## 3. Design
+
+### 3.1 Config block `teamLead`
+
+`advisor` (`agent` \| `none`, default `agent`), `maxTransientRetries` 10, `maxTurns` 20, `maxCostUsd` 1, `maxAdviceCalls` 5, `maxLogLines` 200, `maxWaitMinutes` 60, `maxReadyHours` 8, `onError` (map of kind to action, default `{}`), `breaker.failures` 5, `breaker.cooldownMinutes` 10.
+
+### 3.2 Rule IDs
+
+`LEAD-TRANSIENT`, `LEAD-TRANSIENT-LIMIT`, `LEAD-PERMANENT`, `LEAD-ASK`, `LEAD-LIMIT`, `LEAD-ORPHAN`, `LEAD-STALL`, `LEAD-INPUT`, `LEAD-NO-PROGRESS`, `LEAD-RESTART-LIMIT`, `LEAD-BUDGET`, `LEAD-BREAKER`, `LEAD-KILL-SWITCH`, `LEAD-SAME-FAILURE`, `LEAD-ADVICE-LIMIT`, `LEAD-ADVISOR-FAILED`, `LEAD-STARVATION`.
+
+### 3.3 File layout
+
+| File | Content |
+|---|---|
+| `src/lead/types.ts` | `LeadSnapshot`, `LeadAction`, `ReadyUnit`, `Failure` |
+| `src/lead/decide.ts` | Pure tick decision |
+| `src/actions/lead-actions.ts` | Runs `LeadAction`s (save due time, block, stop runs, notify). T-10 adds one entry to the executor tables `HANDLERS` and `META` |
+| `src/lead/health.ts` | FR-703 |
+| `src/lead/failures.ts` | FR-702, fingerprints |
+| `src/lead/advisor.ts` | `agent` and `none` advisors, action check |
+| `src/lead/priority.ts` | FR-707 |
+| `src/lead/records.ts`, `src/lead/report.ts` | FR-705, FR-706 |
+| `src/commands/lead-status.ts` | AC-707.3 |
+
+### 3.4 Test seams
+
+| Unit | Signature | Test doubles |
+|---|---|---|
+| Tick | `decideLead(snapshot: LeadSnapshot, cfg: LeadConfig, now: Date): LeadAction[]` | none |
+| Advice check | `checkAdvice(decision: LeadDecision, failure: Failure, counters: Counters, cfg): LeadDecision` | none |
+| Priority | `orderReady(units: ReadyUnit[], now: Date, cfg): ReadyUnit[]` | none |
+| Advisor | `new AgentAdvisor(units: UnitRunner, cfg)` | fake unit runner |
+
+## 4. Test cases
+
+| ID | Covers | Given | When | Then |
+|---|---|---|---|---|
+| TC-701 | AC-701.1 | the same snapshot | `decideLead` twice | equal actions |
+| TC-702 | AC-701.2 | a unit ends during `serve` | executor | one extra tick at once |
+| TC-732 | AC-701.4 | a unit runs, a second tick reads another story slowly, and the unit ends while the tick waits | two ticks | the unit starts once |
+| TC-703 | AC-701.3 | a `permanent` failure | tick | log event with rule `LEAD-PERMANENT` and the inputs |
+| TC-704 | AC-702.1, AC-702.5 | 3 `transient` failures in a row, no `Retry-After` | tick after each (the record counter is 0, 1, 2) | due times +10 s, +20 s, +40 s saved in the record, fix counter unchanged |
+| TC-705 | AC-702.1 | `transient` with `retryAfterMs` 120000 | tick | wait 120 s (not doubled) |
+| TC-729 | AC-702.1 | 6 `transient` failures without `retryAfterMs` | ticks (the record counter is 0 to 5) | waits 10, 20, 40, 80, 160, 300 s |
+| TC-730 | AC-702.1 | the 11th `transient` failure of one unit (`counters.transientRetries` of its family is 10) | tick | `block` with rule `LEAD-TRANSIENT-LIMIT` |
+| TC-731 | AC-706.4 | a story with failure records `retrying`, `waiting`, `resolved` and `blocked`, then `cancel`, and a state change that is not a cancel | `set-state` action | the first two are `cancelled` with the reason, the others are unchanged, no record is open. After a change to `BLOCKED` the open record stays open |
+| TC-706 | AC-702.2 | `onError: {unknown: block}` | `unknown` failure | `block`, no advisor |
+| TC-707 | AC-702.3 | fix counter at the limit, and three failed agent units in a row | failure | `block`, advisor called only for the report. The three failures end in `LEAD-LIMIT` |
+| TC-708 | AC-702.4 | `maxFixRounds: 3`, advisor returns `retry` after round 3. A failed agent unit, and a unit with a `transient` failure | check | `block`. The failed agent unit adds a round, the `transient` one does not |
+| TC-709 | AC-702.6 | part 1 blocked | tick | part 2 and another story still get units |
+| TC-710 | AC-702.7 | agent unit fails with HTTP 429 | tick | all units of the agent module wait |
+| TC-711 | AC-703.1, AC-703.4 | `maxRestarts: 3`, an orphan unit cut off by a process restart 3 times with no new saved state | tick after each restart | started again after the first and the second cut, `block` with `restart-limit` after the third |
+| TC-712 | AC-703.2 | outcome `waiting-for-input` | tick | `block`, no retry |
+| TC-713 | AC-703.3 | failed counts 4, 4, 4 after three rounds, and a second case where a fingerprint of round 1 comes back in round 2 | ticks | both cases: loop ends, `block` with `LEAD-NO-PROGRESS` |
+| TC-714 | AC-703.5 | story cost 41 USD, `agent.maxCostUsd: 10`, limit 50, and an agent without `costReport` | tick | first `block` (41 + 10 > 50). Second: check `NOT_VERIFIED`, logged once |
+| TC-715 | AC-703.6 | 5 transient tracker failures, then 10 minutes, then success | ticks with a fixed clock | breaker opens, no tracker units, one test unit at +10 minutes, closes, two notifications |
+| TC-716 | AC-703.7 | `killSwitch: true` with 2 running units | tick | stop actions for both, no start |
+| TC-717 | AC-704.1, AC-704.4 | advisor `none`, and `agent` advisor that times out | `ask` | `block` in both cases |
+| TC-718 | AC-704.2 | a failure with a 1000-line log containing a token | incident file | at most 200 lines, token masked |
+| TC-719 | AC-704.3 | advisor returns `replan` for a failure without `planProblem`, and `wait` 90 minutes | check | `block`, and wait cut to 60 minutes |
+| TC-720 | AC-704.5 | same fingerprint as the last failure | tick | `block` with `LEAD-SAME-FAILURE`, no advisor call |
+| TC-721 | AC-704.6 | 5 advice calls done | new `ask` | `block` with `LEAD-ADVICE-LIMIT` |
+| TC-722 | AC-704.7 | advisor returns `retry-with-hint`, process crashes before the run | restart | saved decision used, no second advisor call, hint in the prompt |
+| TC-723 | AC-705.1 | block without advisor, and a block of a failure that has no log excerpt | report | the five parts of AC-705.1 are present, and the message of the failure is under "Why it stopped" when there is no log excerpt |
+| TC-733 | AC-705.1 | a block report for each mode (`local`, `service`, `github-actions`) and for the trackers `markdown` and `atlassian`, built by the workflow and by the Team Lead | report | each report names `railhand resume` and `railhand cancel` with the key and the place for its mode, `request: resume` only for `markdown`, and never a label |
+| TC-724 | AC-706.1, AC-706.2 | a failure retried then resolved | records | three events, last status `resolved` |
+| TC-725 | AC-706.3 | a stale lock with a dead PID and a heartbeat | start | `process crash` record with the heartbeat time and running units |
+| TC-726 | AC-707.1 | ready units of tiers 3 and 1, priorities 2 and 4 | `orderReady` | tier 1 first, then by priority |
+| TC-727 | AC-707.2 | a tier 6 unit ready for 9 hours | `orderReady` | first |
+| TC-728 | AC-707.3 | queue of 3 units, one breaker open | `lead status` | each line has the tier reason, the breaker is listed |
+
+## 5. Traceability
+
+| FR | TC | Task |
+|---|---|---|
+| FR-701 | TC-701, TC-703 (T-10), TC-702, TC-732 (T-11) | T-10, T-11 |
+| FR-702 | TC-704 to TC-710, TC-729, TC-730 | T-10 |
+| FR-703 | TC-711 to TC-716 | T-10 |
+| FR-704 | TC-717 to TC-721 (T-10), TC-722 (T-11) | T-10, T-11 |
+| FR-705 | TC-723, TC-733 | T-10 |
+| FR-706 | TC-724, TC-725, TC-731 | T-10 |
+| FR-707 | TC-726 to TC-728 | T-10 |

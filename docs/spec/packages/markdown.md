@@ -1,0 +1,177 @@
+---
+type: spec
+status: Approved
+updated: 2026-11-22
+approved: 2026-10-25
+tags: [railhand, spec, package]
+---
+# markdown module: Specification
+
+| Field | Value |
+|---|---|
+| Package | `@railhand/markdown`, folder `packages/modules/markdown`, module ID `markdown` |
+| Ports | `IssueTracker`, `StateStore`, `DocsStore`, `Notifier` (`markdown-attention`) |
+| Modes | `local` only |
+| Milestone | M1 (task T-12) |
+| Index | [README](../README.md) |
+
+## 1. Purpose
+
+The first tracker setup. Stories, questions, spec review, sub-tasks and state live in local Markdown and JSON files. No external system. People work in a visible folder (`markdown.dir`, default `~/railhand`) that is separate from the private `workDir`, and they can open it in any editor or as an Obsidian vault.
+
+```
+~/railhand/
+  README.md          how to start a story and how to answer (written at the first start)
+  ATTENTION.md       generated: everything that waits for a person now
+  BOARD.md           generated: all stories with state, who acts next, links
+  templates/         story.md, bug.md, review.md
+  inbox/             people put new story files here, any file name
+  stories/TASK-0001/
+    story.md         person: story text and requests
+    status.md        generated: state, who acts next, history
+    state.json       orchestrator only: source of truth of the state
+    questions/round-01.md
+    spec/index.md  spec/01-<slug>.md      generated, read only for people
+    spec-review.md   person: comments and decision
+    files/           generated: requirements.md, decisions.md, state-history.json
+    subtasks/TASK-0001-01.md               generated record of part 1
+    subtasks/TASK-0001-01/                 generated: spec part, plan and tasks versions
+  archive/           finished stories
+```
+
+## 2. Requirements
+
+#### FR-1101 First start
+- AC-1101.1 WHEN `markdown.dir` has no `README.md` THE module SHALL create `README.md`, `templates/story.md`, `templates/bug.md`, `templates/review.md`, `inbox/`, `stories/` and `archive/`, and SHALL NOT overwrite an existing file.
+
+#### FR-1102 Start a story
+- AC-1102.1 WHEN a file in `inbox/` has `status: ready` and valid front matter (section 3.1) `findStarts` SHALL return a start request without a write, and `acceptStart` SHALL take the next key (`<keyPrefix>-NNNN`, one more than the highest key in `stories/` and `archive/`), move the file to `stories/<KEY>/story.md` and add `key: <KEY>`.
+- AC-1102.2 THE module SHALL ignore files with `status: draft`.
+- AC-1102.3 IF the front matter is invalid THEN THE file SHALL stay in `inbox/`, and the reason SHALL be written to `ATTENTION.md` and the log.
+- AC-1102.4 `railhand start <file>` SHALL copy the file to `inbox/` with `status: ready`, and `railhand review <pr-url>` SHALL create an inbox file from `templates/review.md` with `type: review` and `pullRequest: <url>`.
+- AC-1102.5 A story of type `pr-fix` SHALL have the pull request URL in `pullRequest`. WHEN that is empty THE module SHALL take the first URL of the form `http(s)://<host>/<owner>/<name>/pull/<n>` of the text. WITHOUT a URL the file SHALL stay in `inbox/` with a reason (AC-1102.3).
+
+#### FR-1103 Questions
+- AC-1103.1 `postQuestions` SHALL create `questions/round-NN.md` (section 3.2) with `status: open`, one `## Q<n>. <title>` per question with context, options and an empty `Answer:` line, and SHALL NOT change older round files. The file SHALL tell the person to write the letter of the chosen option after `Answer:` (for example `B`), and the letter of "other" with an own text (for example `D: my own answer`).
+- AC-1103.2 `readAnswers` SHALL return the answers WHEN the file has `status: answered`, reading the text after each `Answer:` up to the next heading.
+
+#### FR-1104 Spec review
+- AC-1104.1 `publishSpec` SHALL write `spec/index.md` and `spec/NN-<slug>.md`, and create `spec-review.md` with `decision: pending` and a short "How to review" text.
+- AC-1104.2 `readReview` SHALL return the decision (`pending`, `approved`, `changes-requested`) and the comments, where a line that starts with a spec file name (`01-api.md: <text>`) is a comment on that file.
+- AC-1104.3 `startNewReview` SHALL rename `spec-review.md` to `spec-review-NN.md` (next number) and create a new one with `decision: pending`.
+
+#### FR-1105 State
+- AC-1105.1 `StateStore.save` SHALL write `state.json` atomically (every file of the module is written with `ctx.fs.writeFileAtomic`, and a file that must not change when it exists is created complete with a hard link, so racing writers never change an existing file), and `load` SHALL validate it with `ctx.records.parseStoryRecord`.
+- AC-1105.2 AFTER each save THE module SHALL write `status.md` with front matter `state`, `waitingFor`, `updated`, a plain-words line "who acts next" (for example "jdoe: answer the questions in questions/round-02.md"), and a table of all state changes with time and reason.
+
+#### FR-1106 Sub-tasks and attachments
+- AC-1106.1 `upsertSubTask` SHALL write `subtasks/<KEY>-NN.md` with front matter `key`, `part`, `title`, `state`, `dependsOn`, `branch`, `pr`, and a body with the goal, the requirement IDs and relative links to the spec part, the plan and the tasks. The key SHALL be `<story key>-NN`, so a retry finds the same file. Two calls at the same time for one key SHALL create the file once (one lock per key, the same as `updateSubTask`).
+- AC-1106.2 `attach` SHALL write files to `files/` (story) or `subtasks/<KEY>-NN/` (sub-task), and a file with the same name SHALL replace the old one.
+- AC-1106.3 `closeSubTask` SHALL set `state: CANCELLED` and SHALL NOT delete the file.
+
+#### FR-1107 Requests and change detection
+- AC-1107.1 WHEN `story.md` has `request: resume`, `request: cancel` or `request: refine` THE module SHALL report the signal `resume`, `cancel` or `needs-refinement`, and `clearRequest` SHALL remove only the `request` property (the only write into a person file).
+- AC-1107.2 THE module SHALL compare the modification time and the SHA-256 of each person file with the values in `state.json`, and SHALL parse only changed files.
+- AC-1107.3 IF a person file has invalid YAML THEN THE module SHALL NOT throw out of the poll. The story SHALL wait, and the reason SHALL go to `ATTENTION.md` and the log.
+
+#### FR-1108 Board and attention
+- AC-1108.1 AFTER each step THE module SHALL write `BOARD.md` (one table row per story: key with link, title, state, who acts next, PR links) and `ATTENTION.md` (each waiting item with the exact file to open and what to do).
+- AC-1108.2 THE notifier `markdown-attention` SHALL add each notification of kind `questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing` and `reminder` to `ATTENTION.md` until its item is done. It SHALL be on whenever `modules.tracker` is `markdown`.
+- AC-1108.3 THE saved state of the notifier (`attention.json` in the `dataDir`) SHALL have `schemaVersion: 1` (D-20). A newer version SHALL stop with an error of kind `permanent`. A broken file or items of the wrong shape SHALL give an empty list.
+
+#### FR-1109 Archive
+- AC-1109.1 WHEN a story is `DONE` or `CANCELLED` for more than `markdown.archiveAfterDays` (default 30) days THE module SHALL move its folder to `archive/`.
+
+#### FR-1110 Mapping
+- AC-1110.1 THE module SHALL map `priority` (`highest`, `high`, `medium`, `low`, `lowest`, default `medium`) to 1 to 5, `type` (`feature`, `bug`, `review`, `pr-fix`) to the story kind, and `owner` (default `user.name`). The loader copies `user.name` into `markdown.owner` (D-40).
+- AC-1110.2 `setStatus` SHALL write the internal state names into `status.md` and the sub-task file, and SHALL return the expected status for principle 10.
+- AC-1110.3 THE module SHALL write UTF-8 with LF, read LF and CRLF, and use relative Markdown links.
+- AC-1110.4 `currentUser` SHALL return the account of the configured person: the `owner` of the config (AC-1110.1) as ID and as name. A story without `owner` has the same account as reporter and assignee, so the filters "My issues" and "Needs my attention" of the web page find the stories of the person.
+
+## 3. Design
+
+### 3.1 Story file
+
+```markdown
+---
+status: ready                 # draft | ready
+type: feature                 # feature | bug | review | pr-fix
+title: Add discount endpoint
+repository: https://github.com/yourcompany/demo-service   # optional: URL, host:owner/name or catalog key (FR-814)
+owner: jdoe                   # optional
+priority: medium              # optional
+pullRequest:                  # type: review needs it. type: pr-fix needs it or a pull request URL in the text
+request:                      # optional: resume | cancel | refine
+---
+## Goal
+...
+## Acceptance criteria
+...
+```
+
+### 3.2 Question round file
+
+```markdown
+---
+key: TASK-0001
+round: 2
+status: open                  # open | answered
+created: 2026-10-25T10:00:00Z
+marker: railhand:TASK-0001:round-2
+---
+# TASK-0001: questions, round 2
+
+How to answer: after each "Answer:" write the letter of the option that you choose, for example "B". If you choose "other", write its letter and your own text, for example "D: my own answer". A short note after the letter is fine. Then set status: answered.
+
+## Q1. Currency of the discount
+Context: the story does not say which currency the endpoint returns.
+- A (recommended): the currency of the order
+- B: always EUR
+- C: other, please describe
+
+Answer:
+```
+
+### 3.3 Config block `markdown`
+
+`dir` (default `~/railhand`), `keyPrefix` (`TASK`), `pollSeconds` (60), `archiveAfterDays` (30).
+
+### 3.4 File layout and test seams
+
+`src/index.ts` (provider), `src/tracker.ts`, `src/state-store.ts`, `src/docs-store.ts`, `src/attention.ts`, `src/board.ts`, `src/front-matter.ts`, `src/templates/*.md`. Tests use a temp folder and `fixedClock`. The adapters pass the `core-testkit` contracts.
+
+## 4. Test cases
+
+| ID | Covers | Given | When | Then |
+|---|---|---|---|---|
+| TC-1101 | AC-1101.1 | empty dir, then a dir with an edited `README.md` | first start | all files created. Second: `README.md` unchanged |
+| TC-1102 | AC-1102.1 | `stories/TASK-0007`, `archive/TASK-0009`, an inbox file `ready` | poll | new key `TASK-0010`, file moved with `key` |
+| TC-1103 | AC-1102.2, AC-1102.3, AC-1102.5 | a `draft` file, a file with `type: epic` and a `type: pr-fix` file with no pull request URL | poll | draft ignored, the other two stay with a reason in `ATTENTION.md` |
+| TC-1104 | AC-1102.4 | `railhand review https://github.com/o/r/pull/42` | command | inbox file with `type: review`, `pullRequest` set, `status: ready` |
+| TC-1105 | AC-1103.1, AC-1103.2 | round 1 answered, round 2 posted and answered with multi-line answers | read | round 1 file unchanged, answers of round 2 with full text |
+| TC-1106 | AC-1104.1 to AC-1104.3 | publish, then review with `01-api.md: rename field`, `decision: changes-requested`, then new review | DocsStore | comment bound to `01-api.md`, old file renamed `spec-review-01.md`, new one `pending` |
+| TC-1107 | AC-1105.1, AC-1105.2 | save a record, then a hand-broken `state.json` | load | equal record. Broken file: error kind `permanent`. `status.md` has the history table |
+| TC-1108 | AC-1106.1 to AC-1106.3 | upsert part 1 twice, attach `plan-01-x-v1.md` then `-v1` again, close | tracker | one file `TASK-0001-01.md`, one attachment, state `CANCELLED` |
+| TC-1109 | AC-1107.1 | `request: resume` | poll, then `clearRequest` | signal `resume`, only `request` removed, rest of the file byte-equal |
+| TC-1110 | AC-1107.2 | unchanged files, second poll | poll | no file parsed (parser spy count 0) |
+| TC-1111 | AC-1107.3 | `story.md` with broken YAML | poll | no exception, attention item with the reason |
+| TC-1112 | AC-1108.1, AC-1108.2 | two stories, one waits for answers | after a step | `BOARD.md` has 2 rows, `ATTENTION.md` has the round file path |
+| TC-1113 | AC-1109.1 | story `DONE` 31 days ago | poll | folder in `archive/` |
+| TC-1114 | AC-1102.5, AC-1110.1 to AC-1110.3 | `priority: high`, CRLF story file, and a `type: pr-fix` file with the URL only in the text | read | priority 2, text parsed, written files use LF. The `pr-fix` file has kind `pr-fix` and `pullRequestUrl` from the text |
+| TC-1115 | AC-1105.1, AC-1106.1 | the adapters | `core-testkit` contracts | pass |
+| TC-1116 | AC-1110.4 | config `owner: jdoe`, a story file without `owner` | `currentUser`, `readIssue` | `currentUser` is `{ id: jdoe, name: jdoe }`, and it is the reporter and the assignee of the story |
+
+## 5. Traceability
+
+| FR | TC | Task |
+|---|---|---|
+| FR-1101 | TC-1101 | T-12 |
+| FR-1102 | TC-1102 to TC-1104 | T-12 |
+| FR-1103 | TC-1105 | T-12 |
+| FR-1104 | TC-1106 | T-12 |
+| FR-1105 | TC-1107, TC-1115 | T-12 |
+| FR-1106 | TC-1108, TC-1115 | T-12 |
+| FR-1107 | TC-1109 to TC-1111 | T-12 |
+| FR-1108 | TC-1112 | T-12 |
+| FR-1109 | TC-1113 | T-12 |
+| FR-1110 | TC-1114, TC-1116 | T-12 |

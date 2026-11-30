@@ -1,0 +1,247 @@
+---
+type: spec
+status: Approved
+updated: 2026-11-29
+approved: 2026-10-25
+tags: [railhand, spec, package]
+---
+# atlassian module: Specification
+
+| Field | Value |
+|---|---|
+| Package | `@railhand/atlassian`, folder `packages/modules/atlassian`, module ID `atlassian` |
+| Ports | `IssueTracker` and `StateStore` (adapter `jira`), `DocsStore` (adapter `confluence`), `Notifier` (`jira-mention`) |
+| Config keys | `atlassian`, `jira`, `confluence` |
+| Modes | `local`, `github-actions`, `service` |
+| Milestone | M3 (tasks T-25, T-26), `oauth2-client-credentials` M5 (task T-32), settings section M5.1 (task T-50) |
+| Index | [README](../README.md) |
+
+## 1. Purpose
+
+The second tracker setup, for Jira Cloud and Confluence Cloud of any site. Site URL, project keys, status map, issue types, link type, labels and the Confluence base page are config values.
+
+## 2. Requirements
+
+#### FR-1801 Tracked issues and polling
+- AC-1801.1 `findStarts` (read only) SHALL find new starts with JQL `labels = railhand` (label from `jira.label`) for issues that are not started yet: an issue without the issue property `railhand` is a start, and so is a story whose property has no record yet (`acceptStart` writes the property before the first save, and a failed save must not lose the story). The owner SHALL be the user who added the label (from the change log). WHEN the change log has no such entry (for example the label was set when the issue was created), the owner SHALL be the reporter, and `unknown` when the issue has no reporter. In local mode the owner of a start is also this Jira account, not `user.name` (D-40), and `findStarts` SHALL skip a start whose owner is another account. The configured account is `atlassian.userEmail`, else the user of the credentials.
+- AC-1801.2 EACH poll SHALL run one query `labels = railhand AND updated >= "<last successful poll minus 5 minutes>"` with `POST /rest/api/3/search/jql` and `nextPageToken` paging, with the time formatted in the time zone of `GET /rest/api/3/myself`. The first poll after start SHALL have no time filter.
+- AC-1801.3 THE adapter SHALL read the full issue and the comments only for changed issues, and WHILE the mode is `local` it SHALL keep only issues whose owner is the configured user (JQL cannot search properties).
+
+#### FR-1802 State in issue properties
+- AC-1802.1 `StateStore.save` SHALL write the issue property `railhand` with the record and only the last 20 history entries, and the full history SHALL be the attachment `state-history.json` (D-22).
+- AC-1802.2 IF the property JSON is over 32768 bytes after the cut THEN THE save SHALL fail with kind `permanent` and the size.
+- AC-1802.3 EACH sub-task SHALL have its own property with the part state, the story key, the part number and the spec hash, and `upsertSubTask` SHALL find an existing sub-task by these values before it creates one. THE lookup SHALL read the field `subtasks` of the story (`fields=subtasks`) and then the property of each sub-task, and SHALL NOT use the search index, which can miss a sub-task that was created a moment ago (D-47).
+- AC-1802.4 WHEN the property `railhand` or `railhand-links` of an issue has a `schemaVersion` above 1, or a shape that the module does not know, THE module SHALL fail with kind `permanent` that names the issue and the property (D-20). It SHALL NOT treat the issue as a new start and SHALL NOT overwrite the property. Such an error stops `findStarts` and the poll until a person fixes the property by hand (OD-09).
+
+#### FR-1803 Status map and transitions
+- AC-1803.1 THE adapter SHALL use the default status map of section 3.1, changed by `jira.workflow` (all projects) and `jira.projects.<KEY>.workflow` (one project, only its own keys). A value is a status name (without case) or a status ID. A state not in the map SHALL not change the status.
+- AC-1803.2 `setStatus` SHALL use the transition that leads straight to the target status, with the field values of `jira.workflow.transitionFields`, and IF none exists THEN the story or part SHALL become `BLOCKED` with the names of both statuses. The error is of kind `permanent`, and its message starts with `BLOCKED:` and names both statuses.
+- AC-1803.3 AT start and with `railhand atlassian check-workflow <project>` THE adapter SHALL check that every mapped status exists for the story and sub-task issue types, and SHALL check the permissions "Create attachments" and "Link issues", and IF not THEN the start SHALL stop with a message. AT start THE adapter SHALL check only the projects that are keys of `jira.projects`, and WHEN `jira.projects` is empty it SHALL add a warning to the result of `check()` that the workflow was not checked, and name the command `check-workflow`.
+
+#### FR-1804 Signals of people
+- AC-1804.1 THE adapter SHALL report a status that differs from the expected status as a person change: `Needs Refinement` gives `needs-refinement`, the `answered` status (default `Refined`) gives `answered`, `BLOCKED` gives a pause after the current step, a status of `jira.workflow.final` gives `final`. Any other change SHALL only be logged.
+- AC-1804.2 WHERE a project has no `Needs Refinement` status THE adapter SHALL add the label `ai-needs-refinement`, and a person replacing it with `ai-refined` SHALL give `answered`. The adapter SHALL never set `Refined` itself.
+
+#### FR-1805 Comments and mentions
+- AC-1805.1 THE adapter SHALL write comments in ADF with `mention` nodes (account IDs) for the recipients and the hidden marker `railhand:<key>:<kind>-<n>` as the last paragraph, and SHALL look for the marker before posting.
+- AC-1805.2 THE notifier `jira-mention` SHALL post a comment that mentions the recipients for each notification. It SHALL be on whenever `modules.tracker` is `atlassian`: the engine adds it after the notifiers of `modules.notifiers` when the config does not list it (the same rule as `markdown-attention`, AC-1108.2), so a person learns about a spec to review, a block or a ready story from the Jira issue. The comment ends with the hidden marker `railhand:<key>:notify-<kind>-<ms>`, where `<ms>` is the time of the post in milliseconds. The marker only tells `readAnswers` that the comment is not an answer. A notification has no stable ID, so the notifier is best effort and has no marker lookup: it sends the post once (`retries: 0`), a failed post is logged by the dispatcher and is not repeated (OD-10), and a notification without a story is only logged.
+- AC-1805.3 THE adapter SHALL find the question comment of a round by the marker `railhand:<key>:round-<n>` for a question round and by the marker `railhand:<key>:approval-<n>` for an approval round of a repository profile. Both kinds share one number sequence, and `readAnswers` SHALL read the answers that follow the comment of either kind.
+- AC-1805.4 THE comment of a question round SHALL tell the person to write the number of the question and the letter of the chosen option (for example `Q1: B`), and to write the letter of "other" with an own text (for example `Q2: D, my own answer`). `readAnswers` returns the exact words of the person.
+
+#### FR-1806 Markdown conversion
+- AC-1806.1 THE module SHALL convert Markdown to ADF (Jira) and to the Confluence storage format with the `marked` lexer and own renderers for headings, paragraphs, lists, tables, code blocks, inline code, links, bold and italic.
+- AC-1806.2 A `mermaid` code block SHALL become a code block with language `mermaid`, or the macro named in `confluence.mermaidMacro` when set.
+- AC-1806.3 A Markdown link SHALL become a link in the Confluence storage format only WHEN its scheme is `http`, `https` or `mailto`, or it has no scheme (a relative link or `#`). Any other scheme gives the link text without a link. In ADF the rule is stricter, because a link mark needs an absolute address: only `http`, `https` and `mailto` keep the link, and any other link, also a relative one, becomes plain text. The same rules apply to the address of an image.
+- AC-1806.4 A text that is only an HTML comment, such as the hidden marker `<!-- railhand:... -->` of the orchestrator, SHALL NOT appear in the Confluence storage format, so a person never sees it on a page.
+
+#### FR-1807 Attachments and links
+- AC-1807.1 `attach` SHALL replace an attachment with the same file name: it reads the old attachments, uploads the new file first, and then deletes the old attachments with the same name, so a failed upload keeps the old file. It SHALL fail with kind `permanent` when the file is over the site limit from `GET /rest/api/3/attachment/meta`.
+- AC-1807.2 `setBlockedBy` SHALL create issue links of type `jira.subTask.linkType` (default `Blocks`) and SHALL never remove a link that has no property mark of the orchestrator.
+- AC-1807.3 THE adapter SHALL send a write that is not idempotent only once (`retries: 0` of `ctx.http`). In Jira these are the sub-task create, the comment (also the `jira-mention` comment), the attachment upload, the issue link create and the status transition. In Confluence these are the page create, the page update and the page property writes (create and update). The engine repeats the whole action, and the comment marker of AC-1805.1, the property lookup of AC-1802.3, the check of existing links and of the current status, and the adoption by title and the `contentHash` of AC-1808.1 keep a repeat from making a second item. WHEN Confluence answers 409 to one of its writes (the page or its property has a new version), THE error SHALL be `transient`, so the engine repeats the action and the pages are listed again. The `jira-mention` comment has no such lookup (AC-1805.2).
+
+#### FR-1808 Confluence pages and approval
+- AC-1808.1 `publishSpec` SHALL create or update under `confluence.basePageId` one root page, one child page per part and a child page "Clarifications log", found again by a page property `railhand-key`. The title of the root page SHALL be `<key>: <first heading of the index>`, and the key SHALL not be repeated when that heading starts with `<key>` as a whole word (a longer key such as `PAY-10` is not a match for `PAY-1`). A page title SHALL be cut at 255 characters. The property SHALL hold the key, the role, the part number and slug, and `contentHash`, the SHA-256 hash of the title and the body that were written last, and a page with the same `contentHash` SHALL get no write. A page without the property and with the same title under the same parent SHALL be adopted (a crash can leave it between the create call and the property call). A part that a later spec no longer has SHALL keep its page, because `publishSpec` never deletes a page.
+- AC-1808.2 `publishSpec` SHALL set the page status `confluence.status.review` (default "Ready for review") on the root page with `PUT /wiki/rest/api/content/{id}/state`. Each such PUT makes a new page version, so THE adapter SHALL read the current status first and SHALL skip the PUT when it already matches (without case).
+- AC-1808.3 `readReview` SHALL read the status of the root page and return `approved` for `confluence.status.approved` (default "Approved"), `changes-requested` for `confluence.status.changes` (default "Changes requested"), else `pending`, plus the footer and inline comments of all spec pages.
+- AC-1808.4 AT start and in `check-workflow` THE adapter SHALL check that the three status names exist in the space (D-23).
+
+#### FR-1809 Authentication
+- AC-1809.1 `api-token` SHALL use basic auth with `emailEnv` and `tokenEnv`, and a scoped token SHALL use `https://api.atlassian.com/ex/jira/{cloudId}` and `.../ex/confluence/{cloudId}` as base URLs. `api-token` SHALL take the cloud ID from `atlassian.auth.cloudId` of the config and SHALL NOT call `accessible-resources`: without `cloudId` it uses `siteUrl` (a normal, unscoped token). `accessible-resources` applies to the OAuth methods only: `oauth2-3lo` calls it once at login, and `oauth2-client-credentials` calls it when `cloudId` is not set. WHEN that answer is not a list of sites with a text `id` and a text `url`, THE module SHALL fail with a `permanent` error (D-53).
+- AC-1809.2 `oauth2-3lo` SHALL run `railhand atlassian login`, which opens the browser, receives the code on `http://127.0.0.1:<port>/callback`, and keeps the refresh token in `<dataDir>/oauth.json` with file mode 600 (on Windows in `<user home>/.railhand/atlassian-oauth.json`), refreshing the access token before it expires. The module writes the file with `ctx.fs.writeFileAtomic`. A token answer without an access token is a `permanent` error and never replaces the token file. The login SHALL follow these rules:
+  - The port is `atlassian.auth.callbackPort` (default 8977), and the OAuth app must list this redirect URL. The value 0 picks a free port and is for tests only, because Atlassian refuses a redirect URL that the app does not list. A busy port is a `permanent` error that names the key.
+  - The scopes are `atlassian.auth.scopes`. The default list has the Jira and Confluence scopes of the module and `offline_access`, which gives the refresh token.
+  - THE login SHALL send a random `state` value and SHALL accept only a callback with the same value. Any other callback is answered with 400 and does not end the login.
+  - THE login SHALL wait for the browser for 5 minutes, then it fails and no file is written. A failed token exchange never gives a "done" page.
+  - PKCE is not used (D-57). The client secret stays in the local process, the redirect goes to 127.0.0.1 only, and the `state` value is checked.
+  - WHEN the refresh of the access token fails with kind `transient` (429, 5xx or a network error), THE error SHALL stay `transient`, so a short outage does not ask for a new login. Any other failure SHALL be a `permanent` error with the text to run `railhand atlassian login` again.
+  - WHEN the token file has a `schemaVersion` other than 1, THE module SHALL stop with a `permanent` error and SHALL NOT replace the file, neither at a request nor at a login (D-20). A missing file, a broken file or a file without a version is "no login", and a new login writes it.
+- AC-1809.3 `oauth2-client-credentials` (M5) SHALL get a token with the client ID and secret variables and get a new one 5 minutes before the 60 minutes expire.
+- AC-1809.4 `check()` SHALL call `GET /rest/api/3/myself` and the Confluence space of the base page.
+
+#### FR-1810 Users and priority
+- AC-1810.1 `findUserByEmail` SHALL use the Jira user search and return the account ID.
+- AC-1810.3 `currentUser` SHALL return the Jira account of the configured person: the user that the search finds for `atlassian.userEmail`, else the user of the credentials (`GET /rest/api/3/myself`). IF no Jira user has `atlassian.userEmail` THEN it SHALL fail with a `permanent` error that names the key. The module SHALL NOT read `user.email`, because that key is the e-mail of the git author (AC-213.1).
+- AC-1810.2 THE adapter SHALL map the Jira priority to 1 to 5 by its position in `GET /rest/api/3/priority` (first is 1, positions after the fifth are 5). WHEN an issue has no priority, or a priority that is not in the list, the priority SHALL be 3.
+
+#### FR-1811 Settings section "Jira workflow" (M5.1)
+A person sets the status map of FR-1803 and the signals of FR-1804 in the page "Settings" (web-ui FR-1706) and gets the YAML (D-64 to D-80). The section only reads Jira.
+- AC-1811.1 THE module SHALL give one settings section (core-api section 3.11) with the ID `atlassian.jira-workflow`, the title "Jira workflow", `configPaths` `jira.workflow` and `jira.projects.*.workflow`, and `changesEffect` reads with the label "Reads Jira". Its actions SHALL be `load-from-jira` ("Load projects and statuses from Jira", `discardsDraft: false`), `change-scope` ("Change the scope", `discardsDraft: true`) and `validate` ("Check", `discardsDraft: false`), each with the effect reads and the label "Reads Jira".
+- AC-1811.2 `open` SHALL make no HTTP call (D-76). It SHALL build the view from the config only: the scope `@all`, the project options from the keys of `jira.projects`, and the status options from the values of the config and the default map of section 3.1. Such an option has the value `@text:<value>` and the label `<value>`, because its status ID is not known yet. After `load-from-jira` a `@text:` value that names a status of the list becomes the ID of that status, and one that names no status becomes `@raw:<value>` (AC-1811.7). The view SHALL show the info "Statuses are not loaded yet. Use Load projects and statuses from Jira." until `load-from-jira` ran.
+- AC-1811.3 THE view SHALL have the elements of section 3.4 in this order: the group "Scope" with the select `scope` (`@all` "All projects (jira.workflow)" and one option per project, `refresh: change-scope`) and, in the scope `@all`, the select `referenceProject` ("Project for the status list", `refresh: load-from-jira`, by default the first key of `jira.projects` in sort order, else empty until the projects are loaded), the mapping `story` with one row per story state in the order of `StoryState` (12 rows), the mapping `subTask` with one row per part state in the order of `PartState` (13 rows), the select `answered`, the toggle `finalInherit` and the multiselect `final`, the rows element `transitionFields`, the info texts of AC-1811.9, and the buttons of the three actions.
+- AC-1811.4 EACH mapping row SHALL show the value after the merge of AC-1803.1 with the draft (`effective`) and its source (`source`): `default`, `all projects`, `project <KEY>`, or the `SettingsSource` of the core in plain words (`file <path>`, `preset <file>`, `variable <NAME>`). The choices of a row SHALL be `@inherit` with the label "Inherit: <value of the layer below> (<source>)", `@none` with the label "Do not change the status", and each status of the list with its status ID as the value. Several rows MAY have the same status.
+- AC-1811.5 THE choice `@inherit` SHALL mean that the key is not in the block of the scope (D-75). In a project scope the value then comes from `jira.workflow`, else from the default map. In the scope `@all` it comes from the default map. WHEN a preset sets the value THE label SHALL be "Inherit (from the preset <file>: <value>)". `@none` SHALL write `""`. A default status of the scope `@all` cannot be removed, only replaced or set to `@none`. The same rule holds for `answered` (the choice `@inherit`), for `final` (`finalInherit` on means that the key is not in the block, off means that the block has the whole list), and for `transitionFields` (a status without a row means that the block has no key for it).
+- AC-1811.6 `load-from-jira` SHALL read the projects with `GET /rest/api/3/project/search` (`maxResults=50`, at most 20 pages, so at most 1000 projects, sorted by key), and the statuses of the scope project, or of `referenceProject` in the scope `@all`, with `GET /rest/api/3/project/{key}/statuses`, not from the cache. The story options SHALL be each status of at least one story issue type (each type that is not a sub-task type and not `Epic`, as in AC-1803.3), and the label of a status that some story types do not have SHALL name them, for example "Code Review (not in Bug)" (D-73). The part options SHALL be the statuses of the type `jira.subTask.issueType`. The answers SHALL be kept for the life of the module instance.
+- AC-1811.7 WHEN a value of the config names no status of the list THE row SHALL keep it chosen as `@raw:<value>` with the label "<value> (not found in the workflow)", and the check SHALL report rule E1 for it. A value SHALL never be replaced without a message.
+- AC-1811.8 `change-scope` SHALL build the view of the new scope from the config and SHALL drop the draft of the old scope. It SHALL read the statuses of the new project only WHEN `load-from-jira` ran before in this module instance.
+- AC-1811.9 THE view SHALL have these info texts: "When NEEDS_REFINEMENT has no status, or the project has no answered status, the labels ai-needs-refinement and ai-refined are used (AC-1804.2).", "The orchestrator never sets the answered status itself.", "A change is used after a restart of railhand.", and, when the config has one, "A list or an object in transitionFields is shown here read-only and is kept as it is."
+- AC-1811.10 `validate` and `changes` SHALL check the draft with the rules of section 3.5 and give one message for each finding. The messages SHALL end with the info "Statuses and permissions were checked. Transitions between statuses were not checked. Without a direct transition the story becomes BLOCKED while it runs (AC-1803.2)." In the scope `@all` THE checks SHALL run for `referenceProject` and for each key of `jira.projects`, each with its own merged map after the draft (D-74). WHEN no project is known (no `referenceProject` and no key in `jira.projects`), E1, E1a and E4 SHALL give the warning of AC-1811.11 with the reason "no project is chosen". Rules E1, E1a and E4 SHALL use the function `checkWorkflowMap` that `check-workflow` and the start check also use, so a draft that passes here passes AC-1803.3.
+- AC-1811.11 WHEN Jira does not answer, or answers with an error, THE rules E1, E1a and E4 SHALL give one warning "Statuses and permissions were not checked: <reason>. Run railhand atlassian check-workflow <project> before the start." Rules E2 and E3 SHALL still run: they compare status IDs when the statuses are known, else the texts without case. This warning SHALL NOT stop Generate (D-74).
+- AC-1811.12 `changes` SHALL return one change for the path of the scope (`jira.workflow` or `jira.projects.<KEY>.workflow`) with the whole block: `story` and `subTask` with the rows that are not `@inherit`, `answered` when it is not `@inherit`, `final` when `finalInherit` is off, and `transitionFields` with the rows and the kept read-only values. A row with `@none` SHALL give `""`. A status SHALL give its name (D-71), except when the config names the same status by its ID, or when two statuses of the list have this name with other IDs: then it SHALL give the ID. `@raw:<value>` and `@text:<value>` SHALL give the value. An empty map SHALL be left out. WHEN the whole block is empty THE change SHALL have no value (remove the block). For a project the key `jira.projects.<KEY>` stays, because it turns on the start check of the project (AC-1803.3).
+- AC-1811.13 THE rows of `transitionFields` SHALL have the columns `status` (a select of the statuses), `field` (text), `type` (`text`, `number` or `boolean`) and `value` (text) (D-68, D-72). A `number` value that is not a finite number, a `boolean` value other than `true` or `false`, an empty field name, and two rows with the same status and field SHALL be errors with `fieldId: transitionFields`. A config value that is a list or an object SHALL be shown in an info text and copied into the block unchanged.
+- AC-1811.14 THE section SHALL send only `GET` requests, with the `AbortSignal` of the core (`CallOptions.signal` of `client.ts`). No view, message or change SHALL hold a token, a client secret or the value of a variable that an `*Env` key names.
+
+## 3. Design
+
+### 3.1 Default status map
+
+| Story state | Jira status |
+|---|---|
+| `ANALYZING`, `SPEC_DRAFTING`, `PLANNING`, `IMPLEMENTING`, `REVIEWING` | `In Progress` |
+| `NEEDS_REFINEMENT` | `Needs Refinement` |
+| `SPEC_REVIEW`, `CANCELLED`, `DONE` | no change |
+| `HUMAN_REVIEW`, `REVIEWED` | `Ready for Review` |
+| `BLOCKED` | `BLOCKED` |
+
+| Part state | Sub-task status |
+|---|---|
+| `PLANNING`, `PLAN_REVIEW`, `CODING`, `GATES`, `AI_REVIEW`, `FIXING`, `PR_REVIEW` | `In Progress` |
+| `PLANNED` | `Ready for Development` |
+| `REBASING` | no change |
+| `HUMAN_REVIEW` | `Ready for Review` |
+| `DONE` | `Ready for Testing` |
+| `BLOCKED` | `BLOCKED` |
+| `CANCELLED`, and a removed part | `Closed` |
+
+### 3.2 Config blocks
+
+```yaml
+atlassian:
+  siteUrl: https://yourcompany.atlassian.net
+  auth: { method: api-token, emailEnv: RAILHAND_ATLASSIAN_EMAIL, tokenEnv: RAILHAND_ATLASSIAN_TOKEN }
+  # api-token with a scoped token: add cloudId: "<cloud ID>" to auth
+  # oauth2-3lo: auth: { method: oauth2-3lo, clientIdEnv: RAILHAND_OAUTH_CLIENT_ID, clientSecretEnv: RAILHAND_OAUTH_CLIENT_SECRET, callbackPort: 8977, scopes: [<default scopes>] }
+  # oauth2-client-credentials: auth: { method: oauth2-client-credentials, clientIdEnv: RAILHAND_ATLASSIAN_CLIENT_ID, clientSecretEnv: RAILHAND_ATLASSIAN_CLIENT_SECRET, cloudId: "<cloud ID>" }
+  userEmail: jdoe@yourcompany.example
+jira:
+  label: railhand
+  bugIssueTypes: [Bug]
+  pollIntervalMinutes: 10
+  subTask: { issueType: Sub-task, linkType: Blocks }
+  workflow:
+    story: { HUMAN_REVIEW: Code Review }
+    subTask: { PLANNED: To Do, DONE: Done }
+    answered: Refined
+    final: [Closed, Done]
+    transitionFields: { Done: { resolution: Done } }
+  projects: {}
+confluence:
+  basePageId: "123456789"
+  status: { review: Ready for review, approved: Approved, changes: Changes requested }
+  mermaidMacro: ""
+```
+
+Optional key `atlassian.userEmail`: the e-mail of the Jira account of the person. In `local` mode the module tracks only stories whose owner is this account. Without it the user of the credentials (`GET /rest/api/3/myself`) is used. The engine asks the module for this account with `currentUser` (AC-1810.3), so it is the only place for the Jira e-mail. It is not `user.email`: that key is the e-mail of the git author and may be another address (AC-213.1). The value can come from the variable `RAILHAND__ATLASSIAN__USER_EMAIL`, so it can be a secret (AC-213.3).
+
+Other keys:
+- `atlassian.auth.cloudId` is for a scoped API token (AC-1809.1) and is optional for `oauth2-client-credentials`. `oauth2-3lo` finds the cloud ID at login and keeps it in the token file, so it has no such key.
+- For `oauth2-3lo`, `clientIdEnv` and `clientSecretEnv` are the names of the variables with the client ID and the client secret, `callbackPort` is the port of the redirect URL (default 8977, 0 only for tests), and `scopes` replaces the default scope list (AC-1809.2). `oauth2-client-credentials` has `clientIdEnv` and `clientSecretEnv` too. A key that ends with `Env` is always the name of a variable, never the value.
+- `jira.bugIssueTypes` (default `[Bug]`) lists the issue types (without case) whose story kind is `bug`. Any other issue type gives `feature`.
+- `jira.label` has no white space, because Jira labels cannot hold it. A value with a space fails the config check.
+
+There is no key `modules.docs`. The tracker, the state store and the docs store are all chosen with `modules.tracker`. With `modules.tracker: atlassian` the engine uses the live adapters of this module for the three ports: `jira` (tracker and state store) and `confluence` (docs store). A value that is no adapter ID gives the first live adapter of the port (`pickAdapters` in `packages/core-engine/src/engine/ports.ts`).
+
+### 3.3 Files and tests
+
+`src/index.ts`, `src/client.ts`, `src/auth/*.ts`, `src/jira/tracker.ts`, `src/jira/state-store.ts`, `src/jira/workflow.ts`, `src/jira/adf.ts`, `src/commands/check-workflow.ts` (T-25), `src/confluence/docs-store.ts`, `src/confluence/storage.ts`, `src/mention.ts`, `src/commands/login.ts` (T-26). Tests use `startFakeHttp` with recorded responses (D-18) and the `core-testkit` contracts.
+
+### 3.4 Settings section: elements and files (M5.1)
+
+| Element ID | Type | Content |
+|---|---|---|
+| `scope` | select | `@all` or a project key, `refresh: change-scope` |
+| `referenceProject` | select | only in the scope `@all`, `refresh: load-from-jira` |
+| `story`, `subTask` | mapping | AC-1811.4. Row key: the state. Value: `@inherit`, `@none`, `@text:<value>` (before the statuses are loaded), `@raw:<value>` or a status ID |
+| `answered` | select | `@inherit` or a status ID |
+| `finalInherit`, `final` | toggle, multiselect | AC-1811.5 |
+| `transitionFields` | rows | AC-1811.13 |
+| `info-*`, `action-*` | info, action | AC-1811.9, the three actions |
+
+Files (T-50): `src/settings/section.ts` (the `SettingsProvider`), `src/settings/view.ts` (the view from the config, the draft and the statuses), `src/settings/draft.ts` (the draft as a typed model), `src/settings/validate.ts` (section 3.5), `src/settings/changes.ts` (AC-1811.12), `src/jira/projects.ts` (the project search). Added lines: `src/index.ts` (`settings: [section]` in the instance), `src/client.ts` (`CallOptions.signal`), `src/jira/workflow-check.ts` (the pure function `checkWorkflowMap(types: ProjectIssueType[], workflow: ResolvedWorkflow, permissions: Record<string, boolean>): WorkflowReport`, which `checkWorkflow` calls, so its results stay the same). Test seams: `buildView(input: ViewInput): SettingsView`, `validateDraft(model: WorkflowDraft, facts: JiraFacts): SettingsMessage[]`, `changesOf(model: WorkflowDraft, config: JiraConfig, statuses: JiraStatus[]): ConfigChange[]`. HTTP tests use `startFakeHttp`.
+
+### 3.5 Check rules of the settings section (D-74)
+
+The adapter reads a status in this order (`readSignals` in `src/jira/status.ts`): the status of `NEEDS_REFINEMENT`, the `answered` status, the status of `BLOCKED`, a status of `final`. So when two of these signals use one status, the later one never comes.
+
+| Rule | Finding | Level | Stops Generate |
+|---|---|---|---|
+| E1 | A chosen status does not exist for a story issue type, or for the sub-task type in the map `subTask` | error | yes |
+| E1a | E1 for `NEEDS_REFINEMENT` or for `answered` | warning: "The labels ai-needs-refinement and ai-refined are used instead" | no |
+| E2 | Two of the four signal statuses are the same: the status of `NEEDS_REFINEMENT`, `answered`, the status of `BLOCKED` and each status of `final`. The text names the lost signal, for example "Done is in answered and in final. Done is always read as answered, so the signal final never comes" | error | yes |
+| E3 | A story state or a part state maps to the `answered` status (AC-1804.2) | error | yes |
+| E4 | The permission "Create attachments" or "Link issues" is missing | error | yes |
+| W1 | A story state other than `DONE` and `CANCELLED` maps to a status of `final`. Text: "While the story is in <state>, a person who closes the issue is not seen" (principle 10) | warning | no |
+| I1 | `NEEDS_REFINEMENT` is `@none` | info about the labels | no |
+| I2 | always, at the end | the info of AC-1811.10 | no |
+
+The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Closed` for parts (section 3.1).
+
+## 4. Test cases
+
+| ID | Covers | Given | When | Then |
+|---|---|---|---|---|
+| TC-1801 | AC-1801.1 | new labeled issue, change log shows `jdoe` added the label | `findStarts` | start with owner `jdoe` |
+| TC-1802 | AC-1801.2 | user time zone `Europe/Berlin`, last poll 2026-10-25T10:00:00Z | poll | JQL has `updated >= "2026-10-25 10:55"`, two pages read |
+| TC-1803 | AC-1801.3 | local mode, two changed issues of two owners | poll | one issue read in full |
+| TC-1804 | AC-1802.1, AC-1802.2 | record with 50 history entries, and one that is 40 KB after the cut | save | property has 20 entries and the attachment has 50. Second: `permanent` with the size |
+| TC-1805 | AC-1802.3 | sub-task already exists with the property | `upsertSubTask` | no create call |
+| TC-1806 | AC-1803.1 | project `PAY` map with `SPEC_REVIEW: Spec Review` | `setStatus(SPEC_REVIEW)` for `PAY` and `PROJ` | transition for `PAY`, no call for `PROJ` |
+| TC-1807 | AC-1803.2 | no direct transition to `Ready for Review` | `setStatus` | `BLOCKED` with both status names |
+| TC-1808 | AC-1803.3 | map names `Code Review`, project has no such status | `check-workflow` | exit 1 with the status name |
+| TC-1809 | AC-1804.1, AC-1804.2 | expected `In Progress`, actual `Refined`, and a project with labels only | `readSignals` | `answered`. Labels: `ai-refined` gives `answered` |
+| TC-1810 | AC-1805.1, AC-1805.4 | comment with marker already present | `postMessage` | no POST. New one: ADF has `mention` nodes and the marker |
+| TC-1817 | AC-1805.2 | a `blocked` notification for two recipients | `jira-mention` | one comment with two `mention` nodes |
+| TC-1820 | AC-1805.2 | tracker `atlassian` with `modules.notifiers` of `[]`, `[desktop]` and `[jira-mention, desktop]`, and the tracker `markdown` | `pickAdapters` | `[jira-mention]`, `[desktop, jira-mention]` and `[jira-mention, desktop]` (once). With `markdown`: no `jira-mention` |
+| TC-1819 | AC-1805.3 | a question round 1 and an approval round 2 (marker `approval-2`), then a human comment `Q1: approve` | `readAnswers` for round 2 | the answer of the approval question |
+| TC-1811 | AC-1806.1, AC-1806.2, AC-1806.4 | Markdown with a table, a list, code and a `mermaid` block | convert | equal to `test/fixtures/convert.adf.json` and `convert.storage.xml`, which the implementing agent writes from the public ADF and storage format docs and a person reviews in the PR |
+| TC-1812 | AC-1807.1, AC-1807.2 | attachment with the same name, and a human link | `attach`, `setBlockedBy` | upload then delete. The human link stays. A failed upload keeps the old file |
+| TC-1813 | AC-1808.1 to AC-1808.4 | base page, spec with 2 parts, root status "Approved", status "Approved" missing in the space at start | publish, read | 4 pages, status PUT. Review `approved`. Start check fails on the missing name |
+| TC-1814 | AC-1809.1 to AC-1809.4 | each auth method against the fake server | requests | expected `Authorization` headers, refresh before expiry, token file mode 600 on POSIX |
+| TC-1821 | AC-1810.3 | `atlassian.userEmail` of a user, no key with credentials of another user, and an unknown email | `currentUser` | the user of the email, then the user of `myself`, then a `permanent` error that names `atlassian.userEmail` |
+| TC-1815 | AC-1810.1, AC-1810.2 | 6 priorities | map | positions 1 to 5, the sixth is 5 |
+| TC-1816 | AC-1802.3, AC-1805.1 | the `jira` adapters | `IssueTracker` and `StateStore` contracts | pass |
+| TC-1818 | AC-1808.1 | the `confluence` adapter | `DocsStore` contract | pass |
+| TC-1822 | AC-1811.1 to AC-1811.3 | a config with `jira.workflow.story.HUMAN_REVIEW: Code Review` and `jira.projects.PAY`, and a fake HTTP server that counts requests | `open` | 0 requests, the section ID and the three actions with "Reads Jira", the elements in the order of AC-1811.3 with 12 and 13 rows, and the info that the statuses are not loaded |
+| TC-1823 | AC-1811.4, AC-1811.5 | the config of TC-1822, a preset that sets `jira.workflow.subTask.PLANNED: To Do`, and a `sourceOf` that gives `env` for `jira.workflow.answered` | `open` in the scope `@all`, then `change-scope` to `PAY` | `@all`: `HUMAN_REVIEW` shows `Code Review` with the source `file`, its inherit label names `Ready for Review (default)`. `PAY`: the row shows `Code Review` from `all projects`, `PLANNED` inherits "from the preset", `answered` shows the source `variable RAILHAND__JIRA__WORKFLOW__ANSWERED` |
+| TC-1824 | AC-1811.6, AC-1811.8 | the config of TC-1822, a fake Jira with 120 projects (3 pages), the project `PAY` with the types `Story` (`In Progress`, `Code Review`), `Bug` (`In Progress`) and `Sub-task` (`To Do`, `Done`) | `load-from-jira`, a change of the draft, then `change-scope` to `OPS` | 3 search requests and 1 status request, the option "Code Review (not in Bug)", part options `To Do` and `Done`, `change-scope` drops the changed draft and reads `OPS` |
+| TC-1825 | AC-1811.7 | the config `HUMAN_REVIEW: Code Review` and a workflow without that status | `load-from-jira`, then `validate` | the row keeps `@raw:Code Review` with "(not found in the workflow)", and an E1 error that names the status and the type |
+| TC-1826 | AC-1811.10, AC-1811.9 | one draft for each rule of section 3.5, and the scope `@all` with `referenceProject: PAY` and `jira.projects` `PAY` and `OPS`, where `OPS` lacks a status that `jira.workflow` uses | `validate` | one message per rule with the level of the table, E1 for `OPS`, the last message is the info of AC-1811.10, and no W1 for `subTask: { DONE: Done }` with `final: [Closed, Done]` |
+| TC-1827 | AC-1811.11 | a fake Jira that answers 503, and a draft with `answered: Done` and `final: [done]` | `validate` and `changes`, then the same with `final: [Closed]` | one warning "Statuses and permissions were not checked" and an E2 error found by the text without case. With `final: [Closed]` only the warning, with the level `warning`, so Generate goes on |
+| TC-1828 | AC-1811.12 | drafts of the scope `PAY`: all `@inherit`, one `@none`, one status by name, a status that the config names by its ID `10001`, `@raw:Old`, `@text:Code Review` before a load, two statuses named `Review` with other IDs, `answered` and `final` inherited and set | `changes` | no value for the all `@inherit` draft, `""`, the name, `10001`, `Old`, `Code Review`, the ID for `Review`, and `answered` and `final` only when set |
+| TC-1829 | AC-1811.13 | `transitionFields` rows `Done/resolution/text/Done`, `Done/storyPoints/number/3`, `Done/flag/boolean/true`, a row `x/number/abc`, a row `yes/boolean`, an empty field, two rows `Done/resolution`, and a config value `{ Done: { labels: [a, b] } }` | `validate` and `changes` | the values `Done`, `3` and `true` with their types, five errors with `fieldId: transitionFields`, and `labels: [a, b]` in the block unchanged |
+| TC-1830 | AC-1811.14 | a fake HTTP server that records the methods, the variable `RAILHAND_ATLASSIAN_TOKEN=secret-token-123`, and a status request that waits 30 s | `open`, `load-from-jira`, `validate`, `changes`, and an abort of the signal during the slow request | only `GET` requests, no JSON of a result holds `secret-token-123`, and the abort ends the call at once |
+
+## 5. Traceability
+
+| FR | TC | Task |
+|---|---|---|
+| FR-1801 | TC-1801 to TC-1803 | T-25 |
+| FR-1802 | TC-1804, TC-1805 | T-25 |
+| FR-1803 | TC-1806 to TC-1808 | T-25 |
+| FR-1804 | TC-1809 | T-25 |
+| FR-1805 | TC-1810 (T-25), TC-1817 (T-26), TC-1819, TC-1820 | T-25, T-26 |
+| FR-1806 | TC-1811 | T-25 (ADF), T-26 (storage format) |
+| FR-1807 | TC-1812 | T-25 |
+| FR-1808 | TC-1813, TC-1818 | T-26 |
+| FR-1809 | TC-1814 | T-25 (`api-token`), T-26 (`oauth2-3lo`), T-32 (`oauth2-client-credentials`) |
+| FR-1810 | TC-1815, TC-1816, TC-1821 | T-25 |
+| FR-1811 | TC-1822 to TC-1830 | T-50 |

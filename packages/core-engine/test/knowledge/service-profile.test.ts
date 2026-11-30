@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { knowledgeDirOf } from '../../src/knowledge/kinds.ts';
+import { askedQuestionId, knowledge, makeRig, profileText, REPO, STORY } from './service-helpers.ts';
+import type { Rig } from './service-helpers.ts';
+
+const dirOf = (root: string): string => knowledgeDirOf(root, REPO.name);
+const approve = async (rig: Rig, text = 'approve') => rig.service.answer(REPO, STORY, { round: 1, answers: [{ questionId: await askedQuestionId(rig), text }] }, STORY.owner);
+
+test('TC-507 fullCheck fails, two fix rounds give new profiles that fail too, then the story is blocked with overrides.md', async (t) => {
+  const rig = await makeRig(t);
+  rig.commandResults.mvn = { exitCode: 1, output: 'BUILD FAILURE\nline 2', timedOut: false };
+  rig.units.fixQueue = [
+    { ok: true, result: { changed: true, content: profileText({ fullCheck: 'mvn -B verify' }), changeLogLine: 'fix 1' } },
+    { ok: true, result: { changed: true, content: profileText({ fullCheck: 'mvn -B -q verify' }), changeLogLine: 'fix 2' } },
+  ];
+  assert.equal((await rig.service.prepare(REPO, STORY)).status, 'needs-approval');
+  await approve(rig);
+  const second = await rig.service.prepare(REPO, STORY);
+  assert.equal(second.status, 'needs-approval');
+  await approve(rig);
+  const third = await rig.service.prepare(REPO, STORY);
+  assert.equal(third.status, 'needs-approval');
+  await approve(rig);
+  const last = await rig.service.prepare(REPO, STORY);
+  assert.equal(last.status, 'blocked');
+  assert.match(last.reason, /overrides\.md/);
+  assert.ok(last.reason.includes(join(dirOf(rig.root), 'overrides.md')));
+  assert.equal(rig.units.count('fix'), 2);
+  const fix = rig.units.calls.find((entry) => entry.unit === 'fix');
+  assert.equal(fix?.call.variables.failedCommand, 'mvn clean verify');
+  assert.match(fix.call.variables.logExcerpt ?? '', /BUILD FAILURE/);
+  await assert.rejects(stat(join(dirOf(rig.root), 'overrides.md')));
+});
+
+test('TC-507 a fix that gives nothing blocks at once', async (t) => {
+  const rig = await makeRig(t);
+  rig.commandResults.mvn = { exitCode: 1, output: 'fail', timedOut: false };
+  await rig.service.prepare(REPO, STORY);
+  await approve(rig);
+  const result = await rig.service.prepare(REPO, STORY);
+  assert.equal(result.status, 'blocked');
+});
+
+test('TC-507 a fullCheck that timed out or was killed blocks with a clear reason and starts no fix round', async (t) => {
+  for (const result of [{ exitCode: 1, output: 'partial', timedOut: true }, { exitCode: -1, output: '', timedOut: false }]) {
+    const rig = await makeRig(t);
+    rig.commandResults.mvn = result;
+    rig.units.fixQueue = [{ ok: true, result: { changed: true, content: profileText({ fullCheck: 'mvn -B verify' }), changeLogLine: 'fix 1' } }];
+    await rig.service.prepare(REPO, STORY);
+    await approve(rig);
+    const blocked = await rig.service.prepare(REPO, STORY);
+    assert.equal(blocked.status, 'blocked');
+    assert.match(blocked.reason, /timed out or was stopped/);
+    assert.equal(rig.units.count('fix'), 0);
+  }
+});
+
+test('TC-523 a command with a shell operator gets fix-profile with the reason and the other commands do not run', async (t) => {
+  const rig = await makeRig(t);
+  rig.units.analyzeQueue = [{ ok: true, result: knowledge({ profile: profileText({ fullCheck: 'mvn verify && rm -rf x', fastTest: 'FOO=1 mvn test', lint: ['mvn', '-pl', '{module}', 'test'] }) }) }];
+  rig.units.fixQueue = [{ ok: true, result: { changed: true, content: profileText(), changeLogLine: 'grammar' } }];
+  const result = await rig.service.prepare(REPO, STORY);
+  assert.equal(result.status, 'needs-approval');
+  assert.equal(rig.commands.length, 0);
+  const fix = rig.units.calls.find((entry) => entry.unit === 'fix');
+  assert.match(fix?.call.variables.logExcerpt ?? '', /&&/);
+  assert.match(fix?.call.variables.logExcerpt ?? '', /FOO=1/);
+  assert.equal((fix?.call.variables.logExcerpt ?? '').includes('lint'), false);
+});
+
+test('TC-524 a new profile needs one approval before any command, the same commands need none, a changed command needs a new one', async (t) => {
+  const rig = await makeRig(t);
+  const first = await rig.service.prepare(REPO, STORY);
+  assert.equal(first.status, 'needs-approval');
+  assert.equal(rig.commands.length, 0);
+  assert.equal(first.round.questions[0]?.options.join(','), 'approve,change');
+  assert.match(first.round.questions[0].context, /fullCheck: mvn clean verify/);
+  assert.match(first.round.questions[0].context, /tool java: java -version/);
+  assert.deepEqual(first.round.mentions, [STORY.owner]);
+  const again = await rig.service.prepare(REPO, STORY);
+  assert.equal(again.status === 'needs-approval' && again.round.round, first.round.round);
+  assert.equal((await approve(rig)).status, 'approved');
+  assert.equal((await rig.service.prepare(REPO, STORY)).status, 'ready');
+  const calls = rig.commands.length;
+  assert.equal((await rig.service.prepare(REPO, STORY)).status, 'ready');
+  assert.equal(rig.units.count('analyze'), 1);
+  assert.deepEqual(rig.commands.slice(calls).map((argv) => argv[0]), ['java']);
+  const approvals = JSON.parse(await readFile(join(dirOf(rig.root), 'approvals.json'), 'utf8')) as { approved: { hash: string; user: string } };
+  assert.equal(approvals.approved.user, 'jdoe');
+  assert.match(approvals.approved.hash, /^[0-9a-f]{64}$/);
+  rig.clock.advance(8 * 86_400_000);
+  rig.units.refreshQueue = [(call) => ({ ok: true, result: call.variables.currentFile?.includes('# Profile') === true ? { changed: true, content: profileText({ fullCheck: 'mvn -B verify' }), changeLogLine: 'new command' } : { changed: false } })];
+  const changed = await rig.service.prepare(REPO, STORY);
+  assert.equal(changed.status, 'needs-approval');
+  assert.ok(changed.round.round > first.round.round);
+});
+
+test('TC-525 the answer change writes the commands into profile.md, not into overrides.md, and asks again with the new list', async (t) => {
+  const rig = await makeRig(t);
+  await rig.service.prepare(REPO, STORY);
+  const result = await approve(rig, 'change\nfullCheck: mvn -B verify');
+  assert.equal(result.status, 'needs-approval');
+  assert.match(result.round.questions[0]?.context ?? '', /fullCheck: mvn -B verify/);
+  assert.match(await readFile(join(dirOf(rig.root), 'profile.md'), 'utf8'), /fullCheck: mvn -B verify/);
+  await assert.rejects(stat(join(dirOf(rig.root), 'overrides.md')));
+  assert.equal(rig.commands.length, 0);
+  assert.equal((await approve(rig)).status, 'approved');
+  const ready = await rig.service.prepare(REPO, STORY);
+  assert.equal(ready.status, 'ready');
+  assert.deepEqual(rig.commands.map((argv) => argv.join(' ')), ['java -version', 'mvn -B verify']);
+});
+
+test('TC-525 an unknown answer or an unknown command name is refused', async (t) => {
+  const rig = await makeRig(t);
+  await rig.service.prepare(REPO, STORY);
+  assert.equal((await approve(rig, 'maybe')).status, 'invalid');
+  assert.equal((await approve(rig, 'change\nbogus: x')).status, 'invalid');
+  assert.equal((await approve(rig, 'change\nfullCheck: a && b')).status, 'needs-approval');
+});

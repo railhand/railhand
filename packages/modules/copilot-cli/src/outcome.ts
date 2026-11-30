@@ -1,0 +1,96 @@
+import type { AgentRunOutcome, ErrorKind } from '@railhand/core-api';
+import type { StreamSummary } from './stream.ts';
+
+/** The facts of a finished process. */
+export interface Finished {
+  summary: StreamSummary;
+  exitCode: number;
+  timedOut: boolean;
+  /** True when the signal of the engine was aborted. */
+  aborted: boolean;
+  /** True when `exec` stopped the process because it wrote nothing for too long. */
+  stalled?: boolean;
+  lastErrorLine?: string;
+}
+
+/** An error that the runner throws as an `OrchError`. */
+interface RunError {
+  kind: ErrorKind;
+  message: string;
+  details: Record<string, unknown>;
+}
+
+type Decision = { outcome: Omit<AgentRunOutcome, 'logFile'> } | { error: RunError };
+
+const AUTH_PATTERN = /not logged in|no authentication|copilot login|\/login|authentication (?:failed|required)|bad credentials|unauthorized/i;
+/** The CLI text when the model ends a run with no final answer. The CLI exits with 1, but the work and `result.json` are done (AC-1301.7). */
+const EMPTY_ANSWER_PATTERN = /model returned an empty response/i;
+const TRANSIENT_PATTERN = /rate[_ -]?limit|overloaded|temporarily unavailable/i;
+
+function common(summary: StreamSummary): Pick<AgentRunOutcome, 'sessionId' | 'turns'> {
+  return {
+    ...(summary.sessionId === undefined ? {} : { sessionId: summary.sessionId }),
+    ...(summary.turns === undefined ? {} : { turns: summary.turns }),
+  };
+}
+
+function waiting(summary: StreamSummary, detail: string): Decision {
+  return { outcome: { status: 'waiting-for-input', message: detail, ...common(summary) } };
+}
+
+function early(done: Finished): Decision | undefined {
+  const { summary } = done;
+  if (summary.waiting !== undefined) return waiting(summary, summary.waiting.detail);
+  if (done.stalled === true) {
+    if (summary.pendingPermission !== undefined) return waiting(summary, `permission request for ${summary.pendingPermission}`);
+    return { outcome: { status: 'stalled', message: 'no output for too long', ...common(summary) } };
+  }
+  if (done.timedOut) return { outcome: { status: 'timeout', message: 'time limit reached', ...common(summary) } };
+  if (done.aborted) return { outcome: { status: 'failed', message: 'the run was stopped', ...common(summary) } };
+  return undefined;
+}
+
+function classifyError(summary: StreamSummary, error: NonNullable<StreamSummary['error']>): Decision {
+  const { status, type, message } = error;
+  const text = `${type}: ${message}`.slice(0, 300);
+  if ((status !== undefined && (status === 429 || status >= 500)) || TRANSIENT_PATTERN.test(type)) {
+    return { error: { kind: 'transient', message: `Copilot API error${status === undefined ? '' : ` ${String(status)}`}: ${text}`, details: { ...(status === undefined ? {} : { status }) } } };
+  }
+  if (status === 401 || status === 403 || AUTH_PATTERN.test(text)) {
+    return { error: { kind: 'permanent', message: `Copilot login problem: ${text}`, details: { ...(status === undefined ? {} : { status }) } } };
+  }
+  return { outcome: { status: 'failed', message: text, ...common(summary) } };
+}
+
+function completed(summary: StreamSummary): Decision {
+  const denied = summary.deniedTools.length > 0 ? `tools denied by the CLI: ${summary.deniedTools.join(', ')}` : undefined;
+  return { outcome: { status: 'completed', ...(denied === undefined ? {} : { message: denied }), ...common(summary) } };
+}
+
+function failedRun(done: Finished): Decision {
+  const { summary, exitCode } = done;
+  if (summary.pendingPermission !== undefined && summary.error === undefined) return waiting(summary, `permission request for ${summary.pendingPermission}`);
+  if (summary.error !== undefined) return classifyError(summary, summary.error);
+  if (done.lastErrorLine !== undefined && AUTH_PATTERN.test(done.lastErrorLine)) {
+    return { error: { kind: 'permanent', message: `Copilot login problem: ${done.lastErrorLine.slice(0, 300)}`, details: {} } };
+  }
+  if (exitCode === 1 && summary.hasResult && done.lastErrorLine !== undefined && EMPTY_ANSWER_PATTERN.test(done.lastErrorLine)) {
+    return { outcome: { status: 'completed', message: 'the model gave an empty final answer, the engine checks result.json', ...common(summary) } };
+  }
+  if (exitCode !== 0) {
+    const tail = done.lastErrorLine === undefined ? '' : `: ${done.lastErrorLine.slice(0, 200)}`;
+    return { outcome: { status: 'crashed', message: `copilot exited with exit code ${String(exitCode)}${tail}`, ...common(summary) } };
+  }
+  if (!summary.hasResult) return { outcome: { status: 'failed', message: 'copilot ended without a result event', ...common(summary) } };
+  return { outcome: { status: 'failed', message: `copilot reported exit code ${String(summary.resultExitCode)}`, ...common(summary) } };
+}
+
+/** Maps the facts of a finished process to an outcome or an error. Pure. */
+export function decideOutcome(done: Finished): Decision {
+  const first = early(done);
+  if (first !== undefined) return first;
+  const { summary, exitCode } = done;
+  const reported = summary.resultExitCode ?? 0;
+  if (summary.hasResult && exitCode === 0 && reported === 0) return completed(summary);
+  return failedRun(done);
+}

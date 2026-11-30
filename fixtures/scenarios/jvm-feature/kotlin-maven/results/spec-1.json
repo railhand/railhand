@@ -1,0 +1,26 @@
+{
+  "index": "# Farewell endpoint\n\nThe story has one part (REQ-001).\n",
+  "parts": [
+    {
+      "number": 1,
+      "title": "Farewell endpoint",
+      "slug": "farewell-endpoint",
+      "delivers": "The method farewell of GreetingController",
+      "content": "# Part 1: Farewell endpoint\n\n## API Endpoints\n\n`GET /api/greetings/{name}/farewell` calls `GreetingController.farewell(name)`. The response has one field, `message`.\n\n## Data Models\n\nThe response is the existing `Greeting` data class.\n\n## Error Handling\n\nA blank name gives the status 400 with the text `The name must not be blank`.\n\n## Test Scenarios\n\n| ID | Covers | Given | When | Then |\n|---|---|---|---|---|\n| TC-001 | AC-001.1 | the name ` Ada ` | `farewell` runs | the message is `Goodbye, Ada!` |\n| TC-002 | AC-001.2 | the name ` ` | `farewell` runs | the status is 400 |\n\n## Acceptance Criteria\n\n- AC-001.1 THE method `farewell` SHALL return `Goodbye, ` and the trimmed name and `!`.\n- AC-001.2 THE method `farewell` SHALL reject a blank name with the status 400.\n\n## Out of Scope\n\nOther languages.\n",
+      "requirementIds": [
+        "REQ-001"
+      ],
+      "acceptanceCriteriaIds": [
+        "AC-001.1",
+        "AC-001.2"
+      ],
+      "testCaseIds": [
+        "TC-001",
+        "TC-002"
+      ],
+      "dependsOn": []
+    }
+  ],
+  "assumptions": [],
+  "questions": []
+}

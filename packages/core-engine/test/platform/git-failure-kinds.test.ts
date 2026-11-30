@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
+import { join } from 'node:path';
+import type { TestContext } from 'node:test';
+import { tempDir } from '@railhand/core-testkit';
+import { OrchError } from '@railhand/core-api';
+import { classifyGitFailure, defaultGitTimeoutMs, runGit } from '../../src/platform/git.ts';
+
+/** A tiny HTTP answer on a plain TCP socket (node:http is only for web-ui). `undefined` never answers. */
+async function serve(t: TestContext, answer: string | undefined): Promise<string> {
+  const sockets = new Set<Socket>();
+  const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on('error', () => undefined);
+    socket.on('data', () => {
+      if (answer !== undefined) socket.end(answer);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    for (const socket of sockets) socket.destroy();
+    server.close();
+  });
+  return `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/org/lib.git`;
+}
+
+async function failureOf(args: string[], options: Parameters<typeof runGit>[1]): Promise<OrchError> {
+  try {
+    await runGit(args, options);
+  } catch (error) {
+    assert.ok(error instanceof OrchError);
+    return error;
+  }
+  assert.fail('git did not fail');
+}
+
+test('TC-702 a git server error 503 is transient', async (t) => {
+  const url = await serve(t, 'HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+  const error = await failureOf(['clone', url, join(await tempDir(t), 'x')], {});
+  assert.equal(error.kind, 'transient');
+});
+
+test('TC-702 a refused connection is transient', async (t) => {
+  const error = await failureOf(['clone', 'http://127.0.0.1:1/org/lib.git', join(await tempDir(t), 'x')], {});
+  assert.equal(error.kind, 'transient');
+});
+
+test('TC-702 an authentication failure stays permanent', async (t) => {
+  const url = await serve(t, 'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm="x"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+  const error = await failureOf(['clone', url, join(await tempDir(t), 'x')], {});
+  assert.equal(error.kind, 'permanent');
+});
+
+test('TC-702 a git call that hangs stops at the time limit and is transient', async (t) => {
+  const url = await serve(t, undefined);
+  const started = Date.now();
+  const error = await failureOf(['ls-remote', url], { timeoutMs: 400 });
+  assert.ok(Date.now() - started < 10_000);
+  assert.equal(error.kind, 'transient');
+  assert.match(error.message, /timeout/);
+});
+
+test('TC-702 an aborted git call stops and is reported', async (t) => {
+  const url = await serve(t, undefined);
+  const controller = new AbortController();
+  setTimeout(() => {
+    controller.abort();
+  }, 300);
+  const error = await failureOf(['ls-remote', url], { signal: controller.signal });
+  assert.match(error.message, /abort/);
+});
+
+test('TC-702 network commands get a long default limit and local commands a short one', () => {
+  assert.equal(defaultGitTimeoutMs(['clone', 'x']), 600_000);
+  assert.equal(defaultGitTimeoutMs(['-c', 'a=b', 'fetch', 'origin']), 600_000);
+  assert.equal(defaultGitTimeoutMs(['status']), 60_000);
+});
+
+test('TC-702 classifyGitFailure maps the typical texts', () => {
+  for (const text of ['fatal: unable to access: Could not resolve host: x', 'Connection timed out', 'early EOF', 'error: RPC failed; HTTP 502', 'The requested URL returned error: 429', 'Connection reset by peer', 'rate limit exceeded']) {
+    assert.equal(classifyGitFailure(text, false), 'transient', text);
+  }
+  for (const text of ['fatal: Authentication failed for x', 'Permission denied (publickey).', 'The requested URL returned error: 403', 'remote: Repository not found.']) {
+    assert.equal(classifyGitFailure(text, false), 'permanent', text);
+  }
+  assert.equal(classifyGitFailure('anything', true), 'transient');
+});

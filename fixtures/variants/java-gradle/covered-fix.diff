@@ -1,0 +1,15 @@
+diff --git a/src/test/java/com/example/pricing/PricingServiceTest.java b/src/test/java/com/example/pricing/PricingServiceTest.java
+index 1a3efaf..f9df882 100644
+--- a/src/test/java/com/example/pricing/PricingServiceTest.java
++++ b/src/test/java/com/example/pricing/PricingServiceTest.java
+@@ -25,4 +25,10 @@ class PricingServiceTest {
+     void rejectsAQuantityBelowOne() {
+         assertThrows(IllegalArgumentException.class, () -> service.totalCents(1000, 0, CustomerTier.GOLD));
+     }
++
++    @Test
++    void shippingIsFreeFromFiftyAndFlatBelow() {
++        assertEquals(0, service.shippingCents(5000));
++        assertEquals(499, service.shippingCents(4999));
++    }
+ }

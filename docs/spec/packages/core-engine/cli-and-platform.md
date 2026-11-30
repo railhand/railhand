@@ -1,0 +1,247 @@
+---
+type: spec
+status: Approved
+updated: 2026-11-29
+approved: 2026-10-25
+tags: [railhand, spec, package]
+---
+# core-engine: CLI, working directory and platform
+
+| Field | Value |
+|---|---|
+| Package | `@railhand/core-engine`, folders `src/cli/`, `src/platform/`, `src/work/`, `src/repos/` |
+| Milestone | M1 (tasks T-04, T-11), GitHub Actions mode M5 (task T-32), setup mode M5.1 (task T-48) |
+| Index | [README](../../README.md) |
+
+## 1. Purpose
+
+The CLI, the private working directory, the process lock, the request queue for commands while `serve` runs, polling, health, logging and masking, the platform helpers that make the code work on macOS, Linux and Windows, and the search for related repositories.
+
+## 2. Requirements
+
+#### FR-801 CLI
+- AC-801.1 THE CLI SHALL parse arguments with `node:util` `parseArgs` and support the commands of section 3.1 with the global options `--config`, `--mode`, `--dry-run`, `--issue`, `--fresh-work-dir`, `--help`. A command with a fixed number of words (all commands of section 3.1 except `knowledge show` and `best-practices update`) SHALL stop with exit code 2 and the usage line WHEN it gets another number of words. THE option `--dry-run` SHALL be accepted only by `run-once`. Every other command with `--dry-run`, also a module command, SHALL stop with exit code 2 and a message, because it would write for real (AC-301.3).
+- AC-801.2 THE CLI SHALL use the exit codes: 0 success, 1 a check or the command failed, 2 usage or config error, 130 stopped by `SIGINT`. A command that runs long work (`serve`, `run-once`, `plugin add`, `doctor` and the commands that use the runtime) stops its tools and units on `SIGINT` or `SIGTERM`. `SIGINT` gives exit code 130 and `SIGTERM` gives exit code 1. A stopped `doctor` prints no report.
+- AC-801.3 Commands added by plugins (`provides.commands`) SHALL appear in `--help` under the module ID, for example `railhand atlassian check-workflow`. WHEN a module command runs THE CLI SHALL first run the start checks of AC-209.1, so `modules.allowed` is honored, and SHALL NOT run `check()` (AC-209.2). A module that the config does not select gives exit code 2.
+
+#### FR-802 Lock and requests
+- AC-802.1 AT start of `serve` and `run-once` THE orchestrator SHALL create `<workDir>/.lock` with the process ID, the start time and the heartbeat time, with exclusive create. The file SHALL be created complete: the content goes to a temp file in the same folder, and a hard link gives it the lock name. The link fails when the name exists, so only one start wins and no reader sees an empty lock file. WHEN a running process holds it THE start SHALL stop with exit code 1 and a message with the PID.
+- AC-802.2 WHEN the lock belongs to a process that no longer runs (`process.kill(pid, 0)` fails) THE orchestrator SHALL remove it and report a process crash (FR-706).
+- AC-802.3 WHEN a process holds the lock THE commands `check`, `start`, `review`, `resume`, `cancel`, `knowledge refresh` and `knowledge clear` SHALL write `<workDir>/requests/<UTC time>-<random>.json` (command, arguments, user, time) atomically, print "Request saved, serve handles it at the next tick" and exit 0. WHEN no process holds the lock THEY SHALL take it, act, and release it.
+- AC-802.4 THE commands `lead status`, `knowledge show`, `config show`, `config schema`, `best-practices status`, `plugin list`, `doctor` and `health` SHALL only read files and SHALL NOT take the lock.
+- AC-802.5 `serve` SHALL wake a tick on `fs.watch` of `requests/` and SHALL also read the folder at each tick, handle each valid file once in name order, and move it to `requests/done/` with the result or to `requests/failed/` with the reason.
+- AC-802.6 INSIDE the process a lock per repository SHALL protect the knowledge refresh.
+
+#### FR-803 Working directory and checkouts
+- AC-803.1 `workDir` SHALL have the layout of section 3.2.
+- AC-803.2 WHEN a part starts coding THE orchestrator SHALL make a full clone (not a worktree) into its own folder (AC-803.7). THE source SHALL be the clone URL of the code host in every mode and never a local copy of the repository, so the new branch always starts from the current default branch of the remote. THE helper `createCheckout` accepts any source and sets `origin` to the real URL without credentials (AC-606.4).
+- AC-803.3 WHEN a part reaches `HUMAN_REVIEW` or the story is cancelled THE orchestrator SHALL delete the checkout only IF `git status` is clean and the branch has no commit that is not on the remote, ELSE it SHALL keep it and log a warning.
+- AC-803.4 WHEN a story directory is missing THE orchestrator SHALL build it again from the tracker setup and start a new run log with a `rebuilt` event.
+- AC-803.5 THE repository directory name SHALL be the name from the git remote. WHEN that name is already used by a repository with another remote THE new one SHALL get the owner as prefix (`team-b--common-lib`). The name SHALL be saved in `repository.md` and SHALL never change.
+- AC-803.6 `repository.md`, `story.md` and `subtask.md` SHALL link to the other files with Obsidian `[[links]]`.
+- AC-803.7 WHILE `repositories.roots` is not empty THE checkouts folder SHALL be `railhand-checkouts/` inside the first root, ELSE it SHALL be `<workDir>/checkouts/`. THE orchestrator SHALL create the folder when it is missing. Each checkout SHALL be a new folder named by the sub-task key (`<story key>-pr` for a review request), so two stories or two parts that change the same repository at the same time never share a folder. A copy of the target repository in a root is not needed. The locator reads only the direct children of a root (AC-808.1), so it never takes a checkout of the orchestrator for a repository of the user. The name of the folder cannot be the name of a repository of the user. A change of `repositories.roots` moves the expected folder of the checkouts, so a person SHALL finish or cancel the running stories first.
+- AC-803.8 WHILE `repositories.roots` is not empty AND the tracker is `markdown` AND the checkout of a part is made THE orchestrator SHALL post one tracker message for each sub-task with the marker `railhand:<sub-task key>:checkout`. The message names the sub-task, the repository, the branch and the absolute folder. THE orchestrator SHALL save the marker in the story record after the post, so a repeat of the action makes no call. A tracker that fails SHALL give a warning in the log and SHALL NOT fail the checkout. Other trackers get no message, because the path is private to the computer. The message is a file in `stories/<KEY>/messages/`, so the story folder links to the code.
+- AC-803.9 WHEN a part reaches `HUMAN_REVIEW` or `DONE`, or the story is cancelled, THE checkout of the part SHALL be removed by the rule of AC-803.3. A later step that needs the code, such as a rebase or the fix of a failed check, SHALL make a new clone of the pushed branch. A checkout that is kept by AC-803.3 stays until a person removes it.
+- AC-803.10 WHEN a review request has posted its review (or posted nothing) THE checkout `<story key>-pr` SHALL be removed by the rule of AC-803.3. A review after `resume` SHALL clone again. A cancelled review request keeps its checkout until a person removes it.
+
+#### FR-804 Logs and masking
+- AC-804.1 THE logger SHALL write JSON lines with `time`, `level` (`debug`, `info`, `warn`, `error`), `msg`, and context fields, to stdout and to the matching log file.
+- AC-804.2 THE masking helper SHALL replace with `***` the values of every secret read through `secrets.get`, strings that match known token formats (`ghp_`, `github_pat_`, `gho_`, `ghs_`, `xox`, `sk-ant-`, JWT `eyJ...`, `Bearer <value>`, `Basic <value>`), and email addresses (kept as `j***@example.com`).
+- AC-804.3 EVERY log line, failure record, notification text (`title`, `action`, `where` and `report`, for every notifier including `console`), control API answer and line of CLI output SHALL pass through the masking helper. The `recipients` of a notification are not masked, because a module needs the email address for a mention.
+- AC-804.4 THE run log SHALL have one event per external write with `time`, `user`, `tool`, `target`, `action`, `storyKey`, `result`, and one `agent-run` event for each agent run with the prompt ID, prompt version, prompt hash, role, skill hashes, tool profile, model and config hash, and an `agent-run-end` event with the status and the session ID (NFR-06, TC-610).
+
+#### FR-805 Process helpers
+- AC-805.1 THE helper `exec(command, args, options)` SHALL use `spawn` with an argument list, `shell: false` and an explicit `env`, and SHALL find the executable on `PATH` (with `PATHEXT` on Windows).
+- AC-805.2 WHEN the executable is a `.cmd` or `.bat` file THE helper SHALL run it through `cmd.exe /d /s /c` with each argument escaped for `cmd.exe`.
+- AC-805.3 THE helper `killTree(pid)` SHALL stop the process group on macOS and Linux (`spawn` with `detached: true`, then `process.kill(-pid)`), and SHALL run `taskkill /T /F /PID <pid>` on Windows.
+- AC-805.4 THE helper SHALL support a timeout and an `AbortSignal`, and on either SHALL call `killTree`. WHEN the signal is already aborted before the program starts, the program SHALL NOT run, and the exit code SHALL be -1.
+- AC-805.5 WHERE `options.stallMs` is set AND the program writes nothing to stdout or stderr for `stallMs` milliseconds, THE helper SHALL stop the program with `killTree` as for a timeout, and SHALL set `stalled: true` in the result. Each output chunk starts the wait again.
+
+#### FR-806 File helpers
+- AC-806.1 `atomicWrite(path, content, options)` SHALL write a temporary file in the same folder and `rename` it, and on Windows SHALL retry `rename` up to 5 times with 50 ms, 100 ms, 200 ms, 400 ms, 800 ms waits on `EPERM` or `EBUSY`. Text is written as UTF-8 with LF. A `Uint8Array` is written as it is. `options.mode` sets the file mode of the new file. After a flush (`fsync`) of the temp file the helper renames it.
+- AC-806.2 THE file helpers SHALL write UTF-8 with LF and SHALL read LF and CRLF.
+- AC-806.3 `expandPath` SHALL turn `~` into `os.homedir()` and `/` into the separator of the system.
+- AC-806.4 THE `ModuleContext` SHALL give modules `fs.writeFileAtomic(path, data, { mode? })`, which is `atomicWrite`.
+
+#### FR-807 Serve loop, polling, health and stop
+- AC-807.1 `serve` SHALL poll each tracker and code host at its interval (`markdown.pollSeconds` default 60, `jira.pollIntervalMinutes` default 10), poll the spec review only for stories in `SPEC_REVIEW` and the code host only for open PRs, and `railhand check` SHALL poll at once.
+- AC-807.2 `serve` SHALL write the heartbeat time to the lock and to `<workDir>/heartbeat` after each tick, and `railhand health` SHALL exit 0 WHEN the heartbeat is younger than 3 poll intervals (at least 5 minutes), ELSE exit 1.
+- AC-807.3 WHEN `SIGTERM` or `SIGINT` comes THE orchestrator SHALL stop the running agent runs with `killTree`, save the state, release the lock and exit within 25 seconds.
+
+#### FR-808 Related repositories
+- AC-808.1 WHILE the mode is `local` THE locator SHALL search (for related repositories only, because the target repository is always cloned, AC-803.2) the parent folder of the target repository, then each folder of `repositories.roots`, matching by folder name and by `git remote get-url origin`.
+- AC-808.2 WHEN a local repository is on the default branch with a clean tree and `pullDefaultBranch` is true THE locator SHALL run `git pull --ff-only`. In all other cases it SHALL NOT change the user's checkout, SHALL run `git fetch`, read files of `origin/<default>` with `git show`, and log a warning.
+- AC-808.3 WHEN a repository is not found locally, or the mode is `github-actions` or `service`, THE locator SHALL use `repositories.catalog` and `searchCode` of all code hosts, and SHALL make a shallow clone (`--depth 1`) into `clones/`, fetched again before each new use. Two uses of the same clone at the same time SHALL run one after the other.
+- AC-808.4 THE `clones/` folder SHALL keep at most `repositories.cacheMaxMb` (default 5000) MB, deleting the least recently used clone first.
+- AC-808.5 THE locator SHALL make at most 10 code search calls per minute per code host.
+- AC-808.6 THE locator SHALL implement `readFile(located, path)`: it refuses a link, a special file and a path outside the repository (D-37), and for a repository with `readFromRemote` it reads `origin/<default>:<path>` with `git show`. The code that reads related repositories (their README and context files) SHALL only use `readFile`.
+
+#### FR-809 `run-once` and GitHub Actions mode (M5)
+- AC-809.1 `railhand run-once [--issue KEY]` SHALL call `findStarts` and accept new starts, load the state, run all due units (a unit is due when it is ready by `decide`, its due time is not after `now`, or a signal, answer or PR change waits for it) of each tracked story (or of one story) in Team Lead order until none is due, save the state and exit.
+- AC-809.2 WHILE the mode is `github-actions` THE orchestrator SHALL use the `atlassian` tracker only, write `console` messages as `::notice::` annotations, and use clones instead of local checkouts.
+- AC-809.4 `run-once --list-due --json` SHALL print as a JSON array the keys of new starts (from the read-only `findStarts`) and of tracked stories with a due unit, in Team Lead order, and SHALL make no write. Code: `src/serve/list-due.ts`.
+- AC-809.3 WHEN `--fresh-work-dir` is set (local debug of this mode) THE orchestrator SHALL use a new empty folder under `os.tmpdir()` as `workDir` and delete it after the run.
+
+#### FR-811 Composition root and tick
+- AC-811.1 `createOrchestrator(options: { config; registry; clock; mode })` SHALL build every service with constructor injection from the config and the registry, with no global state.
+- AC-811.2 EACH tick SHALL: drain the requests, call `observe` for each active story, call `decide` for each story, pass the ready units and new failures to `decideLead`, and run the actions of both through the executor.
+- AC-811.3 `observe(record, ports, now): Promise<Observation>` SHALL be the only code that reads ports for a tick, and it SHALL read the code host only for parts with an open PR, and the bot review only WHERE the code host asks the bot (`botReviewer: copilot`).
+
+#### FR-812 Module context
+- AC-812.1 `createModuleContext(moduleId, deps)` SHALL give each module its `ModuleContext` (FR-108) with a logger that masks (FR-804), a `dataDir` that it creates at `<workDir>/modules/<id>/`, `records.parseStoryRecord`, `isOrchError` and `fs.writeFileAtomic`.
+- AC-812.2 `ctx.http.json`, `ctx.http.text` and `ctx.http.request` SHALL use `fetch` with a 30 s timeout, map errors with `errorFromHttp`, retry `transient` errors at most 3 times with waits of `retryAfterMs` or 1 s, 2 s, 4 s, and then throw the `OrchError`. WHEN `retryAfterMs` is more than 60 s THE call SHALL NOT wait and retry, it SHALL throw the `OrchError` at once with the full `retryAfterMs`, so a rate limit does not hold a tick and the Team Lead waits (AC-702.1). WHERE `init.retries` is set THE number of retries SHALL be `init.retries`, and `0` SHALL send the request once.
+- AC-812.3 `ctx.secrets.get(name)` SHALL read the environment variable for `*Env` keys, and for `*Keychain` keys SHALL run `security find-generic-password -w -s <name>` on macOS and `secret-tool lookup service <name>` on Linux. On Windows a `*Keychain` key SHALL fail the start with "keychain not supported on Windows, use an environment variable".
+
+#### FR-813 Control API (M2)
+- AC-813.1 core-engine SHALL implement `ControlApi` in `src/engine/control.ts` on top of the state store, the Team Lead records and the request queue. Its actions (`act`, `setKillSwitch`, `addIssue`) SHALL go through the same path as request files and SHALL be written to the audit log with the user. The owner rule and the kill switch persistence are in D-40.
+- AC-813.2 WHEN the `web-ui` module is loaded and the `web` block is set THE `serve` command SHALL call `WebUi.start(control, auth)` with the `AuthProvider` that `web.auth` selects from the registry (`none` from `web-ui`, `oidc` or `ldap` from their plugins), after the start checks, and `stop()` on shutdown.
+- AC-813.3 THE control API SHALL count a failure record as open when its status is `retrying` or `waiting`, and also when its status is `blocked` while its story is `BLOCKED` or has a part that is `BLOCKED`. This rule is used by `listFailures` with `open: true` and by the count `openFailures` of a story. It does not change the rule of the Team Lead, and the record is no longer open after `resume` or `cancel` of the story.
+
+#### FR-810 Retention
+- AC-810.1 ONCE per day `serve` (and each `run-once`) SHALL delete story directories, request files and process log lines older than `logs.retentionDays` (default 90) after the story end.
+
+#### FR-814 Repository of a story
+- AC-814.1 THE value `repository` of a story SHALL have one of three forms: the web URL of a repository (`https://github.com/<owner>/<name>`, an optional `.git` and an optional last `/` are allowed), the text `<code host id>:<owner>/<name>`, or a key of `repositories.catalog`. A person writes it in the story file (`markdown`) or in the issue text.
+- AC-814.2 WHEN a start is accepted (AC-302.1) THE orchestrator SHALL turn the value into `<code host id>:<owner>/<name>` and SHALL save only this form in the story record. A key of `repositories.catalog` becomes its value. A URL becomes the repository of the first `codeHosts[]` entry, in list order, whose `parseRepositoryUrl` reads it. For a story of the kind `pr-fix` the repository is the one of the pull request URL (AC-321.1). THE value SHALL be trimmed first. Only the repository of a start is resolved this way. The `targetRepository` of the analysis and the answer to the repository question are not.
+- AC-814.3 WHEN no form fits THE orchestrator SHALL keep the value as it is. The error text of the first step that needs the repository (the step `knowledge`) SHALL name the value and the three forms.
+
+#### FR-815 Setup mode (M5.1)
+A wrong Jira status map makes `check()` of `atlassian` fail, and then `serve` stops before the web page starts (AC-209.2). Setup mode lets a person open the page "Settings" and fix the config (D-65, D-80).
+- AC-815.1 `railhand serve --setup` SHALL run the steps of `serve` up to the module checks: the config, the start checks (AC-209.1), the lock (AC-802.1), `create` and `check()` of each module. WHEN a `check()` returns `ok: false` or throws THE command SHALL print `warning: Module <id>: <message>` and go on. An invalid config, a start error, a module block that its `configSchema` refuses, and a module whose `create` throws SHALL still stop the start with exit code 2.
+- AC-815.2 WHEN the config has no `web` block, or the `web-ui` module or the login method of `web.auth` is not live, `serve --setup` SHALL stop with exit code 2 and the text "serve --setup needs the web page. Add a web block and the web-ui module". The flag `--setup` with another command than `serve` SHALL give exit code 2 and the usage line (AC-801.1).
+- AC-815.3 WHILE in setup mode THE process SHALL start the web page (AC-813.2) and SHALL NOT run a tick, a poll, a request file, retention, an agent run, a gate or a notification. It SHALL print "Setup mode: only the web page runs. No story is handled." at the start. On `SIGINT` or `SIGTERM` it SHALL stop the web page, release the lock and exit with the same exit code as `serve` (AC-801.2).
+- AC-815.4 WHILE in setup mode THE control API SHALL refuse `addIssue`, `act` and `setKillSwitch` with an `OrchError` of kind `permanent` and the text "The orchestrator runs in setup mode. Restart it with railhand serve to work on stories", and SHALL write the refusal to the audit log. `status()` SHALL have `setupMode: true` and the failed module checks. The reads (`listStories`, `queue`, `listFailures`, `getFailure`, `currentTrackerUser`) and `settings` SHALL work.
+
+## 3. Design
+
+### 3.1 Commands
+
+| Command | Purpose |
+|---|---|
+| `serve` | Poller, Team Lead ticks, web UI when installed. `serve --setup`: only the web page, for the page "Settings" (FR-815) |
+| `run-once [--issue KEY]` | One pass, then exit |
+| `check` | Poll at once |
+| `start <file \| key>`, `review <pr-url>` | Start a story or a review request |
+| `resume <key>`, `cancel <key>` | Person actions |
+| `knowledge refresh <repo>`, `knowledge show [<repo>]`, `knowledge clear <repo>` | FR-510 |
+| `best-practices status`, `best-practices update <tech> [--version <line>] \| --all` | FR-510 |
+| `lead status` | AC-707.3 |
+| `config show`, `config schema` | FR-206 |
+| `plugin add <tarball \| name@version>`, `plugin list` | FR-211, FR-212 |
+| `doctor`, `health` | FR-212, AC-807.2 |
+
+### 3.2 Working directory layout
+
+```
+<workDir>/
+  .lock  heartbeat
+  requests/  requests/done/  requests/failed/
+  logs/process.jsonl
+  skills/skills.json  skills/<name>/SKILL.md
+  modules/<module id>/                 private data of a module (ModuleContext.dataDir)
+  repos/<repository>/repository.md
+  repos/<repository>/source/           full clone of the default branch for the knowledge step
+  repos/<repository>/knowledge/...     see knowledge
+  stories/<KEY>/story.md  requirements.md  decisions.md  spec/index.md  spec/NN-<slug>.md
+  stories/<KEY>/logs/run-log.jsonl  logs/agents/<unit id>/
+  stories/<KEY>/<SUB-TASK KEY>/subtask.md  plan.md  tasks.json  logs/agents/
+  checkouts/<SUB-TASK KEY>/            only when repositories.roots is empty, else <first root>/railhand-checkouts/<SUB-TASK KEY>/ (AC-803.7)
+  clones/<repository>/
+```
+
+Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
+
+### 3.3 File layout
+
+| File | Content |
+|---|---|
+| `src/cli/main.ts`, `src/cli/commands.ts` | FR-801 |
+| `src/work/lock.ts`, `src/work/requests.ts`, `src/work/layout.ts`, `src/work/retention.ts` | FR-802, FR-803, FR-810 |
+| `src/work/checkouts.ts` | AC-803.2, AC-803.3, AC-803.7 |
+| `src/engine/repo-resolve.ts` | FR-814 |
+| `src/platform/exec.ts`, `src/platform/kill-tree.ts`, `src/platform/files.ts`, `src/platform/paths.ts` | FR-805, FR-806 |
+| `src/log/logger.ts`, `src/log/mask.ts`, `src/log/run-log.ts` | FR-804 |
+| `src/serve/loop.ts`, `src/serve/health.ts`, `src/serve/run-once.ts` | FR-807, FR-809 |
+| `src/repos/locator.ts`, `src/repos/clones.ts` | FR-808 |
+| `src/engine/orchestrator.ts`, `src/engine/observe.ts`, `src/engine/tick.ts` | FR-811 |
+| `src/platform/module-context.ts` | FR-812 |
+| `src/engine/control.ts` | FR-813 |
+| `src/serve/setup.ts` (new, T-48), `src/cli/run-commands.ts` and `src/cli/options.ts` (added lines) | FR-815. `runSetup(deps: SetupDeps): Promise<number>` waits for a stop signal and has no tick. `ControlOptions.setupMode` turns on the refusals of AC-815.4 |
+
+### 3.4 Test seams
+
+| Unit | Signature | Test doubles |
+|---|---|---|
+| Lock | `acquireLock(workDir, pid, clock): Promise<Lock \| { heldBy: number }>` | temp folder, fake `isAlive` |
+| Requests | `writeRequest(workDir, req)`, `drainRequests(workDir, handle)` | temp folder |
+| Exec | `exec(cmd, args, opts): Promise<ExecResult>` | real processes: `node -e` scripts in temp folders |
+| Mask | `mask(text: string, secrets: string[]): string` | none |
+| Locator | `new RepoLocator(fs, git, codeHosts, cfg)` | temp git repositories, fake code host |
+
+## 4. Test cases
+
+| ID | Covers | Given | When | Then |
+|---|---|---|---|---|
+| TC-801 | AC-801.1, AC-801.2 | unknown command `railhand foo`, `--help`, `--dry-run` on a command other than `run-once` (also a module command), a command with the wrong number of words, and SIGINT during `plugin add`, `doctor` (a tool call and a module `check()`) and a runtime command | CLI | exit 2 with usage, help lists all commands of 3.1. Exit 2 and a message for `--dry-run` and for the wrong number of words. SIGINT gives exit 130, stops the running tool and removes the handlers |
+| TC-802 | AC-801.3 | a module with command `check-workflow`, and a config where `modules.allowed` does not list it | `--help`, then the command | line `atlassian check-workflow`. The command does not run when `modules.allowed` excludes the module |
+| TC-803 | AC-802.1 | a lock held by the live test process | second start | exit 1, message with the PID |
+| TC-804 | AC-802.2 | lock with a dead PID | start | lock replaced, process crash recorded |
+| TC-805 | AC-802.3 | lock held | `railhand resume TASK-0001` | request file written, exit 0, no state change |
+| TC-806 | AC-802.4 | lock held | `lead status` | runs, lock untouched |
+| TC-807 | AC-802.5 | two request files, one invalid | tick | valid file in `done/` with result, invalid in `failed/` with reason, name order kept |
+| TC-808 | AC-802.6 | two parallel refreshes of one repository | knowledge service | second waits for the first |
+| TC-809 | AC-803.2 | a local source folder with remote URL `R` | `createCheckout` | full clone, `origin` is `R` |
+| TC-810 | AC-803.3 | checkout with an unpushed commit | part reaches `HUMAN_REVIEW` | folder kept, warning logged |
+| TC-811 | AC-803.4 | story folder deleted, tracker has the record | tick | folder rebuilt, run log starts with `rebuilt` |
+| TC-812 | AC-803.5, AC-803.1, AC-803.6 | `team-a/common-lib` is located first, then `team-b/common-lib` | locator | folders `common-lib` and `team-b--common-lib`, `repository.md` has `[[` links. A restart keeps both names |
+| TC-813 | AC-804.1, AC-804.3, AC-804.4 | an external write of the executor, and a log line with a secret | run log | one JSON line with `time`, `user`, `tool`, `target`, `action`, `storyKey` and `result`, secrets masked, lines in call order |
+| TC-814 | AC-804.2, AC-804.3 | text with a secret value, `ghp_abc123`, `Bearer xyz`, `jdoe@example.com` | `mask` | `***`, `***`, `Bearer ***`, `j***@example.com` |
+| TC-815 | AC-805.1, AC-805.2 | on Windows CI: `npm.cmd --version` and an argument with `&` and spaces | `exec` | runs, argument reaches the script unchanged |
+| TC-816 | AC-805.3, AC-805.4 | a parent script that starts a child that sleeps, timeout 1 s (all three systems) | `exec` | both processes stopped within 5 s |
+| TC-817 | AC-806.1 | fake `rename` fails twice with `EBUSY` on `win32` | `atomicWrite` | success on the third try |
+| TC-818 | AC-806.2, AC-806.3 | CRLF input with a BOM, `~/x/y` on `win32` | `readText`, `expandPath` | text with LF and no BOM, `C:\Users\j\x\y` |
+| TC-819 | AC-807.1 | `SPEC_REVIEW` story and a `PLANNING` story | poll | only the first gets a review poll |
+| TC-820 | AC-807.2 | heartbeat 4 minutes old, poll 60 s | `health` | exit 0. At 6 minutes: exit 1 |
+| TC-821 | AC-807.3 | `SIGTERM` during a fake agent run | serve | run stopped, state saved, lock removed, exit within 25 s |
+| TC-822 | AC-808.1, AC-808.2 | related repository in `roots`, on a feature branch | locator | no checkout change, `git fetch` and `git show` used, warning |
+| TC-823 | AC-808.3 | not found locally, catalog has `public:org/lib` | locator | shallow clone in `clones/lib` |
+| TC-824 | AC-808.4 | clones of 3000, 2500 and 100 MB (fake sizes), limit 5000 | cleanup | the least recently used is deleted first until under 5000 |
+| TC-825 | AC-808.5 | 12 search requests in one minute | locator | the 11th waits until the minute ends (fake clock) |
+| TC-826 | AC-809.1 | an inbox file and two stories with due units | `run-once` | the start accepted, both stories run, state saved, exit 0 |
+| TC-831 | AC-809.4 | two tracked stories with due units, `TASK-0002` of priority 1 | `run-once --list-due --json` | prints `["TASK-0002","TASK-0001"]`, no file changed |
+| TC-827 | AC-809.2, AC-809.3 | mode `github-actions`, `--fresh-work-dir` | `run-once` | `::notice::` lines, temp folder deleted at the end |
+| TC-829 | AC-811.1 to AC-811.3 | `createOrchestrator` with core-testkit fakes, a story with an open PR and one without, one request file | one tick | request handled, `observe` called once per story, code host read only for the open PR, actions of `decide` and `decideLead` executed in one pass |
+| TC-832 | AC-812.1, AC-812.2 | fake HTTP server answers 503, 503, 200, a second route answers 429 with `Retry-After: 2` four times, and a third route answers 403 with `x-ratelimit-remaining: 0` and `Retry-After: 600` | `ctx.http.json` | first call succeeds after 2 retries (waits 1 s and 2 s on the fixed clock), second throws `transient` after 3 retries of 2 s, third throws `transient` after one request without a wait, with `retryAfterMs` 600000. `dataDir` exists |
+| TC-833 | AC-812.3 | `tokenEnv: X` with `X=abc`, and a `*Keychain` key on `win32` | `secrets.get`, start | `abc`. Start fails with the message of AC-812.3 |
+| TC-834 | AC-813.1, AC-813.2 | `serve` with a fake `WebUi`, then `act('TASK-0001', 'cancel', user)` | control API | `start` called once with the control API, the cancel handled at the next tick, audit event with the user |
+| TC-840 | AC-813.3 | three stories with a record `blocked` each: one `BLOCKED`, one with a `BLOCKED` part, one `IMPLEMENTING` | `listFailures` with `open: true`, `listStories` | the first two records are open and count in `openFailures`, the third is not open |
+| TC-841 | AC-815.1 | a test module whose `check()` returns `ok: false` with "status Code Review not found", then a test module whose block fails its `configSchema`, then one whose `create` throws | `serve --setup` with a fake `WebUi` | the first starts, prints `warning: Module <id>: status Code Review not found`, and `status()` has the failed check. The second and the third exit with code 2 |
+| TC-842 | AC-815.2 | a config without a `web` block, and `run-once --setup` | the command | exit code 2 with the text of AC-815.2, and exit code 2 with the usage line |
+| TC-843 | AC-815.3 | `serve --setup` with a fake tracker that counts calls, a request file in `requests/`, and a `fixedClock` | advance the clock by 3 poll intervals, then send `SIGTERM` | 0 tracker calls, the request file is still in `requests/`, no file in `logs/agents/`, the start line of AC-815.3, the fake `WebUi` is started and stopped, the exit code is the one that `serve` gives after `SIGTERM`, and the lock file is gone |
+| TC-844 | AC-815.4 | the control API with `setupMode: true` and one story | `addIssue`, `act`, `setKillSwitch`, `listStories`, `status` | the three changes are refused with the text of AC-815.4 and 3 audit events with `failed`, `listStories` gives the story, `status().setupMode` is true |
+| TC-828 | AC-810.1 | a story ended 91 days ago | retention | its folder deleted, a story ended 89 days ago kept |
+| TC-835 | AC-814.1 to AC-814.3 | catalog `{api: github:yourcompany/api}`, one code host `github` with the web URL `https://github.yourcompany.example`, and start requests with `repository` set to `https://github.yourcompany.example/yourcompany/api.git`, `github:yourcompany/api`, `api` and `https://other.example/yourcompany/api` | accept start, then the knowledge step for the last one | the first three records have `github:yourcompany/api`. The fourth keeps its text, and the knowledge error names it and the three forms |
+| TC-836 | AC-803.2, AC-803.7 | `repositories.roots` with one folder, and two stories (`TASK-0001`, `TASK-0002`) that change the same repository at the same time | `create-checkout` for both parts | folders `<root>/railhand-checkouts/TASK-0001-01` and `<root>/railhand-checkouts/TASK-0002-01`, each a full clone on its own branch with the real `origin`. Removing one leaves the other. With empty `roots` the folder is `<workDir>/checkouts/TASK-0001-01` |
+| TC-838 | AC-803.2 | `repositories.roots` holds a copy of the target repository that is one commit behind `origin` | the knowledge step and `create-checkout` | both use the clone URL of the code host, and the checkout has the newest commit |
+| TC-839 | AC-803.10 | a review request with a clean checkout, then `resume` | `create-review`, then a second review | the checkout `<KEY>-pr` is gone after the first review, and the second review clones again |
+| TC-837 | AC-803.8 | `repositories.roots` set with the tracker `markdown`, then another tracker, then empty `roots`, and a tracker that is down | `create-checkout` twice for one part | one message with the marker `railhand:TASK-0001-01:checkout` that holds the folder, the branch and the repository, and no second call. With another tracker or empty `roots` no message. A tracker that is down does not fail the checkout, and the next call posts the message |
+
+## 5. Traceability
+
+| FR | TC | Task |
+|---|---|---|
+| FR-801 | TC-801, TC-802 | T-11 |
+| FR-802 | TC-803, TC-805 to TC-807 (T-04), TC-804 (T-10), TC-808 (T-09) | T-04, T-09, T-10 |
+| FR-803 | TC-809 to TC-811 (T-04), TC-812, TC-836 to TC-839 (T-11) | T-04, T-11 |
+| FR-804 | TC-610, TC-813, TC-814 | T-04 |
+| FR-805 | TC-815, TC-816 | T-04 |
+| FR-806 | TC-817, TC-818 | T-04 |
+| FR-807 | TC-819 to TC-821 | T-11 |
+| FR-808 | TC-822 to TC-825 | T-11 |
+| FR-809 | TC-826 (T-11), TC-827, TC-831 (T-32) | T-11, T-32 |
+| FR-810 | TC-828 | T-11 |
+| FR-811 | TC-829 | T-11 |
+| FR-812 | TC-832, TC-833 | T-04 |
+| FR-813 | TC-834, TC-840 | T-38 |
+| FR-814 | TC-835 | T-11 |
+| FR-815 | TC-841 to TC-844 | T-48 |

@@ -1,0 +1,27 @@
+diff --git a/src/prices.js b/src/prices.js
+index 72f2fbe..dbede7c 100644
+--- a/src/prices.js
++++ b/src/prices.js
+@@ -1,8 +1,8 @@
+ /**
+  * Formats a price in cents as text, for example 1250 gives "12.50".
+  * @param {number} cents the price in cents
+- * @returns {string} the price with a decimal point
++ * @returns {string} the price with a decimal point and two digits for the cents
+  */
+ export function formatPrice(cents) {
+-  return `${Math.floor(cents / 100)}.${cents % 100}`;
++  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+ }
+diff --git a/test/prices.test.js b/test/prices.test.js
+index 2c1683c..2537a71 100644
+--- a/test/prices.test.js
++++ b/test/prices.test.js
+@@ -5,3 +5,7 @@ import { formatPrice } from '../src/prices.js';
+ test('formatPrice shows the euros and the cents', () => {
+   assert.equal(formatPrice(1250), '12.50');
+ });
++
++test('formatPrice keeps the zero of a cent value under 10', () => {
++  assert.equal(formatPrice(1205), '12.05');
++});

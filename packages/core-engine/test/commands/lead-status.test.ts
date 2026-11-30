@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { FailureRecord } from '@railhand/core-api';
+import { fixedClock } from '@railhand/core-testkit';
+import { leadStatusCommand } from '../../src/commands/lead-status.ts';
+import type { LeadStatusData } from '../../src/commands/lead-status.ts';
+import { NOW, cfgOf, unitOf } from '../lead/helpers.ts';
+import { output } from './helpers.ts';
+
+const failure = (time: string): FailureRecord => ({ id: 'F-1', time, storyKey: 'TASK-0001', step: 'fix-spec', what: 'error', kind: 'agent', message: 'stalled', attempt: 1, status: 'blocked', decision: 'block' });
+
+function data(): LeadStatusData {
+  return {
+    running: [{ id: 'TASK-0009:write-spec:1', storyKey: 'TASK-0009', agent: true, needs: [], startedAt: NOW.toISOString() }],
+    queue: [
+      unitOf({ id: 'TASK-0001:write-spec:1', tier: 5 }),
+      unitOf({ id: 'TASK-0002-01:fix-gate:2', tier: 1, reason: 'CI failed on PR #42', partNumber: 1 }),
+      unitOf({ id: 'TASK-0003:analyze-requirements:1', tier: 6 }),
+    ],
+    breakers: [{ system: 'tracker', failures: 5, status: 'open', since: NOW.toISOString() }, { system: 'github', failures: 0, status: 'closed' }],
+    blocked: [{ storyKey: 'TASK-0004', partNumber: 2, reason: 'restart-limit' }],
+    failures: [failure('2026-10-28T08:00:00.000Z'), failure('2026-10-20T08:00:00.000Z')],
+  };
+}
+
+test('TC-728 lead status shows each queue line with its tier reason, the open breaker, the blocked unit and recent failures', async () => {
+  const io = output();
+  const code = await leadStatusCommand(['status'], { clock: fixedClock(NOW.toISOString()), cfg: cfgOf(), load: () => Promise.resolve(data()) }, io);
+  assert.equal(code, 0);
+  const text = io.lines.join('\n');
+  assert.match(text, /1\. TASK-0002-01:fix-gate:2 .*tier 1: CI failed on PR #42/);
+  assert.match(text, /2\. TASK-0001:write-spec:1 .*tier 5: story spec/);
+  assert.match(text, /3\. TASK-0003:analyze-requirements:1 .*tier 6: analysis and knowledge/);
+  assert.match(text, /tracker {2}open {2}since/);
+  assert.doesNotMatch(text, /github {2}closed/);
+  assert.match(text, /TASK-0004 part 02 {2}restart-limit/);
+  assert.match(text, /TASK-0009:write-spec:1/);
+  assert.equal(io.lines.filter((line) => line.includes('stalled')).length, 1);
+});
+
+test('lead status prints "none" for empty parts, and an unknown word exits with 2', async () => {
+  const io = output();
+  const empty: LeadStatusData = { running: [], queue: [], breakers: [], blocked: [], failures: [] };
+  const deps = { clock: fixedClock(NOW.toISOString()), cfg: cfgOf(), load: () => Promise.resolve(empty) };
+  assert.equal(await leadStatusCommand([], deps, io), 0);
+  assert.equal(io.lines.filter((line) => line.trim() === 'none').length, 4);
+  assert.equal(await leadStatusCommand(['oops'], deps, io), 2);
+});

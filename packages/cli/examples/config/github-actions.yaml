@@ -1,0 +1,57 @@
+# GitHub Actions mode. Used by examples/github-actions/railhand.yml.
+# The mode uses the Atlassian tracker only. Each run is short and starts with a fresh work folder.
+# The workflow sets RAILHAND__WORK_DIR and the secrets below as environment variables.
+#
+# Private values (for example user.email, atlassian.siteUrl, atlassian.userEmail, confluence.basePageId) can be
+# left out of this file. Save them as repository secrets and set RAILHAND__<PATH> in the env of the steps
+# (for example RAILHAND__ATLASSIAN__SITE_URL). See the README of the package.
+#
+# Needed secrets of the repository:
+#   ANTHROPIC_API_KEY, RAILHAND_ATLASSIAN_EMAIL, RAILHAND_ATLASSIAN_TOKEN,
+#   RAILHAND_GITHUB_APP_ID, RAILHAND_GITHUB_APP_KEY
+
+mode: github-actions
+
+# The git author of the commits. The runner has no git identity, so without both values the first commit fails.
+# To keep the e-mail out of this file, delete it and set RAILHAND__USER__EMAIL from a secret (docs/identities.md).
+user:
+  name: railhand-bot
+  email: railhand-bot@yourcompany.example
+
+modules:
+  tracker: atlassian
+  agent: claude-code
+  notifiers: [jira-mention]           # a Jira comment that mentions the person (on with the tracker atlassian, also when you do not list it)
+
+limits:
+  maxParallelRuns: 1                  # must equal max-parallel of the matrix job in the workflow
+
+codeHosts:
+  - id: corp
+    type: github
+    apiUrl: https://api.github.com
+    orgs: [yourcompany]
+    botReviewer: copilot
+    auth:
+      appIdEnv: RAILHAND_GITHUB_APP_ID
+      privateKeyEnv: RAILHAND_GITHUB_APP_KEY
+      installationId: 123456
+
+atlassian:
+  siteUrl: https://yourcompany.atlassian.net
+  auth:
+    method: api-token
+    emailEnv: RAILHAND_ATLASSIAN_EMAIL
+    tokenEnv: RAILHAND_ATLASSIAN_TOKEN
+
+jira:
+  label: railhand
+  projects:
+    PAY: {}
+
+confluence:
+  basePageId: "123456789"
+
+claudeCode:
+  command: claude
+  authEnv: ANTHROPIC_API_KEY          # required in this mode

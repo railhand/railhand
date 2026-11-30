@@ -1,0 +1,42 @@
+# End-to-end tests with real Maven and Gradle builds (gate G-07). Linux only.
+# This file is written by task T-00. The command `npm run e2e:jvm` runs the tests in `e2e/jvm/` (task T-20).
+name: e2e-jvm
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-jvm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-jvm:
+    name: e2e-jvm (JDK 21, Maven 3.9, Gradle wrapper)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '26'
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Install gitleaks (pinned release, SHA-256 checked)
+        run: node scripts/install-gitleaks.ts
+      - name: Check the JDK and Maven versions
+        run: |
+          java -version
+          mvn -version
+      - name: G-07 e2e-jvm
+        run: npm run e2e:jvm

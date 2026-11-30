@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+build/
+*.tsbuildinfo
+*.log
+.DS_Store
+.idea/
+.vscode/
+# Local orchestrator data
+.railhand/

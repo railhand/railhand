@@ -1,0 +1,30 @@
+schemaVersion: 1
+steps:
+  analyze-repository:
+    - result: results/analyze-repository.json
+  analyze-requirements:
+    - result: results/analyze-1.json
+  write-spec:
+    - result: results/spec-1.json
+  review-spec:
+    - result: ../../_shared/results/no-findings.json
+  write-plan#1:
+    - result: results/plan-1.json
+  review-plan:
+    - result: ../../_shared/results/no-findings.json
+  # The first patch adds the new method and no test, so new code coverage is 0 % and Gate 3 fails (TC-2206).
+  implement-part#1:
+    - result: results/impl-1.json
+      patch: ../../../variants/kotlin-maven/uncovered.diff
+      costUsd: 0.4
+  # The fix agent adds the tests, so Gate 3 passes in the next round.
+  fix-gate:
+    - result: results/fix-1.json
+      patch: ../../../variants/kotlin-maven/covered-fix.diff
+      costUsd: 0.2
+  review-code-spec:
+    - result: ../../_shared/results/no-findings.json
+  review-code-standards:
+    - result: ../../_shared/results/no-findings.json
+  write-pr-description#1:
+    - result: results/pr-1.json

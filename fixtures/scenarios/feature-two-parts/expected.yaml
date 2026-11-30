@@ -1,0 +1,42 @@
+# What the harness checks at the end of TC-2201 and TC-2203 (test-strategy section 4).
+# `snapshot` has keys of `Snapshot` in e2e/harness/snapshot.ts.
+schemaVersion: 1
+snapshot:
+  state: DONE
+  parts: [DONE, DONE]
+  subtaskFiles: [TASK-0001-01.md, TASK-0001-02.md]
+  # One approval round of the repository profile and one question round of the analysis.
+  rounds:
+    - { name: round-01.md, status: answered }
+    - { name: round-02.md, status: answered }
+  pullRequests:
+    - { number: 1, branch: ai/task-0001-01-discount-function, merged: true, state: closed, draft: true, labels: [] }
+    - { number: 2, branch: ai/task-0001-02-order-total, merged: true, state: closed, draft: true, labels: [] }
+  # One thread of the bot on pull request 1, answered once and resolved.
+  threads:
+    - { pr: 1, resolved: true, orchestratorReplies: 1 }
+  files:
+    - .gitignore
+    - AGENTS.md
+    - README.md
+    - package.json
+    - scripts/full-check.mjs
+    - scripts/write-jacoco.mjs
+    - src/discount.js
+    - src/order.js
+    - src/prices.js
+    - test/discount.test.js
+    - test/order.test.js
+    - test/prices.test.js
+  attentionEmpty: true
+# Facts that other checks of the test case use.
+decision: Round down to a whole cent
+# The steps at the end of a queue of `scenario.yaml` that a run without a kill does not use. After a kill (TC-2203) the engine may run a
+# review again, so the queues are longer on purpose. `e2e/harness/agent-steps.ts` checks that a run without a kill uses exactly
+# the other steps and that a run with a kill uses at least those. Used in a run without a kill: review-spec 1, review-plan 2,
+# review-code-spec 3, review-code-standards 3.
+optionalSteps:
+  review-spec: 2
+  review-plan: 4
+  review-code-spec: 5
+  review-code-standards: 5

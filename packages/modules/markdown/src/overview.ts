@@ -1,0 +1,139 @@
+import { join } from 'node:path';
+import type { StoryRecord } from '@railhand/core-api';
+import type { AttentionItem } from './attention-store.ts';
+import { renderAttention, renderBoard, type BoardRow, type ShownItem } from './overview-render.ts';
+import type { Env, OverviewWriter } from './env.ts';
+import { listNames, writeText } from './files.ts';
+import { parseKey } from './layout.ts';
+import { checkStoryFile } from './story-file.ts';
+import type { MarkdownStateStore } from './state-store.ts';
+import { latestRound } from './state-store.ts';
+import { nextAction, waitsForPerson } from './status.ts';
+
+const ITEM_TTL_DAYS = 14;
+const DAY_MS = 86_400_000;
+
+interface Summary {
+  key: string;
+  dir: string;
+  title: string;
+  record?: StoryRecord;
+  round?: number;
+}
+
+/** True when the state of the story no longer needs the item of this kind. */
+function stateMovedOn(kind: string, record: StoryRecord): boolean {
+  switch (kind) {
+    case 'questions':
+      return record.state !== 'NEEDS_REFINEMENT';
+    case 'spec-review':
+      return record.state !== 'SPEC_REVIEW';
+    case 'blocked':
+      return record.state !== 'BLOCKED';
+    case 'pr-ready':
+    case 'story-ready':
+      return !['HUMAN_REVIEW', 'REVIEWED'].includes(record.state) && !record.parts.some((part) => part.state === 'PR_REVIEW' || part.state === 'HUMAN_REVIEW');
+    default:
+      return !waitsForPerson(record.state);
+  }
+}
+
+/**
+ * True when the item of a notification is done (AC-1108.2).
+ * An item is done when the story is finished, or when its state moved on after the item was made.
+ * An item that is older than 14 days is dropped in any case.
+ */
+export function isItemDone(item: AttentionItem, summary: Summary | undefined, now: Date): boolean {
+  if (now.getTime() - Date.parse(item.created) > ITEM_TTL_DAYS * DAY_MS) return true;
+  if (item.storyKey === undefined) return false;
+  if (summary === undefined) return true;
+  const record = summary.record;
+  if (record === undefined) return false;
+  if (record.state === 'DONE' || record.state === 'CANCELLED') return true;
+  const lastChange = Date.parse(record.history.at(-1)?.time ?? item.created);
+  return stateMovedOn(item.kind, record) && lastChange > Date.parse(item.created);
+}
+
+function derivedItem(summary: Summary, record: StoryRecord, created: string): AttentionItem {
+  const next = nextAction(record, summary.round);
+  const base = { storyKey: record.key, created };
+  const dir = `stories/${record.key}`;
+  if (record.state === 'NEEDS_REFINEMENT') {
+    const file = summary.round === undefined ? `${dir}/questions` : `${dir}/questions/round-${String(summary.round).padStart(2, '0')}.md`;
+    return { ...base, kind: 'questions', title: 'Questions wait for your answer', action: 'Write your answer after each "Answer:", then set status: answered.', where: file };
+  }
+  if (record.state === 'SPEC_REVIEW') {
+    return { ...base, kind: 'spec-review', title: 'The spec waits for your review', action: 'Read spec/index.md, write comments and set the decision.', where: `${dir}/spec-review.md` };
+  }
+  if (record.state === 'BLOCKED') return { ...base, kind: 'blocked', title: 'The story is blocked', action: next.text, where: `${dir}/status.md` };
+  const prs = record.parts.flatMap((part) => (part.pr === undefined ? [] : [part.pr.url]));
+  const where = prs[0] ?? record.pullRequestUrl ?? `${dir}/status.md`;
+  return { ...base, kind: record.state === 'REVIEWED' ? 'story-ready' : 'pr-ready', title: 'Ready for your review', action: next.text, where };
+}
+
+/** Writes `BOARD.md` and `ATTENTION.md` (FR-1108). */
+export class Overview implements OverviewWriter {
+  private readonly env: Env;
+  private readonly state: MarkdownStateStore;
+
+  constructor(env: Env, state: MarkdownStateStore) {
+    this.env = env;
+    this.state = state;
+  }
+
+  private async titleOf(dir: string, key: string): Promise<string> {
+    const loaded = await this.env.cache.load(join(dir, 'story.md'));
+    if (loaded.kind !== 'ok') return key;
+    const checked = checkStoryFile(loaded.doc);
+    return checked.ok ? checked.story.title : key;
+  }
+
+  private async summaries(): Promise<Summary[]> {
+    const result: Summary[] = [];
+    for (const key of await listNames(this.env.layout.stories)) {
+      const parsed = parseKey(key);
+      if (parsed === undefined || parsed.part !== undefined) continue;
+      const dir = this.env.layout.storyDir(key);
+      const record = await this.state.load(key).catch(() => undefined);
+      const summary: Summary = { key, dir, title: await this.titleOf(dir, key) };
+      if (record !== undefined) summary.record = record;
+      const round = await latestRound(dir);
+      if (round !== undefined) summary.round = round;
+      result.push(summary);
+    }
+    return result;
+  }
+
+  /** The items to show: the open notifications of a story, else the item that its state gives. */
+  private shown(summaries: Summary[], now: string): ShownItem[] {
+    const shown: ShownItem[] = [];
+    for (const summary of summaries) {
+      const open = this.env.attention.items.filter((item) => item.storyKey === summary.key);
+      const items = open.length > 0 ? open : summary.record !== undefined && waitsForPerson(summary.record.state) ? [derivedItem(summary, summary.record, now)] : [];
+      for (const item of items) shown.push({ item, heading: `${summary.key}: ${summary.title}` });
+    }
+    for (const item of this.env.attention.items.filter((entry) => entry.storyKey === undefined)) shown.push({ item, heading: item.title });
+    return shown;
+  }
+
+  async refresh(): Promise<void> {
+    await this.env.locks.run('overview', async () => {
+      const attention = this.env.attention;
+      await attention.load();
+      const summaries = await this.summaries();
+      const now = this.env.ctx.clock.now();
+      const byKey = new Map(summaries.map((summary) => [summary.key, summary]));
+      attention.dropItems((item) => isItemDone(item, item.storyKey === undefined ? undefined : byKey.get(item.storyKey), now));
+      const rows: BoardRow[] = summaries.map((summary) => ({
+        key: summary.key,
+        title: summary.title,
+        state: summary.record?.state ?? 'NEW',
+        next: summary.record === undefined ? 'railhand: has not started yet' : nextAction(summary.record, summary.round).text,
+        prs: summary.record === undefined ? [] : [...new Set([...(summary.record.pullRequestUrl === undefined ? [] : [summary.record.pullRequestUrl]), ...summary.record.parts.flatMap((part) => (part.pr === undefined ? [] : [part.pr.url]))])],
+      }));
+      await writeText(this.env.ctx, this.env.layout.board, renderBoard(rows));
+      await writeText(this.env.ctx, this.env.layout.attention, renderAttention(this.shown(summaries, now.toISOString()), attention.problems, this.env.layout.root));
+      await attention.save();
+    });
+  }
+}

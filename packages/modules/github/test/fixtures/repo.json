@@ -1,0 +1,11 @@
+{
+  "id": 1296269,
+  "node_id": "MDEwOlJlcG9zaXRvcnkxMjk2MjY5",
+  "name": "demo-service",
+  "full_name": "yourcompany-oss/demo-service",
+  "private": false,
+  "owner": { "login": "yourcompany-oss", "id": 583231, "type": "Organization" },
+  "html_url": "https://github.com/yourcompany-oss/demo-service",
+  "default_branch": "main",
+  "clone_url": "https://github.com/yourcompany-oss/demo-service.git"
+}

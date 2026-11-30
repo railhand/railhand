@@ -1,0 +1,65 @@
+import type { Orchestrator } from '../engine/orchestrator.ts';
+import { ensureWorkDir } from '../work/layout.ts';
+import { dispatchCommand, QUEUED_MESSAGE } from '../work/requests.ts';
+import { runOnce } from '../serve/run-once.ts';
+import type { CliContext, Handler } from './context.ts';
+import { prepareOrReport, userOf, withRuntime } from './runtime.ts';
+import type { Runtime } from './runtime.ts';
+
+/** The commands that wait in `requests/` while another process holds the lock (AC-802.3). */
+export type QueuedName = 'check' | 'start' | 'review' | 'resume' | 'cancel' | 'knowledge refresh' | 'knowledge clear';
+
+/** One pass of ticks until no unit runs: what a command does when no `serve` process holds the lock. */
+function pass(ctx: CliContext, runtime: Runtime): Promise<number> {
+  return runOnce({ orch: runtime.orch, signals: ctx.proc, io: ctx.io, logger: runtime.logger });
+}
+
+async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: string[]): Promise<number> {
+  const orch: Orchestrator = runtime.orch;
+  const [first = ''] = args;
+  switch (name) {
+    case 'check':
+      return pass(ctx, runtime);
+    case 'start':
+      ctx.io.out(await orch.start(first));
+      return orch.pendingStarts.length > 0 ? pass(ctx, runtime) : 0;
+    case 'review':
+      ctx.io.out(await orch.review(first));
+      return 0;
+    case 'resume':
+    case 'cancel':
+      ctx.io.out(await orch.signal(name, first));
+      return pass(ctx, runtime);
+    case 'knowledge refresh':
+    case 'knowledge clear':
+      return orch.knowledge([name.slice('knowledge '.length), ...args], ctx.io);
+  }
+}
+
+/**
+ * The handler of a command that changes state (AC-802.3). WHEN a process holds the lock it saves a request file, prints the
+ * queued message and exits 0. Else it takes the lock, boots the orchestrator, acts, and releases the lock.
+ */
+export function queuedHandler(name: QueuedName): Handler {
+  return async (ctx, args) => {
+    const prepared = await prepareOrReport(ctx);
+    if (prepared === undefined) return 2;
+    const { config } = prepared.loaded;
+    await ensureWorkDir(config.workDir);
+    const outcome = await dispatchCommand({
+      workDir: config.workDir,
+      command: name,
+      args,
+      user: userOf(ctx, config),
+      clock: ctx.clock,
+      pid: ctx.pid,
+      ...(ctx.isAlive === undefined ? {} : { isAlive: ctx.isAlive }),
+      act: ({ staleFrom }) => withRuntime(ctx, { command: 'run-once', logToOutput: false, ...(staleFrom === undefined ? {} : { staleFrom }) }, (runtime) => act(ctx, runtime, name, args)),
+    });
+    if (outcome.outcome === 'queued') {
+      ctx.io.out(QUEUED_MESSAGE);
+      return 0;
+    }
+    return outcome.result;
+  };
+}

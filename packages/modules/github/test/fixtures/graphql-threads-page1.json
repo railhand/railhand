@@ -1,0 +1,32 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "reviewThreads": {
+          "pageInfo": { "hasNextPage": true, "endCursor": "Y3Vyc29yOnYyOpK5MjAyNi0xMC0yOA==" },
+          "nodes": [
+            {
+              "id": "PRRT_kwDOAAAB7s5aaa",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "src/greeting.ts",
+              "line": 2,
+              "originalLine": 2,
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDOAAAB7s5bbb",
+                    "databaseId": 501,
+                    "body": "Consider validating the name.",
+                    "createdAt": "2026-10-28T09:31:00Z",
+                    "author": { "__typename": "Bot", "login": "copilot-pull-request-reviewer" }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

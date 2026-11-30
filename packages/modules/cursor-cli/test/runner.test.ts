@@ -1,0 +1,116 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { expectOrchError } from '@railhand/core-testkit';
+import { createCursorCliRunner } from '../src/index.ts';
+import { baseEnv } from './helpers/fake-cursor.ts';
+import { NEVER, setupRun } from './helpers/setup.ts';
+
+interface Dump {
+  args: string[];
+  stdin: string;
+  cwd: string;
+  env: Record<string, string>;
+}
+
+async function readDump(path: string): Promise<Dump> {
+  return JSON.parse(await readFile(path, 'utf8')) as Dump;
+}
+
+test('TC-1307 a successful run reports the session, no cost, no turns, passes lines and writes agent.log', async (t) => {
+  const setup = await setupRun(t, { fake: { resultJson: { summary: 'ok' } } });
+  const seen: string[] = [];
+  const outcome = await setup.runner.run({ ...setup.input, onOutput: (line) => seen.push(line) }, NEVER);
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.sessionId, 'c-1');
+  assert.equal(outcome.costUsd, undefined);
+  assert.equal(outcome.turns, undefined);
+  assert.equal(outcome.logFile, join(setup.runDir, 'agent.log'));
+  assert.equal(seen.length, 10);
+  assert.match(await readFile(outcome.logFile, 'utf8'), /"subtype":"success"/);
+});
+
+test('TC-1307 the prompt file goes to stdin with its skill list, the CLI runs in cwd with the call flags', async (t) => {
+  const setup = await setupRun(t, { input: { model: 'm-1', resumeSessionId: 'c-7' } });
+  const prompt = 'Skills for this run:\n- code-smells\n- tdd\n\nDo the task.\n';
+  await writeFile(setup.input.promptFile, prompt);
+  const dumpTo = join(setup.root, 'dump.json');
+  await setup.fake.configure({ fixture: 'success.jsonl', dumpTo });
+  await setup.runner.run(setup.input, NEVER);
+  const dump = await readDump(dumpTo);
+  assert.equal(dump.stdin, prompt);
+  assert.equal(dump.cwd, setup.cwd);
+  assert.deepEqual(dump.args, ['-p', '--output-format', 'stream-json', '--force', '--model', 'm-1', '--resume', 'c-7']);
+  assert.deepEqual(await readdir(setup.runDir), ['agent.log', 'prompt.md']);
+});
+
+test('TC-1307 without agent on PATH the module uses cursor-agent', async (t) => {
+  const setup = await setupRun(t, { fake: { name: 'cursor-agent' }, runner: { command: 'agent' } });
+  const dumpTo = join(setup.root, 'dump.json');
+  await setup.fake.configure({ name: 'cursor-agent', fixture: 'success.jsonl', dumpTo });
+  const env = { ...baseEnv(), PATH: dirname(setup.fake.command) };
+  const outcome = await setup.runner.run({ ...setup.input, env }, NEVER);
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.costUsd, undefined);
+  assert.ok((await readDump(dumpTo)).args.includes('--force'));
+});
+
+test('TC-1307 a configured command has no fallback and a missing program is an error', async (t) => {
+  const setup = await setupRun(t, { runner: { command: 'no-such-cursor-agent' } });
+  const env = { ...baseEnv(), PATH: dirname(setup.fake.command) };
+  await assert.rejects(setup.runner.run({ ...setup.input, env }, NEVER));
+});
+
+test('TC-1307 capabilities have no skills and no cost report', async (t) => {
+  const setup = await setupRun(t);
+  assert.deepEqual(setup.runner.capabilities, { webSearch: false, sessionResume: true, model: true, skills: false, costReport: false });
+  assert.equal(await setup.runner.version(), '2025.10.02-handwritten');
+  await setup.fake.configure({ version: 'weird output' });
+  assert.equal(await setup.runner.version(), 'weird output');
+});
+
+test('TC-1310 the CLI sees only the given env and extraEnv of the wrapper', async (t) => {
+  const setup = await setupRun(t);
+  const dumpTo = join(setup.root, 'dump.json');
+  await setup.fake.configure({ fixture: 'success.jsonl', dumpTo });
+  process.env.SECRET_X = 'leak';
+  t.after(() => {
+    delete process.env.SECRET_X;
+  });
+  await setup.runner.run({ ...setup.input, env: baseEnv() }, NEVER);
+  assert.equal((await readDump(dumpTo)).env.SECRET_X, undefined);
+  const wrapped = createCursorCliRunner({ ctx: setup.ctx, command: setup.fake.command, extraEnv: { X: '1' }, extraArgs: ['--extra'] });
+  await wrapped.run(setup.input, NEVER);
+  const dump = await readDump(dumpTo);
+  assert.equal(dump.env.X, '1');
+  assert.equal(dump.args.at(-1), '--extra');
+});
+
+test('TC-1307 an edit run completes', async (t) => {
+  const setup = await setupRun(t, { fake: { fixture: 'edit-run.jsonl' }, input: { toolProfile: 'edit-build' } });
+  assert.equal((await setup.runner.run(setup.input, NEVER)).status, 'completed');
+});
+
+test('TC-1307 a failing --version is a permanent error', async (t) => {
+  const setup = await setupRun(t, { fake: { versionExitCode: 2 } });
+  assert.equal((await expectOrchError(() => setup.runner.version())).kind, 'permanent');
+  assert.equal((await expectOrchError(() => setup.runner.run(setup.input, NEVER))).kind, 'permanent');
+});
+
+test('agent.log keeps the lines of a run while the process still runs and after it is stopped', async (t) => {
+  const setup = await setupRun(t, { fake: { hang: true }, input: { stallMs: 20000, timeoutMs: 20000 } });
+  const logFile = join(setup.runDir, 'agent.log');
+  const controller = new AbortController();
+  const running = setup.runner.run(setup.input, controller.signal);
+  let text = '';
+  for (let tries = 0; text === '' && tries < 500; tries += 1) {
+    await sleep(20);
+    text = await readFile(logFile, 'utf8').catch(() => '');
+  }
+  controller.abort();
+  assert.equal((await running).status, 'failed');
+  assert.notEqual(text, '', 'the log has the lines before the run ends');
+  assert.ok((await readFile(logFile, 'utf8')).startsWith(text), 'the lines are kept after the stop');
+});

@@ -1,0 +1,43 @@
+# What the harness checks at the end of TC-2204 (test-strategy section 4).
+schemaVersion: 1
+snapshot:
+  state: HUMAN_REVIEW
+  parts: [HUMAN_REVIEW]
+  subtaskFiles: [TASK-0001-01.md]
+  rounds:
+    - { name: round-01.md, status: answered }
+  pullRequests:
+    - { number: 1, branch: ai/task-0001-01-discount-label, merged: false, state: open, draft: true, labels: [] }
+# The count of failure records by what happened (AC-706.1). Each event has one record.
+failureRecords:
+  stall: 1
+  transient: 5
+  planProblem: 1
+# The part is planned again once (AC-704.3).
+replans: 1
+# The breaker of the code host opens after 5 failures in a row and closes after the cooldown. Each gives one notification (AC-703.6).
+breaker:
+  - Breaker of code-host is open
+  - Breaker of code-host is closed
+# How often each prompt ran (the `agent-run` events). The stall makes a second plan run, the invalid result makes one `repair-result` run,
+# each advisor answer is a `lead-triage` run and the replan makes a third plan run, a second plan review and a second implementation run.
+agentRuns:
+  analyze-repository: 1
+  analyze-requirements: 1
+  write-spec: 1
+  review-spec: 1
+  write-plan: 3
+  repair-result: 1
+  review-plan: 2
+  implement-part: 2
+  lead-triage: 2
+  review-code-spec: 1
+  review-code-standards: 1
+  write-pr-description: 1
+# The decisions of the Team Lead by `<rule>:<action>`: the advisor says retry (stall) and replan (plan problem), the rule for a
+# transient error waits and retries 5 times.
+leadDecisions:
+  "ai:retry": 1
+  "ai:replan": 1
+  "LEAD-TRANSIENT:wait": 5
+  "LEAD-TRANSIENT:retry": 5

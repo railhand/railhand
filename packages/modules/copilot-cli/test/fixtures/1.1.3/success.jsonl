@@ -1,0 +1,16 @@
+{"type":"session.tools_updated","data":{"model":"gpt-5.4"},"id":"e-01","timestamp":"2026-10-28T10:00:00.000Z","parentId":null,"ephemeral":true}
+{"type":"user.message","data":{"content":"Read /work/run/prompt.md and follow the instructions in it."},"id":"e-02","timestamp":"2026-10-28T10:00:00.100Z","parentId":"e-01"}
+{"type":"assistant.turn_start","data":{"turnId":"0"},"id":"e-03","timestamp":"2026-10-28T10:00:00.200Z","parentId":"e-02"}
+{"type":"assistant.message","data":{"messageId":"m-1","content":"I will read the prompt file first.","toolRequests":[{"toolCallId":"call_01","name":"view","arguments":{"path":"/work/run/prompt.md"},"type":"function"}],"outputTokens":42,"phase":"response"},"id":"e-04","timestamp":"2026-10-28T10:00:01.000Z","parentId":"e-03"}
+{"type":"tool.execution_start","data":{"toolCallId":"call_01","toolName":"view","arguments":{"path":"/work/run/prompt.md"}},"id":"e-05","timestamp":"2026-10-28T10:00:01.100Z","parentId":"e-04"}
+{"type":"tool.execution_complete","data":{"toolCallId":"call_01","success":true,"result":{"content":"Do the task."}},"id":"e-06","timestamp":"2026-10-28T10:00:01.200Z","parentId":"e-05"}
+{"type":"assistant.turn_end","data":{"turnId":"0"},"id":"e-07","timestamp":"2026-10-28T10:00:01.300Z","parentId":"e-06"}
+{"type":"assistant.turn_start","data":{"turnId":"1"},"id":"e-08","timestamp":"2026-10-28T10:00:01.400Z","parentId":"e-07"}
+{"type":"assistant.message","data":{"messageId":"m-2","content":"","toolRequests":[{"toolCallId":"call_02","name":"create","arguments":{"path":"/work/run/result.json"},"type":"function"}],"outputTokens":60,"phase":"response"},"id":"e-09","timestamp":"2026-10-28T10:00:02.000Z","parentId":"e-08"}
+{"type":"tool.execution_start","data":{"toolCallId":"call_02","toolName":"create","arguments":{"path":"/work/run/result.json"}},"id":"e-10","timestamp":"2026-10-28T10:00:02.100Z","parentId":"e-09"}
+{"type":"tool.execution_complete","data":{"toolCallId":"call_02","success":true,"result":{"content":"Created file result.json"}},"id":"e-11","timestamp":"2026-10-28T10:00:02.200Z","parentId":"e-10"}
+{"type":"assistant.turn_end","data":{"turnId":"1"},"id":"e-12","timestamp":"2026-10-28T10:00:02.300Z","parentId":"e-11"}
+{"type":"assistant.turn_start","data":{"turnId":"2"},"id":"e-13","timestamp":"2026-10-28T10:00:02.400Z","parentId":"e-12"}
+{"type":"assistant.message","data":{"messageId":"m-3","content":"Done. The result file is written.","toolRequests":[],"outputTokens":12,"phase":"response"},"id":"e-14","timestamp":"2026-10-28T10:00:03.000Z","parentId":"e-13"}
+{"type":"assistant.turn_end","data":{"turnId":"2"},"id":"e-15","timestamp":"2026-10-28T10:00:03.100Z","parentId":"e-14"}
+{"type":"result","timestamp":"2026-10-28T10:00:03.200Z","sessionId":"s-1","exitCode":0,"usage":{"premiumRequests":1,"totalApiDurationMs":2100,"sessionDurationMs":3300,"codeChanges":{"linesAdded":0,"linesRemoved":0,"filesModified":[]}}}
