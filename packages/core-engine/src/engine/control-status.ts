@@ -15,6 +15,8 @@ export interface ModuleCheckInfo {
 export interface StatusInput {
   startedAt: Date;
   checks: readonly ModuleCheckInfo[];
+  /** Setup mode (FR-815). The status has `setupMode: true`. */
+  setupMode?: boolean;
 }
 
 async function lastCrashOf(orch: Orchestrator): Promise<ProcessStatus['lastCrash']> {
@@ -42,6 +44,7 @@ export async function processStatus(orch: Orchestrator, input: StatusInput): Pro
     breakers: engine.breakers.states().map((state) => ({ system: state.system, open: state.status !== 'closed', ...(state.since === undefined ? {} : { since: state.since }), failures: state.failures })),
     moduleChecks: input.checks.map((check) => ({ ...check, checkedAt: started })),
     lastPolls: poll === undefined ? [] : [{ system: engine.core.modules.tracker, time: poll.time, ok: poll.ok }],
+    ...(input.setupMode === true ? { setupMode: true } : {}),
   };
   return maskValue(status, engine.masker);
 }
