@@ -18,7 +18,7 @@ async function withReadOnlyFolder(dir: string, work: () => Promise<void>): Promi
   }
 }
 
-test('saveKillSwitch turns the switch on and stops the units even when the file cannot be written', async (t) => {
+test('saveKillSwitch turns the switch on and stops the units even when the file cannot be written', { skip: process.platform === 'win32' }, async (t) => {
   const h = await makeEngine(t);
   await withReadOnlyFolder(h.workDir, async () => {
     await assert.rejects(() => h.orch.saveKillSwitch(true, 'u-17'));
@@ -28,7 +28,7 @@ test('saveKillSwitch turns the switch on and stops the units even when the file 
   await h.orch.stop();
 });
 
-test('a tick does not turn the switch off again when its ON could not be saved over an old OFF file', async (t) => {
+test('a tick does not turn the switch off again when its ON could not be saved over an old OFF file', { skip: process.platform === 'win32' }, async (t) => {
   const h = await makeEngine(t);
   await writeKillSwitch(h.workDir, { on: false, user: 'u-17', time: TIME });
   await withReadOnlyFolder(h.workDir, async () => {

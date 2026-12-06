@@ -13,7 +13,7 @@ const XML_NAMESPACES = ['http://www.w3.org/2000/svg', 'http://www.w3.org/1999/xl
 
 async function filesOf(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true });
-  return entries.filter((entry) => entry.isFile()).map((entry) => relative(dir, join(entry.parentPath, entry.name))).sort();
+  return entries.filter((entry) => entry.isFile()).map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll('\\', '/')).sort();
 }
 
 /** Finds `http://` and `https://` addresses in the files, except XML namespace URIs (AC-1703.2). */

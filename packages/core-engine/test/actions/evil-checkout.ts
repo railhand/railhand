@@ -1,10 +1,9 @@
 import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
-import { devNull } from 'node:os';
 import { join } from 'node:path';
-import { runGit, tempDir } from '@railhand/core-testkit';
+import { NULL_DEVICE, runGit, tempDir } from '@railhand/core-testkit';
 
 /** Variables so that the orchestrator `git` ignores the developer's own config in these tests. */
-export const CLEAN_GIT_ENV = { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' };
+export const CLEAN_GIT_ENV = { GIT_CONFIG_GLOBAL: NULL_DEVICE, GIT_CONFIG_NOSYSTEM: '1' };
 
 export const HOOKS = ['pre-commit', 'commit-msg', 'post-commit', 'pre-push', 'post-checkout', 'post-merge', 'post-rewrite', 'pre-rebase', 'reference-transaction', 'pre-auto-gc'];
 

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createAuth } from '../src/auth/index.ts';
 import { createClientCredentialsAuth, type ClientCredentialsConfig } from '../src/auth/client-credentials.ts';
+import { tokenFilePath } from '../src/auth/oauth2-3lo.ts';
 import provider from '../src/index.ts';
 import { CLIENT_ID_ENV, CLIENT_SECRET_ENV, makeRig, SITE } from './oauth-rig.ts';
 
@@ -105,7 +107,9 @@ test('TC-1814 an answer without an access token is a permanent error', async (t)
 test('TC-1814 no token file is written, because the credentials are not stored', async (t) => {
   const rig = await makeRig(t);
   await createClientCredentialsAuth(config, SITE, rig.ctx, { endpoints: rig.endpoints }).header();
-  assert.deepEqual(await readdir(rig.ctx.dataDir), []);
+  // The folder `home` is the home folder of the test context. Nothing else is there, and the token file does not exist.
+  assert.deepEqual((await readdir(rig.ctx.dataDir)).filter((name) => name !== 'home'), []);
+  assert.equal(existsSync(tokenFilePath(rig.ctx)), false);
 });
 
 test('TC-1814 createAuth and the config schema know the method', () => {

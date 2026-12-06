@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tempDir } from '@railhand/core-testkit';
@@ -8,7 +9,7 @@ import { moduleManifest, write, writePlugin } from './helpers.ts';
 test('TC-215 a preset ID of an installed content pack is merged in the start order', async (t) => {
   const { prepared } = await prepare(t, `extends: team\n${CONFIG}`);
   assert.equal(prepared.loaded.config.extraContext, 'from the team preset');
-  assert.ok(prepared.loaded.configFiles.some((file) => file.endsWith('presets/team.yaml')));
+  assert.ok(prepared.loaded.configFiles.some((file) => file.endsWith(join('presets', 'team.yaml'))));
 });
 
 test('TC-205 the module block is only known after the plugins are loaded (two steps)', async (t) => {

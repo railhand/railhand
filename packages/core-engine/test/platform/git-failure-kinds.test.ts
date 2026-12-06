@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { tempDir } from '@railhand/core-testkit';
 import { OrchError } from '@railhand/core-api';
-import { classifyGitFailure, defaultGitTimeoutMs, runGit } from '../../src/platform/git.ts';
+import { classifyGitFailure, defaultGitTimeoutMs, gitEnv, runGit } from '../../src/platform/git.ts';
 
 /** A tiny HTTP answer on a plain TCP socket (node:http is only for web-ui). `undefined` never answers. */
 async function serve(t: TestContext, answer: string | undefined): Promise<string> {
@@ -70,6 +70,14 @@ test('TC-702 an aborted git call stops and is reported', async (t) => {
   }, 300);
   const error = await failureOf(['ls-remote', url], { signal: controller.signal });
   assert.match(error.message, /abort/);
+});
+
+test('TC-702 the git env turns off every prompt, also the one of Git Credential Manager on Windows', () => {
+  const env = gitEnv({ EXTRA: 'x' });
+  assert.equal(env.GIT_TERMINAL_PROMPT, '0');
+  assert.equal(env.GIT_ASKPASS, '');
+  assert.equal(env.GCM_INTERACTIVE, 'never');
+  assert.equal(env.EXTRA, 'x');
 });
 
 test('TC-702 network commands get a long default limit and local commands a short one', () => {

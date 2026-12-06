@@ -111,7 +111,7 @@ test('TC-906 a missing fixture file gives a 500 answer and the reply can wait', 
   ], t);
   const missing = await fetch(`${server.url}/missing`);
   assert.equal(missing.status, 500);
-  assert.match(await missing.text(), /no\/such\/file\.json/);
+  assert.match(await missing.text(), /no[\\/]such[\\/]file\.json/);
   const before = Date.now();
   await fetch(`${server.url}/slow`);
   assert.ok(Date.now() - before >= 15);

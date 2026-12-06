@@ -13,14 +13,18 @@ export interface RunGitOptions {
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'windir', 'ComSpec', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'SSH_AUTH_SOCK'];
 
-/** The environment of the orchestrator's own `git` calls: a short allowlist of this process env, then the given variables. */
+/**
+ * The environment of the orchestrator's own `git` calls: a short allowlist of this process env, then the given variables.
+ * No prompt can wait for a person: `GIT_TERMINAL_PROMPT` and `GIT_ASKPASS` turn off the terminal, and
+ * `GCM_INTERACTIVE` turns off the window of Git Credential Manager that Git for Windows starts after a 401 answer.
+ */
 export function gitEnv(extra: Record<string, string> = {}): Record<string, string> {
   const env: Record<string, string> = {};
   for (const name of KEEP) {
     const value = process.env[name];
     if (value !== undefined) env[name] = value;
   }
-  return { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', ...extra };
+  return { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', GCM_INTERACTIVE: 'never', ...extra };
 }
 
 const NETWORK_COMMANDS = new Set(['clone', 'fetch', 'pull', 'push', 'ls-remote', 'remote', 'submodule']);

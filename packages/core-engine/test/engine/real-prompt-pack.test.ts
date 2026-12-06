@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chmod, cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { fixedClock, tempDir } from '@railhand/core-testkit';
@@ -23,13 +23,22 @@ const PACK_NAME = '@railhand/prompts';
 
 const CONFIG = { prompts: { pack: PACK_NAME }, skills: {} };
 
+/** Writes a fake `gitleaks` that ends with the exit code. On Windows it is a `.cmd` file. */
+async function writeFakeGitleaks(bin: string, exitCode: number): Promise<void> {
+  if (process.platform === 'win32') {
+    await writeFile(join(bin, 'gitleaks.cmd'), `@exit /b ${String(exitCode)}\r\n`);
+    return;
+  }
+  const file = join(bin, 'gitleaks');
+  await writeFile(file, `#!/bin/sh\nexit ${String(exitCode)}\n`);
+  await chmod(file, 0o755);
+}
+
 /** A fake `gitleaks` that finds nothing, and the environment with it on `PATH`. */
 async function fakeGitleaksEnv(t: Parameters<typeof tempDir>[0]): Promise<Record<string, string>> {
   const bin = await tempDir(t);
-  const file = join(bin, 'gitleaks');
-  await writeFile(file, '#!/bin/sh\nexit 0\n');
-  await chmod(file, 0o755);
-  return { PATH: `${bin}:${process.env.PATH ?? ''}` };
+  await writeFakeGitleaks(bin, 0);
+  return { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}` };
 }
 
 /** Copies the real pack into `<plugins>/prompts` and builds the registry of the plugin loader. */
@@ -78,9 +87,8 @@ test('TC-2003 a prompt with a skill that the pack does not have and a missing ro
 test('TC-2003 a skill that fails the secret scan stops the start', async (t) => {
   const registry = await loadRealPack(t);
   const bin = await tempDir(t);
-  await writeFile(join(bin, 'gitleaks'), '#!/bin/sh\nexit 3\n');
-  await chmod(join(bin, 'gitleaks'), 0o755);
-  await assert.rejects(bootPrompts(registry, CoreConfigSchema.parse({}), await tempDir(t), { PATH: `${bin}:${process.env.PATH ?? ''}` }), /secret/);
+  await writeFakeGitleaks(bin, 3);
+  await assert.rejects(bootPrompts(registry, CoreConfigSchema.parse({}), await tempDir(t), { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}` }), /secret/);
 });
 
 test('TC-2003 each of the core prompts renders and runs through the unit runner with a fake agent', async (t) => {

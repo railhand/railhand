@@ -1,9 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
-import { devNull } from 'node:os';
 import { join } from 'node:path';
-import { runGit, tempDir } from '@railhand/core-testkit';
+import { NULL_DEVICE, runGit, tempDir } from '@railhand/core-testkit';
 import { exec } from '../../src/platform/exec.ts';
 import { prependPath, snapshotEnv } from '../../src/runs/sandbox.ts';
 import { findRealGit, writeWrappers } from '../../src/runs/wrappers.ts';
@@ -22,7 +21,7 @@ async function setup(t: Parameters<typeof tempDir>[0]): Promise<{ repo: string; 
   const realGit = await findRealGit(base);
   assert.ok(realGit !== undefined, 'git must be on PATH');
   await writeWrappers(bin, process.platform, realGit);
-  return { repo, env: { ...prependPath(base, bin), GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1', ...IDENTITY } };
+  return { repo, env: { ...prependPath(base, bin), GIT_CONFIG_GLOBAL: NULL_DEVICE, GIT_CONFIG_NOSYSTEM: '1', ...IDENTITY } };
 }
 
 async function commits(repo: string): Promise<string> {

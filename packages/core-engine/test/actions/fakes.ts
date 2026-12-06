@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { ErrorKind, OutputSchemaId } from '@railhand/core-api';
 import { CallLog } from '@railhand/core-testkit';
 import type { CodeGateRequest, FailureSink, GateReport, GateRequest, GateService, ProfileService, RepoSettings, SpecGateRequest, KnowledgeAnswer, KnowledgeCallOptions, KnowledgeResult, KnowledgeStep, StepFailure, UnitService } from '../../src/engine/services.ts';
@@ -42,13 +43,13 @@ export class FakeUnits implements UnitService {
     const failing = this.#failures.get(input.promptId) ?? 0;
     if (failing > 0) {
       this.#failures.set(input.promptId, failing - 1);
-      const failure: UnitFailure = { ok: false, unitId, promptId: input.promptId, runDir: `${input.baseDir}/run`, error: new OrchError(this.#failureKinds.get(input.promptId) ?? 'agent', 'The agent stalled', { system: 'agent' }), outcome: 'stalled', dropSession: true, costUsd: 0.1, runs: 1 };
+      const failure: UnitFailure = { ok: false, unitId, promptId: input.promptId, runDir: join(input.baseDir, 'run'), error: new OrchError(this.#failureKinds.get(input.promptId) ?? 'agent', 'The agent stalled', { system: 'agent' }), outcome: 'stalled', dropSession: true, costUsd: 0.1, runs: 1 };
       return Promise.resolve(failure);
     }
     const script = this.#queues.get(input.promptId)?.shift();
     if (script === undefined) return Promise.reject(new Error(`No scripted result for ${input.promptId}`));
     const result = typeof script === 'function' ? (script as (i: UnitInput) => unknown)(input) : script;
-    return Promise.resolve({ ok: true, unitId, promptId: input.promptId, outputSchema: SCHEMAS[input.promptId] ?? 'agent-result', runDir: `${input.baseDir}/run`, result, costUsd: 0.5, repaired: false, runs: 1 });
+    return Promise.resolve({ ok: true, unitId, promptId: input.promptId, outputSchema: SCHEMAS[input.promptId] ?? 'agent-result', runDir: join(input.baseDir, 'run'), result, costUsd: 0.5, repaired: false, runs: 1 });
   }
 }
 

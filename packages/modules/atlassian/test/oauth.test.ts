@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { createAuth } from '../src/auth/index.ts';
 import { createOAuth3loAuth, fileFrom, readTokenFile, tokenFilePath, writeTokenFile, type OAuthFile } from '../src/auth/oauth2-3lo.ts';
@@ -59,8 +60,8 @@ test('TC-1814 a missing login, a failed refresh and a missing client secret are 
 
 test('TC-1814 the token file path, the file check and the file content', async (t) => {
   const rig = await makeRig(t);
-  assert.equal(tokenFilePath(rig.ctx, 'linux'), `${rig.ctx.dataDir}/oauth.json`);
-  assert.equal(tokenFilePath(rig.ctx, 'darwin'), `${rig.ctx.dataDir}/oauth.json`);
+  assert.equal(tokenFilePath(rig.ctx, 'linux'), join(rig.ctx.dataDir, 'oauth.json'));
+  assert.equal(tokenFilePath(rig.ctx, 'darwin'), join(rig.ctx.dataDir, 'oauth.json'));
   assert.match(tokenFilePath(rig.ctx, 'win32'), /\.railhand[\\/]atlassian-oauth\.json$/);
   assert.equal(await readTokenFile(`${rig.ctx.dataDir}/none.json`), undefined);
   await writeFile(`${rig.ctx.dataDir}/bad.json`, JSON.stringify({ schemaVersion: 2, cloudId: 'x' }));

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { buildStartRequest } from '@railhand/core-testkit';
 import { readRunLog } from '../../src/log/run-log.ts';
 import { readFailureRecords } from '../../src/lead/records.ts';
@@ -60,7 +60,7 @@ test('the tracker start methods of the markdown tracker are used for a file and 
   const h = await makeEngine(t);
   const file = join(h.workDir, 'story.md');
   await writeFile(file, '# story');
-  Object.assign(h.tracker, { startFromFile: (path: string) => Promise.resolve(`inbox/${path.split('/').at(-1) ?? ''}`), startReview: (url: string) => Promise.resolve(`inbox/review-${String(url.length)}`) });
+  Object.assign(h.tracker, { startFromFile: (path: string) => Promise.resolve(`inbox/${basename(path)}`), startReview: (url: string) => Promise.resolve(`inbox/review-${String(url.length)}`) });
   assert.match(await h.orch.start(file), /Story file saved: inbox\/story.md/);
   assert.match(await h.orch.review('https://x/pull/1'), /Review request saved/);
   await request(h, 'review', []);
