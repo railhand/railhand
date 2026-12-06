@@ -13,8 +13,8 @@ test('TC-906 a .cmd file on Windows runs through cmd.exe with escaped arguments'
   assert.equal(plan.args[3], '"C:\\bin\\claude.cmd ^"a^ b^" ^"x^&y^""');
 });
 
-test('TC-906 a .bat file without ComSpec uses cmd.exe, and an .exe or another system starts directly', () => {
-  assert.equal(testSpawnPlan('run.BAT', [], {}, 'win32').file, 'cmd.exe');
+test('TC-906 a .bat file without ComSpec uses the ComSpec of this process or cmd.exe, and an .exe or another system starts directly', () => {
+  assert.equal(testSpawnPlan('run.BAT', [], {}, 'win32').file, process.env.ComSpec ?? 'cmd.exe');
   assert.deepEqual(testSpawnPlan('git.exe', ['status'], {}, 'win32'), { file: 'git.exe', args: ['status'], windowsVerbatimArguments: false });
   assert.deepEqual(testSpawnPlan('claude.cmd', ['a'], {}, 'linux'), { file: 'claude.cmd', args: ['a'], windowsVerbatimArguments: false });
 });
