@@ -10,7 +10,7 @@
 #   - Create the environment `npm-release` (and maybe `image-release`) with required reviewers.
 #   - Replace DOCKER_REGISTRY and IMAGE_NAME below, and add the secrets DOCKER_REGISTRY_USER and DOCKER_REGISTRY_TOKEN.
 #   - Pin the SHA-256 of the gitleaks linux x64 archive in scripts/gitleaks-checksums.json.
-#   - Pin each `uses:` line to a full commit SHA before real use.
+#   - Each `uses:` line is pinned to a full commit SHA. The comment after it names the version. Change both together when you update an action.
 # The image is built for linux/amd64 only, because the Dockerfile takes one gitleaks SHA-256 for one CPU.
 name: release
 
@@ -31,10 +31,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '26'
       - name: The tagged commit must be on main
@@ -74,8 +74,8 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '26'
           registry-url: https://registry.npmjs.org
@@ -100,13 +100,13 @@ jobs:
       DOCKER_REGISTRY: registry.yourcompany.example
       IMAGE_NAME: yourcompany/railhand
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: The registry and the image name must not be placeholders
         run: |
           case "$DOCKER_REGISTRY $IMAGE_NAME" in
             *yourcompany*) echo "DOCKER_REGISTRY and IMAGE_NAME are still placeholders. Nothing is pushed."; exit 1 ;;
           esac
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '26'
           cache: npm
@@ -114,7 +114,7 @@ jobs:
       - run: npm run build
       - name: Build the image and check it (the same check as the CI job docker)
         run: npm run docker:smoke -- --tag railhand:release
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.DOCKER_REGISTRY }}
           username: ${{ secrets.DOCKER_REGISTRY_USER }}

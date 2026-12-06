@@ -76,7 +76,10 @@ async function pool<T>(jobs: (() => Promise<T>)[], limit: number): Promise<T[]> 
   return results;
 }
 
-test('TC-2203 a kill after each external write and a restart give the same result as TC-2201', { timeout: 1_800_000 }, async (t) => {
+// A process starts slowly on Windows, so the same 59 kill points take about four times as long there (a GitHub-hosted runner needs about 40 minutes).
+const TC_2203_TIMEOUT_MS = process.platform === 'win32' ? 3_600_000 : 1_800_000;
+
+test('TC-2203 a kill after each external write and a restart give the same result as TC-2201', { timeout: TC_2203_TIMEOUT_MS }, async (t) => {
   const base = baseline ?? (await runFeature(t));
   const calls = base.result.runs.map((run) => ({ call: run.index, writes: run.writes }));
   assert.ok(calls.reduce((sum, entry) => sum + entry.writes, 0) >= 20, 'the story makes many external writes');
