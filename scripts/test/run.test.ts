@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { runCapture } from '../lib/run.ts';
 
@@ -20,4 +21,11 @@ test('runCapture stops a program that runs longer than the timeout', async () =>
 test('runCapture gives the code 127 for a program that cannot start', async () => {
   const result = await runCapture('no-such-program-for-the-test', [], process.cwd());
   assert.equal(result.code, 127);
+});
+
+test('runCapture leaves no timer that keeps the process alive after a program that cannot start', async () => {
+  const module = pathToFileURL(fileURLToPath(new URL('../lib/run.ts', import.meta.url))).href;
+  const script = `import(${JSON.stringify(module)}).then((m) => m.runCapture('no-such-program-for-the-test', [], process.cwd()))`;
+  const result = await runCapture(process.execPath, ['-e', script], process.cwd(), { timeoutMs: 20000 });
+  assert.equal(result.code, 0);
 });
