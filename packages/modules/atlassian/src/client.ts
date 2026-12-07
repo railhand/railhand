@@ -13,6 +13,8 @@ export interface CallOptions {
   headers?: Record<string, string>;
   /** How often `ctx.http` may repeat a failed call. Use `0` for a POST that is not idempotent. */
   retries?: number;
+  /** Stops the call and its retries when it is aborted (the settings section uses it). */
+  signal?: AbortSignal;
 }
 
 /**
@@ -35,11 +37,14 @@ export class AtlassianClient {
       'user-agent': 'railhand',
       ...options.headers,
     };
-    const retries = options.retries === undefined ? {} : { retries: options.retries };
-    if (options.form !== undefined) return { method, headers, body: options.form, ...retries };
-    if (options.body === undefined) return { method, headers, ...retries };
+    const extra = {
+      ...(options.retries === undefined ? {} : { retries: options.retries }),
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    };
+    if (options.form !== undefined) return { method, headers, body: options.form, ...extra };
+    if (options.body === undefined) return { method, headers, ...extra };
     headers['content-type'] = 'application/json';
-    return { method, headers, body: JSON.stringify(options.body), ...retries };
+    return { method, headers, body: JSON.stringify(options.body), ...extra };
   }
 
   /** The full URL of a path of one product. */

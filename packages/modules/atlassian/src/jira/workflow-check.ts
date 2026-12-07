@@ -1,6 +1,7 @@
+import { readPermissions } from './projects.ts';
 import { HISTORY_FILE } from './properties.ts';
 import type { JiraSession, ProjectIssueType } from './session.ts';
-import { findStatus, resolveWorkflow } from './workflow.ts';
+import { findStatus, resolveWorkflow, type ResolvedWorkflow } from './workflow.ts';
 
 /** The problems that `check-workflow` found. Errors stop the start, warnings do not. */
 export interface WorkflowReport {
@@ -26,35 +27,56 @@ function checkMap(map: Record<string, string>, types: ProjectIssueType[], fallba
   }
 }
 
+/** What the check needs to name a project in its messages and to find the sub-task issue type. */
+export interface WorkflowMapOptions {
+  project: string;
+  /** The value of `jira.subTask.issueType`. */
+  subTaskType: string;
+}
+
+/** The permission IDs that the check reads. */
+export const WORKFLOW_PERMISSION_IDS: readonly string[] = [...Object.keys(PERMISSIONS), DELETE_OWN];
+
 /**
- * Checks that every mapped status exists for the story and sub-task issue types of a project, and that the user
- * has the rights "Create attachments" and "Link issues" (AC-1803.3). A missing `Needs Refinement` or answered
+ * The pure part of `checkWorkflow`: checks that every mapped status exists for the story and sub-task issue types of a
+ * project, and that the user has the rights "Create attachments" and "Link issues" (AC-1803.3). A missing `Needs Refinement` or answered
  * status is only a warning, because the labels `ai-needs-refinement` and `ai-refined` replace them (AC-1804.2).
- * A missing right "Delete own attachments" is also only a warning.
+ * A missing right "Delete own attachments" is also only a warning. The settings section uses it too (AC-1811.10).
  */
-export async function checkWorkflow(session: JiraSession, project: string): Promise<WorkflowReport> {
+export function checkWorkflowMap(
+  types: ProjectIssueType[],
+  workflow: ResolvedWorkflow,
+  permissions: Record<string, boolean>,
+  options: WorkflowMapOptions,
+): WorkflowReport {
+  const { project } = options;
   const report: WorkflowReport = { errors: [], warnings: [] };
-  session.forgetStatuses();
-  const types = await session.projectStatuses(project);
   const stories = types.filter((type) => !type.subtask && type.name.toLowerCase() !== 'epic');
-  const wanted = session.jira.subTask.issueType.toLowerCase();
+  const wanted = options.subTaskType.toLowerCase();
   const subTasks = types.filter((type) => type.subtask && type.name.toLowerCase() === wanted);
   if (stories.length === 0) report.errors.push(`The project ${project} has no story issue type.`);
-  if (subTasks.length === 0) report.errors.push(`The project ${project} has no sub-task issue type named "${session.jira.subTask.issueType}" (jira.subTask.issueType).`);
-  const workflow = resolveWorkflow(session.jira, project);
+  if (subTasks.length === 0) report.errors.push(`The project ${project} has no sub-task issue type named "${options.subTaskType}" (jira.subTask.issueType).`);
   checkMap(workflow.story, stories, ['NEEDS_REFINEMENT'], report);
   checkMap(workflow.subTask, subTasks, [], report);
   const answered = missing(stories, workflow.answered);
   if (answered.length > 0) report.warnings.push(`The status "${workflow.answered}" (answered) does not exist for the issue type ${answered.join(', ')}. The label ai-refined is used instead.`);
-  const answer = await session.client.jira<{ permissions: Record<string, { havePermission?: boolean }> }>('GET', '/rest/api/3/mypermissions', {
-    query: { projectKey: project, permissions: [...Object.keys(PERMISSIONS), DELETE_OWN].join(',') },
-  });
   for (const [id, label] of Object.entries(PERMISSIONS)) {
-    if (answer.permissions[id]?.havePermission !== true) report.errors.push(`The user has no permission "${label}" in the project ${project}.`);
+    if (permissions[id] !== true) report.errors.push(`The user has no permission "${label}" in the project ${project}.`);
   }
-  if (answer.permissions[DELETE_OWN]?.havePermission !== true) {
+  if (permissions[DELETE_OWN] !== true) {
     report.warnings.push(`The user may not delete its own attachments in the project ${project}, so old copies of ${HISTORY_FILE} stay on the issue.`);
   }
   report.errors = [...new Set(report.errors)];
   return report;
+}
+
+/**
+ * Checks the workflow of a project against Jira (AC-1803.3): reads the statuses and the rights of the user and
+ * calls `checkWorkflowMap` with the status map of the project.
+ */
+export async function checkWorkflow(session: JiraSession, project: string): Promise<WorkflowReport> {
+  session.forgetStatuses();
+  const types = await session.projectStatuses(project);
+  const permissions = await readPermissions(session.client, project, WORKFLOW_PERMISSION_IDS);
+  return checkWorkflowMap(types, resolveWorkflow(session.jira, project), permissions, { project, subTaskType: session.jira.subTask.issueType });
 }

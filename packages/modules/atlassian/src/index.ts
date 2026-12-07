@@ -10,12 +10,13 @@ import { JiraSession } from './jira/session.ts';
 import { JiraStateStore } from './jira/state-store.ts';
 import { JiraTracker } from './jira/tracker.ts';
 import { JiraMentionNotifier } from './mention.ts';
+import { makeJiraWorkflowSection } from './settings/section.ts';
 
 const sessions = new WeakMap<ModuleInstance, JiraSession>();
 
 /**
  * Makes the Jira tracker and state store (adapter `jira`), the Confluence `DocsStore` (`confluence`), the notifier
- * `jira-mention` and the commands `check-workflow` and `login`.
+ * `jira-mention`, the commands `check-workflow` and `login`, and the settings section `atlassian.jira-workflow`.
  */
 function create(config: AtlassianConfig, ctx: ModuleContext): Promise<ModuleInstance> {
   const auth = createAuth(config.atlassian.auth, config.atlassian.siteUrl, ctx);
@@ -28,6 +29,7 @@ function create(config: AtlassianConfig, ctx: ModuleContext): Promise<ModuleInst
       { port: 'Notifier', id: 'jira-mention', adapter: new JiraMentionNotifier(session) },
     ],
     commands: [makeCheckWorkflowCommand(session), makeLoginCommand(config, ctx)],
+    settings: [makeJiraWorkflowSection(session)],
   };
   sessions.set(instance, session);
   return Promise.resolve(instance);
