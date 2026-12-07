@@ -118,6 +118,7 @@ test('TC-1710 contrast of text on its background is at least 4.5 to 1 in the lig
     ['primary-text', 'primary'], ['danger-text', 'danger'],
     ['ok-text', 'ok-bg'], ['warn-text', 'warn-bg'], ['bad-text', 'bad-bg'], ['info-text', 'info-bg'], ['neutral-text', 'neutral-bg'],
     ['bad-text', 'surface'], ['text', 'info-bg'],
+    ['header-text', 'header-bg'], ['header-muted', 'header-bg'], ['header-muted', 'bg'], ['header-text', 'bg'], ['tab-active-text', 'tab-active-bg'],
   ];
   for (const [theme, tokens] of [['light', light], ['dark', dark]] as const) {
     for (const [text, background] of pairs) {
@@ -127,6 +128,9 @@ test('TC-1710 contrast of text on its background is at least 4.5 to 1 in the lig
       const ratio = contrast(fore, back);
       assert.ok(ratio >= 4.5, `${text} on ${background} has ${ratio.toFixed(2)} in the ${theme} theme`);
     }
+    const border = tokens.get('control-border');
+    const surface = tokens.get('surface');
+    assert.ok(border !== undefined && surface !== undefined && contrast(border, surface) >= 3, `the border of a control needs 3 to 1 on the card in the ${theme} theme (WCAG 1.4.11)`);
   }
   assert.notEqual(light.get('bg'), dark.get('bg'), 'the two themes differ');
   assert.ok(contrast('#000000', '#ffffff') > 20, 'the helper computes the known maximum');
