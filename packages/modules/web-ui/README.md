@@ -256,29 +256,30 @@ AC-1704, design:
 Run `npm run demo -w @railhand/web-ui` and open `http://127.0.0.1:8787/#settings`. The demo gives two sections, `example.all-types` and `example.jira-like`, and writes no file. To check AC-1706.13 start the demo again with `DEMO_SETUP=1 npm run demo -w @railhand/web-ui`. A person marks the list in the manual smoke test (`e2e/SMOKE.md`).
 
 AC-1706.6, the view:
-- [ ] The link "Settings" is in the top bar. With a config that has `web.roles` and a user who is not an `admin`, the link is not there and `#settings` shows the stories.
-- [ ] The sections are listed by module and one section shows at a time. Change a field, wait more than 30 seconds, and the value is still there.
+- [x] The link "Settings" is in the top bar.
+- [ ] With a config that has `web.roles` and a user who is not an `admin`, the link is not there and `#settings` shows the stories. The demo has no `web.roles`, so it cannot show this. The automated tests TC-1712 and TC-1722 cover the role.
+- [x] The sections are listed by module and one section shows at a time. Change a field, wait more than 30 seconds, and the value is still there.
 
 AC-1706.7, element types:
-- [ ] `example.all-types` shows a text, a number, a toggle, a select, a multiselect, a mapping, a table of rows, a message, a group and an action button.
-- [ ] A section with an unknown element type shows "This field type is not supported: <type>", and Generate is off. A section with another format shows only the card "This section uses format <n>. This web page shows only format 1".
+- [x] `example.all-types` shows a text, a number, a toggle, a select, a multiselect, a mapping, a table of rows, a message, a group and an action button.
+- [ ] A section with an unknown element type shows "This field type is not supported: <type>", and Generate is off. A section with another format shows only the card "This section uses format <n>. This web page shows only format 1". The demo has no such section. The automated test TC-1723 covers the logic.
 
 AC-1706.8, draft and actions:
-- [ ] A change in one section is still there after you open another section and come back.
-- [ ] In `example.jira-like` the select "Jira project" reloads the form when it changes. The label "Reads Jira" is next to the select, next to the button "Load statuses" and next to "Generate".
-- [ ] In `example.all-types` change a value and choose "Reset values". The page asks "Discard your changes in this section?". Without a change it does not ask.
+- [x] A change in one section is still there after you open another section and come back.
+- [x] In `example.jira-like` the select "Jira project" reloads the form when it changes. The label "Reads Jira" is next to the select, next to the button "Load statuses" and next to "Generate".
+- [x] In `example.all-types` change a value and choose "Reset values". The page asks "Discard your changes in this section?". Without a change it does not ask.
 
 AC-1706.9 and AC-1706.10, Generate and Save:
-- [ ] Generate shows the target file, the other files, each block with its instruction and warnings, the YAML, the note and a "Copy" button that copies the YAML.
-- [ ] A message with a `fieldId` shows next to its field and another message shows at the top of the section.
-- [ ] "Save to <file>" asks "Write these blocks to <file>? Comments inside a replaced block are lost." After a good Save the page shows the note and opens the section again.
-- [ ] When Save is not available the page shows the reason. When the file changed after you opened the section, the page shows "The file changed after you opened this section. Open the section again.".
+- [x] Generate shows the target file, the other files, each block with its instruction and warnings, the YAML, the note and a "Copy" button that copies the YAML.
+- [x] A message with a `fieldId` shows next to its field and another message shows at the top of the section.
+- [x] "Save to <file>" asks "Write these blocks to <file>? Comments inside a replaced block are lost." After a good Save the page shows the note and opens the section again.
+- [ ] When Save is not available the page shows the reason. When the file changed after you opened the section, the page shows "The file changed after you opened this section. Open the section again.". The demo cannot show these cases. The automated tests TC-1721 and TC-1723 cover the routes and the texts of the model.
 
 AC-1706.11, failures:
-- [ ] Stop the demo and choose an action. The message shows in the section only, and the views `#stories` and `#problems` still work.
+- [x] Stop the demo and choose an action. The message shows in the section only, and the views `#stories` and `#problems` still work.
 
 AC-1706.13, setup mode (start with `DEMO_SETUP=1`):
-- [ ] The top bar shows "Setup mode: no story is handled". The buttons "Add issue", "Check now", "Cancel", "Resume" and the kill switch are off.
+- [x] The top bar shows "Setup mode: no story is handled". The buttons "Add issue", "Check now", "Cancel", "Resume" and the kill switch are off.
 
 ## Chosen details
 
