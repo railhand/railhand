@@ -1,6 +1,6 @@
 # Implementation status
 
-Date of this status: 2026-10-31, sections 1, 3 and 5 updated on 2026-11-22, sections 1, 3 and 5 again on 2026-11-28, the name Railhand and the numbers of section 2 on 2026-11-29. Spec: `docs/spec/` (copy of the Obsidian spec of 2026-10-25). This file lists what is built, how it was checked, what is open and what a person must still do.
+Date of this status: 2026-10-31, sections 1, 3 and 5 updated on 2026-11-22, sections 1, 3 and 5 again on 2026-11-28, the name Railhand and the numbers of section 2 on 2026-11-29, sections 1, 2 and 5 again on 2026-12-06 (CI on three systems, T-48). Spec: `docs/spec/` (copy of the Obsidian spec of 2026-10-25). This file lists what is built, how it was checked, what is open and what a person must still do.
 
 ## 1. What is built
 
@@ -14,11 +14,11 @@ All code of the open source part is in this folder. It is one npm workspace with
 | Test material | `fixtures/` (3 fixture repositories, scenarios, variants), `e2e/` (harness, test-only plugins `fake-agent` and `fake-github`, fast and JVM tests) |
 | Repository checks | `scripts/` (blocked words, package docs, allowed dependencies, long strings, test case IDs, scrub, gitleaks install, Docker context and smoke) |
 
-About 40 000 lines of source and 27 000 lines of tests. 31 plan tasks are marked done in `docs/tasks-done.json`.
+About 40 000 lines of source and 27 000 lines of tests. 40 plan tasks are marked done in `docs/tasks-done.json`.
 
 ### Plan tasks
 
-| Done | T-00 to T-20, T-22, T-23, T-25 to T-27, T-30, T-32 to T-35, T-38 |
+| Done | T-00 to T-20, T-22, T-23, T-25 to T-27, T-30, T-32 to T-35, T-38, T-46 to T-48 |
 |---|---|
 | Not done, needs a person (human gates) | T-36 (smoke run TC-2215: parts A and B were run and the open points were checked again on 2026-11-28. Still open: the login with a GitHub App and the schedule trigger, which GitHub never started), T-37 (split into four repositories and publish). The smoke runs of T-21, T-24, T-28, T-29 and T-31 were done on 2026-11-22, see `e2e/SMOKE.md` |
 | Not started (milestone M6, documentation) | T-39 to T-45: `scripts/check-docs.ts`, `docs/STYLE.md`, the integration guide, the `docs/` pages of every package and three manual checks (TC-2312 to TC-2314). They depend on T-36 (see `docs/spec/plan.md`) |
@@ -33,14 +33,14 @@ Last run on macOS with Node.js 26.13 (see section 6 for the commands).
 |---|---|
 | G-01 type check | 0 errors |
 | G-02 lint | 0 errors, 0 warnings |
-| G-03 tests and coverage | 2634 tests in 19 workspaces, 0 failures, 1 skipped (Windows-only part of TC-815), thresholds 90 % lines and 80 % branches met in every package. Scripts: 120 tests |
+| G-03 tests and coverage | 2657 tests in 19 workspaces, 0 failures, 1 skipped (Windows-only part of TC-815), thresholds 90 % lines and 80 % branches met in every package. Scripts: 120 tests |
 | G-04 repository checks | passed (`blocked-words` is skipped without the secret `BLOCKED_WORDS`) |
 | G-05 build | passed |
 | G-10 pack smoke | passed (all 13 bundled modules and both packs listed by `railhand doctor`) |
 | G-06 `e2e-fast` | TC-2201 to TC-2205 pass through the real CLI (TC-2203 kills the process after each of the 57 external writes). TC-2216 is skipped on macOS by design (Linux only) and was run once with a force flag (about 1 s) |
 | G-07 `e2e-jvm` | TC-2206 passes for `kotlin-maven` and `java-gradle` with real Maven and Gradle builds and real JaCoCo reports |
 
-Not run, because they need things this machine does not have: CI on three systems (Windows and Linux are untested), G-09 `npm audit signatures`, G-11 Docker job in CI (the image was built and checked locally with a self computed gitleaks checksum), and every manual smoke test. Later, `npm run docker:smoke` passed locally on Colima (arm64) with the pinned gitleaks checksum of `linux_arm64`. The Docker job in CI is still not run.
+CI is green on three systems (pull request 1: Node.js 26 on Ubuntu, macOS and Windows, Node.js 24.12 on Ubuntu, `docker`, `pack-smoke`, `e2e-jvm` and `supply chain` with `npm audit signatures`). On Windows some tests are skipped on purpose, because the check is not possible there (a `mkfifo` file in a tar archive, file names with a quote, a read-only folder through `chmod`, a fake `gitleaks` shell script in TC-419). The owner has not yet accepted these skips. Not run: every manual smoke test. `npm run docker:smoke` also passed locally on Colima (arm64) with the pinned gitleaks checksum of `linux_arm64`.
 
 ### Independent review
 
@@ -69,7 +69,7 @@ Lower severity, or they need a decision or a real system:
 - The padding of the review queues in the `feature-two-parts` scenario (2, 4, 5, 5 extra steps) is declared in `expected.yaml` but not measured.
 - The direction of the Jira "Blocks" link was wrong. It was checked in a real Jira in TC-2213 and fixed (OD-06 is closed, AC-1807.2, TC-1812).
 - The knowledge step stops on `SIGTERM`, the kill switch and `cancel` (agent runs and profile commands, fixed on 2026-11-29). The `git` calls of the source clone (`createSourceGit`) are not stopped yet. A long `git fetch` delays a stop, up to the limit of 20 seconds.
-- Windows code paths (`.cmd` wrappers, `taskkill`, rename retry, toast) are only tested through option seams on macOS. The owner has no Windows machine, so this stays open on purpose.
+- Windows code paths (`.cmd` wrappers, `taskkill`, rename retry, toast) now run in the CI on `windows-latest` (green on 2026-12-06). The toast and a real user machine are still not checked by a person.
 - The web page has an optional role seam (`web.roles`, AC-1705.3, TC-1712): without it any logged-in user can set the kill switch or cancel a story (spec assumption A-04). The page does not show or use the role yet.
 - The best-practices content was checked again against official sources on 2026-11-28 (third fact check, all 9 technologies). The owner accepted it on the same day (TC-2104). The owner will improve the rules later.
 
@@ -99,7 +99,7 @@ These were chosen by implementing agents where the spec was silent or unclear. P
 
 Human gates of the plan (nothing here was done by an agent):
 
-- P-01: the GitHub repository is DONE (2026-11-29, private, `railhand/railhand`, in the GitHub organization `railhand`). The first CI run needed a fix: Node.js 24.12 has npm 11.6, so the workflow now updates npm first. Still open: the secret `BLOCKED_WORDS`, branch protection, a green CI run on three systems, and the `uses:` lines of the workflows pinned to commit SHAs.
+- P-01: the GitHub repository is DONE (2026-11-29, private, `railhand/railhand`, in the GitHub organization `railhand`). The first CI run needed a fix: Node.js 24.12 has npm 11.6, so the workflow now updates npm first. The `uses:` lines of the workflows are pinned to commit SHAs (done on 2026-12-06) and the CI run on three systems is green. Still open: the secret `BLOCKED_WORDS` and branch protection (not possible in a private repository without a paid plan).
 - gitleaks pin: DONE on 2026-10-31. `scripts/gitleaks-checksums.json` has the SHA-256 values of gitleaks 8.28.0 for five platforms. They were computed from the downloaded files with `npm run install-gitleaks -- --pin` and all five match the official `gitleaks_8.28.0_checksums.txt` of the release. Still open: set the repository variable `RAILHAND_GITLEAKS_SHA256` for the CI workflow of the GitHub Actions example. For local use install the binary into a folder on your PATH: `npm run install-gitleaks -- --dest ~/.local/bin` (the default folder is a temp folder).
 - T-14, T-29: DONE on 2026-11-08 (Claude Code 2.1.322) and 2026-11-22 (Cursor CLI 2026.11.22-e9042b2, Copilot CLI 1.0.115). Open: the installed Claude Code is 2.1.331, so `doctor` warns, because no fixtures of that version exist.
 - T-13, T-21, T-24, T-28, T-31: DONE (see the result tables of `e2e/SMOKE.md`). T-18 (review TC-2104): accepted by the owner on 2026-11-28, without a pull request because the repository had no remote at that time. Open: T-36 (TC-2215): the login with a GitHub App (an App and its key do not exist yet) and the schedule trigger of GitHub Actions (no scheduled run was seen on 2026-11-22 and 2026-11-28).
