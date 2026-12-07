@@ -32,6 +32,8 @@ One test file: `node --test --conditions=source packages/<path>/test/<file>.test
 
 When your task is done, add its ID to the end of `docs/tasks-done.json`.
 
+CI cost: the repository is private, so GitHub counts a minute on Windows 2 times and a minute on macOS 10 times. A pull request and a push to `main` run only Linux with Node.js 26. All legs run every Sunday, by hand (`workflow_dispatch`), in a release, and in a pull request with the label `full-ci`. Run the gates locally before you push, and put several small tasks in one pull request.
+
 ## Rules
 
 - **Test first.** Write the test cases of the task as failing tests with the test case ID at the start of the test name, for example `test('TC-301 decide is pure', ...)`. See them fail for the expected reason, then write the code. `scripts/check-tc-ids.ts` checks the IDs against `docs/spec/tc-index.json`.
