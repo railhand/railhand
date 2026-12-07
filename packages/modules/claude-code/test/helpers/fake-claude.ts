@@ -1,4 +1,4 @@
-import { chmod, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -49,13 +49,15 @@ export async function installFakeClaude(dir: string, options: FakeClaudeOptions 
   };
   await configure(options);
   let command: string;
+  // Node.js hands NODE_V8_COVERAGE to every child. The runner stops a fake that has printed its last line, so the fake can be
+  // killed while it writes its own coverage file. The wrappers remove the variable, so no half-written file can remain.
+  await copyFile(script, join(dir, 'fake-cli.mjs'));
   if (process.platform === 'win32') {
-    await copyFile(script, join(dir, 'fake-cli.mjs'));
     command = join(dir, 'claude.cmd');
-    await writeFile(command, `@"${process.execPath}" "%~dp0fake-cli.mjs" %*\r\n`);
+    await writeFile(command, `@set NODE_V8_COVERAGE=\r\n@"${process.execPath}" "%~dp0fake-cli.mjs" %*\r\n`);
   } else {
     command = join(dir, 'claude');
-    await writeFile(command, `#!${process.execPath}\n${await readFile(script, 'utf8')}`);
+    await writeFile(command, `#!/bin/sh\nunset NODE_V8_COVERAGE\nexec "${process.execPath}" "\${0%/*}/fake-cli.mjs" "$@"\n`);
     await chmod(command, 0o755);
   }
   return { command, configure };
