@@ -17,6 +17,10 @@ export interface AuditEvent {
   ok: boolean;
   detail?: string;
   remote?: string;
+  /** The settings section of a settings call (AC-1706.5). */
+  section?: string;
+  /** The action ID of a settings action call. */
+  actionId?: string;
 }
 
 /** What the API handlers share. */

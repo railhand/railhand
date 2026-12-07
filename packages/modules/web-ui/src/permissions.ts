@@ -4,13 +4,13 @@ import type { WebBlock } from './config.ts';
 export type WebRole = 'viewer' | 'operator' | 'admin';
 
 /** The actions that change something. The names are the names in the audit log. */
-export type WebAction = 'add-issue' | 'issue-check' | 'issue-cancel' | 'issue-resume' | 'kill-switch-on' | 'kill-switch-off';
+export type WebAction = 'add-issue' | 'issue-check' | 'issue-cancel' | 'issue-resume' | 'kill-switch-on' | 'kill-switch-off' | 'settings';
 
 const ORDER: Record<WebRole, number> = { viewer: 0, operator: 1, admin: 2 };
 
 /** The role that an action needs. */
 function needed(action: WebAction): WebRole {
-  return action === 'kill-switch-on' || action === 'kill-switch-off' ? 'admin' : 'operator';
+  return action === 'kill-switch-on' || action === 'kill-switch-off' || action === 'settings' ? 'admin' : 'operator';
 }
 
 /** The role of a user from the groups of the login method. Without `web.roles` each logged-in user is an admin, the page has no roles then. */
