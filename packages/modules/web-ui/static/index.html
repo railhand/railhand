@@ -20,8 +20,10 @@
     <nav class="tabs" aria-label="Views">
       <a id="tab-stories" href="#stories">Stories</a>
       <a id="tab-problems" href="#problems">Problems <span id="problem-badge" class="badge" hidden></span></a>
+      <a id="tab-settings" href="#settings" hidden>Settings</a>
     </nav>
     <div class="spacer"></div>
+    <span id="setup-mode" class="health health-bad" role="status" hidden>Setup mode: no story is handled</span>
     <span id="health" class="health health-ok" role="status">OK</span>
     <span id="user" class="user"></span>
     <button id="signout" class="link-button" type="button" hidden>Sign out</button>
@@ -105,11 +107,21 @@
         <ul id="notes-list" class="plain-list"></ul>
       </div>
     </section>
+
+    <section id="view-settings" class="view" aria-labelledby="tab-settings" hidden>
+      <div class="settings-layout">
+        <nav id="settings-list" class="card" aria-label="Settings sections"></nav>
+        <div id="settings-section" class="card"></div>
+      </div>
+    </section>
   </main>
 
   <script src="/static/js/dom.js"></script>
   <script src="/static/js/stories.js"></script>
   <script src="/static/js/problems.js"></script>
+  <script src="/static/js/settings-model.js"></script>
+  <script src="/static/js/settings-fields.js"></script>
+  <script src="/static/js/settings.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>

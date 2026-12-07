@@ -45,7 +45,7 @@ test('TC-1707 the page has no inline script, no inline style and no event attrib
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length >= 1);
   for (const script of scripts) {
-    assert.match(script[1] ?? '', /\ssrc="\/static\/js\/[a-z]+\.js"/);
+    assert.match(script[1] ?? '', /\ssrc="\/static\/js\/[a-z-]+\.js"/);
     assert.equal((script[2] ?? '').trim(), '', 'a script tag has no inline code');
   }
   assert.match(html, /href="\/static\/css\/app\.css"/);

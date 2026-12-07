@@ -4,7 +4,7 @@
 
 Optional web page with a control API client, kill switch and failure list.
 
-Milestone: M2. Spec: `../../../docs/spec/packages/web-ui.md`. Read the spec note before you change anything here.
+Milestone: M2, settings M5.1. Spec: `../../../docs/spec/packages/web-ui.md`. Read the spec note before you change anything here.
 
 ## Boundaries
 
@@ -16,17 +16,18 @@ Milestone: M2. Spec: `../../../docs/spec/packages/web-ui.md`. Read the spec note
 
 ## Layout
 
-- `src/index.ts` (module provider), `src/web-ui.ts` (the `WebUi`), `src/server.ts` (request flow), `src/routes.ts` (API route table), `src/api.ts` (API handlers), `src/login.ts` and `src/login-page.ts` (login routes), `src/session.ts` (signed cookies, CSRF token), `src/client-address.ts` (client address and `X-Forwarded-For` from listed proxies), `src/csrf.ts` (Host and Origin checks), `src/headers.ts`, `src/body.ts`, `src/static.ts` (fixed file list), `src/config.ts`, `src/auth-none.ts`, `src/notifier.ts`
-- `static/` plain HTML, CSS, JS and SVG (no library, no build step). The scripts share one object `window.AO`.
-- `test/` real `node:http` tests on random ports with `FakeControlApi`. `test/demo.ts` and `test/demo-control.ts` are for `npm run demo` (sample data, port 8787)
+- `src/index.ts` (module provider), `src/web-ui.ts` (the `WebUi`), `src/server.ts` (request flow), `src/routes.ts` (API route table), `src/api.ts` (API handlers), `src/settings-api.ts` (settings routes, role `admin`), `src/login.ts` and `src/login-page.ts` (login routes), `src/session.ts` (signed cookies, CSRF token), `src/client-address.ts` (client address and `X-Forwarded-For` from listed proxies), `src/csrf.ts` (Host and Origin checks), `src/headers.ts`, `src/body.ts`, `src/static.ts` (fixed file list), `src/config.ts`, `src/auth-none.ts`, `src/notifier.ts`
+- `static/` plain HTML, CSS, JS and SVG (no library, no build step). The scripts share one object `window.AO`. The page "Settings" is `js/settings-model.js` (no DOM, tested with `node:vm`), `js/settings-fields.js` and `js/settings.js`.
+- `test/` real `node:http` tests on random ports with `FakeControlApi`. `test/demo.ts`, `test/demo-control.ts` and `test/settings-demo.ts` are for `npm run demo` (sample data, port 8787, `DEMO_SETUP=1` for the setup mode)
 
 ## Security rules for this package
 
-- A person must review every change of `csrf.ts`, `session.ts`, `server.ts`, `login.ts` and `api.ts`.
+- A person must review every change of `csrf.ts`, `session.ts`, `server.ts`, `login.ts`, `api.ts` and `settings-api.ts`.
 - Every `POST` needs the `Origin` check and the CSRF token. Every request needs an accepted `Host` header. Do not add a route that skips them.
 - Only the fixed file list of `src/static.ts` is served. Never build a file path from a request.
 - Local mode listens on `127.0.0.1` only. `web.auth: none` is for local mode only. Service mode needs a login plugin, an `https` `publicUrl` and a session secret.
 - The page JavaScript uses `textContent` and DOM methods. Never `innerHTML`. No external URL, no inline script, no inline style, no font file.
+- Every settings route needs the role `admin`. An audit line of a settings call never holds a value of the draft.
 - Secrets and tokens never go into a page, a log line or an error text.
 
 ## Check commands

@@ -12,7 +12,12 @@
     return document.getElementById(id);
   }
 
+  function isAdmin() {
+    return !!state.status && state.status.role === 'admin';
+  }
+
   function view() {
+    if (window.location.hash === '#settings' && isAdmin()) return 'settings';
     return window.location.hash === '#problems' ? 'problems' : 'stories';
   }
 
@@ -20,10 +25,25 @@
     const current = view();
     byId('view-stories').hidden = current !== 'stories';
     byId('view-problems').hidden = current !== 'problems';
-    ['stories', 'problems'].forEach(function (name) {
+    byId('view-settings').hidden = current !== 'settings';
+    byId('tab-settings').hidden = !isAdmin();
+    ['stories', 'problems', 'settings'].forEach(function (name) {
       const tab = byId('tab-' + name);
       if (name === current) tab.setAttribute('aria-current', 'page');
       else tab.removeAttribute('aria-current');
+    });
+    if (current === 'settings') AO.settings.show();
+  }
+
+  /** In setup mode no story is handled, so the buttons that change stories are off (AC-1706.13). The rows are drawn again on each refresh. */
+  function showSetupMode() {
+    const setup = !!state.status && state.status.setupMode === true;
+    byId('setup-mode').hidden = !setup;
+    byId('kill').disabled = setup;
+    byId('add-form').querySelector('button[type="submit"]').disabled = setup;
+    if (!setup) return;
+    document.querySelectorAll('#stories-body .actions button').forEach(function (button) {
+      button.disabled = true;
     });
   }
 
@@ -95,8 +115,10 @@
   function draw() {
     byId('user').textContent = state.status ? state.status.user.name : '';
     byId('signout').hidden = !state.status || state.status.authKind === 'none';
+    showView();
     showTopBar();
     AO.renderStories(state.issues, AO.refresh);
+    showSetupMode();
     if (state.status) {
       AO.renderProcess(state.status);
       AO.renderNotes(state.status.notifications);

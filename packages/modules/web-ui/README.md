@@ -12,6 +12,7 @@ The command line is enough for one story, but a team that runs many stories need
 - Lets you add an issue, check, cancel or resume a story, and turn the kill switch on and off.
 - Shows a list of failures with the masked log excerpt, and the state of the process.
 - Shows browser notifications when something needs your attention.
+- Has a page "Settings" for users with the role `admin`. It shows the sections that other modules give, lets you edit a draft, and gives the blocks to put into your config file (Generate). In local mode it can also save them (Save, task T-51).
 - Uses a plain HTML page on `node:http` with no extra library. It talks to the core only through the control API.
 - Local mode needs no login and listens on `127.0.0.1` only. Service mode needs a login plugin, an `https` address and a session secret.
 
@@ -81,13 +82,13 @@ Start `railhand serve` and open the address that the process prints, for example
 
 Code is in `src/` and `static/`:
 
-- `src/index.ts` (module provider), `src/web-ui.ts` (the `WebUi`), `src/server.ts` (request flow), `src/routes.ts` (API route table), `src/api.ts` (API handlers).
+- `src/index.ts` (module provider), `src/web-ui.ts` (the `WebUi`), `src/server.ts` (request flow), `src/routes.ts` (API route table), `src/api.ts` (API handlers), `src/settings-api.ts` (the settings routes).
 - `src/login.ts` and `src/login-page.ts` (login routes), `src/session.ts` (signed cookies and CSRF token), `src/csrf.ts` (Host and Origin checks).
 - `src/headers.ts`, `src/body.ts`, `src/static.ts` (the fixed list of page files), `src/config.ts`, `src/auth-none.ts`, `src/notifier.ts`.
-- `static/`: plain HTML, CSS, JavaScript and SVG with no library and no build step.
+- `static/`: plain HTML, CSS, JavaScript and SVG with no library and no build step. The page "Settings" is `static/js/settings-model.js` (logic without the DOM), `settings-fields.js` (one function for each element type) and `settings.js` (the view and the calls).
 - `test/`: real `node:http` tests on random ports with a fake control API. `test/demo.ts` is for `npm run demo`.
 
-Write the test first, then the code. The full rules are in [AGENTS.md](AGENTS.md). A person must review every change of `csrf.ts`, `session.ts`, `server.ts`, `login.ts` and `api.ts`.
+Write the test first, then the code. The full rules are in [AGENTS.md](AGENTS.md). A person must review every change of `csrf.ts`, `session.ts`, `server.ts`, `login.ts`, `api.ts` and `settings-api.ts`.
 
 The most typical change is a new API route:
 
@@ -121,7 +122,7 @@ On a Mac whose default Node.js is older than 24.12, run `export PATH=/opt/homebr
 |---|---|
 | Kind | Module (plugin). |
 | Module id | `web-ui` |
-| Milestone | M2 |
+| Milestone | M2, settings M5.1 (task T-49) |
 | License | Apache 2.0 |
 | Spec | [web-ui.md](../../../docs/spec/packages/web-ui.md) |
 | Ports | `WebUi` (`web-ui`), `Notifier` (`web-ui`), `AuthProvider` (`none`) |
@@ -129,7 +130,7 @@ On a Mac whose default Node.js is older than 24.12, run `export PATH=/opt/homebr
 
 The module is an internal web server on `node:http` with one plain HTML page. It talks to the core only through the `ControlApi` of `core-api`. It never reads state, files or the config of other modules. Without the module, or without the `web` block, no web server starts.
 
-**Security review.** This package is web server code. It can start actions and the kill switch. A person must review `src/csrf.ts`, `src/session.ts`, `src/server.ts`, `src/login.ts` and `src/api.ts` before a merge (plan section 7).
+**Security review.** This package is web server code. It can start actions and the kill switch. A person must review `src/csrf.ts`, `src/session.ts`, `src/server.ts`, `src/login.ts`, `src/api.ts` and `src/settings-api.ts` before a merge (plan section 7).
 
 ## Configuration reference
 
@@ -154,7 +155,7 @@ web:
 | `auth` | `none` | The login method. `none` is allowed only in local mode. `oidc` and `ldap` need their plugin packages. |
 | `sessionSecretEnv` | not set | The environment variable that holds the key for the session cookie (HMAC SHA-256). Required in service mode. In local mode a random key is made for each process, so a restart ends all sessions. |
 | `sessionHours` | `12` | Lifetime of a session. |
-| `roles` | not set | Group names of the login method for the roles `admin` and `operator`. A user in no listed group is a `viewer`, who can only read. An `operator` can add, check, cancel and resume stories. An `admin` can also use the kill switch. Without `roles` each logged-in user is an `admin`. The refusal is a 403 and an audit line. `GET /api/status` has the `role`. The page does not use it yet. |
+| `roles` | not set | Group names of the login method for the roles `admin` and `operator`. A user in no listed group is a `viewer`, who can only read. An `operator` can add, check, cancel and resume stories. An `admin` can also use the kill switch. Without `roles` each logged-in user is an `admin`. The refusal is a 403 and an audit line. `GET /api/status` has the `role`. The page uses it to show the link "Settings" only to an `admin`. |
 | `trustedProxies` | not set | IP addresses (no names, no ranges) of reverse proxies in front of the server. A request from one of them may give the client address in `X-Forwarded-For`. The server reads the header from the right and takes the first address that is not a listed proxy. Without this key the header is ignored, so the login limits and the audit log see the address of the proxy. The proxy must set or append the header and must not pass a header from the client unchanged. |
 | `publicUrl` | not set | The address that users type, with `https://`. Required in service mode. It sets the accepted `Host` header, the accepted `Origin` and the address for login redirects. |
 
@@ -199,7 +200,19 @@ The local and service examples are in [Configure](#configure).
 
 ## Routes
 
-`GET /`, `GET /static/*` (fixed list), `GET /health`, `GET /api/status`, `GET|POST /api/issues`, `POST /api/issues/{key}/{check|cancel|resume}`, `POST /api/kill-switch`, `GET /api/failures?open=&story=&since=` (`since` is a number of hours), `GET /api/failures/{id}`, `POST /logout`, and the login routes `GET /login`, `POST /login`, `GET /login/callback`.
+`GET /`, `GET /static/*` (fixed list), `GET /health`, `GET /api/status`, `GET|POST /api/issues`, `POST /api/issues/{key}/{check|cancel|resume}`, `POST /api/kill-switch`, `GET /api/failures?open=&story=&since=` (`since` is a number of hours), `GET /api/failures/{id}`, the settings routes (below), `POST /logout`, and the login routes `GET /login`, `POST /login`, `GET /login/callback`.
+
+Settings routes (all need the role `admin`, and every `POST` needs the CSRF token and the `Origin`):
+
+| Route | Body | What it does |
+|---|---|---|
+| `GET /api/settings` | none | `{ "sections": [...] }`, or an empty list when the control API has no settings. |
+| `POST /api/settings/{section}/open` | `{}` | The view of the section and the target file. Not audited. |
+| `POST /api/settings/{section}/actions/{action}` | `{ "draft": {...} }` | Runs a declared action, gives a new view. Audit line `settings-action`. |
+| `POST /api/settings/{section}/generate` | `{ "draft": {...} }` | The blocks for the config file. Audit line `settings-generate`. |
+| `POST /api/settings/{section}/save` | `{ "draft": {...}, "fileHash": "<hex>", "confirm": true }` | Writes the blocks (local mode, task T-51). Audit line `settings-save`. |
+
+`{section}` is `<module>.<name>` in lower case and `{action}` is a lower case name, else the answer is 404. The answer is the JSON of the control API. The codes `unknown-section` and `unknown-action` give 404, `invalid-draft` gives 400, `conflict` and `save-unavailable` give 409, and every other result gives 200. A `save` without `"confirm": true` gives 400. The audit line has the user, the section, the action ID and `ok`, never a value of the draft.
 
 Rules: every `POST` needs the `Origin` of the server and the header `X-CSRF-Token` (from `/api/status`). Every response has `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. `/health` and static files need no login but still need an accepted `Host` header.
 
@@ -238,6 +251,35 @@ AC-1704, design:
 - [ ] Everything works with the keyboard only (Tab, Enter, Space) and the focus is always visible.
 - [x] The icons follow AC-1704.4 and show one robot, from the drawing `assets/robot-source.svg`. All icons show the whole robot with its screen. `img/icon.svg` is the detailed drawing. `favicon.ico` (16, 32 and 48 px) uses the three small pictures `assets/icon-16.png`, `icon-32.png` and `icon-48.png`, drawn for those sizes. `apple-touch-icon.png` (180 px, no transparency), `icon-192.png` and `icon-512.png` show the detailed drawing on a light background. `manifest.webmanifest` lists the two large PNG files.
 
+## Manual check list for the page "Settings" (TC-1725)
+
+Run `npm run demo -w @railhand/web-ui` and open `http://127.0.0.1:8787/#settings`. The demo gives two sections, `example.all-types` and `example.jira-like`, and writes no file. To check AC-1706.13 start the demo again with `DEMO_SETUP=1 npm run demo -w @railhand/web-ui`. A person marks the list in the manual smoke test (`e2e/SMOKE.md`).
+
+AC-1706.6, the view:
+- [ ] The link "Settings" is in the top bar. With a config that has `web.roles` and a user who is not an `admin`, the link is not there and `#settings` shows the stories.
+- [ ] The sections are listed by module and one section shows at a time. Change a field, wait more than 30 seconds, and the value is still there.
+
+AC-1706.7, element types:
+- [ ] `example.all-types` shows a text, a number, a toggle, a select, a multiselect, a mapping, a table of rows, a message, a group and an action button.
+- [ ] A section with an unknown element type shows "This field type is not supported: <type>", and Generate is off. A section with another format shows only the card "This section uses format <n>. This web page shows only format 1".
+
+AC-1706.8, draft and actions:
+- [ ] A change in one section is still there after you open another section and come back.
+- [ ] In `example.jira-like` the select "Jira project" reloads the form when it changes. The label "Reads Jira" is next to the select, next to the button "Load statuses" and next to "Generate".
+- [ ] In `example.all-types` change a value and choose "Reset values". The page asks "Discard your changes in this section?". Without a change it does not ask.
+
+AC-1706.9 and AC-1706.10, Generate and Save:
+- [ ] Generate shows the target file, the other files, each block with its instruction and warnings, the YAML, the note and a "Copy" button that copies the YAML.
+- [ ] A message with a `fieldId` shows next to its field and another message shows at the top of the section.
+- [ ] "Save to <file>" asks "Write these blocks to <file>? Comments inside a replaced block are lost." After a good Save the page shows the note and opens the section again.
+- [ ] When Save is not available the page shows the reason. When the file changed after you opened the section, the page shows "The file changed after you opened this section. Open the section again.".
+
+AC-1706.11, failures:
+- [ ] Stop the demo and choose an action. The message shows in the section only, and the views `#stories` and `#problems` still work.
+
+AC-1706.13, setup mode (start with `DEMO_SETUP=1`):
+- [ ] The top bar shows "Setup mode: no story is handled". The buttons "Add issue", "Check now", "Cancel", "Resume" and the kill switch are off.
+
 ## Chosen details
 
 The spec leaves these details open. Each one is the simplest solution that changes no contract, test or gate.
@@ -248,7 +290,9 @@ The spec leaves these details open. Each one is the simplest solution that chang
 - **Login state cookie.** A login in progress keeps its `saved` data in a second signed cookie (`aio_login`, 10 minutes). It is `SameSite=Lax` because the identity provider sends the browser back from another site. After a redirect login the server answers with a page with a meta refresh to `/`, because a `Strict` cookie is not sent when another site starts a redirect chain.
 - **Session for `none`.** `GET /` makes a session when the cookie is missing, wrong or expired. API calls without a valid session get 401. In local mode with `none`, any program on the same computer that can reach the port gets a session, so local mode is for one trusted user.
 - **CSP.** The header starts with `default-src 'self'` and adds `base-uri 'none'`, `form-action 'self'` and `frame-ancestors 'none'`. Other headers added: `Cross-Origin-Resource-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`, `Cache-Control: no-store`, and `Strict-Transport-Security` in service mode.
-- **Page files.** The page has four script files that share one object `window.AO` (`js/dom.js`, `js/stories.js`, `js/problems.js`, `js/app.js`), because the lint rule allows 400 lines per file. The icon files are `img/icon.svg` (the logo uses the same file), `img/favicon.ico` with the sizes 16, 32 and 48 px, `img/apple-touch-icon.png`, `img/icon-192.png`, `img/icon-512.png` and `manifest.webmanifest`. The sources are in `assets/` (`robot-source.svg` and the three small PNG files) and the page does not serve them. The fixed file list is in `src/static.ts`.
+- **Page files.** The page has seven script files that share one object `window.AO` (`js/dom.js`, `js/stories.js`, `js/problems.js`, `js/settings-model.js`, `js/settings-fields.js`, `js/settings.js`, `js/app.js`), because the lint rule allows 400 lines per file. The icon files are `img/icon.svg` (the logo uses the same file), `img/favicon.ico` with the sizes 16, 32 and 48 px, `img/apple-touch-icon.png`, `img/icon-192.png`, `img/icon-512.png` and `manifest.webmanifest`. The sources are in `assets/` (`robot-source.svg` and the three small PNG files) and the page does not serve them. The fixed file list is in `src/static.ts`.
+- **Settings answers.** A settings route sends the JSON of the control API with the status of AC-1706.4. A refusal of the role is a 403 with an audit line for every settings route, also for `GET /api/settings` and `open` (`settings-list` and `settings-open`), but a good `open` and a good list write no line. The settings audit line has the fields `section` and `actionId`, and the `detail` is only the error code of a failed result. A control API that throws gives 502 "The settings call failed", and the detail is not sent and not logged. A `save` when the control API has no `save` gives 409 `save-unavailable`. The control API checks the draft (`invalid-draft`), so the module only checks that `draft` is an object. `fileHash` must be hex text.
+- **Settings page.** The page has three script files for the view, `settings-model.js`, `settings-fields.js` and `settings.js`, because the lint rule allows 400 lines per file and the spec names two files. The draft of each section stays in memory while the page is open, and a change of a field removes a Generate result that no longer fits. The page loads the list of sections once when the view is first shown. The 30 second refresh does not draw this view. The page calls the settings routes with its own `fetch` code, because the answer of an error (a result with a code) must stay readable. `DEMO_SETUP=1` makes the demo status say `setupMode: true`.
 - **Answers.** `GET /api/issues` answers `{ "issues": [...] }` and fills `queue` from `ControlApi.queue()` when a story has none. `GET /api/failures` answers `{ "failures": [...] }`. `/api/status` answers the `ProcessStatus` plus `csrfToken`, `user`, `mode`, `local`, `authKind` and `notifications`.
 - **"My issues".** The query `mine=1` becomes `owner = currentTrackerUser(user).id`. The control API treats the `owner` filter of `listStories` as a tracker user ID. When no tracker user is found the list is empty.
 - **Errors.** Errors of `addIssue`, `act` and `setKillSwitch` are sent as 400 with the message of the error (control characters removed, at most 300 characters) only when the error is an `OrchError`, because the control API promises masked text for it. Any other error gives the fixed text "The action failed" and its detail goes to the `audit` log line. The login page works the same way: the text of a login plugin error is shown only for an `OrchError`, otherwise the page says "The login failed" and the real text goes to the log. Errors of read calls give 502 "The orchestrator does not answer" without details.

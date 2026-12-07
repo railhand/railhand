@@ -1,5 +1,6 @@
 import { OrchError, type AddIssueResult, type AuthUser, type FailureDetails, type FailureRecord, type ProcessStatus, type QueueEntry, type StorySummary } from '@railhand/core-api';
 import { FakeControlApi } from '@railhand/core-testkit';
+import { DemoSettings } from './settings-demo.ts';
 
 const NOW = Date.now();
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString();
@@ -30,6 +31,9 @@ const FAILURES: FailureRecord[] = [
 
 /** A fake control API with sample data for `npm run demo` and for the manual check list (TC-1709). */
 export class DemoControl extends FakeControlApi {
+  /** The two demo sections of the page "Settings" (TC-1725). */
+  settings = new DemoSettings();
+
   override listStories(filter: { owner?: string; attention?: boolean }): Promise<StorySummary[]> {
     const rows = STORIES.filter((story) => (filter.owner === undefined || story.owner === filter.owner) && (filter.attention !== true || story.attention));
     return Promise.resolve(rows);
@@ -65,6 +69,8 @@ export class DemoControl extends FakeControlApi {
       breakers: [{ system: 'tracker', open: false, failures: 0 }],
       moduleChecks: [{ module: 'markdown', ok: true, message: 'Folder is ready', checkedAt: ago(180) }],
       lastPolls: [{ system: 'tracker', time: ago(1), ok: true }],
+      // `DEMO_SETUP=1 npm run demo` shows the page as in `railhand serve --setup` (AC-1706.13).
+      ...(process.env.DEMO_SETUP === '1' ? { setupMode: true } : {}),
     });
   }
 

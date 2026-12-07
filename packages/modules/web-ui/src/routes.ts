@@ -1,5 +1,6 @@
 import { actOnIssue, addIssue, getFailure, getStatus, listFailures, listIssues, setKillSwitch, type ApiCall } from './api.ts';
 import { sendJson } from './headers.ts';
+import { generateSection, listSettings, openSection, runSectionAction, saveSection } from './settings-api.ts';
 
 /** One API route. `post` routes need the origin check and the CSRF token. */
 export interface ApiRoute {
@@ -24,6 +25,11 @@ export const API_ROUTES: readonly ApiRoute[] = [
   { method: 'POST', pattern: /^\/api\/kill-switch$/, handler: setKillSwitch },
   { method: 'GET', pattern: /^\/api\/failures$/, handler: listFailures },
   { method: 'GET', pattern: /^\/api\/failures\/([^/]+)$/, handler: getFailure },
+  { method: 'GET', pattern: /^\/api\/settings$/, handler: listSettings },
+  { method: 'POST', pattern: /^\/api\/settings\/([^/]+)\/open$/, handler: openSection },
+  { method: 'POST', pattern: /^\/api\/settings\/([^/]+)\/actions\/([^/]+)$/, handler: runSectionAction },
+  { method: 'POST', pattern: /^\/api\/settings\/([^/]+)\/generate$/, handler: generateSection },
+  { method: 'POST', pattern: /^\/api\/settings\/([^/]+)\/save$/, handler: saveSection },
   { method: 'POST', pattern: /^\/logout$/, handler: logout },
 ];
 
