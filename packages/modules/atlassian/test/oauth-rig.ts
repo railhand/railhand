@@ -1,5 +1,8 @@
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import type { TestContext } from 'node:test';
 import { blockExternalFetch, fixedClock, startFakeHttp, testModuleContext, type FakeHttpServer, type TestModuleContext } from '@railhand/core-testkit';
+import { tokenFilePath } from '../src/auth/oauth2-3lo.ts';
 import type { OAuth3loConfig, OAuthEndpoints, OAuthFile } from '../src/auth/oauth2-3lo.ts';
 
 export const SITE = 'https://yourcompany.atlassian.net';
@@ -46,6 +49,8 @@ export async function makeRig(t: TestContext, secrets: Record<string, string> = 
   );
   const clock = fixedClock(NOW);
   const ctx = await testModuleContext({ moduleId: 'atlassian', secrets, clock });
+  // On Windows the token file is in the home folder of the context. Its folder must exist for a test that writes the file by hand.
+  await mkdir(dirname(tokenFilePath(ctx)), { recursive: true });
   const endpoints: OAuthEndpoints = { authorize: `${server.url}/authorize`, token: `${server.url}/oauth/token`, resources: `${server.url}/oauth/token/accessible-resources`, gateway: server.url };
   return { server, ctx, clock, endpoints, tokenBodies };
 }

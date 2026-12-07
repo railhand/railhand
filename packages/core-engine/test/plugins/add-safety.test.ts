@@ -52,7 +52,7 @@ test('plugin add refuses a tarball with a hard link and writes nothing', async (
   assert.equal(existsSync(`${root}/plugins`), false);
 });
 
-test('plugin add refuses a tarball with a special file and writes nothing', async (t) => {
+test('plugin add refuses a tarball with a special file and writes nothing', { skip: process.platform === 'win32' }, async (t) => {
   const root = await tempDir(t);
   const src = await sourceOf(root, () => {
     const made = spawnSync('mkfifo', [`${root}/src/package/pipe`]);

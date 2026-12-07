@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -39,7 +40,7 @@ test('TC-224 a package with a shrinkwrap is unpacked and npm ci runs in its fold
   const { io, out } = makeIo();
   const code = await addPlugin({ source: file, pluginsDir: `${root}/plugins`, exec: fakeExec(calls), tmpDir: root, env: {}, io });
   assert.equal(code, 0);
-  const target = `${root}/plugins/yourcompany-plug`;
+  const target = join(root, 'plugins', 'yourcompany-plug');
   assert.ok(existsSync(`${target}/index.js`));
   const npm = calls.find((call) => call.command === 'npm');
   assert.deepEqual(npm?.args, ['ci', '--omit=dev', '--ignore-scripts']);

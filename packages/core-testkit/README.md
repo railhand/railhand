@@ -150,8 +150,9 @@ test('retries after a 429', async (t) => {
 | `blockExternalFetch(): () => void` | Wraps global `fetch`. A call to a host other than `127.0.0.1` throws. Returns a function that puts the old `fetch` back (test-strategy section 2). |
 | `ALLOWED_TEST_HOST` | The text `127.0.0.1`. |
 | `runGit(args, { cwd?, input? })` | Runs `git` with an argument list and no shell, with a clean environment (no user config). Failure is an `OrchError`. |
+| `NULL_DEVICE` | The null device as `git` reads it: `NUL` on Windows and `/dev/null` elsewhere. Use it for `GIT_CONFIG_GLOBAL`, because `os.devNull` is `\\.\nul` on Windows and Git for Windows refuses that path. |
 | `CallLog`, `FakeCall` | The call record that each fake has as `calls`: `calls.record`, `calls.of(method?)`, `calls.methods`. |
-| `await testModuleContext(options?)` | A `ModuleContext` for module tests (not in the spec, see chosen details). Options: `mode`, `moduleId`, `secrets`, `clock`, `dataDir`. `http` uses `fetch` with a timeout and no retry and maps errors with `errorFromHttp`. `exec` runs a program without a shell and supports `signal`, `onLine` and `stallMs` (the result has `stalled`). `isOrchError` and `fs.writeFileAtomic` are there too. `secrets` come from `options.secrets`. `logs` has every logger line. Default clock: `fixedClock('2026-10-28T10:00:00Z')`. |
+| `await testModuleContext(options?)` | A `ModuleContext` for module tests (not in the spec, see chosen details). Options: `mode`, `moduleId`, `secrets`, `clock`, `dataDir`, `home`. `paths.home` is a folder inside the data folder by default, so a test never uses the real home folder. `http` uses `fetch` with a timeout and no retry and maps errors with `errorFromHttp`. `exec` runs a program without a shell (a `.cmd` or `.bat` file on Windows runs through `cmd.exe`) and supports `signal`, `onLine` and `stallMs` (the result has `stalled`). `isOrchError` and `fs.writeFileAtomic` are there too. `secrets` come from `options.secrets`. `logs` has every logger line. Default clock: `fixedClock('2026-10-28T10:00:00Z')`. |
 
 ### Fake HTTP server (FR-903)
 

@@ -15,6 +15,8 @@ export interface CliFlags {
   version?: string;
   /** `best-practices update --all`. */
   all: boolean;
+  /** `serve --setup`: only the web page runs, for the page "Settings" (FR-815). */
+  setup: boolean;
 }
 
 /** The arguments split into flags and words. */
@@ -44,6 +46,7 @@ export function parseCli(argv: string[]): ParseResult {
         json: { type: 'boolean' },
         version: { type: 'string' },
         all: { type: 'boolean' },
+        setup: { type: 'boolean' },
       },
     });
     const flags: CliFlags = {
@@ -53,6 +56,7 @@ export function parseCli(argv: string[]): ParseResult {
       listDue: values['list-due'] === true,
       json: values.json === true,
       all: values.all === true,
+      setup: values.setup === true,
       ...(values.issue === undefined ? {} : { issue: values.issue }),
       ...(values.version === undefined ? {} : { version: values.version }),
     };

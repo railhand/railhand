@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { errorFromHttp, isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
 import type { Clock, ExecOptions, ExecResult, HttpInit, ModuleContext, ModuleLogger, RunMode } from '@railhand/core-api';
 import { DEFAULT_START_TIME, fixedClock } from './clock.ts';
 import { tempDir } from './temp.ts';
+import { killTestChild, resolveTestCommand, testSpawnPlan } from './win-spawn.ts';
 
 /** One line that the test logger got. */
 export interface LogEntry {
@@ -24,6 +25,8 @@ export interface TestModuleContextOptions {
   clock?: Clock;
   /** The data folder. Default: a new temp folder. */
   dataDir?: string;
+  /** The home folder in `ctx.paths.home`. Default: a folder inside the data folder, so a test never touches the real home folder. */
+  home?: string;
 }
 
 /** A `ModuleContext` for module tests, with the logger lines it got. */
@@ -84,13 +87,15 @@ function stallWatch(ms: number | undefined, onStall: () => void): { touch(): voi
 function exec(command: string, args: string[], options: ExecOptions = {}): Promise<ExecResult> {
   if (options.signal?.aborted === true) return Promise.resolve({ exitCode: -1, stdout: '', stderr: '', timedOut: false, stalled: false });
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd: options.cwd, env: options.env ?? {}, stdio: ['pipe', 'pipe', 'pipe'] });
+    const env = options.env ?? {};
+    const plan = testSpawnPlan(resolveTestCommand(command, env), args, env);
+    const child = spawn(plan.file, plan.args, { cwd: options.cwd, env, windowsVerbatimArguments: plan.windowsVerbatimArguments, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     let timedOut = false;
     let stalled = false;
     const stop = (): void => {
-      child.kill();
+      killTestChild(child);
     };
     const watch = stallWatch(options.stallMs, () => {
       stalled = true;
@@ -160,6 +165,7 @@ export async function testModuleContext(options: TestModuleContextOptions = {}):
   const system = options.moduleId ?? 'test-module';
   const secrets = options.secrets ?? {};
   const dataDir = options.dataDir ?? (await tempDir());
+  const home = options.home ?? join(dataDir, 'home');
   return {
     logs,
     mode: options.mode ?? 'local',
@@ -177,9 +183,9 @@ export async function testModuleContext(options: TestModuleContextOptions = {}):
     records: { parseStoryRecord },
     exec,
     paths: {
-      home: homedir(),
+      home,
       tmp: tmpdir(),
-      expand: (path) => (path === '~' || path.startsWith('~/') ? join(homedir(), path.slice(1)) : path),
+      expand: (path) => (path === '~' ? home : path.startsWith('~/') ? `${home}${path.slice(1)}` : path),
     },
     dataDir,
   };

@@ -1,14 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { devNull } from 'node:os';
 import { join } from 'node:path';
-import { runGit, tempDir } from '@railhand/core-testkit';
+import { NULL_DEVICE, runGit, tempDir } from '@railhand/core-testkit';
 import { createSourceGit } from '../../src/knowledge/source-git.ts';
 import type { RepoRef } from '../../src/knowledge/types.ts';
 
 const REAL_URL = 'https://github.yourcompany.example/team-a/demo-service.git';
-const GIT_ENV = { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' };
+const GIT_ENV = { GIT_CONFIG_GLOBAL: NULL_DEVICE, GIT_CONFIG_NOSYSTEM: '1' };
 
 async function commitAll(dir: string, message: string): Promise<string> {
   await runGit(['add', '.'], { cwd: dir });

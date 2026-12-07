@@ -102,7 +102,8 @@ function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: st
       if (options.failOffline === true && args.includes('--offline')) return { code: 1, stdout: '', stderr: 'ENOTCACHED' };
       const bin = join(run.cwd, 'node_modules', '.bin');
       await mkdir(bin, { recursive: true });
-      await writeFile(join(bin, 'railhand'), '#!/bin/sh\n', { mode: 0o755 });
+      // npm makes `railhand.cmd` on Windows, and the script checks for that name.
+      await writeFile(join(bin, process.platform === 'win32' ? 'railhand.cmd' : 'railhand'), '#!/bin/sh\n', { mode: 0o755 });
       const cliDir = join(run.cwd, 'node_modules', '@s', 'cli');
       await mkdir(join(cliDir, 'dist'), { recursive: true });
       await mkdir(join(cliDir, 'examples', 'config'), { recursive: true });

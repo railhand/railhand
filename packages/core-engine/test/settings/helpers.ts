@@ -111,7 +111,7 @@ export async function harness(t: TestContext, options: HarnessOptions): Promise<
   const file = options.yaml === null ? join(dir, '.railhand', 'config.yaml') : join(dir, 'config.yaml');
   if (options.yaml !== null) await writeFile(file, options.yaml ?? 'user: { name: jdoe }\n');
   for (const [name, text] of Object.entries(options.files ?? {})) await writeFile(join(dir, name), text);
-  const base: LoadConfigInput = { args: [...(options.yaml === null ? [] : ['--config', file]), ...(options.args ?? [])], env: options.env ?? {}, platform: 'linux', home: dir, files: nodeFileReader, modules: { blocks: BLOCKS } };
+  const base: LoadConfigInput = { args: [...(options.yaml === null ? [] : ['--config', file]), ...(options.args ?? [])], env: options.env ?? {}, platform: process.platform, home: dir, files: nodeFileReader, modules: { blocks: BLOCKS } };
   const loaded = loadConfig(base);
   if (!loaded.ok) throw new Error(`The test config is not valid: ${JSON.stringify(loaded.error)}`);
   const recheck = recheckOf(base, base.modules);

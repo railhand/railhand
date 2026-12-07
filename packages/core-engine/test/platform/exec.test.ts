@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
-import { delimiter, join } from 'node:path';
+import { delimiter, join, posix } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { tempDir } from '@railhand/core-testkit';
 import { exec } from '../../src/platform/exec.ts';
@@ -65,9 +65,10 @@ test('TC-815 exec never adds process.env and rejects a missing program with an O
 test('TC-815 resolveExecutable finds programs on PATH and uses PATHEXT on Windows', async (t) => {
   const dir = await tempDir(t);
   const file = join(dir, 'tool-x');
+  const found = posix.join(dir, 'tool-x');
   await writeFile(file, '#!/bin/sh\n', { mode: 0o755 });
-  assert.equal(await resolveExecutable('tool-x', { PATH: dir }, 'linux'), file);
-  assert.equal(await resolveExecutable('tool-x', { PATH: `/nonexistent${delimiter}${dir}` }, 'linux'), file);
+  assert.equal(await resolveExecutable('tool-x', { PATH: dir }, 'linux'), found);
+  assert.equal(await resolveExecutable('tool-x', { PATH: `/nonexistent${delimiter}${dir}` }, 'linux'), found);
   assert.equal(await resolveExecutable('nothing', { PATH: dir }, 'linux'), undefined);
   const known = new Set(['C:\\bin\\npm.CMD', 'C:\\bin\\node.EXE', 'C:\\bin\\node.exe', 'C:\\bin\\npm']);
   const isFile = (path: string): Promise<boolean> => Promise.resolve(known.has(path));

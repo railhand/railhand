@@ -64,6 +64,21 @@ export interface WebHookOf {
   moduleChecks?: readonly ModuleCheckInfo[];
   /** Without it the control API has no settings part. */
   settings?: WebSettingsStart;
+  /** Setup mode (FR-815): the control API refuses every change. */
+  setupMode?: boolean;
+}
+
+/**
+ * The live `WebUi` and the live login method of `web.auth` (`none` from `web-ui`, `oidc` or `ldap` from their plugins),
+ * or the plain reason why one of them is not running.
+ */
+export function liveWebOf(block: { auth?: string }, adapters: readonly AdapterInstance[]): { ui: WebUi; auth: AuthProvider } | { problem: string } {
+  const ui = adapters.find((entry) => entry.port === 'WebUi')?.adapter;
+  if (ui === undefined) return { problem: 'The config has a web block, but the web-ui module is not running' };
+  const authId = block.auth ?? 'none';
+  const auth = adapters.find((entry) => entry.port === 'AuthProvider' && entry.id === authId)?.adapter as AuthProvider | undefined;
+  if (auth === undefined) return { problem: `The login method "${authId}" is not running. Install its plugin or change web.auth` };
+  return { ui, auth };
 }
 
 function missing(message: string): WebHook {
@@ -81,16 +96,15 @@ function missing(message: string): WebHook {
 export function webHookOf(deps: WebHookOf): WebHook | undefined {
   const block = webBlock(deps.config);
   if (block === undefined) return undefined;
-  const ui = deps.adapters.find((entry) => entry.port === 'WebUi')?.adapter;
-  if (ui === undefined) return missing('The config has a web block, but the web-ui module is not running');
-  const authId = block.auth ?? 'none';
-  const auth = deps.adapters.find((entry) => entry.port === 'AuthProvider' && entry.id === authId)?.adapter as AuthProvider | undefined;
-  if (auth === undefined) return missing(`The login method "${authId}" is not running. Install its plugin or change web.auth`);
+  const live = liveWebOf(block, deps.adapters);
+  if ('problem' in live) return missing(live.problem);
+  const { ui, auth } = live;
   const stopCalls = new AbortController();
   const settings = deps.settings === undefined ? undefined : settingsOf(deps, deps.settings, stopCalls.signal);
   const control = createControlApi(deps.orch, {
     ...(deps.moduleChecks === undefined ? {} : { moduleChecks: deps.moduleChecks }),
     ...(settings === undefined ? {} : { settings }),
+    ...(deps.setupMode === true ? { setupMode: true } : {}),
   });
   const hook = createWebHook({ ui, auth, control, logger: deps.logger });
   return {

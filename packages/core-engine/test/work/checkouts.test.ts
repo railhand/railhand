@@ -1,9 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { devNull } from 'node:os';
 import { join } from 'node:path';
-import { runGit, tempDir } from '@railhand/core-testkit';
+import { NULL_DEVICE, runGit, tempDir } from '@railhand/core-testkit';
 import { createLogger } from '../../src/log/logger.ts';
 import { Masker } from '../../src/log/mask.ts';
 import { fixedClock } from '@railhand/core-testkit';
@@ -11,7 +10,7 @@ import { createCheckout, releaseCheckout, stripCredentials } from '../../src/wor
 import { workPaths } from '../../src/work/layout.ts';
 
 const REAL_URL = 'https://github.yourcompany.example/team-a/common-lib.git';
-const GIT_ENV = { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' };
+const GIT_ENV = { GIT_CONFIG_GLOBAL: NULL_DEVICE, GIT_CONFIG_NOSYSTEM: '1' };
 
 /** A local repository with one commit on `main`, and a bare repository that has the commit too. */
 async function makeRepos(t: Parameters<typeof tempDir>[0]): Promise<{ local: string; bare: string; root: string }> {

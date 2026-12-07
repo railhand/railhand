@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, readdir, symlink, truncate, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import type { AuthUser } from '@railhand/core-api';
 import { buildStartRequest } from '@railhand/core-testkit';
@@ -57,7 +57,7 @@ test('the login ID local is the configured user only in local mode', async (t) =
 
 test('addIssue takes only a regular .md file of at most 1 MB', async (t) => {
   const h = await makeEngine(t);
-  Object.assign(h.tracker, { startFromFile: (path: string) => Promise.resolve(`inbox/${path.split('/').at(-1) ?? ''}`) });
+  Object.assign(h.tracker, { startFromFile: (path: string) => Promise.resolve(`inbox/${basename(path)}`) });
   const control = createControlApi(h.orch);
   const big = join(h.workDir, 'big.md');
   await writeFile(big, '');

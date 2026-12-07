@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { outputSchemas } from '@railhand/core-api';
@@ -15,15 +16,15 @@ test('TC-606 two prompt files with the same ID in different folders give an erro
   const duplicate = errors.find((entry) => entry.code === 'prompt-duplicate');
   assert.ok(duplicate, texts(errors));
   assert.match(duplicate.message, /write-spec/);
-  assert.ok(duplicate.message.includes(`${root}/pack/prompts/other/write-spec.md`));
-  assert.ok(duplicate.message.includes(`${root}/pack/prompts/spec/write-spec.md`));
+  assert.ok(duplicate.message.includes(join(root, 'pack', 'prompts', 'other', 'write-spec.md')));
+  assert.ok(duplicate.message.includes(join(root, 'pack', 'prompts', 'spec', 'write-spec.md')));
 });
 
 test('TC-606 the same ID in the pack and the override folder is not a duplicate, the override wins', async (t) => {
   const { store, overrideDir } = await makeStore(t, basePackFiles(), { prompts: { 'write-spec.md': promptFile('write-spec', { variables: ['issueKey'], body: 'Mine {{issueKey}}.' }) } });
   assert.deepEqual(checkPrompts(store, NEEDS, outputSchemas), []);
   assert.equal(store.get('write-spec').body.trim(), 'Mine {{issueKey}}.');
-  assert.equal(store.fileOf('prompt', 'write-spec'), `${overrideDir}/write-spec.md`);
+  assert.equal(store.fileOf('prompt', 'write-spec'), join(overrideDir, 'write-spec.md'));
 });
 
 test('TC-607 a prompt that uses a variable that is not in its list gives an error with the variable and the prompt', async (t) => {
@@ -118,7 +119,7 @@ test('TC-608 a prompt file with bad front matter is an error that names the file
   const files = { ...basePackFiles(), 'prompts/spec/fix-spec.md': '---\nid: fix-spec\nversion: one\n---\nbody\n', 'prompts/spec/fix-plan.md': '---\nid: [\n---\nbody\n' };
   const { store, root } = await makeStore(t, files);
   const text = texts(checkPrompts(store, NEEDS, outputSchemas));
-  assert.ok(text.includes(`${root}/pack/prompts/spec/fix-spec.md`));
+  assert.ok(text.includes(join(root, 'pack', 'prompts', 'spec', 'fix-spec.md')));
   assert.match(text, /fix-spec .*version/);
   assert.match(text, /fix-plan .*not valid YAML/);
   assert.throws(() => store.get('fix-spec'), /fix-spec" is not valid/);

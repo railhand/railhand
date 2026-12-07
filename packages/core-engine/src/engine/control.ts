@@ -38,6 +38,8 @@ export interface ControlOptions {
   titleCacheMs?: number;
   /** The settings part of the control API (FR-214). Without it `ControlApi.settings` is missing. */
   settings?: SettingsControl;
+  /** Setup mode (FR-815): `addIssue`, `act` and `setKillSwitch` are refused, and `status()` has `setupMode: true`. */
+  setupMode?: boolean;
 }
 
 type Action = 'check' | 'cancel' | 'resume';
@@ -46,6 +48,8 @@ const ACTIONS: readonly Action[] = ['check', 'cancel', 'resume'];
 const TITLE_CACHE_MS = 300_000;
 /** The login method `none` gives this ID. In local mode that person is the user of the config. */
 const LOCAL_USER_ID = 'local';
+/** The refusal of a change in setup mode (AC-815.4). */
+const SETUP_REFUSAL = 'The orchestrator runs in setup mode. Restart it with railhand serve to work on stories';
 
 /** What the audit event of a change needs. */
 interface AuditEntry {
@@ -128,7 +132,7 @@ class EngineControl implements ControlApi {
   }
 
   async status(): Promise<ProcessStatus> {
-    return this.#guard(() => processStatus(this.#orch, { startedAt: this.#startedAt, checks: this.#options.moduleChecks ?? [] }));
+    return this.#guard(() => processStatus(this.#orch, { startedAt: this.#startedAt, checks: this.#options.moduleChecks ?? [], ...(this.#options.setupMode === true ? { setupMode: true } : {}) }));
   }
 
   async addIssue(input: string, user: AuthUser): Promise<AddIssueResult> {
@@ -243,11 +247,11 @@ class EngineControl implements ControlApi {
     }
   }
 
-  /** Runs a change and writes its audit event with the result `done` or `failed` (AC-813.1). The audit never hides the result. */
+  /** Runs a change and writes its audit event with the result `done` or `failed` (AC-813.1). The audit never hides the result. In setup mode every change fails (AC-815.4). */
   async #change<T>(entry: AuditEntry, work: () => Promise<T>): Promise<T> {
     let answer: T;
     try {
-      answer = await this.#guard(work);
+      answer = await this.#guard(this.#options.setupMode === true ? () => Promise.reject(plainError(SETUP_REFUSAL)) : work);
     } catch (error) {
       await this.#audit(entry, 'failed');
       throw error;

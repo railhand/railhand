@@ -115,7 +115,7 @@ test('TC-904 the runner has default capabilities, accepts changes of them and gi
 test('TC-904 a patch that does not apply fails the run with an OrchError', async () => {
   const s = await setup('schemaVersion: 1\nsteps:\n  fix-gate:\n    - patch: patches/two.diff\n');
   const runner = new FakeAgentRunner({ scenarioFile: s.scenarioFile });
-  await assert.rejects(runner.run(buildAgentRunInput({ runDir: s.runDir, cwd: s.cwd, promptId: 'fix-gate' }), NEVER), (error: unknown) => isOrchError(error) && error.message.includes('patches/two.diff'));
+  await assert.rejects(runner.run(buildAgentRunInput({ runDir: s.runDir, cwd: s.cwd, promptId: 'fix-gate' }), NEVER), (error: unknown) => isOrchError(error) && /patches[\\/]two\.diff/.test(error.message));
 });
 
 test('TC-905 a prompt ID with no step left fails and names the prompt ID and the scenario file', async () => {

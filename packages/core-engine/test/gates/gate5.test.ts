@@ -27,7 +27,7 @@ test('TC-419 gitleaks exit 3 with one leak gives FAILED with file and line, and 
   assert.ok(!JSON.stringify(gate).includes(SECRET));
 });
 
-test('TC-419 a report with a file name and line is used as it is', async (t) => {
+test('TC-419 a report with a file name and line is used as it is', { skip: process.platform === 'win32' }, async (t) => {
   const repo = await makeRepo(t);
   await writeFiles(repo, { 'src/B.kt': 'class B\n' });
   const script = [

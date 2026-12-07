@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -135,5 +136,5 @@ test('a failure record that is open is found from the events', () => {
   ];
   const story = leadStoryOf(buildRecord('SPEC_DRAFTING'), { outcomes: [], pending: [], events });
   assert.deepEqual(story.openRecords, [{ id: 'F-1', family: 'TASK-0001:fix-spec', time: '2026-10-28T10:00:00.000Z', status: 'waiting' }]);
-  assert.equal(workPaths('/w').processLog, '/w/logs/process.jsonl');
+  assert.equal(workPaths('/w').processLog, join('/w', 'logs', 'process.jsonl'));
 });

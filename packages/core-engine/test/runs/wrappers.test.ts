@@ -1,16 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat, writeFile } from 'node:fs/promises';
-import { devNull } from 'node:os';
 import { join } from 'node:path';
-import { runGit, tempDir } from '@railhand/core-testkit';
+import { NULL_DEVICE, runGit, tempDir } from '@railhand/core-testkit';
 import { exec } from '../../src/platform/exec.ts';
 import { resolveExecutable } from '../../src/platform/exec-resolve.ts';
 import { prependPath, snapshotEnv } from '../../src/runs/sandbox.ts';
 import { BLOCK_MESSAGE, findRealGit, renderGhWrapper, renderGitWrapper, wrapperFiles, writeWrappers } from '../../src/runs/wrappers.ts';
 
 const windows = process.platform === 'win32';
-const GIT_CONFIG = { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@yourcompany.example', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@yourcompany.example' };
+const GIT_CONFIG = { GIT_CONFIG_GLOBAL: NULL_DEVICE, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@yourcompany.example', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@yourcompany.example' };
 
 async function setup(t: Parameters<typeof tempDir>[0]): Promise<{ bin: string; repo: string; env: Record<string, string> }> {
   const root = await tempDir(t);
@@ -43,7 +42,9 @@ test('TC-618 the wrapper blocks git commit, passes git status and blocks gh', as
 test('TC-618 the wrapper is found first on the PATH of the run', async (t) => {
   const { bin, env } = await setup(t);
   const found = await resolveExecutable('git', env);
-  assert.equal(found, join(bin, windows ? 'git.cmd' : 'git'));
+  const expected = join(bin, windows ? 'git.cmd' : 'git');
+  // On Windows the extension has the case of PATHEXT (`.CMD`), and the file system does not care.
+  assert.equal(windows ? found?.toLowerCase() : found, windows ? expected.toLowerCase() : expected);
 });
 
 test('TC-618 git commit and git push are blocked after global options too', { skip: windows }, async (t) => {

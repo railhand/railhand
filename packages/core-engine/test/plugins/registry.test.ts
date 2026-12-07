@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tempDir } from '@railhand/core-testkit';
@@ -77,7 +78,7 @@ test('TC-222 the lookup returns the override file, then the replacing plugin, th
   assert.equal(plain.lookup('prompt', 'nothing'), undefined);
   const withOverride = (await build(root, overrides)).registry;
   assert.equal(withOverride?.lookup('prompt', 'write-spec')?.origin, 'override');
-  assert.deepEqual(withOverride.overrideFiles, [`${overrides}/write-spec.md`]);
+  assert.deepEqual(withOverride.overrideFiles, [join(overrides, 'write-spec.md')]);
   assert.deepEqual(withOverride.ids('role'), ['architect']);
   assert.deepEqual(withOverride.find('repl-plugin')?.manifest.replaces, ['prompt:write-spec']);
 });

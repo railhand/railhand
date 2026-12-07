@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
-import { devNull } from 'node:os';
 import { OrchError } from '@railhand/core-api';
+
+/** The null device as `git` reads it: `os.devNull` is `\\.\nul` on Windows, and Git for Windows refuses that path. */
+export const NULL_DEVICE = process.platform === 'win32' ? 'NUL' : '/dev/null';
 
 /** Options of `runGit`. */
 export interface GitOptions {
@@ -11,7 +13,7 @@ export interface GitOptions {
 
 function gitEnv(): Record<string, string> {
   const env: Record<string, string> = {
-    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_GLOBAL: NULL_DEVICE,
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_TERMINAL_PROMPT: '0',
     GIT_AUTHOR_NAME: 'Test Author',

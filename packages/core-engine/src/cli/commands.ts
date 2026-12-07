@@ -19,7 +19,7 @@ export interface CommandSpec {
  * `web` start and stop belong to `serve` (T-38), not to a command.
  */
 export const COMMANDS: readonly CommandSpec[] = [
-  { name: 'serve', usage: 'serve', args: 0, summary: 'Poller, Team Lead ticks, web UI when installed', run: serveHandler },
+  { name: 'serve', usage: 'serve [--setup]', args: 0, summary: 'Poller, Team Lead ticks, web UI when installed (--setup: only the web page)', run: serveHandler },
   { name: 'run-once', usage: 'run-once [--issue KEY] [--dry-run] [--list-due [--json]] [--fresh-work-dir]', args: 0, summary: 'One pass, then exit', run: runOnceHandler },
   { name: 'check', usage: 'check', args: 0, summary: 'Poll at once', run: queuedHandler('check') },
   { name: 'start', usage: 'start <file | key>', args: 1, summary: 'Start a story', run: queuedHandler('start') },
@@ -72,6 +72,7 @@ export function helpLines(moduleCommands: readonly ModuleCommandName[]): string[
     '  --issue <key>     run-once: handle only this story',
     '  --fresh-work-dir  run-once: use a new temp folder as workDir and delete it after the run',
     '  --list-due        run-once: print the keys of new starts and due stories, write nothing (with --json: a JSON array)',
+    '  --setup           serve: run only the web page, so a person can fix the config in Settings. No story is handled',
     '  --help, -h        Print this text',
     '',
     'Exit codes: 0 success, 1 a check or the command failed, 2 usage or config error, 130 stopped by SIGINT',

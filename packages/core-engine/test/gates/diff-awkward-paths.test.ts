@@ -19,7 +19,7 @@ async function write(dir: string, path: string, content: string): Promise<void> 
   await writeFile(join(dir, path), content);
 }
 
-test('collectDiff reads paths with quotes, spaces, tabs, unicode and backslashes (untracked and tracked)', async (t) => {
+test('collectDiff reads paths with quotes, spaces, tabs, unicode and backslashes (untracked and tracked)', { skip: process.platform === 'win32' }, async (t) => {
   const repo = await makeRepo(t);
   await branch(repo);
   for (const path of AWKWARD) await write(repo, path, 'one\ntwo\n');
@@ -32,7 +32,7 @@ test('collectDiff reads paths with quotes, spaces, tabs, unicode and backslashes
   assert.ok(staged.files.every((file) => file.status === 'added' && file.addedCount === 2));
 });
 
-test('collectDiff keeps old and new path of a rename with awkward names', async (t) => {
+test('collectDiff keeps old and new path of a rename with awkward names', { skip: process.platform === 'win32' }, async (t) => {
   const repo = await makeRepo(t, { 'src/old name.kt': 'class Old\nline2\nline3\nline4\n', 'src/q"uote.kt': 'class Q\nline2\nline3\nline4\n' });
   await branch(repo);
   await rename(join(repo, 'src/old name.kt'), join(repo, 'src/new name.kt'));
@@ -46,7 +46,7 @@ test('collectDiff keeps old and new path of a rename with awkward names', async 
   ]);
 });
 
-test('a modified and a deleted file with a quote in the name', async (t) => {
+test('a modified and a deleted file with a quote in the name', { skip: process.platform === 'win32' }, async (t) => {
   const repo = await makeRepo(t, { 'a"b.kt': 'x\n', 'c"d.kt': 'y\n' });
   await branch(repo);
   await writeFile(join(repo, 'a"b.kt'), 'x\nmore\n');
@@ -56,7 +56,7 @@ test('a modified and a deleted file with a quote in the name', async (t) => {
   assert.equal(at(diff.files.filter((file) => file.path === 'a"b.kt'), 0).addedCount, 1);
 });
 
-test('Gate 5 fails for a workflow file with a quote in the name', async (t) => {
+test('Gate 5 fails for a workflow file with a quote in the name', { skip: process.platform === 'win32' }, async (t) => {
   const repo = await makeRepo(t);
   await branch(repo);
   await writeFiles(repo, { '.github/workflows/c"i.yml': 'on: push\n' });

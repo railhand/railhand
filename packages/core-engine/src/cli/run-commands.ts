@@ -7,7 +7,9 @@ import type { Logger } from '../log/logger.ts';
 import { pollSecondsOf } from '../serve/health.ts';
 import { runServe } from '../serve/loop.ts';
 import { runOnce } from '../serve/run-once.ts';
-import { webHookOf } from '../serve/web.ts';
+import { runSetup, SETUP_NEEDS_WEB } from '../serve/setup.ts';
+import { liveWebOf, webHookOf } from '../serve/web.ts';
+import { webBlock } from '../plugins/selection.ts';
 import { ensureWorkDir } from '../work/layout.ts';
 import { acquireLock, EXIT_LOCK_HELD, lockHeldMessage } from '../work/lock.ts';
 import type { Lock } from '../work/lock.ts';
@@ -75,10 +77,56 @@ async function startRecorded(runtime: Runtime, ctx: CliContext, lock: Lock | und
 }
 
 /**
+ * `railhand serve --setup` (FR-815). The same steps as `serve` up to the module checks, but a failed `check()` is a warning.
+ * Then only the web page runs, until a stop signal. A stale lock is taken over without a crash record and a notification,
+ * because setup mode sends nothing.
+ */
+async function setupHandler(ctx: CliContext): Promise<number> {
+  const stage = await stageOf(ctx, { takeLock: true });
+  if (typeof stage === 'number') return stage;
+  const { lock } = stage;
+  if (lock === undefined) return 2;
+  try {
+    const block = webBlock(stage.config);
+    if (block === undefined) {
+      ctx.io.err(SETUP_NEEDS_WEB);
+      return 2;
+    }
+    const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'serve', logToOutput: true, setup: true });
+    if ('code' in runtime) return runtime.code;
+    try {
+      const adapters = ctx.orchestrator?.adapters ?? runtime.started.live.flatMap((module) => module.instance.adapters);
+      const live = liveWebOf(block, adapters);
+      const web = 'problem' in live ? undefined : webHookOf({
+        config: stage.config,
+        adapters,
+        orch: runtime.orch,
+        logger: runtime.logger,
+        moduleChecks: runtime.started.checks.map((check) => ({ module: check.moduleId, ok: check.ok, message: check.message })),
+        settings: { live: runtime.started.live, loaded: stage.prepared.loaded, recheck: stage.prepared.recheck },
+        setupMode: true,
+      });
+      if (web === undefined) {
+        if ('problem' in live) ctx.io.err(live.problem);
+        ctx.io.err(SETUP_NEEDS_WEB);
+        return 2;
+      }
+      return await runSetup({ web, signals: ctx.proc, out: (text) => { ctx.io.out(text); }, err: (text) => { ctx.io.err(text); } });
+    } finally {
+      await runtime.orch.stop();
+    }
+  } finally {
+    await lock.release();
+  }
+}
+
+/**
  * `railhand serve` (FR-807). Order: config, start checks, lock, modules with their `check()` (a failure is exit code 2), the
  * crash record of a stale lock, then the loop. The lock is released at the end, also after an error.
+ * With `--setup` only the web page runs (FR-815).
  */
 export const serveHandler: Handler = async (ctx) => {
+  if (ctx.flags.setup) return await setupHandler(ctx);
   const stage = await stageOf(ctx, { takeLock: true });
   if (typeof stage === 'number') return stage;
   const { lock } = stage;

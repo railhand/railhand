@@ -89,6 +89,8 @@ export interface BootOptions {
   /** True when the logger also writes to the output. Short commands keep the output clean and use the log file only. */
   logToOutput: boolean;
   dryRun?: boolean;
+  /** Setup mode (AC-815.1): a failed `check()` of a module is printed as `warning: Module <id>: <message>` and the start goes on. */
+  setup?: boolean;
   /** The lock of a process that crashed, taken over by this command. The crash is recorded after the start (AC-802.2). */
   staleFrom?: LockInfo;
 }
@@ -112,7 +114,13 @@ export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, conf
     command: options.command,
     platform: ctx.platform,
     createContext: contextFactory(ctx, config, logger, masker),
+    ...(options.setup === true ? { tolerateCheck: true } : {}),
   });
+  if (options.setup === true) {
+    // A module that did not start is already a start problem below. Only a failed check() is a warning.
+    const warned = started.checks.filter((entry) => !entry.ok && started.errors.every((error) => error.package !== entry.packageName));
+    for (const check of warned) ctx.io.err(`warning: Module ${check.moduleId}: ${check.message}`);
+  }
   for (const error of started.errors) ctx.io.err(`Start problem: ${error.message}`);
   if (started.errors.length > 0) return { code: 2 };
   const seam = ctx.orchestrator ?? {};

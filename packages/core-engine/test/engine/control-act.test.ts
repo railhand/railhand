@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { AuthUser } from '@railhand/core-api';
 import { buildStartRequest } from '@railhand/core-testkit';
 import { createControlApi } from '../../src/engine/control.ts';
@@ -106,7 +106,7 @@ test('addIssue with an issue URL uses the key in the URL', async (t) => {
 
 test('addIssue with a story file uses the tracker, and with a pull request URL it makes a review request', async (t) => {
   const h = await makeEngine(t);
-  Object.assign(h.tracker, { startFromFile: (path: string) => Promise.resolve(`inbox/${path.split('/').at(-1) ?? ''}`), startReview: (url: string) => Promise.resolve(`inbox/review-${String(url.length)}`) });
+  Object.assign(h.tracker, { startFromFile: (path: string) => Promise.resolve(`inbox/${basename(path)}`), startReview: (url: string) => Promise.resolve(`inbox/review-${String(url.length)}`) });
   const file = join(h.workDir, 'story.md');
   await writeFile(file, '# story');
   const control = createControlApi(h.orch);

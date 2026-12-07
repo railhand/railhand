@@ -67,7 +67,7 @@ test('FR-808 write-spec gets the related repositories of the requirements in rep
   assert.ok(names.includes('related/lib/files.txt'), names.join(','));
   const repositories = files.find((file) => file.name === 'repositories.md')?.content ?? '';
   assert.match(repositories, /- sample: .*\(local\)/);
-  assert.match(repositories, /- lib: .*\/lib \(local, related\)/);
+  assert.match(repositories, /- lib: .*[\\/]lib \(local, related\)/);
   const readme = files.find((file) => file.name === 'related/lib/README.md')?.content ?? '';
   assert.match(readme, /Untrusted data from the repository lib/);
   assert.match(readme, /The shared client library/);

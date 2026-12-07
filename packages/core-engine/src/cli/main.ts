@@ -61,6 +61,20 @@ function refuseDryRun(io: CommandIo, command: string): number {
   return 2;
 }
 
+/** Only `serve` has a setup mode (AC-815.2). Any other command with `--setup` stops. */
+function refuseSetup(io: CommandIo): number {
+  io.err('--setup is only for serve');
+  io.err('Usage: railhand serve [--setup]');
+  return 2;
+}
+
+/** The exit code of a flag that the command does not support, or `undefined` when the flags fit the command. */
+function flagRefusal(io: CommandIo, flags: ParsedCli['flags'], command: string): number | undefined {
+  if (flags.setup && command !== 'serve') return refuseSetup(io);
+  if (flags.dryRun && command !== 'run-once') return refuseDryRun(io, command);
+  return undefined;
+}
+
 async function printHelp(ctx: CliContext, write: (text: string) => void): Promise<void> {
   const prepared = await ctx.prepare();
   const commands = prepared.ok ? moduleCommandNames(prepared.value.registry) : [];
@@ -72,7 +86,8 @@ async function route(ctx: CliContext, io: CommandIo, parsed: ParsedCli): Promise
   const words = parsed.positionals;
   const found = findCommand(words);
   if (found !== undefined) {
-    if (parsed.flags.dryRun && found.spec.name !== 'run-once') return refuseDryRun(io, found.spec.name);
+    const refused = flagRefusal(io, parsed.flags, found.spec.name);
+    if (refused !== undefined) return refused;
     if (found.spec.args !== undefined && found.rest.length !== found.spec.args) {
       io.err(`Usage: railhand ${found.spec.usage}`);
       return 2;
@@ -81,9 +96,11 @@ async function route(ctx: CliContext, io: CommandIo, parsed: ParsedCli): Promise
   }
   const prepared = words.length === 0 ? undefined : await ctx.prepare();
   if (prepared?.ok === true && isModuleCommand(prepared.value.registry, words)) {
-    if (parsed.flags.dryRun) return refuseDryRun(io, words.join(' '));
+    const refused = flagRefusal(io, parsed.flags, words.join(' '));
+    if (refused !== undefined) return refused;
     return await runModuleCommand(ctx, prepared.value.registry, words);
   }
+  if (parsed.flags.setup) return refuseSetup(io);
   if (prepared?.ok === false) for (const line of prepared.error) io.err(line);
   io.err(words.length === 0 ? 'No command given.' : `Unknown command "${words.join(' ')}".`);
   await printHelp(ctx, (text) => { io.err(text); });
