@@ -23,15 +23,19 @@ const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
  */
 export async function runCapture(command: string, args: string[], cwd: string, options: RunOptions = {}): Promise<RunResult> {
   return await new Promise((resolve) => {
-    const child = spawn(command, args, { cwd, env: options.env, timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'pipe'] });
+    // The `timeout` option of `spawn` keeps its timer after an error on Node.js 24.12, so the process would wait 10 minutes.
+    const child = spawn(command, args, { cwd, env: options.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const timer = setTimeout(() => child.kill(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     child.stdout.on('data', (chunk: Buffer) => out.push(chunk));
     child.stderr.on('data', (chunk: Buffer) => err.push(chunk));
     child.on('error', (error) => {
+      clearTimeout(timer);
       resolve({ code: 127, stdout: Buffer.alloc(0), stderr: error.message });
     });
     child.on('close', (code) => {
+      clearTimeout(timer);
       resolve({ code: code ?? 1, stdout: Buffer.concat(out), stderr: Buffer.concat(err).toString('utf8') });
     });
   });
