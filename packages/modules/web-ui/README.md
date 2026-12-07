@@ -247,7 +247,7 @@ AC-1703.9, notifications:
 - [x] "Allow notifications" asks the browser. After that a new item of "Needs my attention" gives a browser notification, and the count is in the page title.
 
 AC-1704, design:
-- [ ] Dark teal top bar (`#173b3b`) with logo, product name and user. Warm light background in the light theme and a dark teal background in the dark theme (system setting). White cards with a thin border. A sticky table header. One teal primary color. State chips have color and text.
+- [ ] Light top bar (white, with a thin border) with logo, product name and user. The active tab has a soft teal background. Warm light page background in the light theme, and a dark teal page background with dark cards and a dark top bar in the dark theme (system setting). Cards have a thin border, round corners and wide spacing. A sticky table header. One teal primary color. State chips have color and text.
 - [ ] Everything works with the keyboard only (Tab, Enter, Space) and the focus is always visible.
 - [x] The icons follow AC-1704.4 and show one robot, from the drawing `assets/robot-source.svg`. All icons show the whole robot with its screen. `img/icon.svg` is the detailed drawing. `favicon.ico` (16, 32 and 48 px) uses the three small pictures `assets/icon-16.png`, `icon-32.png` and `icon-48.png`, drawn for those sizes. `apple-touch-icon.png` (180 px, no transparency), `icon-192.png` and `icon-512.png` show the detailed drawing on a light background. `manifest.webmanifest` lists the two large PNG files.
 
