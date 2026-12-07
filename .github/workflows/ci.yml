@@ -2,18 +2,10 @@
 # This file is written by task T-00. It can only run after prerequisite P-01 (GitHub repository and secrets).
 name: ci
 
-# Minutes of GitHub Actions cost money in a private repository: a minute on Windows counts 2 times and a minute on macOS counts
-# 10 times. So a pull request and a push to main run only the leg `ubuntu-latest, Node.js 26`. All four legs run
-# every Sunday, on a manual start, in a release (a tag), and in a pull request with the label `full-ci`.
-# A change of Markdown files only does not start the workflow.
 on:
   pull_request:
-    paths-ignore: ['**/*.md']
   push:
     branches: [main]
-    paths-ignore: ['**/*.md']
-  schedule:
-    - cron: '0 4 * * 0'
   workflow_dispatch:
   # The release workflow calls this workflow, so a release needs every job of it (FR-1004, task T-33).
   workflow_call:
@@ -26,32 +18,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Chooses the legs of `checks`: one leg for a pull request and for a push to main, else all four.
-  plan:
-    name: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      matrix: ${{ steps.pick.outputs.matrix }}
-    steps:
-      - id: pick
-        env:
-          EVENT: ${{ github.event_name }}
-          REF_TYPE: ${{ github.ref_type }}
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-        run: |
-          light='[{"os":"ubuntu-latest","node":"26"}]'
-          full='[{"os":"ubuntu-latest","node":"26"},{"os":"macos-latest","node":"26"},{"os":"windows-latest","node":"26"},{"os":"ubuntu-latest","node":"24.12"}]'
-          # A release calls this workflow for a tag, and then every leg runs.
-          if { [ "$EVENT" = "push" ] && [ "$REF_TYPE" != "tag" ]; } || { [ "$EVENT" = "pull_request" ] && ! echo "$LABELS" | grep -q '"full-ci"'; }; then
-            echo "matrix=$light" >> "$GITHUB_OUTPUT"
-          else
-            echo "matrix=$full" >> "$GITHUB_OUTPUT"
-          fi
-
   checks:
     name: checks (node ${{ matrix.node }}, ${{ matrix.os }})
-    needs: plan
     runs-on: ${{ matrix.os }}
     # The e2e step of Windows takes about 45 minutes (TC-2203 alone about 40), because a process starts slowly there.
     # The leg of Node.js 24.12 needs about 30 minutes, so the other legs get 45.
@@ -59,7 +27,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+        include:
+          - { os: ubuntu-latest, node: '26' }
+          - { os: macos-latest, node: '26' }
+          - { os: windows-latest, node: '26' }
+          - { os: ubuntu-latest, node: '24.12' }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
