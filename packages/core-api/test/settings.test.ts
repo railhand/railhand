@@ -176,6 +176,17 @@ test('TC-111 an ID outside the pattern or over 100 characters is rejected', () =
   assert.equal(parseSettingsView(mutated((view) => (element(view, 0).id = '@a:b_c.d-e')), ACTIONS).ok, true);
 });
 
+test('TC-111 an option value may have spaces and other printable characters, but no control character and no more than 100 characters', () => {
+  const withValue = (value: string) => mutated((view) => (element(view, 3).options = [{ value, label: 'x' }]));
+  assert.equal(parseSettingsView(withValue('@text:Code Review'), ACTIONS).ok, true);
+  assert.equal(parseSettingsView(withValue('@raw:Fertig (geprüft)'), ACTIONS).ok, true);
+  assert.equal(parseSettingsView(withValue('x'.repeat(100)), ACTIONS).ok, true);
+  assert.deepEqual(paths(withValue('x'.repeat(101))), ['elements.3.options.0.value']);
+  assert.deepEqual(paths(withValue('')), ['elements.3.options.0.value']);
+  assert.deepEqual(paths(withValue('a\nb')), ['elements.3.options.0.value']);
+  assert.deepEqual(paths(withValue('a\u0000b')), ['elements.3.options.0.value']);
+});
+
 test('TC-111 more than 500 elements and more than 200 rows are rejected', () => {
   const many = Array.from({ length: 501 }, (_, index) => ({ type: 'toggle', id: `t${String(index)}`, label: 'T', value: false }));
   const tooMany = paths({ format: 1, sectionId: 'a.b', elements: many, messages: [] });

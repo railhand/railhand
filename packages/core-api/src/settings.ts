@@ -262,7 +262,9 @@ const Chosen = z.string().max(MAX_ID);
 const Level = z.enum(['info', 'warning', 'error']);
 const Cell = z.union([z.string().max(MAX_TEXT), z.number(), z.boolean()]);
 const Row = z.record(Id, Cell);
-const Option = z.strictObject({ value: Id, label: Text });
+/** An option value: any printable text of 1 to 100 characters, because a status name has spaces. No control character. */
+const OptionValue = z.string().regex(/^[^\p{Cc}]{1,100}$/u, `Must have 1 to ${String(MAX_ID)} characters and no control character`);
+const Option = z.strictObject({ value: OptionValue, label: Text });
 const Options = z.array(Option).max(MAX_OPTIONS);
 
 const fieldBase = { id: Id, label: Text, help: Text.optional(), readOnly: z.boolean().optional(), refresh: Id.optional() };

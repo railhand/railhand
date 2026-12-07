@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-29
+updated: 2026-12-06
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -365,7 +365,7 @@ Rules of the format:
 - The values of a view are the new draft. A provider keeps the changes of the person when it builds a new view, and the page keeps no logic of its own (D-77).
 - A dependency between fields is only `refresh: <action ID>`. When the field changes, the page runs that action with the draft and shows the new view.
 - Limits: at most 500 elements in a view, 1000 options in one element, 200 rows in a `rows` element, 2000 characters in one text, 100 characters in an ID. The core also limits the JSON of a view to 256 KB and of a draft to 64 KB (FR-214).
-- IDs of elements, actions and option values match `^[A-Za-z0-9@:_.-]{1,100}$`. Option values that start with `@` are special values of the provider, for example `@inherit`. The editor does not know them.
+- IDs of elements and actions match `^[A-Za-z0-9@:_.-]{1,100}$`. An option value has 1 to 100 characters and no control character, so it can hold a space, for example `@text:Code Review` (T-50, decided by the owner). Option values that start with `@` are special values of the provider, for example `@inherit`. The editor does not know them.
 
 ## 4. Test cases
 
