@@ -28,6 +28,7 @@ const ARCHS: Record<string, string> = { x64: 'x64', arm64: 'arm64' };
 export function assetName(version: string, platform: string, arch: string): string {
   const os = PLATFORMS[platform];
   const cpu = ARCHS[arch];
+  if (platform === 'darwin' && arch === 'x64') throw new Error('Intel Macs are not supported. Use an Apple Silicon Mac.');
   if (os === undefined || cpu === undefined) throw new Error(`The platform ${platform}/${arch} is not supported.`);
   return `gitleaks_${version}_${os}_${cpu}.${platform === 'win32' ? 'zip' : 'tar.gz'}`;
 }

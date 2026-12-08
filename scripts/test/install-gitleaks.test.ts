@@ -34,7 +34,8 @@ test('install-gitleaks picks the release asset for each platform', () => {
   assert.equal(assetName('9.9.9', 'linux', 'x64'), 'gitleaks_9.9.9_linux_x64.tar.gz');
   assert.equal(assetName('9.9.9', 'linux', 'arm64'), 'gitleaks_9.9.9_linux_arm64.tar.gz');
   assert.equal(assetName('9.9.9', 'darwin', 'arm64'), 'gitleaks_9.9.9_darwin_arm64.tar.gz');
-  assert.equal(assetName('9.9.9', 'darwin', 'x64'), 'gitleaks_9.9.9_darwin_x64.tar.gz');
+  // Intel Macs are not supported (decision D-83).
+  assert.throws(() => assetName('9.9.9', 'darwin', 'x64'), /Intel Macs are not supported/);
   assert.equal(assetName('9.9.9', 'win32', 'x64'), 'gitleaks_9.9.9_windows_x64.zip');
   assert.throws(() => assetName('9.9.9', 'freebsd', 'x64'), /not supported/);
   assert.throws(() => assetName('9.9.9', 'linux', 'riscv64'), /not supported/);
