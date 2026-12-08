@@ -188,18 +188,20 @@ test('TC-243 generate writes no file, makes no external call, and says that a re
   assert.equal((await stat(h.file)).mtimeMs, before.mtime);
   assert.equal(server.requests.length, 0);
   assert.equal(result.note, 'Restart railhand to use the change.');
-  assert.deepEqual(result.target.save, { available: false, reason: 'Save is not available in this version. Copy the YAML into the file' });
-  assert.ok(!('save' in h.host));
+  // From T-51 the host has Save (AC-215.9), and Generate only reports whether it is available.
+  assert.deepEqual(result.target.save, { available: true });
+  assert.equal(typeof h.host.save, 'function');
   assert.deepEqual(h.loaded.config, configBefore);
 });
 
-test('TC-243 open and run give the target with the same save text', async (t) => {
+test('TC-243 open and run give the same target', async (t) => {
   const h = await harness(t, { yaml: MAIN, sections: [fakeProvider('example.limits')] });
   const opened = await h.host.open('example.limits', USER);
   assert.ok(opened.ok);
   assert.equal(opened.target.file, h.file);
   assert.equal(opened.target.exists, true);
-  assert.equal(opened.target.save.available, false);
+  assert.equal(opened.target.save.available, true);
+  assert.match(opened.target.fileHash ?? '', /^[0-9a-f]{64}$/);
   const ran = await h.host.run('example.limits', 'load', {}, USER);
   assert.ok(ran.ok);
   assert.deepEqual(ran.target, opened.target);

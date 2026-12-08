@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import type { AuthUser, SettingsControl, SettingsInput, SettingsProvider, SettingsView } from '@railhand/core-api';
@@ -13,6 +13,7 @@ import { recheckOf } from '../../src/plugins/start.ts';
 import { createSettingsHost } from '../../src/settings/host.ts';
 import type { SettingsAuditEvent, SettingsHostDeps } from '../../src/settings/host.ts';
 import type { RegisteredSection } from '../../src/settings/registry.ts';
+import { nodeSettingsFiles } from '../../src/settings/save.ts';
 
 export const USER: AuthUser = { id: 'u-1', name: 'Una User', groups: [] };
 
@@ -133,7 +134,7 @@ export async function harness(t: TestContext, options: HarnessOptions): Promise<
       audit.push(event);
       return Promise.resolve();
     },
-    files: { read: (path) => readFile(path, 'utf8').catch(() => undefined) },
+    files: nodeSettingsFiles,
   };
   return { dir, file, host: createSettingsHost(deps), deps, clock, masker, audit, loaded: loaded.value, recheckCalls, at: (name) => join(dir, name) };
 }

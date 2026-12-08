@@ -63,7 +63,7 @@ export function hasPath(text: string, path: readonly string[]): boolean {
 }
 
 /** The environment variables that set the path or a key below it. A variable that sets a parent list is found too. */
-function variablesOf(sources: Sources, path: readonly string[]): string[] {
+export function variablesOf(sources: Sources, path: readonly string[]): string[] {
   const dotted = path.join('.');
   const names: string[] = [];
   const add = (label: string | undefined): void => {

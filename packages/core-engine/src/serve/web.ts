@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { OrchError } from '@railhand/core-api';
 import type { AdapterInstance, AuthProvider, ControlApi, SettingsControl, WebUi } from '@railhand/core-api';
 import type { Config, LoadedConfig } from '../config/types.ts';
@@ -11,6 +10,7 @@ import { webBlock } from '../plugins/selection.ts';
 import type { PreparedStart } from '../plugins/start.ts';
 import type { LiveModule } from '../plugins/start-modules.ts';
 import { createSettingsAudit, createSettingsHost } from '../settings/host.ts';
+import { nodeSettingsFiles } from '../settings/save.ts';
 import { collectSettings } from '../settings/registry.ts';
 import type { WebHook } from './loop.ts';
 
@@ -135,7 +135,7 @@ function settingsOf(deps: WebHookOf, start: WebSettingsStart, stopSignal: AbortS
     clock: options.clock,
     masker,
     audit: createSettingsAudit({ log, onError: (message) => { deps.logger.warn(message); } }),
-    files: { read: (path) => readFile(path, 'utf8').catch(() => undefined) },
+    files: nodeSettingsFiles,
     stopSignal,
   });
 }
