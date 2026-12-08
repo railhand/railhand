@@ -5,6 +5,7 @@ import type {
   GenerateResult,
   GeneratedBlock,
   RunMode,
+  SaveResult,
   SettingsControl,
   SettingsDraft,
   SettingsError,
@@ -15,7 +16,7 @@ import type {
   SettingsView,
   SettingsViewResult,
 } from '@railhand/core-api';
-import { ConfigChangeSchema } from '@railhand/core-api';
+import { ConfigChangeSchema, errorMessage } from '@railhand/core-api';
 import { lookupSource } from '../config/merge.ts';
 import type { ConfigError, LoadedConfig, Result } from '../config/types.ts';
 import { formatConfigError } from '../config/types.ts';
@@ -27,6 +28,7 @@ import { callProvider, checkView, draftError } from './call.ts';
 import { applyChanges, blockYaml } from './generate.ts';
 import { matchConfigPath } from './paths.ts';
 import type { RegisteredSection } from './registry.ts';
+import { fileHashOf, saveAvailability, saveField, savedNote } from './save.ts';
 import { blockWarnings, hasPath, instructionOf, placementOf } from './target.ts';
 import type { OtherFile } from './target.ts';
 
@@ -35,13 +37,17 @@ export type { SettingsAuditEvent } from './audit.ts';
 
 /** The note of a good Generate (AC-215.8). */
 const GENERATE_NOTE = 'Restart railhand to use the change.';
-/** The reason that Save is off until T-51 (AC-215.9). */
-const NO_SAVE_REASON = 'Save is not available in this version. Copy the YAML into the file';
 
 /** The file access of the host. A test can replace it. */
 export interface SettingsFiles {
   /** The text of a file, or `undefined` when it cannot be read. */
   read(path: string): Promise<string | undefined>;
+  /** What `lstat` says about the path (a link is not followed), or `undefined` when it is missing. `mode` is the file mode. */
+  lstat(path: string): Promise<{ kind: 'file' | 'link' | 'other'; mode: number } | undefined>;
+  /** True when the process may write the file. */
+  access(path: string): Promise<boolean>;
+  /** The atomic write of FR-806. `mode` is the file mode of the old file. */
+  writeFileAtomic(path: string, text: string, options: { mode: number }): Promise<void>;
 }
 
 /** What `createSettingsHost` needs. */
@@ -97,10 +103,18 @@ function inputOf(deps: SettingsHostDeps, section: RegisteredSection, draft?: Set
   return { ...(draft === undefined ? {} : { draft }), config, sourceOf: (path) => sourceOf(deps.loaded, path) };
 }
 
-async function targetOf(deps: SettingsHostDeps): Promise<SettingsTarget> {
+/** The target of AC-215.5. `paths` are the changed paths of a `generate` call, empty for `open` and `run` (AC-216.1). */
+async function targetOf(deps: SettingsHostDeps, paths: readonly (readonly string[])[] = []): Promise<SettingsTarget> {
   const { configPath, configFiles } = deps.loaded;
   const text = await deps.files.read(configPath);
-  return { file: configPath, exists: text !== undefined, otherFiles: configFiles.filter((file) => file !== configPath), save: { available: false, reason: NO_SAVE_REASON } };
+  const save = saveField(await saveAvailability(deps, paths));
+  return {
+    file: configPath,
+    exists: text !== undefined,
+    otherFiles: configFiles.filter((file) => file !== configPath),
+    ...(text === undefined ? {} : { fileHash: fileHashOf(text) }),
+    save,
+  };
 }
 
 async function viewOf(deps: SettingsHostDeps, section: RegisteredSection, call: (input: SettingsInput, signal: AbortSignal) => Promise<SettingsView>, draft?: SettingsDraft): Promise<SettingsViewResult> {
@@ -152,31 +166,45 @@ async function blocksOf(deps: SettingsHostDeps, changes: readonly ConfigChange[]
   return blocks;
 }
 
-function configInvalid(messages: SettingsMessage[], first: string): GenerateResult {
-  return { ok: false, messages, error: { code: 'config-invalid', message: first } };
-}
+type FailedGenerate = Extract<GenerateResult, { ok: false }>;
+type CheckedChanges = { ok: true; edited: string } | { ok: false; result: FailedGenerate };
 
-/** The steps of FR-215 after the provider answered: check the paths, the messages and the new config text, then make the blocks. */
-async function generateBlocks(deps: SettingsHostDeps, section: RegisteredSection, answer: { changes: ConfigChange[]; messages: SettingsMessage[] }): Promise<GenerateResult> {
+/**
+ * The steps of FR-215 and FR-216 after the provider answered: check the paths, the messages and the new config text.
+ * It gives the new text of the target file, which `generate` shows as blocks and `save` writes.
+ */
+function checkChanges(deps: SettingsHostDeps, section: RegisteredSection, answer: { changes: ConfigChange[]; messages: SettingsMessage[] }, text: string | undefined): CheckedChanges {
   const { changes, messages } = answer;
   const refused = refusedChange(section, changes);
-  if (refused !== undefined) return { ok: false, messages: [], error: refused };
-  if (messages.some((message) => message.level === 'error')) return { ok: false, messages };
-  const file = deps.loaded.configPath;
-  const text = await deps.files.read(file);
+  if (refused !== undefined) return { ok: false, result: { ok: false, messages: [], error: refused } };
+  if (messages.some((message) => message.level === 'error')) return { ok: false, result: { ok: false, messages } };
   let edited;
   try {
     edited = applyChanges(text ?? '', changes);
   } catch (error) {
     const message = deps.masker.mask(error instanceof Error ? error.message : String(error));
-    return configInvalid([...messages, { level: 'error', text: message }], message);
+    return { ok: false, result: configInvalid([...messages, { level: 'error', text: message }], message) };
   }
-  const checked = deps.recheck({ path: file, text: edited.text });
+  const checked = deps.recheck({ path: deps.loaded.configPath, text: edited.text });
   if (!checked.ok) {
     const lines = checked.error.map((error) => formatConfigError(error));
-    return configInvalid([...messages, ...lines.map((line): SettingsMessage => ({ level: 'error', text: line }))], lines[0] ?? 'The config is not valid');
+    return { ok: false, result: configInvalid([...messages, ...lines.map((line): SettingsMessage => ({ level: 'error', text: line }))], lines[0] ?? 'The config is not valid') };
   }
-  return { ok: true, blocks: await blocksOf(deps, changes, text, file), messages, target: await targetOf(deps), note: GENERATE_NOTE };
+  return { ok: true, edited: edited.text };
+}
+
+function configInvalid(messages: SettingsMessage[], first: string): FailedGenerate {
+  return { ok: false, messages, error: { code: 'config-invalid', message: first } };
+}
+
+/** The blocks of a good Generate. */
+async function generateBlocks(deps: SettingsHostDeps, section: RegisteredSection, answer: { changes: ConfigChange[]; messages: SettingsMessage[] }): Promise<GenerateResult> {
+  const file = deps.loaded.configPath;
+  const text = await deps.files.read(file);
+  const checked = checkChanges(deps, section, answer, text);
+  if (!checked.ok) return checked.result;
+  const { changes, messages } = answer;
+  return { ok: true, blocks: await blocksOf(deps, changes, text, file), messages, target: await targetOf(deps, changes.map((change) => change.path)), note: GENERATE_NOTE };
 }
 
 async function generateOf(deps: SettingsHostDeps, section: RegisteredSection, draft: SettingsDraft): Promise<{ result: GenerateResult; paths: string[] }> {
@@ -186,10 +214,57 @@ async function generateOf(deps: SettingsHostDeps, section: RegisteredSection, dr
   return { result: await generateBlocks(deps, section, called.value), paths };
 }
 
+type FailedSave = Extract<SaveResult, { ok: false }>;
+interface SaveOutcome {
+  result: SaveResult;
+  paths: string[];
+}
+
+function saveFailure(error: SettingsError, messages: SettingsMessage[] = []): FailedSave {
+  return { ok: false, messages, error };
+}
+
+const CONFLICT = 'The file changed after you opened this section. Open the section again.';
+
+/** The last steps of AC-216.2 and AC-216.4: read the file again, compare the hash, then write with the file mode of the old file. */
+async function writeSaved(deps: SettingsHostDeps, input: { fileHash: string; text: string; mode: number }): Promise<SaveResult> {
+  const file = deps.loaded.configPath;
+  const now = await deps.files.read(file);
+  if (now === undefined || fileHashOf(now) !== input.fileHash) return saveFailure({ code: 'conflict', message: CONFLICT });
+  try {
+    await deps.files.writeFileAtomic(file, input.text, { mode: input.mode });
+  } catch (error) {
+    return saveFailure({ code: 'write-failed', message: `The file ${file} could not be written. It is unchanged: ${errorMessage(error).slice(0, 300)}` });
+  }
+  return { ok: true, file, note: savedNote(file) };
+}
+
+/** `save` of FR-216: the same steps as `generate`, and the write only when they all pass. */
+async function saveOf(deps: SettingsHostDeps, section: RegisteredSection, draft: SettingsDraft, fileHash: string): Promise<SaveOutcome> {
+  const invalid = draftError(draft);
+  if (invalid !== undefined) return { result: saveFailure(invalid), paths: [] };
+  const unavailable = (reason: string, paths: string[]): SaveOutcome => ({ result: saveFailure({ code: 'save-unavailable', message: reason }), paths });
+  const early = await saveAvailability(deps, []);
+  if (!early.available) return unavailable(early.reason, []);
+  const text = await deps.files.read(deps.loaded.configPath);
+  if (text === undefined || fileHashOf(text) !== fileHash) return { result: saveFailure({ code: 'conflict', message: CONFLICT }), paths: [] };
+  const called = await callProvider(deps, (signal) => section.provider.changes(inputOf(deps, section, draft), signal));
+  if (!called.ok) return { result: saveFailure(called.error), paths: [] };
+  const paths = called.value.changes.map((change) => change.path.join('.'));
+  const checked = checkChanges(deps, section, called.value, text);
+  if (!checked.ok) {
+    const first = checked.result.messages.find((message) => message.level === 'error');
+    return { result: saveFailure(checked.result.error ?? { code: 'config-invalid', message: first?.text ?? 'The config is not valid' }, checked.result.messages), paths };
+  }
+  const late = await saveAvailability(deps, called.value.changes.map((change) => change.path));
+  if (!late.available) return unavailable(late.reason, paths);
+  return { result: await writeSaved(deps, { fileHash, text: checked.edited, mode: late.mode }), paths };
+}
+
 /**
  * The settings part of the control API (FR-214, FR-215). It has no state between calls (D-77). Each call checks the section, the action
- * and the draft, calls the provider with a time limit, checks the answer and masks every text. `run` and `generate` write an audit event.
- * Save is not part of it yet (task T-51).
+ * and the draft, calls the provider with a time limit, checks the answer and masks every text. `run`, `generate` and `save` write an audit event.
+ * Only `save` writes the config file, and only in the mode `local` (FR-216).
  */
 export function createSettingsHost(deps: SettingsHostDeps): SettingsControl {
   const find = (id: string): RegisteredSection | undefined => deps.sections.find((section) => section.provider.id === id);
@@ -236,6 +311,11 @@ export function createSettingsHost(deps: SettingsHostDeps): SettingsControl {
         if (invalid !== undefined) return { result: { ok: false as const, messages: [], error: invalid }, paths: [] };
         return generateOf(deps, section, draft);
       });
+    },
+    async save(sectionId, draft, fileHash, user) {
+      const section = find(sectionId);
+      if (section === undefined) return saveFailure({ code: 'unknown-section', message: `There is no settings section "${sectionId}"` });
+      return audited(user, sectionId, 'save', () => saveOf(deps, section, draft, fileHash));
     },
   };
 }
