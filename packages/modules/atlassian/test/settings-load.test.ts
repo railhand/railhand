@@ -118,3 +118,22 @@ test('TC-1825 a configured status that the workflow lacks stays as a raw choice 
   assert.equal(findElement(checked, 'story').type, 'mapping');
   assert.equal(mappingOf(checked, 'story').value.HUMAN_REVIEW, '@raw:Code Review');
 });
+
+test('TC-1824 a site with more than 2000 projects keeps every list at 2000 options and keeps the projects of the config', async (t) => {
+  const jira = bigJira();
+  // The 40 pages of AC-1811.6 give 2000 projects. Together with the entry "All projects" the select would have 2001 options.
+  jira.projects = ['PAY', ...Array.from({ length: 2199 }, (_, index) => `P${String(index).padStart(4, '0')}`)];
+  const rig = await makeSection(t, jira, { projects: { PAY: {}, ZZZ: {} } });
+  const opened = await rig.section.open(rig.input(), rig.signal);
+  const view = await rig.section.run('load-from-jira', rig.input(draftOfView(opened)), rig.signal);
+
+  assert.equal(rig.server.requestsTo('GET', '/rest/api/3/project/search').length, 40);
+  const scope = selectOf(view, 'scope').options;
+  assert.equal(scope.length, 1999);
+  assert.equal(scope[0]?.value, '@all');
+  assert.ok(scope.some((option) => option.value === 'PAY'));
+  assert.ok(scope.some((option) => option.value === 'ZZZ'), 'a project of the config is never cut');
+  assert.ok(selectOf(view, 'referenceProject').options.length <= 2000);
+  assert.ok(JSON.stringify(view).length < 256 * 1024, 'the view stays under the core limit of 256 KB');
+  assert.ok(topIds(view).includes('info-projects-cut'));
+});

@@ -364,7 +364,7 @@ interface SettingsControl {
 Rules of the format:
 - The values of a view are the new draft. A provider keeps the changes of the person when it builds a new view, and the page keeps no logic of its own (D-77).
 - A dependency between fields is only `refresh: <action ID>`. When the field changes, the page runs that action with the draft and shows the new view.
-- Limits: at most 500 elements in a view, 1000 options in one element, 200 rows in a `rows` element, 2000 characters in one text, 100 characters in an ID. The core also limits the JSON of a view to 256 KB and of a draft to 64 KB (FR-214).
+- Limits: at most 500 elements in a view, 2000 options in one element, 200 rows in a `rows` element, 2000 characters in one text, 100 characters in an ID. The core also limits the JSON of a view to 256 KB and of a draft to 64 KB (FR-214).
 - IDs of elements and actions match `^[A-Za-z0-9@:_.-]{1,100}$`. An option value has 1 to 100 characters and no control character, so it can hold a space, for example `@text:Code Review` (T-50, decided by the owner). Option values that start with `@` are special values of the provider, for example `@inherit`. The editor does not know them.
 
 ## 4. Test cases
@@ -381,7 +381,7 @@ Rules of the format:
 | TC-108 | AC-109.1, AC-109.2, AC-109.3 | records with `schemaVersion` 1 and 2, a record without `counters.transientRetries`, a record with `{ "TASK-0001:analyze-requirements": 3 }` and a negative count | `parseStoryRecord` | 1 passes, 2 returns an `OrchError` of kind `permanent`, the record without the field gets `{}`, the count 3 is kept, the negative count is rejected |
 | TC-109 | AC-101.2, AC-102.1, AC-106.1, AC-107.1, AC-108.1 | `test/types.test.ts` with type-level checks | `tsc --noEmit` | compiles, and a `switch` over `StoryState` without one case fails to compile (checked with a `// @ts-expect-error` line) |
 | TC-110 | AC-110.2 | a view with one element of each of the ten types, a `group` with a nested `group`, `refresh: load` and an `action` element for `load`, and `actionIds` `[load]` | `parseSettingsView` | `ok: true`, and the view is equal to the input |
-| TC-111 | AC-110.2 | the view of TC-110 changed once for each case: `format: 2`, an extra key `html`, type `script`, two elements with the ID `a`, `refresh: other`, a `mapping` value for the key `NOPE`, 1001 options, a text of 2001 characters | `parseSettingsView` | `ok: false` for each case, and the issue names the path, for example `elements.0.html` |
+| TC-111 | AC-110.2 | the view of TC-110 changed once for each case: `format: 2`, an extra key `html`, type `script`, two elements with the ID `a`, `refresh: other`, a `mapping` value for the key `NOPE`, 2001 options, a text of 2001 characters | `parseSettingsView` | `ok: false` for each case, and the issue names the path, for example `elements.0.html` |
 | TC-112 | AC-110.3 | drafts with each allowed value type, a draft with a nested map `{ a: { b: { c: 1 } } }`, changes with the paths `[jira, workflow]`, `[]`, 9 segments and `[jira, "a.b"]` | `SettingsDraftSchema.safeParse`, `ConfigChangeSchema.safeParse` | the allowed drafts and `[jira, workflow]` pass, the other cases fail |
 | TC-113 | AC-110.1 | `test/types.test.ts`: a `ModuleInstance` without `settings`, a `ControlApi` object without `settings`, and a `SettingsProvider` object with all members | `tsc --noEmit` | compiles, and a provider without `changes` fails to compile (checked with a `// @ts-expect-error` line) |
 

@@ -156,11 +156,11 @@ test('TC-111 a mapping value for a key that is not a row key is rejected with th
   assert.deepEqual(found, ['elements.5.value.NOPE']);
 });
 
-test('TC-111 more than 1000 options in one element are rejected', () => {
+test('TC-111 more than 2000 options in one element are rejected', () => {
   const options = (count: number): { value: string; label: string }[] =>
     Array.from({ length: count }, (_, index) => ({ value: `v${String(index)}`, label: 'x' }));
-  assert.deepEqual(paths(mutated((view) => (element(view, 3).options = options(1001)))), ['elements.3.options']);
-  assert.equal(parseSettingsView(mutated((view) => (element(view, 3).options = options(1000))), ACTIONS).ok, true);
+  assert.deepEqual(paths(mutated((view) => (element(view, 3).options = options(2001)))), ['elements.3.options']);
+  assert.equal(parseSettingsView(mutated((view) => (element(view, 3).options = options(2000))), ACTIONS).ok, true);
 });
 
 test('TC-111 a text of 2001 characters is rejected and 2000 characters pass', () => {
