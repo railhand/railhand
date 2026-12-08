@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-29
+updated: 2026-12-06
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -13,7 +13,7 @@ tags: [railhand, spec]
 | Work type | AI agentic workflow (main), TypeScript library and CLI (second) |
 | Depth | Full |
 | Implementing model | Claude Sonnet 5.5 |
-| Last updated | 2026-11-29 |
+| Last updated | 2026-12-06 |
 
 Changes after implementation: see decisions D-34 to D-57 and Open decisions OD-01 to OD-10.
 
@@ -147,6 +147,7 @@ Reading order:
 | D-78 | Generate and Save use one path: the core changes the text of the target file in memory with the `yaml` Document API and loads the full config again with `loadConfig`, with the same arguments, variables, presets and module schemas as the start (AC-215.3). Save writes this text | Apply the changes to the loaded config object | The check sees what the next start sees. The `yaml` Document API keeps comments and other keys, so no new library is needed (NFR-11). Approved by the owner |
 | D-79 | A path of a change must match one pattern of `configPaths` exactly. Any other path refuses the whole result with `foreign-key` (AC-215.1) | A match by prefix | A provider replaces only the blocks that its section names. Approved by the owner |
 | D-80 | `serve --setup` lowers only the failures of `check()`. An invalid config, a start error of AC-209.1, a refused module block and a failed `create` still give exit code 2 (AC-815.1) | Lower every module error | The setup mode must not skip the checks of loading and admission. Approved by the owner |
+| D-81 | The top bar of the page is light, like the cards: white with a thin bottom border in the light theme, and the color of the cards in the dark theme. The active tab has a soft teal background (AC-1704.1). The code and README of `web-ui` already did this, so only the spec changed | The dark teal top bar of the first design | The owner made the page lighter and calmer, and asked for the spec to follow. Approved by the owner on 2026-12-08 |
 
 ## Open decisions after implementation
 
