@@ -1,0 +1,43 @@
+# Config of gitleaks for this repository (`gitleaks git .` and `gitleaks dir .`).
+# It keeps all default rules. Each entry below belongs to one rule and names the exact files where the match is a known fake value,
+# so a real secret in any other file or of any other rule is still found. Do not add a wide path or an entry without a rule.
+# The allowlists are in the rules, because `targetRules` of a global allowlist has no effect together with `useDefault`.
+
+title = "Railhand"
+
+[extend]
+useDefault = true
+
+# Fake tokens that the tests of the secret scan (Gate 5) and of `scrub-fixture` need, so they must look like real ones.
+[[rules]]
+id = "github-pat"
+[[rules.allowlists]]
+description = "Fake GitHub token of the Gate 5 config test"
+paths = ['''^packages/core-engine/test/gates/gate5-gitleaks-config\.test\.ts$''']
+
+[[rules]]
+id = "aws-access-token"
+[[rules.allowlists]]
+description = "Fake AWS key IDs of the Gate 5 tests and of the scrub-fixture test"
+paths = [
+  '''^packages/core-engine/test/gates/gate5\.test\.ts$''',
+  '''^packages/core-engine/test/gates/gate5-binary\.test\.ts$''',
+  '''^scripts/test/scrub-fixture\.test\.ts$''',
+]
+
+[[rules]]
+id = "generic-api-key"
+# A placeholder value of a test. It is not a secret and it is not used outside the test.
+[[rules.allowlists]]
+description = "Dummy web secret in the example test of the CLI, and the fake GitHub token that the generic rule also finds"
+paths = [
+  '''^packages/cli/test/examples\.test\.ts$''',
+  '''^packages/core-engine/test/gates/gate5-gitleaks-config\.test\.ts$''',
+]
+# `apiCallId` is a random ID of a request in the recorded output of the Copilot CLI. It is not a credential.
+[[rules.allowlists]]
+description = "apiCallId in the recorded Copilot CLI fixtures"
+condition = "AND"
+paths = ['''^packages/modules/copilot-cli/test/fixtures/.+\.jsonl$''']
+regexTarget = "match"
+regexes = ['''apiCallId"\s*:\s*"[^"]+"''']

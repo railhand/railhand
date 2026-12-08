@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-29
+updated: 2026-12-06
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -45,7 +45,7 @@ An optional internal web server on `node:http` and one plain HTML page. The orch
 - AC-1703.10 THE notifier of the module SHALL show a notification to a user only WHEN one of its `recipients` has the same `id` or the same e-mail address (without case) as the user, or WHEN it has no recipient. The display name SHALL never match.
 
 #### FR-1704 Design and resources
-- AC-1704.1 THE page SHALL use a dark teal top bar with the logo, the product name and the user, a warm light background with white cards with a thin border (light theme), a dark teal background with dark cards (dark theme, used when the system or the browser asks for it), a data table with a sticky header, one teal primary color, state chips with color and text, and an 8 px spacing grid.
+- AC-1704.1 THE page SHALL use a top bar with the logo, the product name, the tabs and the user, which is white with a thin bottom border (light theme) and has the color of the cards (dark theme), a soft teal background for the active tab, a warm light background with white cards with a thin border (light theme), a dark teal background with dark cards (dark theme, used when the system or the browser asks for it), a data table with a sticky header, one teal primary color, state chips with color and text, and an 8 px spacing grid.
 - AC-1704.2 Text contrast SHALL meet WCAG 2.2 AA (4.5:1 for normal text), and every action SHALL work with the keyboard.
 - AC-1704.3 THE page SHALL use the system font stack and no font files (D-32). Icons SHALL be SVG files drawn for the module, or files free for any use (Apache 2.0, MIT) listed in `THIRD_PARTY_LICENSES.md`. Every icon SHALL show the whole robot mascot with its screen, in all sizes (empty space around it may be cut). `img/icon.svg` is the detailed drawing with a square `viewBox`. The `.ico` file uses three small pictures drawn by hand for 16, 32 and 48 px (`assets/icon-16.png`, `icon-32.png` and `icon-48.png`), so that they are readable on a light and on a dark tab. The source files are in `assets/` (supplied by the owner), and the server does not serve them.
 - AC-1704.4 THE module SHALL have these six files, made once and committed as files (D-32), and no other icon file:
