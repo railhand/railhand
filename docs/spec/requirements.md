@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-29
+updated: 2026-12-06
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -145,8 +145,9 @@ Functional requirements live in the package notes, next to their design and test
   - AC-N01.2 WHEN a plugin tarball is added with `railhand plugin add` and its ID is set in the config THE orchestrator SHALL load it at the next start without a rebuild.
 - **NFR-02 No company in open source.** Code, docs, config examples and tests use only placeholders such as `yourcompany`, `github.yourcompany.example` and `yourcompany.atlassian.net`.
   - AC-N02.1 WHEN a tracked file contains a word from the list in the secret `BLOCKED_WORDS` THE CI job `blocked-words` SHALL fail and print the file path and line number, but not the word.
-- **NFR-03 Cross-platform.** The core and all modules work under macOS, Linux and native Windows.
+- **NFR-03 Cross-platform.** The core and all modules work under macOS (Apple Silicon only), Linux and native Windows.
   - AC-N03.1 THE CI SHALL run type check, lint and all tests on `ubuntu-latest`, `macos-latest` and `windows-latest`, and every job SHALL pass.
+  - AC-N03.2 THE macOS job SHALL run on Apple Silicon (arm64) and on the newest macOS image that GitHub gives for `macos-latest` (in December 2026: `macos-26-arm64`). THE product does not support Intel Macs and the CI SHALL NOT test them. The hosted runners of GitHub are M1 class, and a test on a newer chip is not required.
 - **NFR-04 Durable.** After a restart, the orchestrator finds all unfinished stories and continues them.
   - AC-N04.1 WHEN the process is killed during any work unit and started again THE orchestrator SHALL continue the story from the last saved state and SHALL NOT repeat an external write that already happened (checked by its idempotency key).
 - **NFR-05 Limits everywhere.** Every wait, retry and loop has a limit of time, rounds or cost.

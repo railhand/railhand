@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-29
+updated: 2026-12-06
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -155,7 +155,7 @@ T-45 has three manual checks (TC-2312 to TC-2314) that a person does. The agent 
 | G-05 | Build | `npm run build` (`tsc -p tsconfig.build.json` in each workspace, core-api writes the schemas first) | 0 errors, `dist/` has `.js` and `.d.ts` | before each PR |
 | G-06 | `e2e-fast` | `npm run e2e:fast` | 0 failures | before each PR, CI on three systems |
 | G-07 | `e2e-jvm` | `npm run e2e:jvm` | 0 failures | PRs to `main`, CI Linux |
-| G-08 | CI matrix | GitHub Actions `ci.yml`: Node.js 26 on `ubuntu-latest`, `macos-latest`, `windows-latest`, and Node.js 24.12 on `ubuntu-latest`, pinned `gitleaks` with a SHA-256 check on all | all jobs green | before merge |
+| G-08 | CI matrix | GitHub Actions `ci.yml`: Node.js 26 on `ubuntu-latest`, `macos-latest` (Apple Silicon, arm64, never an Intel runner), `windows-latest`, and Node.js 24.12 on `ubuntu-latest`, pinned `gitleaks` with a SHA-256 check on all | all jobs green | before merge |
 | G-09 | Supply chain | `npm audit signatures` | 0 invalid or missing signatures | CI |
 | G-10 | Pack smoke | `npm run pack:smoke` (TC-1001) | `railhand doctor` lists the bundled modules | before each PR from T-19 on |
 | G-11 | Docker | CI job `docker` (TC-1004) | build passes, `doctor` passes in the image | from T-33 on |
