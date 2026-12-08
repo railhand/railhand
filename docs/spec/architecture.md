@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-29
+updated: 2026-12-06
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -28,7 +28,7 @@ This note gives the structure that every package follows. Package notes in `pack
 9. **Pure transition functions.** States are unions of string literals, actions are discriminated unions, and a `switch` with a `never` check makes `tsc` report a missing case. Adapters do all I/O, so transitions have unit tests without a network, and `--dry-run` prints planned actions without external writes.
 10. **Events only wake the orchestrator.** A schedule or a request only starts a check. The orchestrator reads the current state from the API. It knows its own changes from the saved state (the expected status and labels), not from the identity, because in local mode the orchestrator and the person use the same login. Own comments are found by their hidden marker and saved IDs. Known limit: a person who sets exactly the expected status is not seen.
 11. **Optional parts stay optional.** It works without the web UI, Slack and desktop alerts.
-12. **Portable.** macOS, Linux and native Windows, and a Linux Docker image.
+12. **Portable.** macOS (Apple Silicon), Linux and native Windows, and a Linux Docker image.
 13. **One supervisor.** Only the Team Lead starts, stops, retries and orders work. The one exception is `railhand best-practices update`, which a person starts outside any story. Agent runs never start other runs.
 14. **Writer and reviewer differ.** A role never reviews its own output.
 
