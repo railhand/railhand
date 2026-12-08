@@ -250,7 +250,7 @@ export interface SettingsControl {
 
 // Limits of the format (core-api section 3.11).
 const MAX_ELEMENTS = 500;
-const MAX_OPTIONS = 1000;
+const MAX_OPTIONS = 2000;
 const MAX_ROWS = 200;
 const MAX_TEXT = 2000;
 const MAX_ID = 100;
