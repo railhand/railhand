@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This file is the checklist and the result log of the tests that no CI job can run. They use a real agent CLI, real GitHub test repositories, a real Jira site and real credentials. A person runs them at the end of each milestone (gate G-12, decision D-08). The test cases are in `docs/spec/test-strategy.md`, section 4. The plan tasks are T-21, T-24, T-28, T-31 and T-36.
+This file is the checklist and the result log of the tests that no CI job can run. They use a real agent CLI, real GitHub test repositories, a real Jira site and real credentials. A person runs them at the end of each milestone (gate G-12, decision D-08). The test cases are in `docs/spec/test-strategy.md`, section 4. The plan tasks are T-21, T-24, T-28, T-31, T-36 and T-52.
 
 ## Rules
 
@@ -23,10 +23,11 @@ This file is the checklist and the result log of the tests that no CI job can ru
 | M3 Jira and Confluence | T-28 | TC-2213 | P-04 |
 | M4 Cursor and Copilot | T-31 | One-time setup (Cursor and Copilot), TC-2214 | P-03 (licenses) |
 | M5 GitHub Actions and service | T-36 | TC-2215 | P-05, P-06 |
+| M5.1 Module settings | T-52 | TC-2220, TC-1725 | P-04 |
 
 TC-2104 has no milestone. A person does it in the pull request of T-18.
 
-## Status on 2026-11-29
+## Status on 2026-12-12
 
 All checkboxes of the sections below are checked. The result tables have the details.
 
@@ -47,6 +48,7 @@ All checkboxes of the sections below are checked. The result tables have the det
 | TC-2213 Jira and Confluence | pass | 2026-11-22 | none |
 | TC-2214 Cursor and Copilot | pass | 2026-11-22 | none |
 | TC-2215 GitHub Actions and Docker | pass with findings | 2026-11-28 | the login with a GitHub App, the schedule trigger of GitHub Actions and the stop of a container in Kubernetes are not checked |
+| TC-2220 settings page with the real Jira | pass (after 7 fixes) | 2026-12-09 | TC-1725 on the demo is not done yet |
 
 The automated end-to-end tests were run on 2026-11-28 and 2026-11-29 (macOS, Node.js 26): `e2e:fast` 6 passed and TC-2216 was skipped (Linux only), `e2e:jvm` 2 passed, `docker:smoke` passed.
 
@@ -56,7 +58,7 @@ The automated end-to-end tests were run on 2026-11-28 and 2026-11-29 (macOS, Nod
 |---|---|---|
 | P-02 | Two public GitHub test repositories made from `fixtures/repos/kotlin-maven` and `fixtures/repos/java-gradle`, and a token for them | TC-2207 to TC-2211, TC-2214 |
 | P-03 | A Claude Code login, later a Cursor and a Copilot license | all agent runs |
-| P-04 | A test Jira project and Confluence space with the statuses of the default map | TC-2213 |
+| P-04 | A test Jira project and Confluence space with the statuses of the default map | TC-2213, TC-2220 |
 | P-05 | A GitHub App (contents, pull requests, checks read, actions read) and an Atlassian service account | TC-2215 |
 | P-06 | A test OIDC provider and a test LDAPS server | TC-2215 (only for the login plugins) |
 
@@ -537,3 +539,33 @@ Expected:
 | 2026-11-22 | claude 2.1.331 (token of `claude setup-token`), gitleaks 8.28.0, packages from tarballs | about 3 (DEMO-1 1.3 with 4 repeated approval rounds, DEMO-2 about 1.6, 0.02 for the token check) | pass (after 8 fixes) | Part A with a private test repository `railhand-actions-test`, a fine-grained token (no GitHub App), the manual start and the story DEMO-2 ([PR 15](https://github.com/yourcompany/java-gradle/pull/15), draft, `HUMAN_REVIEW`, sub-task DEMO-3). Found and fixed: (1) `list-due` needs gitleaks, because every start scans the skills of the prompt pack. (2) The agent install with `--ignore-scripts` leaves no native binary, so `install.cjs` of the agent package must run. (3) The block report offered the label `resume`, which Jira does not read, and a command that cannot run in a pod or in Actions. The report now names the way for each mode, and the example workflow has the input `action` (run, resume, cancel). (4) The knowledge cache had a fixed key, and a cache is never overwritten, so later knowledge and the approval were lost. The key now has the run and the story. (5) The cache had no `repository.md`, so a restored folder was treated as taken and got a new name, and the profile was asked again. (6) The story folder (spec, results of units) was not kept, so a story in `SPEC_REVIEW` could not go on. The example now caches it (a workaround, see the open items). (7) The numeric Confluence page ID from a secret was read as a number, so a string key keeps the text now. (8) `CLAUDE_CODE_OAUTH_TOKEN` must be the long token of `claude setup-token` (108 characters, prefix `sk-ant-oat01-`). The token of the Keychain is short lived. Open: the Jira site URL from a secret is not masked in `railhand.log` of the artifact. No scheduled run was seen. Run URLs: first full run https://github.com/yourcompany/railhand-actions-test/actions/runs/45520528811 | jdoe |
 | 2026-11-22 | claude 2.1.331 (token of `claude setup-token`), gitleaks 8.28.0, JDK 21.0.13 (Temurin), image `railhand` from tarballs and an own image with the agent CLI | 1.40 (DEMO-4) | pass (after 3 findings) | Part B with Colima (vz, arm64), `service.yaml` style config (`tracker: atlassian`, `agent: claude-code`) and the story DEMO-4 ([PR 16](https://github.com/yourcompany/java-gradle/pull/16), draft, `HUMAN_REVIEW`, sub-task DEMO-5). `doctor` listed all bundled packages and `id -u` was 10001. The story went through the approval round, the spec review, the plan, the gates (3 PASSED, 2 and 4 `NOT_VERIFIED` because the profile has no command), the AI review and the draft PR. `railhand health` exited with 0 and `docker stop` ended the container with exit code 0 in less than 2 seconds. Findings: (1) A token from the Keychain had expired, so the first run got HTTP 401 and the story was blocked. The long token of `claude setup-token` fixed it and `railhand resume` went on. (2) No notice told the owner that a spec waits for approval, because `jira-mention` was off. It is now on with the tracker `atlassian` (AC-1805.2, TC-1820, D-61), and `doctor` prints the notifiers (TC-227). The `blocked` notice of the run after that was posted as a comment. (3) The image has no git identity, so the first commit stopped with `Author identity unknown`. The config needs `user.name` and `user.email`. `service.yaml` and the README of `cli` now say so. Not checked: a GitHub App login, the Docker run on amd64, the stop time with a unit that runs. | jdoe |
 | 2026-11-28 | claude 2.1.331 (token of `claude setup-token`), gitleaks 8.28.0, JDK 21.0.13 (Temurin), Docker 29.5.2 on Colima (vz, arm64, Rosetta for amd64) | about 2 (story DSMOKE-0001 in three containers: 0.68, 0.13 and 0.72, plus short runs that were stopped) | pass with findings | Check of the open points of 2026-11-22 with the current code. Gates: typecheck, lint, tests (2682, 0 failed), `check:repo`, build, `pack:smoke`, `docker:smoke`, `e2e:fast` (6 passed, TC-2216 skipped on macOS) and `e2e:jvm` (2 passed). Images rebuilt from the current code (old code before ETag, CRAP, fail-fast and effort is gone): `doctor` lists the bundled packages, `id -u` is 10001, `railhand health` exits with 0. A story of the `markdown` tracker ran in a container with `RAILHAND__MODE=local`, because `markdown` does not support the mode `service`. It went through the approval round, a second question round, `SPEC_DRAFTING` and Gate 1 to `SPEC_REVIEW` (arm64 and amd64). Not run to the pull request. **Stop with a unit that runs:** with `docker stop -t 30` the container ended in 0 to 2 seconds with exit code 0 in 5 tries, while `claude`, `git` and the JDK ran. With the default `docker stop` (10 seconds) one try ended with exit code 137 (killed), when the stop came in the first seconds of an analysis. The next start wrote the notice `process-crash` and went on, so recovery works. A stop in the first seconds of an analysis took 16 to 20 seconds, with the warning "The units did not stop in time, the lock is released anyway" (exit code 0, inside the 25 seconds of AC-807.3). Cause: the profile check (tool checks and `fullCheck`, here `./gradlew`) ran without an abort signal, so a stop, the kill switch and `cancel` could not end it. Fixed on 2026-11-29: the signal of the knowledge unit reaches the agent runs and the profile commands. The same stop now ends the container in 0.3 seconds with exit code 0, the story stays in `ANALYZING` and goes on after the next start. The README of `cli` says to use `docker stop -t 30`. **amd64:** the image built with the x64 gitleaks checksum, runs under Rosetta (`uname -m` x86_64, Node.js `x64`), `doctor` lists 13 packages, health is good, and the story reached `SPEC_REVIEW`. Colima has no `buildx`, so the legacy builder took the arm64 base image for `--platform linux/amd64`. The test used the digest of the amd64 base image in a copy of the Dockerfile. **Schedule:** the schedule `*/10 * * * *` was on for 91 minutes in `railhand-actions-test` (the list of due stories was empty, so no cost) and GitHub started no scheduled run. The same happened on 2026-11-22, so the schedule trigger is still not seen. It is switched off again. **Not checked:** the login with a GitHub App (no App and no key exist), the time to stop a unit in Kubernetes, the schedule trigger. | jdoe |
+
+## TC-2220 Settings page with the real Jira (M5.1, T-52)
+
+Prerequisites: P-04 (only the Jira project, no Confluence), T-46 to T-51 done. The run only reads Jira.
+
+Gate text: "I am about to start the manual smoke run TC-2220 with the atlassian tracker. This affects the settings page and a local config file. The run reads a real Jira site and writes no Jira data. Type 'proceed' to continue or describe any changes."
+
+Setup:
+
+1. Build the project (`npm run build`). Copy `packages/cli/examples/config/local-atlassian.yaml` to `~/.railhand/jira-smoke.yaml`. Add a comment line and the key `jira.projects.PROJ.workflow.story.HUMAN_REVIEW: Code Review`. The project has no status `Code Review`. Use `web.auth: none`.
+2. Export `RAILHAND_CONFIG`, `RAILHAND_ATLASSIAN_EMAIL`, `RAILHAND_ATLASSIAN_TOKEN` and `RAILHAND__ATLASSIAN__SITE_URL` (`https://yourcompany.atlassian.net`). Run from an empty work folder.
+3. Restart `serve --setup` after each code change. The page files are read once at the start.
+
+Steps:
+
+1. `railhand serve`. It must stop with exit code 2 and name the status `Code Review`.
+2. `railhand serve --setup`. Open Settings, Jira workflow, scope `PROJ`, "Load projects and statuses from Jira". Choose `Ready for Review` for the row `HUMAN_REVIEW`, then Check and Generate.
+3. Copy the YAML into the file as the instruction says. Run `railhand serve` and `railhand doctor`.
+4. Change one more row and Save. Edit the file in an editor, change a row on the page and Save again.
+
+Expected:
+- [x] Step 1: exit code 2, and the message names the status.
+- [x] Step 2: the row shows the status as not found in the workflow. Check gives E1 before the change and no error after it. The YAML and the instruction name the lines of the block. The issues of the project have no new history entry.
+- [x] Step 3: the start check passes and `doctor` shows `atlassian: ok`.
+- [x] Step 4: the file keeps its comment and shows the change. The page shows "Comments inside a replaced block may be lost." before the first Save. The second Save shows one message, the conflict text, and no text says that the change is applied.
+- [x] After Save and "Open again", the scope and the reference project stay as they were. Save is next to Generate, with the file path on its right. The button "Load projects and statuses from Jira" is in the group Scope.
+
+| date | CLI versions | cost USD | pass/fail | notes | person |
+|---|---|---|---|---|---|
+| 2026-12-09 | railhand 0.1.0 (`atlassian: ok` in `doctor`) | 0 (no agent run) | pass (after 7 fixes) | Test site `yourcompany.atlassian.net`, project `PROJ`, local mode, `web.auth: none`. Steps 1 to 3 passed with the first code. In step 4 the person found 7 errors: the page showed the config of the server start (the next Save could remove the rows of the earlier Save, and the checks gave false errors), the scope went back to "All projects" after Save, the reference project was `A11Y` and not the first key of `jira.projects`, Save was not visible, a second Save showed two messages, the Save text said that comments are lost, and the button Load was far from the group Scope. Fixed in [PR 17](https://github.com/railhand/railhand/pull/17) (D-84, D-85, AC-214.9, AC-1706.10, AC-1706.14, AC-1811.3, TC-249, TC-250, TC-1726, TC-1824). After the fixes the person repeated step 4 and the three points above, and all were as expected. Jira was only read. The token and the local files of the run are removed after the run. | owner |
