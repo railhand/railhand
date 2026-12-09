@@ -112,7 +112,7 @@
   }
 
   function saveQuestion(file) {
-    return 'Write these blocks to ' + file + '? Comments inside a replaced block are lost.';
+    return 'Write these blocks to ' + file + '? Comments inside a replaced block may be lost.';
   }
 
   AO.settingsModel = {
