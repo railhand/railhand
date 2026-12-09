@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
@@ -124,7 +125,8 @@ export async function harness(t: TestContext, options: HarnessOptions): Promise<
     sections: options.sections.map((provider) => section(provider)),
     loaded: loaded.value,
     recheck: (overlay): Result<LoadedConfig, ConfigError[]> => {
-      recheckCalls.push(overlay.path);
+      // The host also reads the file again at the start of each call (AC-214.9). Only the check of a new text counts here.
+      if (existsSync(overlay.path) ? readFileSync(overlay.path, 'utf8') !== overlay.text : true) recheckCalls.push(overlay.path);
       return recheck(overlay);
     },
     mode: options.mode ?? 'local',

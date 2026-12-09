@@ -91,6 +91,26 @@
     return !!action && action.discardsDraft === true && hasChanges(view, draft);
   }
 
+  /**
+   * After a reopen: the fields with `refresh` that the person had set (for example the scope) and that the file view shows with another
+   * value. It gives the new draft with these values set back and the refresh action of the first such field, or null when none differs.
+   */
+  function restoreRefresh(oldView, oldDraft, newView, newDraft) {
+    const known = {};
+    walk(newView && newView.elements, function (element) {
+      if (isObject(element) && FIELD_TYPES.indexOf(element.type) >= 0) known[element.id] = true;
+    });
+    const draft = copy(newDraft);
+    let action = '';
+    walk(oldView && oldView.elements, function (element) {
+      if (!isObject(element) || !element.refresh || known[element.id] !== true) return;
+      if (!Object.prototype.hasOwnProperty.call(oldDraft, element.id) || same(oldDraft[element.id], newDraft[element.id])) return;
+      draft[element.id] = copy(oldDraft[element.id]);
+      if (action === '') action = element.refresh;
+    });
+    return action === '' ? null : { draft: draft, action: action };
+  }
+
   function saveQuestion(file) {
     return 'Write these blocks to ' + file + '? Comments inside a replaced block are lost.';
   }
@@ -109,5 +129,6 @@
     refreshLabel: refreshLabel,
     needsDiscardQuestion: needsDiscardQuestion,
     saveQuestion: saveQuestion,
+    restoreRefresh: restoreRefresh,
   };
 })();

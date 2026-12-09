@@ -98,6 +98,7 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
 - AC-214.6 THE `SettingsInput` SHALL hold a copy of the blocks of `configKeys` of the module only (D-34) and `sourceOf`. `sourceOf` SHALL look at the path and then at each parent path (`lookupSource` of `src/config/merge.ts`) and SHALL give `env` with the variable name for the source `env:<NAME>`, `file` with the path for the target file of AC-215.5, `preset` with the path for another file of the `extends` chain, `argument`, and `default` when the path has no source.
 - AC-214.7 EVERY text of a view, a message and a result SHALL be masked with the masker of FR-804 before it leaves the core. A provider never gets a secret, because the config holds only the names of variables (FR-203).
 - AC-214.8 THE core SHALL write one audit event to the process log (`logs/process.jsonl`, `tool: settings`) for each `run`, `generate` and `save`, with the user, the section, the action, the result, the target file and the changed paths. The event SHALL NOT hold a value of the draft or of a change.
+- AC-214.9 `open`, `run`, `generate` and `save` SHALL read the target file again at the start of each call and SHALL load the config again with `recheck` and the text of the file (D-84), so the provider and the check see the file as it is now, also after a `save` or after a person edited the file. WHEN the file does not exist THE call SHALL use the config of the start. WHEN the file is not valid now THE call SHALL give `config-invalid` with the first error line, masked, and SHALL NOT call the provider. The config of the running process SHALL NOT change (AC-215.8).
 
 #### FR-215 Generate (M5.1)
 - AC-215.1 `generate` SHALL call `changes` of the provider with the draft. WHEN a path of a change does not match exactly one pattern of `configPaths` (the same number of segments, `*` matches one segment, the other segments are equal) THE result SHALL be `ok: false` with the error `foreign-key` that names the path, and SHALL have no block, also not for the other changes (D-79).
@@ -289,6 +290,8 @@ Reasons when Save is not available (AC-216.1): "Save works only in local mode. C
 | TC-246 | AC-216.2 | `open` of a local file, then a change of one byte of the file | `save` with the old `fileHash` | `conflict`, and the file has the changed byte only |
 | TC-247 | AC-216.3, AC-216.5, AC-214.8 | a file with a top comment, a comment next to `limits`, a block `jira.projects.PAY.workflow` and a block `codeHosts` | `save` of a new `jira.projects.PAY.workflow` | only the block changed, both comments and `codeHosts` are the same text, the new file passes `loadConfig`, `note` is "Saved to <file>. Restart railhand to use it.", and one audit event `save` names the file and the path without a value |
 | TC-248 | AC-216.4 | a file with mode 600 (on POSIX), and a `files` dependency whose `writeFileAtomic` throws | `save`, then `save` with the throwing writer | the first keeps mode 600, the second gives `write-failed` and the file has the old bytes |
+| TC-249 | AC-214.9 | a config file with `example.max: 5` at the start, a provider that keeps its inputs, and the file changed to `example.max: 7` after the start | `open`, `run`, `generate` and `save` after the change, and `open` after the file was removed | the provider sees 7 in all four calls and `sourceOf` names the main file, the loaded config of the start still has 5, a removed file gives the config of the start |
+| TC-250 | AC-214.9 | the file changed after the start to `example: { nope: 1 }` | `open`, `run`, `generate` and `save` | each gives `config-invalid` with a message that names `example`, and the provider has 0 calls |
 
 ## 5. Traceability
 
@@ -307,6 +310,6 @@ Reasons when Save is not available (AC-216.1): "Save works only in local mode. C
 | FR-211 | TC-224 | T-03 |
 | FR-212 | TC-225, TC-227 | T-03 |
 | FR-213 | TC-228, TC-229, TC-230, TC-353 | T-03 |
-| FR-214 | TC-232 to TC-238 | T-47 |
+| FR-214 | TC-232 to TC-238, TC-249, TC-250 | T-47 |
 | FR-215 | TC-239 to TC-244 | T-47 |
 | FR-216 | TC-245 to TC-248 | T-51 |

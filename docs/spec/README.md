@@ -19,7 +19,7 @@ Changes after implementation: see decisions D-34 to D-57 and Open decisions OD-0
 
 Documentation step (milestone M6, tasks T-39 to T-45): see [documentation](packages/documentation.md) and decisions D-54 and D-55.
 
-Module settings (milestone M5.1, tasks T-46 to T-52): see FR-110 of [core-api](packages/core-api.md), FR-214 to FR-216 of [config-and-plugins](packages/core-engine/config-and-plugins.md), FR-815 of [cli-and-platform](packages/core-engine/cli-and-platform.md), FR-1706 of [web-ui](packages/web-ui.md), FR-1811 of [atlassian](packages/atlassian.md), and decisions D-64 to D-80.
+Module settings (milestone M5.1, tasks T-46 to T-52): see FR-110 of [core-api](packages/core-api.md), FR-214 to FR-216 of [config-and-plugins](packages/core-engine/config-and-plugins.md), FR-815 of [cli-and-platform](packages/core-engine/cli-and-platform.md), FR-1706 of [web-ui](packages/web-ui.md), FR-1811 of [atlassian](packages/atlassian.md), and decisions D-64 to D-80 and D-84.
 
 ## 1. Summary
 
@@ -150,6 +150,7 @@ Reading order:
 | D-81 | The top bar of the page is light, like the cards: white with a thin bottom border in the light theme, and the color of the cards in the dark theme. The active tab has a soft teal background (AC-1704.1). The code and README of `web-ui` already did this, so only the spec changed | The dark teal top bar of the first design | The owner made the page lighter and calmer, and asked for the spec to follow. Approved by the owner on 2026-12-08 |
 | D-82 | The settings page lists at most 2000 Jira projects (40 pages of 50, AC-1811.6), and a select holds at most 2000 options (core-api section 3.11). A site with more projects than fit shows the projects of the config, the scope and the reference project first, then the others in sort order up to 1998, with a warning on the page | The first limit of 1000 projects and 1000 options | A real Jira site has at least 1000 projects, and "All projects" made the first limit overflow by one option. Approved by the owner on 2026-12-08 |
 | D-83 | macOS support means Apple Silicon (arm64) only. The CI tests the newest hosted macOS on arm64 (`macos-latest`, now `macos-26-arm64`) and never an Intel runner (NFR-03, AC-N03.2, G-08). No older chip than the hosted M1 class is tested, and no newer one, because GitHub gives no such runner | A matrix with an Intel macOS runner, or a pinned older macOS | Apple no longer sells Intel Macs. The owner wants the tests on current hardware only. Approved by the owner on 2026-12-09 |
+| D-84 | The settings host reads the target file again at the start of each `open`, `run`, `generate` and `save`, and loads the config again with `recheck` (AC-214.9). The page then shows the file as it is now, also after a Save or after a person edited the file. The running process keeps the config of the start, so the note still says to restart | Show the config of the start for the whole life of the process | Without it, a second Save was built on old values and could remove the rows of the first Save. Approved by the owner on 2026-12-09 |
 
 ## Open decisions after implementation
 

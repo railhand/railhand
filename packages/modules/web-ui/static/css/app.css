@@ -215,6 +215,8 @@ input[type="number"] { min-height: 36px; padding: 0 var(--space); border: 1px so
 .result { display: grid; gap: calc(var(--space) * 1.5); }
 .result .detail-box { padding: calc(var(--space) * 2); border: 1px solid var(--border); border-radius: var(--radius); justify-items: start; }
 .result .detail-box pre { width: 100%; }
+.save-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
+.save-file { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; color: var(--muted); }
 .warnings { margin: 0; padding-left: calc(var(--space) * 2); color: var(--warn-text); }
 .field input[type="checkbox"] { justify-self: start; }
 #settings-section .actions { align-items: center; }
