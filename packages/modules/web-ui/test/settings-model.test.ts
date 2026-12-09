@@ -158,7 +158,7 @@ test('TC-1723 an action that discards the draft asks first, and only when the dr
 
 test('TC-1723 the texts of Save are fixed', async () => {
   const model = await loadModel();
-  assert.equal(model.saveQuestion('/home/user/config.yaml'), 'Write these blocks to /home/user/config.yaml? Comments inside a replaced block are lost.');
+  assert.equal(model.saveQuestion('/home/user/config.yaml'), 'Write these blocks to /home/user/config.yaml? Comments inside a replaced block may be lost.');
   assert.equal(model.CONFLICT_TEXT, 'The file changed after you opened this section. Open the section again.');
 });
 
