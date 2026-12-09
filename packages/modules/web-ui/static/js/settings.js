@@ -170,6 +170,7 @@
     const state = view.states[id];
     const target = state.target;
     if (!window.confirm(M.saveQuestion(target.file))) return;
+    state.note = '';
     work(
       id,
       function () {
