@@ -54,7 +54,7 @@ export class JiraWorkflowSection implements SettingsProvider {
 
   /** The default of the reference project: the first key of `jira.projects` in sort order, else the first project of Jira. */
   private defaultReference(config: JiraConfig): string {
-    return knownProjects(config, this.knowledge.projects)[0] ?? '';
+    return Object.keys(config.projects).sort()[0] ?? knownProjects(config, this.knowledge.projects)[0] ?? '';
   }
 
   private modelOf(input: SettingsInput, config: JiraConfig): WorkflowDraft {

@@ -18,6 +18,7 @@ interface Model {
   refreshLabel(field: unknown, actions: unknown): string;
   needsDiscardQuestion(action: unknown, view: unknown, draft: unknown): boolean;
   saveQuestion(file: string): string;
+  restoreRefresh(oldView: unknown, oldDraft: unknown, newView: unknown, newDraft: unknown): { draft: Record<string, unknown>; action: string } | null;
   DISCARD_QUESTION: string;
   CONFLICT_TEXT: string;
 }
@@ -159,4 +160,27 @@ test('TC-1723 the texts of Save are fixed', async () => {
   const model = await loadModel();
   assert.equal(model.saveQuestion('/home/user/config.yaml'), 'Write these blocks to /home/user/config.yaml? Comments inside a replaced block are lost.');
   assert.equal(model.CONFLICT_TEXT, 'The file changed after you opened this section. Open the section again.');
+});
+
+const SCOPE_OPTIONS = [{ value: '@all', label: 'All' }, { value: 'AIRD', label: 'AIRD' }];
+
+function scopeView(scope: string, reference?: string): unknown {
+  const children: unknown[] = [{ type: 'select', id: 'scope', label: 'Scope', value: scope, options: SCOPE_OPTIONS, refresh: 'change-scope' }];
+  if (reference !== undefined) children.push({ type: 'select', id: 'referenceProject', label: 'Project', value: reference, options: SCOPE_OPTIONS, refresh: 'load-from-jira' });
+  return { format: 1, sectionId: 'example.scoped', messages: [], elements: [{ type: 'group', id: 'g', title: 'Scope', children }, { type: 'text', id: 'name', label: 'Name', value: 'file' }] };
+}
+
+test('TC-1726 after a reopen the page sets back the scope and runs its refresh action', async () => {
+  const model = await loadModel();
+  const before = { scope: 'AIRD', name: 'edited' };
+  const restore = model.restoreRefresh(scopeView('AIRD'), before, scopeView('@all', 'A11Y'), { scope: '@all', referenceProject: 'A11Y', name: 'file' });
+  assert.deepEqual(plain(restore), { draft: { scope: 'AIRD', referenceProject: 'A11Y', name: 'file' }, action: 'change-scope' });
+});
+
+test('TC-1726 the page sets back a reference project, and does nothing when no field with refresh changed', async () => {
+  const model = await loadModel();
+  const restore = model.restoreRefresh(scopeView('@all', 'AIRD'), { scope: '@all', referenceProject: 'AIRD', name: 'x' }, scopeView('@all', 'A11Y'), { scope: '@all', referenceProject: 'A11Y', name: 'file' });
+  assert.deepEqual(plain(restore), { draft: { scope: '@all', referenceProject: 'AIRD', name: 'file' }, action: 'load-from-jira' });
+  assert.equal(model.restoreRefresh(scopeView('@all', 'A11Y'), { scope: '@all', referenceProject: 'A11Y', name: 'x' }, scopeView('@all', 'A11Y'), { scope: '@all', referenceProject: 'A11Y', name: 'file' }), null);
+  assert.equal(model.restoreRefresh(scopeView('@all', 'A11Y'), {}, scopeView('@all', 'A11Y'), { scope: '@all', referenceProject: 'A11Y' }), null);
 });

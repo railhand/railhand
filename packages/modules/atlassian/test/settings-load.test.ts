@@ -74,6 +74,14 @@ test('TC-1824 a project that Jira does not know gives an error and a change of t
   assert.equal(rig.server.requestsTo('GET', '/rest/api/3/project/OPS/statuses').length, 1);
 });
 
+test('TC-1824 after a load, open still takes the first key of jira.projects as the reference project', async (t) => {
+  const rig = await makeSection(t, bigJira(), JIRA);
+  const opened = await rig.section.open(rig.input(), rig.signal);
+  await rig.section.run('load-from-jira', rig.input(draftOfView(opened)), rig.signal);
+  const again = await rig.section.open(rig.input(), rig.signal);
+  assert.equal(selectOf(again, 'referenceProject').value, 'PAY');
+});
+
 test('TC-1824 a load without a reference project takes the first project of Jira', async (t) => {
   const rig = await makeSection(t, bigJira(), {});
   const view = await rig.section.run('load-from-jira', rig.input({ scope: '@all', referenceProject: '' }), rig.signal);

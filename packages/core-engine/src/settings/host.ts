@@ -262,6 +262,19 @@ async function saveOf(deps: SettingsHostDeps, section: RegisteredSection, draft:
 }
 
 /**
+ * The deps with the config of the target file as it is now (AC-214.9). The host keeps no state, so each call loads the file again.
+ * A missing file leaves the config of the start. A file that is not valid now gives `config-invalid`.
+ */
+async function currentDeps(deps: SettingsHostDeps): Promise<{ ok: true; deps: SettingsHostDeps } | Failure> {
+  const text = await deps.files.read(deps.loaded.configPath);
+  if (text === undefined) return { ok: true, deps };
+  const checked = deps.recheck({ path: deps.loaded.configPath, text });
+  if (checked.ok) return { ok: true, deps: { ...deps, loaded: checked.value } };
+  const first = checked.error.map((error) => formatConfigError(error))[0] ?? 'The config is not valid';
+  return fail('config-invalid', deps.masker.mask(first).slice(0, 300));
+}
+
+/**
  * The settings part of the control API (FR-214, FR-215). It has no state between calls (D-77). Each call checks the section, the action
  * and the draft, calls the provider with a time limit, checks the answer and masks every text. `run`, `generate` and `save` write an audit event.
  * Only `save` writes the config file, and only in the mode `local` (FR-216).
@@ -293,14 +306,19 @@ export function createSettingsHost(deps: SettingsHostDeps): SettingsControl {
     async open(sectionId) {
       const section = find(sectionId);
       if (section === undefined) return fail('unknown-section', `There is no settings section "${sectionId}"`);
-      return masked(await viewOf(deps, section, (input, signal) => section.provider.open(input, signal)));
+      const current = await currentDeps(deps);
+      if (!current.ok) return masked(current);
+      return masked(await viewOf(current.deps, section, (input, signal) => section.provider.open(input, signal)));
     },
     async run(sectionId, actionId, draft, user) {
       const section = find(sectionId);
       if (section === undefined) return fail('unknown-section', `There is no settings section "${sectionId}"`);
       return audited(user, sectionId, actionId, async () => {
         const refused = runRefusal(section, actionId, draft);
-        return { result: refused ?? (await viewOf(deps, section, (input, signal) => section.provider.run(actionId, input, signal), draft)), paths: [] };
+        if (refused !== undefined) return { result: refused, paths: [] };
+        const current = await currentDeps(deps);
+        if (!current.ok) return { result: current, paths: [] };
+        return { result: await viewOf(current.deps, section, (input, signal) => section.provider.run(actionId, input, signal), draft), paths: [] };
       });
     },
     async generate(sectionId, draft, user) {
@@ -309,13 +327,18 @@ export function createSettingsHost(deps: SettingsHostDeps): SettingsControl {
       return audited(user, sectionId, 'generate', async () => {
         const invalid = draftError(draft);
         if (invalid !== undefined) return { result: { ok: false as const, messages: [], error: invalid }, paths: [] };
-        return generateOf(deps, section, draft);
+        const current = await currentDeps(deps);
+        if (!current.ok) return { result: { ok: false as const, messages: [], error: current.error }, paths: [] };
+        return generateOf(current.deps, section, draft);
       });
     },
     async save(sectionId, draft, fileHash, user) {
       const section = find(sectionId);
       if (section === undefined) return saveFailure({ code: 'unknown-section', message: `There is no settings section "${sectionId}"` });
-      return audited(user, sectionId, 'save', () => saveOf(deps, section, draft, fileHash));
+      return audited(user, sectionId, 'save', async () => {
+        const current = await currentDeps(deps);
+        return current.ok ? saveOf(current.deps, section, draft, fileHash) : { result: saveFailure(current.error), paths: [] };
+      });
     },
   };
 }

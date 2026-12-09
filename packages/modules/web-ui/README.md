@@ -272,7 +272,7 @@ AC-1706.8, draft and actions:
 AC-1706.9 and AC-1706.10, Generate and Save:
 - [x] Generate shows the target file, the other files, each block with its instruction and warnings, the YAML, the note and a "Copy" button that copies the YAML.
 - [x] A message with a `fieldId` shows next to its field and another message shows at the top of the section.
-- [x] "Save to <file>" asks "Write these blocks to <file>? Comments inside a replaced block are lost." After a good Save the page shows the note and opens the section again.
+- [ ] The button "Save" is next to Generate and also shown without a Generate. It has the normal size of a button, the full path of the target file is shown to the right of it, and "Save" asks "Write these blocks to <file>? Comments inside a replaced block are lost." After a good Save the page shows the note and opens the section again. The scope and the reference project stay as they were (AC-1706.14).
 - [ ] When Save is not available the page shows the reason. When the file changed after you opened the section, the page shows "The file changed after you opened this section. Open the section again.". The demo cannot show these cases. The automated tests TC-1721 and TC-1723 cover the routes and the texts of the model.
 
 AC-1706.11, failures:

@@ -117,7 +117,13 @@
     })[0];
     if (M.needsDiscardQuestion(decl, state.view, state.draft) && !window.confirm(M.DISCARD_QUESTION)) return;
     state.note = '';
-    work(
+    runRefresh(id, actionId);
+  }
+
+  /** Runs one action with the draft of the section and shows its view. It asks nothing and keeps the note. */
+  function runRefresh(id, actionId) {
+    const state = view.states[id];
+    return work(
       id,
       function () {
         return send('POST', pathOf(id, 'actions/' + encodeURIComponent(actionId)), { draft: state.draft });
@@ -126,6 +132,23 @@
         applyView(current, data, true);
       },
     );
+  }
+
+  /**
+   * Opens the section again and then sets back the values of the fields with `refresh` that the person had, for example the scope.
+   * The values of the other fields come from the file (AC-1706.10).
+   */
+  function reopen(id) {
+    const before = view.states[id];
+    const oldView = before.view;
+    const oldDraft = before.draft;
+    return openSection(id).then(function () {
+      const state = view.states[id];
+      const restore = oldView && state.view ? M.restoreRefresh(oldView, oldDraft, state.view, state.draft) : null;
+      if (!restore) return undefined;
+      state.draft = restore.draft;
+      return runRefresh(id, restore.action);
+    });
   }
 
   function generate(id) {
@@ -145,7 +168,7 @@
 
   function save(id) {
     const state = view.states[id];
-    const target = state.result.target;
+    const target = state.target;
     if (!window.confirm(M.saveQuestion(target.file))) return;
     work(
       id,
@@ -155,7 +178,7 @@
       function (current, data) {
         current.note = data.note;
         current.result = null;
-        openSection(id);
+        reopen(id);
       },
     );
   }
@@ -174,7 +197,7 @@
     const state = view.states[id];
     if (state.view && M.hasChanges(state.view, state.draft) && !window.confirm(M.DISCARD_QUESTION)) return;
     state.note = '';
-    openSection(id);
+    reopen(id);
   }
 
   // ---- The result of Generate.
@@ -213,16 +236,6 @@
       parts.push(block(item));
     });
     parts.push(el('p', { text: result.note }));
-    if (M.buttonState(ctx.state.view, target).save) {
-      const button = el('button', { text: 'Save to ' + target.file, className: 'primary', attrs: { type: 'button' } });
-      button.disabled = ctx.state.busy === true;
-      button.addEventListener('click', function () {
-        save(ctx.id);
-      });
-      parts.push(button);
-    } else if (target.save && target.save.reason) {
-      parts.push(el('p', { text: 'Save is not available: ' + target.save.reason, className: 'muted' }));
-    }
     return parts;
   }
 
@@ -248,6 +261,21 @@
     return parts.concat(buttons(ctx, info));
   }
 
+  /** The row of Save: a button of the normal size and the full path of the file to its right. Without Save it gives the reason. */
+  function saveControls(ctx) {
+    const target = ctx.state.target;
+    if (M.buttonState(ctx.state.view, target).save) {
+      const button = el('button', { text: 'Save', className: 'primary', attrs: { type: 'button' } });
+      button.disabled = ctx.state.busy === true;
+      button.addEventListener('click', function () {
+        save(ctx.id);
+      });
+      return el('div', { className: 'save-row' }, [button, el('code', { text: target.file, className: 'save-file' })]);
+    }
+    if (target && target.save && target.save.reason) return el('p', { text: 'Save is not available: ' + target.save.reason, className: 'muted' });
+    return null;
+  }
+
   function buttons(ctx, info) {
     const allowed = M.buttonState(ctx.state.view, ctx.state.target);
     const generateButton = el('button', { text: 'Generate', className: 'primary', attrs: { type: 'button' } });
@@ -263,7 +291,7 @@
     const unsupported = M.unsupportedTypes(ctx.state.view);
     const why = unsupported.length > 0 ? el('p', { text: 'Generate is off because this section has a field type that the page does not support.', className: 'muted' }) : null;
     const result = el('div', { className: 'result', attrs: { id: 'settings-result' } }, ctx.state.result ? resultCard(ctx) : []);
-    return [el('div', { className: 'actions' }, [generateButton, F.effectTag(M.effectLabel(info.changesEffect)), again]), why, result];
+    return [el('div', { className: 'actions' }, [generateButton, F.effectTag(M.effectLabel(info.changesEffect)), again]), saveControls(ctx), why, result];
   }
 
   function drawList() {
