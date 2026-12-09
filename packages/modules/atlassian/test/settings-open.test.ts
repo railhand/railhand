@@ -38,13 +38,11 @@ test('TC-1822 open makes no request and gives the section, its actions and the e
     'info-labels',
     'info-answered',
     'info-restart',
-    'action-load-from-jira',
-    'action-change-scope',
     'action-validate',
   ]);
   const group = findElement(view, 'scope-group');
   assert.equal(group.type, 'group');
-  assert.deepEqual(group.children.map((child) => child.id), ['scope', 'referenceProject']);
+  assert.deepEqual(group.children.map((child) => child.id), ['scope', 'referenceProject', 'action-load-from-jira']);
   assert.deepEqual(mappingOf(view, 'story').rows.map((row) => row.key), [...STORY_STATES]);
   assert.deepEqual(mappingOf(view, 'subTask').rows.map((row) => row.key), [...PART_STATES]);
   assert.equal(mappingOf(view, 'story').rows.length, 12);
@@ -125,7 +123,7 @@ test('TC-1823 the scope of a project shows the layer of all projects, a preset a
   assert.equal(rig.server.requests.length, 0);
   assert.equal(selectOf(pay, 'scope').value, 'PAY');
   const payGroup = findElement(pay, 'scope-group');
-  assert.deepEqual(payGroup.type === 'group' && payGroup.children.map((child) => child.id), ['scope']);
+  assert.deepEqual(payGroup.type === 'group' && payGroup.children.map((child) => child.id), ['scope', 'action-load-from-jira']);
   const payReview = mappingOf(pay, 'story').rows.find((row) => row.key === 'HUMAN_REVIEW');
   assert.equal(mappingOf(pay, 'story').value.HUMAN_REVIEW, '@inherit');
   assert.equal(payReview?.effective, 'Code Review');

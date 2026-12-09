@@ -77,6 +77,7 @@ function scopeGroup(input: ViewInput, keys: readonly string[]): SettingsElement 
       refresh: 'load-from-jira',
     });
   }
+  children.push({ type: 'action', id: 'action-load-from-jira', action: 'load-from-jira' });
   return { type: 'group', id: 'scope-group', title: 'Scope', children };
 }
 
@@ -95,8 +96,9 @@ function infos(input: ViewInput, cut: boolean): SettingsInfo[] {
   return list;
 }
 
+/** The button of Check only. Load is in the group Scope, and `change-scope` runs when the select `scope` changes (AC-1811.3). */
 function buttons(): SettingsActionButton[] {
-  return ['load-from-jira', 'change-scope', 'validate'].map((action) => ({ type: 'action', id: `action-${action}`, action }));
+  return [{ type: 'action', id: 'action-validate', action: 'validate' }];
 }
 
 /** Builds the form from the config, the draft and the statuses (AC-1811.3). It makes no call. */
