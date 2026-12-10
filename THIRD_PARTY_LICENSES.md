@@ -19,8 +19,8 @@ These tools are used to build and check the code. They are not shipped in the pa
 |---|---|---|
 | typescript | 6.0.3 | Apache-2.0 |
 | @types/node | 24.19.2 | MIT |
-| eslint | 10.13.0 | MIT |
+| eslint | 10.16.0 | MIT |
 | @eslint/js | 10.0.1 | MIT |
-| typescript-eslint | 8.72.0 | MIT |
+| typescript-eslint | 8.74.0 | MIT |
 
 The full license texts are in the packages of each library (`node_modules/<name>/LICENSE`). The prompt pack has its own `THIRD_PARTY_LICENSES.md` for copied text. It says "none" as long as all prompt text is original (FR-2001).
