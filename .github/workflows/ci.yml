@@ -21,8 +21,6 @@ jobs:
   checks:
     name: checks (node ${{ matrix.node }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # TEMPORARY (documentation work): the Windows leg does not run on pull requests. Remove this line to restore it.
-    if: ${{ github.event_name != 'pull_request' || matrix.os != 'windows-latest' }}
     # The e2e step of Windows takes about 45 minutes (TC-2203 alone about 40), because a process starts slowly there.
     # The leg of Node.js 24.12 needs about 30 minutes, so the other legs get 45.
     timeout-minutes: ${{ matrix.os == 'windows-latest' && 100 || 45 }}
