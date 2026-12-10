@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { runCheckCli } from './lib/cli.ts';
+import type { DocsFacts } from './lib/docs-facts.ts';
+import { loadDocsFacts } from './lib/docs-facts.ts';
+import { checkCommandsShown, checkKeysShown, checkModuleLinks } from './lib/docs-facts-check.ts';
 import { checkPage } from './lib/docs-page.ts';
 import { checkGuideLinks, checkOverviewLinks, checkPackageReadme, checkRootReadme } from './lib/docs-readme.ts';
 import type { PageRule } from './lib/docs-rules.ts';
@@ -12,7 +15,11 @@ import { consoleLog } from './lib/types.ts';
 /** The input of the check: the tasks of the plan that are done (`docs/tasks-done.json`). */
 export interface DocsOptions {
   readonly tasksDone: readonly string[];
+  /** What the code says (config keys, commands). Without it, the pages are not compared with the code. */
+  readonly facts?: DocsFacts;
 }
+
+export type { DocsFacts } from './lib/docs-facts.ts';
 
 const CORE = 'packages/core-engine';
 const GUIDE = `${CORE}/docs/guide/`;
@@ -99,6 +106,32 @@ async function checkGuide(scope: Scope, core: Pkg, modules: readonly string[]): 
   return findings;
 }
 
+/** The key paths of a module must be in its `configuration.md` (AC-2308.3). */
+async function checkModuleKeys(scope: Scope, pkg: Pkg, facts: DocsFacts): Promise<string[]> {
+  const path = `${pkg.dir}/docs/configuration.md`;
+  if (!pkg.dir.startsWith('packages/modules/') || !scope.files.includes(path)) return [];
+  const text = await readFile(join(scope.root, path), 'utf8');
+  return checkKeysShown(path, pkg.name, text, await facts.moduleKeys(basename(pkg.dir)));
+}
+
+/** The core keys, the commands and the module folders must be in the guide pages (AC-2308.3). */
+async function checkGuideFacts(scope: Scope, core: Pkg, facts: DocsFacts): Promise<string[]> {
+  const findings: string[] = [];
+  const text = (name: string): Promise<string> => readFile(join(scope.root, GUIDE, name), 'utf8');
+  const has = (name: string): boolean => scope.files.includes(`${GUIDE}${name}`);
+  if (has('configuration.md')) {
+    findings.push(...checkKeysShown(`${GUIDE}configuration.md`, core.name, await text('configuration.md'), await facts.coreKeys()));
+  }
+  if (has('cli-reference.md')) {
+    findings.push(...checkCommandsShown(`${GUIDE}cli-reference.md`, core.name, await text('cli-reference.md'), await facts.commands()));
+  }
+  if (has('architecture.md')) {
+    const modules = (await readWorkspaceDirs(scope.root)).filter((dir) => dir.startsWith('packages/modules/')).map((dir) => basename(dir));
+    findings.push(...checkModuleLinks(`${GUIDE}architecture.md`, core.name, await text('architecture.md'), modules));
+  }
+  return findings;
+}
+
 /**
  * Checks the documentation pages (FR-2301 to FR-2307). A package is checked from the moment a task of its group
  * is in `options.tasksDone`. A page is required from the moment its own task is done.
@@ -111,6 +144,7 @@ export async function checkDocs(root: string, options: DocsOptions): Promise<str
   const packages = await readPackages(root, done);
   for (const pkg of packages) {
     findings.push(...(await checkManifest(scope, pkg)), ...(await checkPages(scope, pkg)), ...(await checkReadme(scope, pkg)));
+    if (options.facts !== undefined) findings.push(...(await checkModuleKeys(scope, pkg, options.facts)));
   }
   const core = packages.find((pkg) => pkg.dir === CORE);
   if (core !== undefined && done.has('T-39')) {
@@ -120,6 +154,7 @@ export async function checkDocs(root: string, options: DocsOptions): Promise<str
       .flatMap((pkg) => ['overview', 'configuration'].map((page) => `${pkg.dir}/docs/${page}.md`))
       .filter((path) => present.has(path));
     findings.push(...(await checkGuide(scope, core, modules)));
+    if (options.facts !== undefined) findings.push(...(await checkGuideFacts(scope, core, options.facts)));
   }
   return [...new Set(findings)].sort();
 }
@@ -134,7 +169,7 @@ async function readTasksDone(root: string): Promise<string[]> {
 /** The check `docs` of gate G-04. It reads `docs/tasks-done.json`. */
 export const checkDocsRepo: Check = async (root) => ({
   name: 'docs',
-  findings: await checkDocs(root, { tasksDone: await readTasksDone(root) }),
+  findings: await checkDocs(root, { tasksDone: await readTasksDone(root), facts: loadDocsFacts(root) }),
 });
 
 if (import.meta.main) {
