@@ -27,7 +27,7 @@ This file is the checklist and the result log of the tests that no CI job can ru
 
 TC-2104 has no milestone. A person does it in the pull request of T-18.
 
-## Status on 2026-12-12
+## Status on 2026-12-06
 
 All checkboxes of the sections below are checked. The result tables have the details.
 
@@ -48,7 +48,8 @@ All checkboxes of the sections below are checked. The result tables have the det
 | TC-2213 Jira and Confluence | pass | 2026-11-22 | none |
 | TC-2214 Cursor and Copilot | pass | 2026-11-22 | none |
 | TC-2215 GitHub Actions and Docker | pass with findings | 2026-11-28 | the login with a GitHub App, the schedule trigger of GitHub Actions and the stop of a container in Kubernetes are not checked |
-| TC-2220 settings page with the real Jira | pass (after 7 fixes) | 2026-12-09 | TC-1725 on the demo is not done yet |
+| TC-2220 settings page with the real Jira | pass (after 7 fixes) | 2026-12-09 | none |
+| TC-1725 settings page on the demo | pass (after 1 fix) | 2026-12-10 | none |
 
 The automated end-to-end tests were run on 2026-11-28 and 2026-11-29 (macOS, Node.js 26): `e2e:fast` 6 passed and TC-2216 was skipped (Linux only), `e2e:jvm` 2 passed, `docker:smoke` passed.
 
@@ -569,3 +570,28 @@ Expected:
 | date | CLI versions | cost USD | pass/fail | notes | person |
 |---|---|---|---|---|---|
 | 2026-12-09 | railhand 0.1.0 (`atlassian: ok` in `doctor`) | 0 (no agent run) | pass (after 7 fixes) | Test site `yourcompany.atlassian.net`, project `PROJ`, local mode, `web.auth: none`. Steps 1 to 3 passed with the first code. In step 4 the person found 7 errors: the page showed the config of the server start (the next Save could remove the rows of the earlier Save, and the checks gave false errors), the scope went back to "All projects" after Save, the reference project was `A11Y` and not the first key of `jira.projects`, Save was not visible, a second Save showed two messages, the Save text said that comments are lost, and the button Load was far from the group Scope. Fixed in [PR 17](https://github.com/railhand/railhand/pull/17) (D-84, D-85, AC-214.9, AC-1706.10, AC-1706.14, AC-1811.3, TC-249, TC-250, TC-1726, TC-1824). After the fixes the person repeated step 4 and the three points above, and all were as expected. Jira was only read. The token and the local files of the run are removed after the run. | owner |
+
+## TC-1725 Settings page on the demo (M5.1, T-52)
+
+Prerequisites: T-49 done. No credentials and no human gate text are needed, because no real system is used and the demo writes no file.
+
+Command:
+
+```bash
+npm run demo -w @railhand/web-ui                  # then open http://127.0.0.1:8787/#settings
+DEMO_SETUP=1 npm run demo -w @railhand/web-ui     # for AC-1706.13
+```
+
+Check each item (the full text is in `packages/modules/web-ui/README.md`, section "Manual check list for the page Settings"):
+- [x] AC-1706.6: the link "Settings" is in the top bar, the sections are grouped and one shows at a time, and a changed value is still there after 30 seconds.
+- [x] AC-1706.7: `example.all-types` shows all element types, the message of the section and the groups.
+- [x] AC-1706.8: the draft stays when the section changes, the select "Jira project" reloads the form, the label "Reads Jira" shows on the select and on both buttons, and "Reset values" asks only when there are changes.
+- [x] AC-1706.9: Generate shows the target file, the other file, the instruction with the line numbers, the warning, the YAML, the note and a "Copy" button that copies the same YAML. A message with a `fieldId` shows with its field and the message of the section shows at the top.
+- [x] AC-1706.10 and AC-1706.14: "Save" has the normal size and the full path of the file is on its right. The question is "Write these blocks to /home/user/.railhand/config.yaml? Comments inside a replaced block may be lost.". After Save the note shows on top. The project `PROJ` stays and the page loads its statuses again.
+- [x] AC-1706.11: with the demo stopped, an action shows its message in the section only. The page also shows the bar "The orchestrator does not answer since <time>" (AC-1703.8), and `#stories` and `#problems` open.
+- [x] AC-1706.13: the top bar shows "Setup mode: no story is handled" and the buttons and the kill switch are off.
+- Covered by automated tests, not shown by the demo: a user without the role `admin` (TC-1712, TC-1722), an unknown element type and a section of format 2 (TC-1723), and Save that is not available or a file that changed (TC-1721, TC-1723).
+
+| date | CLI versions | cost USD | pass/fail | notes | person |
+|---|---|---|---|---|---|
+| 2026-12-10 | browser (person), Node.js 26.13.1, `npm run demo` of `main` (`daa6e26`) | 0 (no agent run) | pass (after 1 fix) | All the items above were seen. Finding: a message of a field that has rows (the warning "No status is chosen for the step "Story done".") showed below the table, and the lines between the rows hid that it belongs to the field Workflow, so the person did not see it at first. Fixed: a field with a message has a bar on its left side from the label to the last message. The color follows the level (warning is warm, error is red). The message cannot name the row, because `SettingsMessage` has only `fieldId`, and Kiryl chose to keep the contract. A `rowKey` for messages can be added later. | Kiryl |

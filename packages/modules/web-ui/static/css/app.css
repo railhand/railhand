@@ -200,6 +200,10 @@ tr.detail > td { background: var(--bg); }
 .group legend { padding: 0 var(--space); font-weight: 600; }
 .field { display: grid; gap: 4px; }
 .field p { margin: 0; }
+.field-flagged { padding-left: calc(var(--space) * 1.5); border-left: 4px solid var(--info-text); }
+.field-flagged-warning { border-left-color: var(--warn-text); }
+.field-flagged-error { border-left-color: var(--bad-text); }
+.field-flagged .note { margin-top: var(--space); }
 .field-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); font-weight: 600; }
 .field input[type="text"], .field input[type="number"], .field select { max-width: 100%; }
 input[type="number"] { min-height: 36px; padding: 0 var(--space); border: 1px solid var(--muted); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }

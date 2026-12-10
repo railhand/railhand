@@ -21,14 +21,19 @@
     return text ? el('span', { text: text, className: 'effect' }) : null;
   }
 
-  function messageNodes(ctx, fieldId) {
-    return ctx.state.messages
-      .filter(function (message) {
-        return message.fieldId === fieldId;
-      })
-      .map(function (message) {
-        return el('p', { text: message.text, className: 'note note-' + message.level });
-      });
+  function fieldMessages(ctx, fieldId) {
+    return ctx.state.messages.filter(function (message) {
+      return message.fieldId === fieldId;
+    });
+  }
+
+  /** The most serious level of the messages: error, then warning, then info. */
+  function worstLevel(messages) {
+    const levels = messages.map(function (message) {
+      return message.level;
+    });
+    if (levels.indexOf('error') >= 0) return 'error';
+    return levels.indexOf('warning') >= 0 ? 'warning' : 'info';
   }
 
   function domId(element) {
@@ -40,7 +45,14 @@
     const label = el('label', { text: element.label, attrs: labelled ? { for: domId(element) } : {} });
     const head = el('div', { className: 'field-head' }, [label, effectTag(M.refreshLabel(element, ctx.actions))]);
     const help = element.help ? el('p', { text: element.help, className: 'muted' }) : null;
-    return el('div', { className: 'field' }, [head, control, help].concat(messageNodes(ctx, element.id)));
+    // A field with messages gets a bar on its left side from the label to the last message,
+    // so the person sees which field a message belongs to, also below a table with row lines.
+    const messages = fieldMessages(ctx, element.id);
+    const notes = messages.map(function (message) {
+      return el('p', { text: message.text, className: 'note note-' + message.level });
+    });
+    const flag = messages.length > 0 ? ' field-flagged field-flagged-' + worstLevel(messages) : '';
+    return el('div', { className: 'field' + flag }, [head, control, help].concat(notes));
   }
 
   function input(element, type, value) {
