@@ -41,8 +41,11 @@ All checks have the same shape: `check(root, env)` returns `{ name, findings, no
 - the prose: a sentence of at most 30 words, an average of at most 20 words, no long dash and no semicolon (code, tables and headings are not prose)
 - the section `## Documentation` of each package `README.md` with a link for each page, after the six overview sections, the links of the root `README.md`, and the links of the guide pages `replace-modules.md` and `configuration.md` to the module pages
 - the `Next steps` of a module `overview.md`, which must link to `replace-modules.md` and `write-a-custom-module.md`
+- the facts of the code (AC-2308.3). Each key path of the config schema of a module must be alone in an inline code span of its `configuration.md`, for example `` `slackWebhook.webhooks` ``. The same holds for each core key in `guide/configuration.md`. Each command of `railhand --help` must start an inline code span or a line of a code block (with or without `railhand`) in `guide/cli-reference.md`. `guide/architecture.md` must link `docs/overview.md` of each folder in `packages/modules/`. A page that does not exist yet is not checked here, the check of the missing page reports it
 
-The rules for authors are in `packages/core-engine/docs/STYLE.md`. The key paths of the config and the commands (AC-2308.3), the example configs (AC-2308.4) and the tested example module (AC-2308.5) are checked by later tasks.
+The facts come from `lib/docs-facts.ts`. It starts `lib/docs-probe.ts` in a child process of Node.js with `--conditions=source`, so `npm run check:repo` needs no build. The core keys and the commands use one process, and each module has its own process. A module folder without `src/index.ts` has no keys. `checkDocs` gets the facts in `options.facts`, and tests give their own.
+
+The rules for authors are in `packages/core-engine/docs/STYLE.md`. The example configs (AC-2308.4) and the checks of the code blocks of the guide against the example module (AC-2308.5) are checked by later tasks. The example module itself is in `packages/core-engine/docs/examples/custom-notifier/`.
 
 ## Build and release checks
 
