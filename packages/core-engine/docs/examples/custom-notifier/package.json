@@ -1,0 +1,23 @@
+{
+  "name": "custom-notifier-example",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Example module of the guide. A Notifier that writes one JSON line per notification to its data folder.",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "peerDependencies": {
+    "zod": ">=4.0.0 <5"
+  },
+  "railhand": {
+    "kind": "module",
+    "id": "custom-notifier",
+    "coreApi": 1,
+    "modes": ["local", "github-actions", "service"],
+    "configKeys": ["customNotifier"],
+    "provides": {
+      "adapters": [{ "port": "Notifier", "id": "custom-notifier" }]
+    }
+  }
+}
