@@ -47,6 +47,9 @@ jobs:
       - name: G-01 Type check
         run: npm run typecheck
       - name: G-02 Lint
+        # typescript-eslint 8.73 and newer needs about 3.8 GB. The default heap of the macOS runner is 2 GB.
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: npm run lint
       - name: G-03 Tests and coverage of the packages
         timeout-minutes: 15
