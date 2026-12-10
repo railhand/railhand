@@ -2,7 +2,7 @@
 
 For contributors and CI. This folder has the repository checks and helper commands of the monorepo. They are written in TypeScript. Node.js runs the `.ts` files directly (type stripping), so there is no build step.
 
-Run the five repository checks together:
+Run the six repository checks together:
 
 ```bash
 npm run check:repo
@@ -16,18 +16,33 @@ npm run test:scripts    # coverage thresholds: 90 % lines, 80 % branches
 
 ## Repository checks (gate G-04)
 
-`npm run check:repo` runs these five checks. Each one can also run alone.
+`npm run check:repo` runs these six checks. Each one can also run alone.
 
 | Script | Command | What it does |
 |---|---|---|
-| `check-repo.ts` | `npm run check:repo` | Gate G-04. Runs the five checks below and exits with 1 when any has a finding. Option `--root <folder>` |
+| `check-repo.ts` | `npm run check:repo` | Gate G-04. Runs the six checks below and exits with 1 when any has a finding. Option `--root <folder>` |
 | `blocked-words.ts` | `node scripts/blocked-words.ts` | NFR-02. Fails when a file name or a line has a word of the environment variable `BLOCKED_WORDS` (words separated by new lines or commas). Prints the path and the line number, never the word. Without the variable it prints "skipped" and exits with 0. With `BLOCKED_WORDS_REQUIRED=true` a missing variable is a finding (CI sets this on pushes to `main`) |
 | `package-docs.ts` | `node scripts/package-docs.ts` | NFR-09. Each workspace package needs a non-empty `README.md` and `AGENTS.md`, and a `LICENSE` with the Apache License 2.0. The `README.md` must have the `##` sections `Why this package exists`, `What it does`, `Install`, `Configure`, `Make changes` and `Check and build` in this order (other sections may sit anywhere, headings in code blocks do not count). Each finding names the package and the section |
 | `allowed-deps.ts` | `node scripts/allowed-deps.ts` | NFR-11 and NFR-13. Runtime libraries: `zod`, `yaml`, `marked`, and `ldapts` only in `auth-ldap`. Dev tools: `typescript`, `@types/node`, `eslint`, `@eslint/js`, `typescript-eslint`. Versions of `dependencies`, `devDependencies` and `optionalDependencies` must be exact |
 | `long-strings.ts` | `node scripts/long-strings.ts` | NFR-07. Fails when a non-test `.ts` file in `packages/` has a string or template literal over 400 characters |
 | `check-tc-ids.ts` | `node scripts/check-tc-ids.ts` | Test-strategy section 2. Checks the test case IDs in test names against `docs/spec/tc-index.json` and `docs/tasks-done.json` (see [`docs/tasks-done.json`](#docstasks-donejson) and [`docs/spec/tc-index.json`](#docsspectc-indexjson)) |
+| `check-docs.ts` | `node scripts/check-docs.ts` | FR-2301 to FR-2308. Checks the pages in the `docs/` folders of the packages (see below). A package is checked from the moment a task of its group (T-39 to T-44) is in `docs/tasks-done.json`, so until then the check has no finding |
 
 All checks have the same shape: `check(root, env)` returns `{ name, findings, note? }`. A finding is one line with a path and a line number where that makes sense.
+
+## Documentation check
+
+`check-docs.ts` reads `docs/tasks-done.json`. For a package whose task is done it checks:
+
+- the pages that the documentation spec requires (`lib/docs-rules.ts` holds the page list, the `##` headings and the number of diagrams), a page of at most 400 lines, and `docs` in the `files` list of the `package.json`
+- the `##` headings of a page in order, and `## Next steps` at the end of each page that is not an index (`README.md`)
+- every relative link of the pages and of the `README.md` files
+- the Mermaid diagrams: a `Figure:` line before each block, at least two `classDef` lines with `fill`, `stroke` and `color`, at least one use of a class, and at most 15 nodes (flowcharts, sequence diagrams and state diagrams are counted)
+- the prose: a sentence of at most 30 words, an average of at most 20 words, no long dash and no semicolon (code, tables and headings are not prose)
+- the section `## Documentation` of each package `README.md` with a link for each page, after the six overview sections, the links of the root `README.md`, and the links of the guide pages `replace-modules.md` and `configuration.md` to the module pages
+- the `Next steps` of a module `overview.md`, which must link to `replace-modules.md` and `write-a-custom-module.md`
+
+The rules for authors are in `packages/core-engine/docs/STYLE.md`. The key paths of the config and the commands (AC-2308.3), the example configs (AC-2308.4) and the tested example module (AC-2308.5) are checked by later tasks.
 
 ## Build and release checks
 
