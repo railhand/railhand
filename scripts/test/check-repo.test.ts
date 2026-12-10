@@ -15,14 +15,14 @@ const GOOD = {
   'docs/tasks-done.json': '["T-00"]',
 };
 
-test('check-repo runs all five checks and exits with 0 when they pass', async (t) => {
+test('check-repo runs all six checks and exits with 0 when they pass', async (t) => {
   const root = await makeTree(t, GOOD);
   const logs: string[] = [];
   const code = await main(['--root', root], {}, (line) => logs.push(line));
   assert.equal(code, 0);
   const text = logs.join('\n');
-  for (const name of ['blocked-words', 'package-docs', 'allowed-deps', 'long-strings', 'check-tc-ids']) {
-    assert.match(text, new RegExp(`${name}: `));
+  for (const name of ['blocked-words', 'package-docs', 'allowed-deps', 'long-strings', 'check-tc-ids', 'docs']) {
+    assert.match(text, new RegExp(`^${name}: `, 'm'));
   }
   assert.match(text, /blocked-words: skipped/);
 });
