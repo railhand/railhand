@@ -19,6 +19,7 @@ The program is the command `railhand`. It has a small core and many modules. A m
 | Choose between local, GitHub Actions and service mode | [Run modes](run-modes.md) |
 | Follow a story, see the states and the gates, and know where to act | [Processing workflow](processing-workflow.md) |
 | Find a command, an option or an exit code | [CLI reference](cli-reference.md) |
+| Find the cause of an error, a waiting story or a failed agent run | [Troubleshooting](troubleshooting.md) |
 
 For the details of the engine, see the [README of core-engine](../../README.md). For the command `railhand` and its examples, see the [README of the cli package](../../../cli/README.md).
 
