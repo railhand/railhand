@@ -15,10 +15,12 @@ The program is the command `railhand`. It has a small core and many modules. A m
 | I want to | Page |
 |---|---|
 | Learn what a story, a part, a port and a module are | [Concepts](concepts.md) |
+| Go from a clean computer to a first story on your computer | [Getting started in local mode](getting-started-local.md) |
 | Write the config, set the tokens and see every key | [Configuration](configuration.md) |
 | Choose between local, GitHub Actions and service mode | [Run modes](run-modes.md) |
 | Follow a story, see the states and the gates, and know where to act | [Processing workflow](processing-workflow.md) |
 | Change how `railhand` works for your team, from a setting to the code | [Customize the workflow](customize-workflow.md) |
+| Write your own module and load it | [Write a custom module](write-a-custom-module.md) |
 | Find a command, an option or an exit code | [CLI reference](cli-reference.md) |
 | Find the cause of an error, a waiting story or a failed agent run | [Troubleshooting](troubleshooting.md) |
 
