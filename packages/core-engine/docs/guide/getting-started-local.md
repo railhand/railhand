@@ -52,18 +52,35 @@ Legend: purple is you, blue is `railhand`, pink is an agent run and gray is GitH
    - Node.js and `git`: use the installer of your system or a version manager.
    - `gitleaks`: on macOS run `brew install gitleaks`. On Linux and Windows, download the archive of the newest release from [the gitleaks releases](https://github.com/gitleaks/gitleaks/releases) and put the program in a folder of your `PATH`.
    - Claude Code: install it as Anthropic describes. The package is `@anthropic-ai/claude-code`.
-3. Install `railhand`:
+3. Check if `railhand` has a release in the npm registry:
+
+   ```bash
+   npm view @railhand/cli version
+   ```
+
+   The command prints a version number when a release exists. It stops with the error `E404` when there is no release yet. Then choose one of the two ways.
+4. **A release exists.** Install the command from npm:
 
    ```bash
    npm install --global @railhand/cli
    railhand --help
    ```
 
-   The packages are not in the npm registry before release 1.0. Until then, work from a clone of the repository. Run `npm ci --ignore-scripts` in it. Then replace `railhand` in every command of this guide with `node --conditions=source packages/cli/src/bin.ts`, run from the root of the clone.
+   Use `railhand` in every command of this guide as it is written.
+5. **There is no release.** Work from a clone of the repository. Run these commands in the folder where you keep your projects:
+
+   ```bash
+   git clone https://github.com/railhand/railhand.git
+   cd railhand
+   npm ci --ignore-scripts
+   node --conditions=source packages/cli/src/bin.ts --help
+   ```
+
+   Run each `railhand` command of this guide as `node --conditions=source packages/cli/src/bin.ts`, from the root of the clone. For example, `railhand doctor` becomes `node --conditions=source packages/cli/src/bin.ts doctor`. Do not use `npm install`. It changes the lock file.
 
 ## Create the configuration YAML
 
-1. Create the folder and copy the example. macOS and Linux:
+1. Create the folder and copy the example. The example file is `local-markdown.yaml` in `examples/config/` of the package `@railhand/cli`. After an install from npm, that folder is in the global `node_modules`. In a clone, it is `packages/cli/examples/config/`. These commands are for an install from npm. macOS and Linux:
 
    ```bash
    mkdir -p ~/.railhand
@@ -76,6 +93,8 @@ Legend: purple is you, blue is `railhand`, pink is an agent run and gray is GitH
    New-Item -ItemType Directory -Force "$HOME\.railhand"
    Copy-Item "$(npm root --global)\@railhand\cli\examples\config\local-markdown.yaml" "$HOME\.railhand\config.yaml"
    ```
+
+   In a clone, use `packages/cli/examples/config/local-markdown.yaml` as the source of the copy.
 
 2. Open `~/.railhand/config.yaml` and change these values:
    - `user.name` and `user.githubLogin`: your name and your GitHub login.
