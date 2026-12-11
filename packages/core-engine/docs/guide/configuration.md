@@ -31,6 +31,22 @@ The file is the one that `--config` names. Without it, `railhand` reads the file
 
 The loader works in two steps. It first checks the core keys. Then it loads the modules and checks the whole config, including the block of each module.
 
+Figure: the start reads the config in nine steps, with the plugin loading in the middle.
+
+```mermaid
+flowchart LR
+  S1[1 arguments and RAILHAND_CONFIG]:::core --> S2[2 file and path presets]:::core
+  S2 --> S3[3 variables of core keys]:::core --> S4[4 check core keys]:::core
+  S4 --> S5[5 load plugins]:::module --> S6[6 presets by ID]:::core
+  S6 --> S7[7 build registry]:::module --> S8[8 variables of module blocks]:::core
+  S8 --> S9[9 check the full config]:::done
+  classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
+  classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
+  classDef done fill:#D4F5F0,stroke:#0F9D8A,color:#1A1A1A
+```
+
+Legend: blue is a config step, green is a plugin step and teal is the checked config. An error stops the start at its step.
+
 ## Create a configuration YAML
 
 The folder `packages/cli/examples/config/` has one example for each way to run `railhand`:
@@ -176,24 +192,6 @@ The config never holds a secret. A key that ends with `Env` holds the name of an
 If you paste a real token in an `Env` key, the start stops. The message names the key and never prints the value.
 
 `config show` prints only the names of variables, so its output is safe to share.
-
-Figure: the config names a variable, and the sandbox lets only the named credentials reach the agent.
-
-```mermaid
-flowchart LR
-  Y[config file: name of a variable]:::data --> L[core]:::core
-  V[environment variable with the value]:::data --> G[github module]:::module
-  V -->|authEnv and buildCredentials only| S[agent sandbox]:::core
-  S --> R[agent run]:::agent
-  S -->|drops names with RAILHAND_| X[orchestrator secrets]:::blocked
-  classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
-  classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
-  classDef agent fill:#FFD9E6,stroke:#D6336C,color:#1A1A1A
-  classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A
-  classDef blocked fill:#FFD6D6,stroke:#CC2222,color:#1A1A1A
-```
-
-Legend: yellow is a config or a variable, blue is the core, green is a module, pink is the agent and red is what never reaches the agent.
 
 The sandbox builds the environment of an agent process from a list. The agent gets only these values:
 
