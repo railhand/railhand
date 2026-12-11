@@ -1,5 +1,6 @@
 import { join, posix } from 'node:path';
 import { checkDiagrams } from './docs-diagrams.ts';
+import { checkFromBlocks } from './docs-from.ts';
 import { checkProse } from './docs-prose.ts';
 import type { PageRule } from './docs-rules.ts';
 import { exists } from './files.ts';
@@ -68,6 +69,6 @@ export async function checkPage(input: PageInput): Promise<string[]> {
   if (rule !== undefined && diagrams.count < rule.diagrams) {
     findings.push(`${path} (${label}): has ${String(diagrams.count)} diagrams, needs at least ${String(rule.diagrams)}`);
   }
-  findings.push(...(await checkLinks(root, path, doc)), ...checkProse(path, label, doc));
+  findings.push(...(await checkLinks(root, path, doc)), ...(await checkFromBlocks(root, path, doc)), ...checkProse(path, label, doc));
   return findings;
 }
