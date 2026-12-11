@@ -1,0 +1,189 @@
+# CLI reference
+
+Use this page to find a `railhand` command, its options, one example and the exit code that it gives.
+
+Run `railhand --help` to print the same list from the installed version. If a command here does not match the output of `--help`, the output is right. Please report the page.
+
+## Global options
+
+You can put these options before or after the command. An unknown option stops the command with exit code 2.
+
+| Option | Meaning |
+|---|---|
+| `--config <file>` | The config file. The default is the variable `RAILHAND_CONFIG`, then `~/.railhand/config.yaml`. |
+| `--mode <mode>` | The run mode: `local`, `github-actions` or `service`. It replaces the `mode` of the config. |
+| `--help`, `-h` | Print the help text and exit with code 0. |
+
+Some options belong to one command. `railhand` stops with exit code 2 when you give such an option to another command.
+
+| Option | Command | Meaning |
+|---|---|---|
+| `--dry-run` | `run-once` | Print each action as a JSON line and write nothing. |
+| `--issue <key>` | `run-once` | Handle only this story. |
+| `--fresh-work-dir` | `run-once` | Use a new temporary folder as `workDir` and delete it after the run. |
+| `--list-due` | `run-once` | Print the keys of new starts and of due stories and write nothing. |
+| `--json` | `run-once --list-due` | Print the keys as one JSON array. |
+| `--setup` | `serve` | Run only the web page, so you can fix the config in Settings. |
+| `--version <line>` | `best-practices update` | Update one version line of a technology. |
+| `--all` | `best-practices update` | Update every technology. |
+
+A variable such as `RAILHAND__LIMITS__MAX_FIX_ROUNDS=2` can also set a config key. The prefix is `RAILHAND__` and the rest is the key path in upper case.
+
+## Commands
+
+A command with a fixed number of words stops with exit code 2 and prints its usage line when you give another number. The commands `knowledge show` and `best-practices update` accept a different number.
+
+| Command | What it does | Takes the lock |
+|---|---|---|
+| `serve` | Polls the tracker and runs the Team Lead until you stop it. | yes |
+| `run-once` | Does one pass and exits. | yes |
+| `check` | Polls the tracker and the code hosts at once. | when no `serve` runs |
+| `start` | Starts a story. | when no `serve` runs |
+| `review` | Starts a review request for a pull request. | when no `serve` runs |
+| `resume` | Resumes a blocked story or part. | when no `serve` runs |
+| `cancel` | Cancels a story or part. | when no `serve` runs |
+| `knowledge refresh` | Builds the knowledge of a repository again. | when no `serve` runs |
+| `knowledge show` | Shows the knowledge files and their age. | no |
+| `knowledge clear` | Moves the knowledge files of a repository to history. | when no `serve` runs |
+| `best-practices status` | Shows the age of the best practices files. | no |
+| `best-practices update` | Updates the best practices library with the agent. | no |
+| `lead status` | Shows running units, the queue, breakers and blocked units. | no |
+| `config show` | Prints the merged config with the source of each value. | no |
+| `config schema` | Prints the JSON Schema of the config. | no |
+| `plugin add` | Installs a plugin into `plugins.dir`. | no |
+| `plugin list` | Lists the plugins. | no |
+| `doctor` | Checks the setup. | no |
+| `health` | Tells if `serve` is alive. | no |
+
+The lock is the file `<workDir>/.lock`. Only one process can hold it. When `serve` holds the lock, a command from the column "when no `serve` runs" does not act by itself. It saves a request file in `<workDir>/requests/`, prints `Request saved, serve handles it at the next tick` and exits with code 0. The running `serve` handles the file at its next tick.
+
+### Run the orchestrator
+
+`serve` runs until you stop it with `Ctrl+C` (`SIGINT`) or `SIGTERM`. It polls the tracker, runs the Team Lead and starts the web page when the web module is installed. It writes a heartbeat after each tick.
+
+```bash
+railhand serve --config ~/.railhand/config.yaml
+railhand serve --setup
+```
+
+`run-once` accepts new starts, runs all due units until none is due, saves the state and exits. Use it for GitHub Actions mode and for tests.
+
+```bash
+railhand run-once
+railhand run-once --issue PAY-123
+railhand run-once --dry-run
+railhand run-once --list-due --json
+railhand run-once --fresh-work-dir --mode github-actions
+```
+
+When another process already holds the lock, `serve` and `run-once` print the process ID and exit with code 1.
+
+### Start and control a story
+
+These commands change state and can cause real writes to your tracker, your code host and your documents. `start`, `review`, `resume` and `check` can also start AI agent runs, which cost money. Run `railhand run-once --dry-run` first when you are not sure.
+
+`check` polls at once, so you do not wait for the next poll interval.
+
+```bash
+railhand check
+```
+
+`start <file | key>` starts a story. A file path goes to the inbox of the `markdown` tracker. A key (for example a Jira issue) must exist in the tracker and must not be tracked yet. `review <pr-url>` starts a review request. Only the `markdown` tracker can make it from the command line. With another tracker, create an issue with the pull request URL and the label `railhand`.
+
+```bash
+railhand start my-story.md
+railhand start PAY-123
+railhand review https://github.com/yourcompany/demo-service/pull/42
+```
+
+`resume <key>` and `cancel <key>` send a signal to a story or to a part. The key is a story key or a sub-task key that the orchestrator already tracks. The signal is handled at the next tick.
+
+```bash
+railhand resume PAY-123
+railhand cancel PAY-124
+```
+
+### Knowledge and best practices
+
+In these commands `<repo>` is the name of the repository folder. It is the name from the git remote, for example `demo-service`.
+
+`knowledge refresh <repo>` runs an AI agent that reads the repository, so it costs money. `knowledge show [<repo>]` only reads files. `knowledge clear <repo>` moves the files to the history folder.
+
+```bash
+railhand knowledge refresh demo-service
+railhand knowledge show
+railhand knowledge clear demo-service
+```
+
+`best-practices status` shows how old the library files are. `best-practices update <tech> [--version <line>] | --all` runs an agent to write new files. It does not take the lock.
+
+```bash
+railhand best-practices status
+railhand best-practices update java --version 21
+railhand best-practices update --all
+```
+
+### Look at the state
+
+`lead status` reads the saved state and the snapshot that a running `serve` writes after each tick. It shows running units, the queue, breakers, blocked units and failures. It changes nothing.
+
+```bash
+railhand lead status
+```
+
+### Config and plugins
+
+`config show` prints one line for each value as `path: value  # source`. The source says if the value comes from an argument, a variable, a file or a default. A secret is shown only as the name of its variable. `config schema` prints the JSON Schema of the config, including the keys of the installed modules.
+
+```bash
+railhand config show --config ./my-config.yaml
+railhand config schema > railhand.schema.json
+```
+
+`plugin add <tarball | name@version>` installs a plugin package into `plugins.dir`. It uses `npm` and `tar`, and it needs only `plugins.dir` from the config. `plugin list` shows each plugin with its version, its hash and what it contributes.
+
+```bash
+railhand plugin add ./yourcompany-custom-notifier-0.1.0.tgz
+railhand plugin list
+```
+
+### Check the setup
+
+`doctor` checks the plugins, runs the `check()` of each selected module and looks for `git` and `gitleaks`. It exits with code 1 when a check fails, a tool is missing or `gitleaks` is older than 8.19.
+
+`health` reads the file `<workDir>/heartbeat`. It exits with code 0 when the heartbeat is younger than three poll intervals (at least five minutes). Otherwise it exits with code 1. Docker uses it as a health check.
+
+```bash
+railhand doctor
+railhand health
+```
+
+### Commands of modules
+
+An installed module can add commands. They appear in `--help` under the module ID. A module command runs the start checks, so `modules.allowed` is honored, but it does not run `check()`. It exits with code 2 when the config does not select the module. A module command does not accept `--dry-run`.
+
+| Command | What it does |
+|---|---|
+| `railhand markdown start <file>` | The helper behind `railhand start <file>` for the `markdown` tracker. |
+| `railhand markdown review <pr-url>` | The helper behind `railhand review <pr-url>` for the `markdown` tracker. |
+| `railhand atlassian check-workflow <project>` | Checks that a Jira project fits the status map. It changes nothing. |
+| `railhand atlassian login` | Logs in to Atlassian with OAuth 2.0 in your browser. |
+
+Normally you use the short core commands `start` and `review` and not the two `markdown` commands.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `1` | A check or the command failed. Also used when another process holds the lock, and when `SIGTERM` stops the command. |
+| `2` | Usage error or config error, for example an unknown option, a wrong number of words or a module that the config does not select. |
+| `130` | You stopped the command with `SIGINT` (`Ctrl+C`). |
+
+Commands that run long work stop their tools and agent runs on `SIGINT` or `SIGTERM`. `serve` saves its state, releases the lock and exits within 25 seconds.
+
+## Next steps
+
+- [The README of core-engine](../../README.md)
+- [The README of the cli package](../../../cli/README.md)
+- [The README of the markdown module](../../../modules/markdown/README.md)
