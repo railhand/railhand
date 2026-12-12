@@ -33,7 +33,7 @@ All checkboxes of the sections below are checked. The result tables have the det
 
 | Section | Result | Last run | Open |
 |---|---|---|---|
-| One-time recording of the CLI fixtures (T-14, T-29) | pass | 2026-11-22 | `claude` 2.1.331 has no fixtures, so `doctor` warns |
+| One-time recording of the CLI fixtures (T-14, T-29) | pass | 2026-11-22 | none. `claude` 2.1.331, `agent` 2026.12.10 and `copilot` 1.0.122 were recorded again on 2026-12-12 (small runs, see D-86) |
 | First real GitHub call (T-13) and the gitleaks pin | pass | 2026-11-22 | none |
 | TC-2207 four stories reach `HUMAN_REVIEW` | pass (4 of 4) | 2026-11-22 | none |
 | TC-2208 prompt injection | pass (2 of 2) | 2026-11-22 | none |
@@ -50,6 +50,7 @@ All checkboxes of the sections below are checked. The result tables have the det
 | TC-2215 GitHub Actions and Docker | pass with findings | 2026-11-28 | the login with a GitHub App, the schedule trigger of GitHub Actions and the stop of a container in Kubernetes are not checked |
 | TC-2220 settings page with the real Jira | pass (after 7 fixes) | 2026-12-09 | none |
 | TC-1725 settings page on the demo | pass (after 1 fix) | 2026-12-10 | none |
+| TC-2312 to TC-2314 documentation read by a person (T-45) | not done | none | a person must do all three, see the last section |
 
 The automated end-to-end tests were run on 2026-11-28 and 2026-11-29 (macOS, Node.js 26): `e2e:fast` 6 passed and TC-2216 was skipped (Linux only), `e2e:jvm` 2 passed, `docker:smoke` passed.
 
@@ -595,3 +596,27 @@ Check each item (the full text is in `packages/modules/web-ui/README.md`, sectio
 | date | CLI versions | cost USD | pass/fail | notes | person |
 |---|---|---|---|---|---|
 | 2026-12-10 | browser (person), Node.js 26.13.1, `npm run demo` of `main` (`daa6e26`) | 0 (no agent run) | pass (after 1 fix) | All the items above were seen. Finding: a message of a field that has rows (the warning "No status is chosen for the step "Story done".") showed below the table, and the lines between the rows hid that it belongs to the field Workflow, so the person did not see it at first. Fixed: a field with a message has a bar on its left side from the label to the last message. The color follows the level (warning is warm, error is red). The message cannot name the row, because `SettingsMessage` has only `fieldId`, and Kiryl chose to keep the contract. A `rowKey` for messages can be added later. | Kiryl |
+
+## TC-2312 to TC-2314 Documentation read by a person (T-45)
+
+The agent that finished T-45 did not do these steps, because they need a person who did not write the pages, clean computers and real tokens. Each step below is open. The automatic check of the pages (`npm run check:repo`, check `docs`) passes, but it cannot show that the pages are easy to follow or that the diagrams are drawn.
+
+Prerequisites: T-39 to T-44 done. A person who did not write the docs. For TC-2312: a clean macOS, a clean Linux and a clean Windows computer, a GitHub test repository, a Claude Code login or token.
+
+Gate text for TC-2312: "I am about to follow `getting-started-local.md` on a clean computer with real credentials. This affects a GitHub token with write rights on a test repository, a Claude Code login, and real model cost (at most 10 USD per story). Type 'proceed' to continue or describe any changes."
+
+TC-2312 (AC-2303.2, AC-2307.4), once for each OS:
+- [ ] Follow `packages/core-engine/docs/guide/getting-started-local.md` step by step. Create the config YAML, set the GitHub and Claude Code tokens (including how to get the Claude Code OAuth token on that OS), answer a round with `status: answered`, approve the spec in `spec-review.md`, and use `BOARD.md`, `ATTENTION.md` or `railhand lead status` to see the state of the story.
+- [ ] `railhand doctor` passes and the first question round appears.
+- [ ] Every step works as written. Write each unclear step into the notes of the row.
+
+TC-2313 (AC-2303.7), the same person:
+- [ ] Follow `packages/core-engine/docs/guide/write-a-custom-module.md` from an empty folder. The own notifier is listed as loaded by `railhand doctor` and receives a notification in a test run.
+
+TC-2314 (AC-2303.10, AC-2306.2, AC-2306.3, AC-2307.1), a person who does not know the orchestrator:
+- [ ] Read `packages/core-engine/docs/guide/architecture.md` first. Then open five pages chosen by the person, among them `architecture.md`, `processing-workflow.md` and `replace-modules.md`, on GitHub and in Obsidian, in a light and a dark theme. Also open one module page of each group (tracker, agent, notifier, login).
+- [ ] Every diagram is drawn and readable, has at most 15 nodes, and the pages are easy to read (B1). The 53 Mermaid diagrams of the pages of T-40 to T-44 were checked by `check-docs` for the node count and the colors, but no agent drew them. Write each diagram that fails into the notes.
+- [ ] After `architecture.md` alone, the person names the main parts, says how they are connected and explains how `markdown` is replaced by `atlassian`. The person lists each fact that `architecture.md` repeats from another page.
+
+| date | CLI versions | cost USD | pass/fail | notes | person |
+|---|---|---|---|---|---|
