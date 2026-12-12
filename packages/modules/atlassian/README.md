@@ -383,6 +383,17 @@ node --test --conditions=source packages/modules/atlassian/test/status.test.ts
 
 On a Mac whose default Node.js is older than 24.12, run `export PATH=/opt/homebrew/bin:$PATH` first.
 
+## Documentation
+
+The pages of `docs/` explain the module for a person who uses `railhand`. Start with the overview. This README keeps the long setup guide for each login method.
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the module does, its ports and modes, where it fits and what you need |
+| [docs/configuration.md](docs/configuration.md) | All keys of the blocks `atlassian`, `jira` and `confluence`, the variables and the examples |
+| [docs/how-it-works.md](docs/how-it-works.md) | The flow of a story, the functions, the data that the module keeps and its limits |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | What the checks print and the causes and fixes of common problems |
+
 ## Package facts
 
 | Field | Value |

@@ -71,6 +71,17 @@ Run one test file:
 node --test --conditions=source packages/modules/markdown/test/<file>.test.ts
 ```
 
+## Documentation
+
+The pages of `docs/` explain the module for people who use `railhand`. Start with the overview.
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the module does, its ports and modes, and what you need |
+| [docs/configuration.md](docs/configuration.md) | All keys of the block `markdown`, the environment form and examples |
+| [docs/how-it-works.md](docs/how-it-works.md) | The main flow, the functions, the files and the safety rules |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | The module check, the messages and the common problems |
+
 ## Package facts
 
 | Field | Value |
