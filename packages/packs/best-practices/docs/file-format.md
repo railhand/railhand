@@ -4,7 +4,7 @@ This page shows the exact format of the files in the pack. After it, you can wri
 
 ## Path layout
 
-All files are in a folder of a technology, directly in the root of the package. The library reads only the files `<technology>/<file>.md`. It ignores the folder `history` and all other files.
+All files are in a folder of a technology, directly in the root of the package. The library reads only the files `<technology>/<file>.md`. It ignores the folders `history` and `docs` and all other files.
 
 ```text
 packages/packs/best-practices/

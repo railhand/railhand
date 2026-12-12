@@ -5,7 +5,8 @@ import { parse } from 'yaml';
 
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
-const IGNORED_FOLDERS = new Set(['history', 'node_modules']);
+/** Folders of the pack that are not a technology: older files, installed packages and the pages for readers (`docs/`). */
+const IGNORED_FOLDERS = new Set(['history', 'node_modules', 'docs']);
 
 /** True when the reference names a Markdown file of a technology folder and cannot leave the library folder. */
 export function isSafeRef(ref: LibraryFileRef): boolean {
@@ -41,7 +42,7 @@ export async function readTextOrUndefined(path: string): Promise<string | undefi
   }
 }
 
-/** Lists `<technology>/<file>.md` below a root folder. The folder `history` and other files are ignored. */
+/** Lists `<technology>/<file>.md` below a root folder. The folders `history` and `docs` and other files are ignored. */
 export async function listLibrary(root: string): Promise<LibraryFileRef[]> {
   const refs: LibraryFileRef[] = [];
   const technologies = (await readdir(root, { withFileTypes: true })).filter((entry) => entry.isDirectory() && !IGNORED_FOLDERS.has(entry.name) && SAFE_NAME.test(entry.name));

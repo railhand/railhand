@@ -53,7 +53,7 @@ Legend: orange is the pack, green is a module, blue is the core, yellow is a fil
 
 These facts come from the code of the module and of the engine:
 
-1. The module lists each file `<technology>/<file>.md` with its `updated` date. It ignores the folder `history`.
+1. The module lists each file `<technology>/<file>.md` with its `updated` date. It ignores the folders `history` and `docs`.
 2. By default, the module reads the installed package named in `bestPracticesLibrary.pack`. The default is `@railhand/best-practices`. In `local` mode, the key `bestPracticesLibrary.dir` can name a folder instead. Only then can the module write files.
 3. When `bestPracticesLibrary.overrideDir` is set, a rule in that folder replaces the rule with the same ID in the pack. A rule that exists only in your folder is not added.
 4. The knowledge step reads the technologies and versions from `profile.md` of the repository. It uses at most `bestPractices.maxTechnologies` of them. The default is 6.

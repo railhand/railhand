@@ -11,7 +11,7 @@ import { META } from './helpers.ts';
 /** The real best-practices pack of the repository, read by file path (core-engine never imports a pack). */
 const PACK = fileURLToPath(new URL('../../../packs/best-practices/', import.meta.url));
 
-const technologies = readdirSync(PACK, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== 'dist' && entry.name !== 'src' && entry.name !== 'test' && entry.name !== 'node_modules').map((entry) => entry.name);
+const technologies = readdirSync(PACK, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== 'dist' && entry.name !== 'src' && entry.name !== 'test' && entry.name !== 'docs' && entry.name !== 'node_modules').map((entry) => entry.name);
 
 test('TC-516 every technology of the real pack merges to a knowledge file that passes the save checks', () => {
   assert.ok(technologies.length >= 8, technologies.join(','));
