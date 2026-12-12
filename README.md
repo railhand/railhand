@@ -88,7 +88,7 @@ All packages use the npm scope `@railhand` and the license Apache 2.0. Each one 
 | [`auth-oidc`](packages/modules/auth-oidc/README.md) | Login plugin for any OpenID Connect provider (not bundled in `cli`) | M5 |
 | [`auth-ldap`](packages/modules/auth-ldap/README.md) | Login plugin for LDAP over TLS (not bundled in `cli`) | M5 |
 | [`prompts`](packages/packs/prompts/README.md) | Content pack: prompts, roles and skills as Markdown files, no code | M1 |
-| [`best-practices`](packages/packs/best-practices/README.md) | Content pack: best-practices rules for 8 technologies, no code | M1 |
+| [`best-practices`](packages/packs/best-practices/README.md) | Content pack: best-practices rules for 9 technologies, no code | M1 |
 
 Other folders:
 

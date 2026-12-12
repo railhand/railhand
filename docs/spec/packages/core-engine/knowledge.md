@@ -88,7 +88,7 @@ Additional rules (D-42):
 - AC-510.1 `railhand knowledge refresh <repository>`, `knowledge show [<repository>]` and `knowledge clear <repository>` SHALL refresh, print the files with freshness, and move all files to `history/` (except `overrides.md`). `knowledge clear` also moves `approvals.json` and `profile-check.json` to `history/`, so the profile commands need a new approval after a clear.
 - AC-510.2 `railhand best-practices status` SHALL print the version lines, the age of each file, and the missing and old files for the known repositories.
 - AC-510.3 `railhand best-practices update <technology> [--version <line>] | --all` SHALL run `update-best-practices` with the tool profile `web-research`, only in local mode and only with an agent module that has `webSearch`, and ELSE it SHALL exit with code 2 and a message.
-- AC-510.4 THE update command SHALL check the result like AC-505.2, write the files through the provider (only when it is writable), print `git diff` of the provider folder, and SHALL NOT use `workDir` or its lock.
+- AC-510.4 THE update command SHALL check the result like AC-505.2, stop before the agent run when the provider is not writable, write the files through the provider, print `git diff` of the provider folder, and SHALL NOT use `workDir` or its lock.
 
 #### FR-511 Failure
 - AC-511.1 WHEN a refresh fails THE orchestrator SHALL use the old file, log a warning and try again at the next story. Only a missing or failed `profile.md` SHALL block a story.
