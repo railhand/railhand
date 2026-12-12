@@ -81,6 +81,17 @@ Run one test file:
 node --test --conditions=source packages/packs/prompts/test/prompts.test.ts
 ```
 
+## Documentation
+
+The pages of `docs/` explain the pack for a person who wants to understand or change prompts.
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the pack is, what it holds and how the engine finds it |
+| [docs/prompt-catalog.md](docs/prompt-catalog.md) | All 21 prompts with role, output schema, tool profile and workflow step |
+| [docs/roles-and-skills.md](docs/roles-and-skills.md) | The 4 roles and 6 skills, the review pairs and the `roles` config |
+| [docs/override-prompts.md](docs/override-prompts.md) | How to replace a prompt, a role or a skill, with the rules and the checks |
+
 ## Package facts
 
 | Field | Value |

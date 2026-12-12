@@ -109,6 +109,18 @@ Before a pull request, run the pack smoke test. It needs the full build:
 npm run build && npm run pack:smoke
 ```
 
+## Documentation
+
+The pages of `docs/` explain what this package is, how to install it and how to use its examples, the workflow and the Docker image. The page style is in [STYLE.md](../core-engine/docs/STYLE.md).
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the distribution is, what it bundles and what it does not |
+| [docs/install.md](docs/install.md) | Install from npm or from a clone, add a plugin and the login modules |
+| [docs/examples.md](docs/examples.md) | The example files, how to copy them and how to check them |
+| [docs/github-actions.md](docs/github-actions.md) | The GitHub Actions workflow, its secrets and a local debug run |
+| [docs/docker.md](docs/docker.md) | Build and run the Docker image in service mode |
+
 ## Package facts
 
 | Field | Value |

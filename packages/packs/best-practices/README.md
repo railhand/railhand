@@ -77,6 +77,16 @@ Run one test file:
 node --test --conditions=source packages/packs/best-practices/test/structure.test.ts
 ```
 
+## Documentation
+
+The pages in `docs/` explain the pack for a person who wants to add or change rules.
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the pack is, its technologies and how the rules reach an agent |
+| [docs/file-format.md](docs/file-format.md) | The exact format of `index.md` and of a rule file, and what the checks reject |
+| [docs/add-a-technology.md](docs/add-a-technology.md) | Add a technology or a version line, check it and get it reviewed |
+
 ## Package facts
 
 | Field | Value |

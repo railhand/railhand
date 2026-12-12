@@ -1,0 +1,168 @@
+# GitHub Actions workflow
+
+Use this page to run `railhand` in GitHub Actions with the example workflow of this package. You learn what each part does, which secrets to set and how to test the setup on your computer first.
+
+The file is `examples/github-actions/railhand.yml`. It runs the mode `github-actions`. See [Run modes](../../core-engine/docs/guide/run-modes.md) for the rules of this mode.
+
+## Before you start
+
+A real run of this workflow writes to Jira and GitHub and calls the Claude model, which costs money. Test the setup on your computer first, with the steps of [Debug the workflow on your computer](#debug-the-workflow-on-your-computer).
+
+The workflow installs `@railhand/cli` from the npm registry. Before release 1.0 there is no such package, so the install step fails. Check with `npm view @railhand/cli version`. An `E404` error means that there is no release yet.
+
+## How the workflow works
+
+The workflow has three jobs. No `railhand` process stays alive between runs, so each run starts with an empty work folder.
+
+Figure: the three jobs of the workflow and the systems they use.
+
+```mermaid
+flowchart LR
+  S[schedule or event]:::external --> L[job list-due]:::core
+  H[person starts it by hand]:::person --> L
+  L -->|keys of stories| R[job run, one entry for each key]:::core
+  L -->|nothing is due| N[stop]:::done
+  R --> A[claude agent]:::agent
+  R --> T[Jira and GitHub]:::external
+  R --> G[run log artifact]:::data
+  W2[second schedule]:::external --> W[job watchdog]:::core
+  W -->|starts the workflow again| S
+  classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
+  classDef person fill:#EBDDFB,stroke:#7B3FC4,color:#1A1A1A
+  classDef agent fill:#FFD9E6,stroke:#D6336C,color:#1A1A1A
+  classDef external fill:#E6E6E6,stroke:#666666,color:#1A1A1A
+  classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A
+  classDef done fill:#D4F5F0,stroke:#0F9D8A,color:#1A1A1A
+```
+
+Legend: blue is a job, purple is a person, pink is an agent run, gray is an outside system, yellow is a file and teal is a stop.
+
+### Triggers
+
+| Trigger | What it does |
+|---|---|
+| `schedule` with `*/10 * * * *` | The work run, every 10 minutes. |
+| `schedule` with `7,37 * * * *` | The watchdog. |
+| `workflow_dispatch` | A manual start with the inputs `issue` and `action`. |
+| `issue_comment` and `pull_request_review` | Optional. They make `railhand` react at once to a comment or a review. Delete them when a delay of ten minutes is fine. |
+
+The input `issue` is a story key such as `PAY-123`. The input `action` is `run` (default), `resume` or `cancel`. The actions `resume` and `cancel` need the input `issue`. A blocked story is resumed with `action: resume`, because no running process could read a request file.
+
+The workflow never reads the text of a comment. It does not start for a comment or a review that a bot wrote, so the own comments of `railhand` make no loop.
+
+### Job list-due
+
+This job decides what to do. It does not write to any system.
+
+1. It checks out the repository, sets up Node.js 26 and installs `@railhand/cli` with `--ignore-scripts`.
+2. It installs `gitleaks` and checks its SHA-256, because every start scans the skills of the prompt pack.
+3. With an input `issue`, it checks that the key looks like `PAY-123` and uses it. Otherwise it runs `railhand run-once --list-due --json`, which prints the keys of new starts and of due stories as a JSON array.
+4. It writes the outputs `keys` and `has-work`. The next job runs only when `has-work` is `true`.
+
+### Job run
+
+This job has one matrix entry for each key. Each entry runs for one story.
+
+- It uses `concurrency: railhand-<key>` and `max-parallel: 1`. The number must equal `limits.maxParallelRuns` in your config.
+- It gets a GitHub App token with `actions/create-github-app-token`.
+- It restores three caches: the knowledge of the repositories, the folder of the story and the build caches (`~/.m2`, `~/.gradle`, `~/.npm`). The story folder holds the spec and the results of the units. A story in `SPEC_REVIEW` cannot go on without it.
+- It installs `@railhand/cli` and `@anthropic-ai/claude-code` with `--ignore-scripts`. Then it runs `install.cjs` of the agent package by hand, because `--ignore-scripts` skips the install of the native binary.
+- The step "Run railhand for one story" has a limit of 90 minutes. The job has 120, so the upload of the log still has time.
+- It always uploads the run log as an artifact for 14 days.
+
+The last step depends on the input `action`:
+
+```bash
+railhand run-once --mode github-actions --issue "${ISSUE_KEY}"
+railhand resume "${ISSUE_KEY}" --mode github-actions
+railhand cancel "${ISSUE_KEY}" --mode github-actions
+```
+
+### Job watchdog
+
+The watchdog runs on the second schedule. It uses `GITHUB_TOKEN` with `permissions: actions: write`. It finds the last successful work run. A work run is a run where the job `list-due` ended with success. When that run is older than 30 minutes, the watchdog starts the workflow again with `gh workflow run`.
+
+## Set up the workflow
+
+1. Copy `examples/github-actions/railhand.yml` to `.github/workflows/railhand.yml` of a repository.
+2. Copy `examples/config/github-actions.yaml` to `.github/railhand.yaml` in the same repository. Change the values that name your organization, your Jira site and your project. See [Examples](examples.md).
+3. Create a GitHub App with these rights: contents, pull requests, checks (read) and actions (read). Install it for your organization.
+4. Add these repository secrets. Never write a value into a file of the repository.
+
+   | Secret | Used for |
+   |---|---|
+   | `ANTHROPIC_API_KEY` | The agent. Set `claudeCode.authEnv: ANTHROPIC_API_KEY` in the config. |
+   | `RAILHAND_ATLASSIAN_EMAIL` | The Atlassian account. |
+   | `RAILHAND_ATLASSIAN_TOKEN` | The Atlassian API token. |
+   | `RAILHAND_GITHUB_APP_ID` | The GitHub App. |
+   | `RAILHAND_GITHUB_APP_KEY` | The private key of the GitHub App. |
+
+5. Add the repository variable `RAILHAND_GITLEAKS_SHA256`. It holds the SHA-256 of the gitleaks archive `gitleaks_8.28.0_linux_x64.tar.gz`. The pinned values are in `scripts/gitleaks-checksums.json` of the repository.
+6. Pin each `uses:` line to a full commit SHA.
+7. Set `RAILHAND_CLAUDE_CODE_VERSION` in the `env` block of the workflow to the exact version of `@anthropic-ai/claude-code` that you tested. The value `X.Y.Z` is a placeholder on purpose, so the install fails until you change it.
+8. Check `RAILHAND_VERSION` in the same block. It is the version of `@railhand/cli` that the jobs install.
+
+The workflow also sets `RAILHAND_CONFIG` to `.github/railhand.yaml` and `RAILHAND__WORK_DIR` to a folder in the runner temp folder. You do not set them.
+
+The agent in this mode needs a long-lived credential, never the short-lived token of your own login. To use an OAuth token instead of an API key, run `claude setup-token` and save the result as the secret `CLAUDE_CODE_OAUTH_TOKEN`. Then add it to the `env` of the step "Run railhand for one story" and name it in `claudeCode.authEnv`.
+
+## Keep private values out of the file
+
+Your config file is in the repository. Values such as your e-mail address or the Atlassian site URL can be private. Delete the key from `.github/railhand.yaml`, save the value as a secret and set it with a variable `RAILHAND__<PATH>` in the `env` of the steps that run `railhand`. For example, `RAILHAND__ATLASSIAN__SITE_URL` sets `atlassian.siteUrl`. See the [README of the cli package](../README.md) for the full table.
+
+## Debug the workflow on your computer
+
+You can run the same steps without a runner. The steps are the same as in the section "Debug GitHub Actions mode locally" of [Run modes](../../core-engine/docs/guide/run-modes.md#debug-github-actions-mode-locally).
+
+1. Install `railhand`, `git`, `gitleaks` and the agent CLI as in [Install railhand](install.md). Then set the same variables as a job. Use your own tokens. Set `RAILHAND_CONFIG` to your copy of `github-actions.yaml`.
+
+   macOS and Linux:
+
+   ```bash
+   export RAILHAND_CONFIG="$PWD/.github/railhand.yaml"
+   export ANTHROPIC_API_KEY=<your Anthropic API key>
+   export RAILHAND_ATLASSIAN_EMAIL=<your Atlassian e-mail>
+   export RAILHAND_ATLASSIAN_TOKEN=<your Atlassian API token>
+   export RAILHAND_GITHUB_APP_ID=<your GitHub App ID>
+   export RAILHAND_GITHUB_APP_KEY=<your GitHub App private key>
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
+   $env:RAILHAND_CONFIG = "$PWD\.github\railhand.yaml"
+   $env:ANTHROPIC_API_KEY = "<your Anthropic API key>"
+   $env:RAILHAND_ATLASSIAN_EMAIL = "<your Atlassian e-mail>"
+   $env:RAILHAND_ATLASSIAN_TOKEN = "<your Atlassian API token>"
+   $env:RAILHAND_GITHUB_APP_ID = "<your GitHub App ID>"
+   $env:RAILHAND_GITHUB_APP_KEY = "<your GitHub App private key>"
+   ```
+
+2. Look at what would happen. These commands write nothing. The first prints one JSON line for each action. The second prints the list that the job `list-due` gives to the job `run`:
+
+   ```bash
+   railhand run-once --mode github-actions --fresh-work-dir --dry-run
+   railhand run-once --list-due --json
+   ```
+
+   Both commands read your tracker with your tokens.
+3. Run one story the way a job does. This is a real run. It writes to Jira and GitHub and costs money. Use a test story:
+
+   ```bash
+   railhand run-once --mode github-actions --fresh-work-dir --issue PAY-123
+   ```
+
+   The work folder is new at each start. `railhand` deletes it at the end.
+4. Optional: run the workflow file with [act](https://github.com/nektos/act). The tool `act` cannot make the GitHub App token, so give it a secrets file:
+
+   ```bash
+   act workflow_dispatch -W packages/cli/examples/github-actions/railhand.yml --secret-file .secrets --input issue=PAY-123 -j run
+   ```
+
+   Use `act` to check the YAML and the order of the steps. Use the commands of step 2 and 3 to check `railhand` itself.
+
+## Next steps
+
+- [Examples](examples.md)
+- [Run modes](../../core-engine/docs/guide/run-modes.md)
+- [Docker](docker.md)

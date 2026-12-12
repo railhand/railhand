@@ -74,6 +74,18 @@ node --test --conditions=source packages/core-api/test/schemas.test.ts
 
 The build first writes the JSON Schema files and then compiles `src/` to `dist/`.
 
+## Documentation
+
+The pages of `docs/` explain the contract for a developer who writes a module or a company plugin. Start with the overview.
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the package holds, who uses it, the domain types and the control API |
+| [docs/ports.md](docs/ports.md) | All 13 ports with their purpose, methods and implementers |
+| [docs/manifest-and-provider.md](docs/manifest-and-provider.md) | The manifest, the provider, the loader checks and the module settings |
+| [docs/module-context.md](docs/module-context.md) | What a module may use from the core: HTTP, secrets, clock, programs and files |
+| [docs/errors-and-schemas.md](docs/errors-and-schemas.md) | Error kinds, `errorFromHttp`, all output schemas and the record schemas |
+
 ## Package facts
 
 | Field | Value |
