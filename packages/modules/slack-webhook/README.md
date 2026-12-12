@@ -93,6 +93,17 @@ node --test --conditions=source packages/modules/slack-webhook/test/notifier.tes
 
 On a Mac whose default Node.js is older than 24.12, run `export PATH=/opt/homebrew/bin:$PATH` first.
 
+## Documentation
+
+The user pages of this module are in `docs/`. Read them in this order.
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the module does, its port and modes, where it fits and what you need |
+| [docs/configuration.md](docs/configuration.md) | The `slackWebhook` keys, the environment form of each key, the webhook variables and examples |
+| [docs/how-it-works.md](docs/how-it-works.md) | The main flow, the message, the errors and retries, the files and the limits and safety rules |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | What `railhand doctor` prints and the causes and fixes of common problems |
+
 ## Package facts
 
 | Field | Value |

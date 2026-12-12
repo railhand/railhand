@@ -112,6 +112,17 @@ node --test --conditions=source packages/modules/auth-ldap/test/provider.test.ts
 
 On a Mac whose default Node.js is older than 24.12, run `export PATH=/opt/homebrew/bin:$PATH` first.
 
+## Documentation
+
+The user pages of this module are in `docs/`. Read them in this order.
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the module does, its port and mode, where it fits and what you need |
+| [docs/configuration.md](docs/configuration.md) | The `ldap` keys, the two forms of `groupFilter`, the variables and examples |
+| [docs/how-it-works.md](docs/how-it-works.md) | The main flow of a login, the filter escaping, the groups and roles, the files and the limits and safety rules |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | What `railhand doctor` prints, the causes and fixes of common problems and the exit code 2 of `plugin add` |
+
 ## Package facts
 
 | Field | Value |

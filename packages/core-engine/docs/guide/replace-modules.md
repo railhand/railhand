@@ -190,7 +190,7 @@ slackWebhook:
     default: SLACK_WEBHOOK_URL
 ```
 
-`desktop` works in `local` mode only. `slack-webhook` works in all modes. The value of `default` is the name of an environment variable that holds an https URL. Never write the URL in the file.
+[`desktop`](../../../modules/desktop/docs/overview.md) works in `local` mode only. [`slack-webhook`](../../../modules/slack-webhook/docs/overview.md) works in all modes. The value of `default` is the name of an environment variable that holds an https URL. Never write the URL in the file.
 
 ## Coverage and best practices
 
@@ -216,7 +216,7 @@ modules:
 
 ## Web login
 
-The web page is optional. In `local` mode it needs no login and listens on `127.0.0.1` only. In `service` mode it needs a login plugin. The key `web.auth` chooses it: `oidc` or `ldap`. Install the plugin first:
+The web page is optional and comes from the module [`web-ui`](../../../modules/web-ui/docs/overview.md). In `local` mode it needs no login and listens on `127.0.0.1` only. In `service` mode it needs a login plugin. The key `web.auth` chooses it: `oidc` or `ldap`. Install the plugin first:
 
 ```bash
 railhand plugin add @railhand/auth-oidc
