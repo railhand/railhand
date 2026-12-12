@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext, ToolProfile } from '@railhand/core-api';
 import { buildArgs, processCwd, SETTINGS_CONTENT, SETTINGS_FILE } from './args.ts';
-import { decideOutcome } from './outcome.ts';
+import { decideOutcome, type OutcomeRules } from './outcome.ts';
 import { listRunSkills, missingSkills, SKILLS_DIR } from './skills.ts';
 import { StreamParser } from './stream.ts';
 
@@ -21,6 +21,10 @@ export interface ClaudeCodeRunnerOptions {
   extraArgs?: string[];
   /** Replaces the allowed tools of a tool profile. */
   allowedTools?: Partial<Record<ToolProfile, string[]>>;
+  /** Added to the built-in texts of a login problem (AC-1308.2). */
+  authPatterns?: readonly RegExp[];
+  /** Added to the built-in rule of a short problem of the service (AC-1308.2). */
+  transientPatterns?: readonly RegExp[];
 }
 
 /** The values of `claude --effort` (found with the CLI 2.1.331). The CLI only warns about another value, so the engine checks it at the start (AC-604.6). */
@@ -117,7 +121,7 @@ async function runOnce(options: ClaudeCodeRunnerOptions, command: string, input:
       aborted: signal.aborted,
       expectedSkills,
       ...(lastError === undefined ? {} : { lastErrorLine: lastError }),
-    });
+    }, { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] } satisfies OutcomeRules);
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, decision.error.details);
     return { ...decision.outcome, logFile };
   } finally {

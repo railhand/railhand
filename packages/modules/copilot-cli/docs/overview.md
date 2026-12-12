@@ -8,7 +8,7 @@ The module `copilot-cli` is an agent module. It starts the program `copilot` onc
 
 ## Ports and modes
 
-The module has the config block `copilotCli` with two optional keys. It makes one adapter for the port `AgentRunner`.
+The module has the config block `copilotCli` with five optional keys. It makes one adapter for the port `AgentRunner`.
 
 | Item | Value |
 |---|---|
@@ -71,7 +71,7 @@ The module `claude-code` does the same job for Claude Code. See the [overview of
 
 Before you start, you need these things:
 
-- A GitHub Copilot license. The repository does not say which plans work. A recorded run exists for Copilot Free, and no other plan was checked.
+- A GitHub Copilot license. The repository does not say which plans work. The older recording used Copilot Free. No other plan was checked, and the model list of an account can differ.
 - The `copilot` program on your `PATH`, or its full path in `copilotCli.command`. The Copilot CLI is not part of `railhand`. Install it as GitHub describes. This page does not check the install steps.
 - A login that you made once with `copilot login`. The module reads no token and sets no login variable.
 - Node.js 24.12 or newer for the `railhand` command.
@@ -79,16 +79,24 @@ Before you start, you need these things:
 
 Warning: each real agent run uses your Copilot license and may use premium requests, which can cost money. The module cannot stop a run by cost or by turns. It stops a run only by the time limits `agent.timeoutMinutes` and `agent.stallMinutes`.
 
-These facts come from the files of the repository, not from a live check:
+## What was checked
+
+The tests use output that was recorded with the real CLI. The newest recording was made on 2026-12-12 with `copilot` 1.0.122. The runs were small. The older recording is 1.0.115, and it used Copilot Free. The table shows the facts and their sources.
 
 | Fact | Source | Checked with a real CLI |
 |---|---|---|
-| The events `assistant.turn_start`, `assistant.message` and `result`, and exit code 1 for an empty answer | Recorded output of `copilot` 1.0.115 in `test/fixtures/1.0.115/` | Yes, for one read-only run, one edit run and one empty answer |
+| The events `assistant.turn_start`, `assistant.message` and `result`, and exit code 1 for an empty answer | `test/fixtures/1.0.115/` | Yes, for one read-only run, one edit run and one empty answer |
+| A good run with exit code 0 and one premium request | `test/fixtures/1.0.122/success.jsonl` | Yes |
+| A run with `--deny-tool shell` ends with exit code 0 and the shell tool is refused | `test/fixtures/1.0.122/permission-denied.jsonl` | Yes |
+| A model that is not available gives `session.error` and exit code 1 | `test/fixtures/1.0.122/model-unavailable.jsonl` | Yes |
+| All flags of the three tool profiles, including `--allow-tool write` and `--allow-tool url` | `--help` and real refusals of `copilot` 1.0.122 | Yes. An unknown option gives exit code 1 |
+| The flag `--reasoning-effort` and its levels | `--help` and real refusals of 1.0.122 | Yes. The CLI refuses another value with exit code 1 |
 | The events for a question, a permission request and an API error | Hand-written files in `test/fixtures/1.1.3/` from public docs | No |
-| The flags `-p`, `--add-dir`, `--output-format json`, `--no-ask-user`, `--deny-tool`, `--allow-all-tools` and `--model` | The spec and the README. The README says they match 1.0.115 | The recorded files hold no command line, so this page cannot confirm it |
-| The flags `--allow-tool write` and `--allow-tool url` | The code of the module | No |
-| The flag `--reasoning-effort` and its levels | The code of the module and the spec | No, the recorded runs set no effort |
-| The login with `copilot login` | The README of the module | No |
+| A login by a token variable alone | The README of the module | No. A wrong `COPILOT_GITHUB_TOKEN` did not fail, because the CLI kept its stored login |
+| A real 429 or 5xx answer | Hand-written files | No |
+| An edit run with real tools in 1.0.122 | none | No |
+
+The program starts with an empty environment, so the check of `railhand doctor` works. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
 
 ## Next steps
 

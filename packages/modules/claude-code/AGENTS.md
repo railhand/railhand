@@ -8,7 +8,9 @@ Milestone: M1. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 
 ## Boundaries
 
-- Never uses `--bare`. Always passes `--permission-mode dontAsk` and an explicit `--allowedTools` list (D-11).
+- Never uses `--bare`. Always passes `--permission-mode dontAsk` and an explicit `--allowedTools` list (D-11). The config refuses `--bare` in `claudeCode.extraArgs` at the start.
+- The keys `claudeCode.allowedTools`, `claudeCode.authPatterns` and `claudeCode.transientPatterns` only replace a tool list or add error texts (D-86). The built-in rules stay in the code, and a replaced list of a profile other than `edit-build` keeps the rule for `result.json`.
+- A new fact about the CLI (a flag, an exit code, an error text) needs a recorded run or a `--help` check first. Say in the docs what is checked and what is not. `--max-turns` is a hidden flag of the CLI and it can go away.
 - Fixtures are scrubbed with `npm run scrub-fixture` before a commit.
 - Import other packages only by package name, never by a relative path outside this folder.
 - Use only the placeholders `yourcompany`, `github.yourcompany.example` and `yourcompany.atlassian.net`.
@@ -18,7 +20,7 @@ Milestone: M1. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 
 - `src/index.ts` (provider and public exports), `src/runner.ts` (`createClaudeCodeRunner`), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome mapping), `src/check.ts` (`doctor`), `src/config.ts`, `src/skills.ts`
 - `test/helpers/` fake CLI (`fake-cli.mjs`), an `exec` with abort support and run setup
-- `test/fixtures/<cli version>/` hand-written CLI streams, recorded later (D-26)
+- `test/fixtures/<cli version>/` CLI streams. `2.1.322` and `2.1.331` are real recordings (`2.1.331` of 2026-12-12), `2.1.0` is hand written and stays for error cases (D-26)
 
 ## Check commands
 

@@ -64,9 +64,12 @@ The prompt is short because the command line of Windows has a length limit. The 
 | Tool profile `read-only` | `--deny-tool shell --allow-tool write` |
 | Tool profile `web-research` | `--deny-tool shell --allow-tool write --allow-tool url` |
 | Tool profile `edit-build` | `--allow-all-tools` |
+| `copilotCli.toolFlags` of the profile | Replaces the flags of that profile |
 | A model is set | `--model <model>` |
 | An effort is set | `--reasoning-effort <level>` |
 | `copilotCli.extraArgs` | your arguments, at the end |
+
+The CLI refuses an unknown option with exit code 1. The flags of all three profiles were checked against `copilot` 1.0.122, including `--allow-tool write` and `--allow-tool url`. The rule kinds of the CLI are `shell`, `write`, `read`, `url`, `memory` and the names of MCP servers. The effort levels were checked too, and the CLI refuses another value with exit code 1. The value `--model auto` lets the CLI choose a model.
 
 The engine gives the tool profile from the prompt, never from a role file. The model and the effort come from the role or from `agent.model` and `agent.effort`. The input values `maxTurns`, `maxCostUsd` and the session ID are not used, because the CLI has no flag for them.
 
@@ -82,8 +85,11 @@ The module reads the output line by line. Each line goes to `agent.log` and to t
 | `user_input.requested` | The agent asked a question. The module stops the process at once. |
 | `permission.requested` | Remembers the request until an answer comes. |
 | `permission.completed` | Closes the request. When the answer starts with `denied`, the kind of the tool goes to the list of denied tools. |
+| `tool.execution_complete` | With `success: false` and the text `denied due to the following rules`, the rule in backticks goes to the list of denied tools. |
 | `session.error` | Remembers the type, the message and the status of the error. |
 | `result` | Takes the session ID and the exit code. It also reads the premium requests, but the module does not report them. |
+
+A run without questions, for example with `--deny-tool shell`, sends no permission events. The CLI refuses the tool and reports it only in `tool.execution_complete`, with the text `Permission to run this tool was denied due to the following rules: ` and the rule `shell` in backticks. The run ends with exit code 0, and the outcome is `completed` with a message that names the rule (AC-1304.4).
 
 The last line on the standard error is kept for the rules below.
 
@@ -100,14 +106,17 @@ The module checks these rules in order. The first rule that fits wins.
 | The engine stopped the run | `failed`, `the run was stopped` |
 | A `result` event, exit code 0 and exit code 0 in the event | `completed`. The message names the denied tools, if any |
 | The process failed, a permission request has no answer and there is no error event | `waiting-for-input` |
-| `session.error` with status 429, 5xx or a rate limit type | an error of kind `transient` |
-| `session.error` with status 401 or 403, or a login text | an error of kind `permanent` |
+| `session.error` with status 429, 5xx, a rate limit type or a text of `copilotCli.transientPatterns` | an error of kind `transient` |
+| `session.error` with status 401 or 403, a login text or a text of `copilotCli.authPatterns` | an error of kind `permanent` |
+| `session.error` with a text such as `Model "<name>" is not available.` | an error of kind `permanent`, message `Copilot model problem: ...` |
 | Another `session.error` | `failed` with the error text |
-| A login text on the standard error and no error event | an error of kind `permanent` |
+| A login text (built in or from `copilotCli.authPatterns`) on the standard error and no error event | an error of kind `permanent` |
 | Exit code 1 after a `result` event, and the text `model returned an empty response` | `completed`. The engine checks `result.json` |
 | Another exit code that is not 0 | `crashed` with the exit code and the last error line |
 | Exit code 0 and no `result` event | `failed`, `copilot ended without a result event` |
 | Exit code 0 and another exit code in the `result` event | `failed`, `copilot reported exit code <n>` |
+
+The model rule was recorded with the CLI 1.0.122. The event `session.error` had the text `Execution failed: Model "gpt-5-mini" is not available.` and the exit code was 1. Only a change of the config helps, so the error is `permanent`. A pattern in `copilotCli.transientPatterns` that matches the same text turns it into a `transient` error, because the module checks the transient rules first.
 
 Every outcome has the log file and, when the CLI gave them, the session ID and the number of turns. No outcome has a cost.
 
@@ -143,9 +152,11 @@ The module keeps nothing in memory between runs. It reads no environment variabl
 
 - Read-only and web research runs deny the tool `shell`, but they allow the tool `write` without a path. The CLI has no reliable read-only flag. The read-only guard of the engine is the real protection. It reverts any change of the checkout and any new file in the run folder except `result.json` and logs. Then the run fails.
 - An `edit-build` run allows all tools. The agent can call the real `git` by its full path. The engine puts wrappers first on `PATH`, gives no push token and pushes only by itself.
-- The flag `--no-ask-user` stops questions to a person. A permission that no flag allows is denied. A denied tool does not stop the run, and its kind goes into the message of a completed run.
+- `copilotCli.toolFlags` replaces the flags of a profile. It can make a run weaker or stronger. The read-only guard of the engine still applies.
+- The flag `--no-ask-user` stops questions to a person. A permission that no flag allows is denied. A denied tool does not stop the run, and its rule goes into the message of a completed run.
 - The module passes only the environment that the engine gives. It never reads `process.env`. A variable such as a secret of your shell does not reach the program.
 - The module starts the program with an argument list and never with a shell.
+- The sandbox of the engine hides the token variables of your shell. Only a name in `agent.buildCredentials` reaches the program. The order of the CLI is `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, then `GITHUB_TOKEN`.
 - The module does not check that the skills are loaded. The output of the CLI has no list of skills.
 
 ### Review requests

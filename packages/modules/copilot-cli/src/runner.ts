@@ -1,7 +1,7 @@
 import { createWriteStream } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext } from '@railhand/core-api';
+import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext, ToolProfile } from '@railhand/core-api';
 import { buildArgs, SKILLS_DIR, skillsEnv } from './args.ts';
 import { decideOutcome } from './outcome.ts';
 import { StreamParser } from './stream.ts';
@@ -18,6 +18,12 @@ export interface CopilotRunnerOptions {
   extraEnv?: Record<string, string>;
   /** Added at the end of the argument list. */
   extraArgs?: string[];
+  /** Replaces the flags of a tool profile. */
+  toolFlags?: Partial<Record<ToolProfile, string[]>>;
+  /** Added to the built-in texts of a login problem (AC-1308.2). */
+  authPatterns?: readonly RegExp[];
+  /** Added to the built-in texts of a short problem of the service (AC-1308.2). */
+  transientPatterns?: readonly RegExp[];
 }
 
 /** The values of `copilot --reasoning-effort` (CLI 1.0.115). Which of them a model accepts depends on the model, and the CLI refuses the others. */
@@ -78,7 +84,7 @@ export function createCopilotRunner(options: CopilotRunnerOptions): AgentRunner 
 async function runOnce(options: CopilotRunnerOptions, command: string, input: AgentRunInput, signal: AbortSignal): Promise<AgentRunOutcome> {
   const { ctx } = options;
   const logFile = join(input.runDir, 'agent.log');
-  const args = buildArgs(input, options.extraArgs === undefined ? {} : { extraArgs: options.extraArgs });
+  const args = buildArgs(input, { ...(options.extraArgs === undefined ? {} : { extraArgs: options.extraArgs }), ...(options.toolFlags === undefined ? {} : { toolFlags: options.toolFlags }) });
   const parser = new StreamParser();
   const log = await openLog(ctx, logFile);
   let lastError: string | undefined;
@@ -109,7 +115,7 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
       stalled: result.stalled === true,
       aborted: signal.aborted,
       ...(lastError === undefined ? {} : { lastErrorLine: lastError }),
-    });
+    }, { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, decision.error.details);
     return { ...decision.outcome, logFile };
   } finally {

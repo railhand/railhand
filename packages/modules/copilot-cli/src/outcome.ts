@@ -20,11 +20,23 @@ interface RunError {
   details: Record<string, unknown>;
 }
 
+/** Texts that the config adds to the built-in rules (AC-1308.2). */
+export interface OutcomeRules {
+  /** A text of the error that means a login problem. */
+  authPatterns: readonly RegExp[];
+  /** A text of the error that means a short problem of the service. */
+  transientPatterns: readonly RegExp[];
+}
+
+const NO_RULES: OutcomeRules = { authPatterns: [], transientPatterns: [] };
+
 type Decision = { outcome: Omit<AgentRunOutcome, 'logFile'> } | { error: RunError };
 
 const AUTH_PATTERN = /not logged in|no authentication|copilot login|\/login|authentication (?:failed|required)|bad credentials|unauthorized/i;
 /** The CLI text when the model ends a run with no final answer. The CLI exits with 1, but the work and `result.json` are done (AC-1301.7). */
 const EMPTY_ANSWER_PATTERN = /model returned an empty response/i;
+/** The CLI text when the model of the config does not exist or the plan has no access to it. Only a change of the config helps, so it is permanent. */
+const MODEL_PATTERN = /model\b.{0,80}\b(?:is not available|not found|does not exist|unknown)/i;
 const TRANSIENT_PATTERN = /rate[_ -]?limit|overloaded|temporarily unavailable/i;
 
 function common(summary: StreamSummary): Pick<AgentRunOutcome, 'sessionId' | 'turns'> {
@@ -50,14 +62,27 @@ function early(done: Finished): Decision | undefined {
   return undefined;
 }
 
-function classifyError(summary: StreamSummary, error: NonNullable<StreamSummary['error']>): Decision {
+/** True for status 429, a status of 500 or more, a rate limit type, or a text that the config names as a short problem. */
+function isTransient(text: string, type: string, status: number | undefined, rules: OutcomeRules): boolean {
+  return (status !== undefined && (status === 429 || status >= 500)) || TRANSIENT_PATTERN.test(type) || rules.transientPatterns.some((pattern) => pattern.test(text));
+}
+
+/** True for a built-in login text or a text that the config names as a login problem. */
+function isLoginText(text: string, rules: OutcomeRules): boolean {
+  return AUTH_PATTERN.test(text) || rules.authPatterns.some((pattern) => pattern.test(text));
+}
+
+function classifyError(summary: StreamSummary, error: NonNullable<StreamSummary['error']>, rules: OutcomeRules): Decision {
   const { status, type, message } = error;
   const text = `${type}: ${message}`.slice(0, 300);
-  if ((status !== undefined && (status === 429 || status >= 500)) || TRANSIENT_PATTERN.test(type)) {
+  if (isTransient(text, type, status, rules)) {
     return { error: { kind: 'transient', message: `Copilot API error${status === undefined ? '' : ` ${String(status)}`}: ${text}`, details: { ...(status === undefined ? {} : { status }) } } };
   }
-  if (status === 401 || status === 403 || AUTH_PATTERN.test(text)) {
+  if (status === 401 || status === 403 || isLoginText(text, rules)) {
     return { error: { kind: 'permanent', message: `Copilot login problem: ${text}`, details: { ...(status === undefined ? {} : { status }) } } };
+  }
+  if (MODEL_PATTERN.test(text)) {
+    return { error: { kind: 'permanent', message: `Copilot model problem: ${text}`, details: {} } };
   }
   return { outcome: { status: 'failed', message: text, ...common(summary) } };
 }
@@ -67,11 +92,11 @@ function completed(summary: StreamSummary): Decision {
   return { outcome: { status: 'completed', ...(denied === undefined ? {} : { message: denied }), ...common(summary) } };
 }
 
-function failedRun(done: Finished): Decision {
+function failedRun(done: Finished, rules: OutcomeRules): Decision {
   const { summary, exitCode } = done;
   if (summary.pendingPermission !== undefined && summary.error === undefined) return waiting(summary, `permission request for ${summary.pendingPermission}`);
-  if (summary.error !== undefined) return classifyError(summary, summary.error);
-  if (done.lastErrorLine !== undefined && AUTH_PATTERN.test(done.lastErrorLine)) {
+  if (summary.error !== undefined) return classifyError(summary, summary.error, rules);
+  if (done.lastErrorLine !== undefined && isLoginText(done.lastErrorLine, rules)) {
     return { error: { kind: 'permanent', message: `Copilot login problem: ${done.lastErrorLine.slice(0, 300)}`, details: {} } };
   }
   if (exitCode === 1 && summary.hasResult && done.lastErrorLine !== undefined && EMPTY_ANSWER_PATTERN.test(done.lastErrorLine)) {
@@ -85,12 +110,12 @@ function failedRun(done: Finished): Decision {
   return { outcome: { status: 'failed', message: `copilot reported exit code ${String(summary.resultExitCode)}`, ...common(summary) } };
 }
 
-/** Maps the facts of a finished process to an outcome or an error. Pure. */
-export function decideOutcome(done: Finished): Decision {
+/** Maps the facts of a finished process to an outcome or an error. `rules` adds texts from the config (AC-1308.2). Pure. */
+export function decideOutcome(done: Finished, rules: OutcomeRules = NO_RULES): Decision {
   const first = early(done);
   if (first !== undefined) return first;
   const { summary, exitCode } = done;
   const reported = summary.resultExitCode ?? 0;
   if (summary.hasResult && exitCode === 0 && reported === 0) return completed(summary);
-  return failedRun(done);
+  return failedRun(done, rules);
 }

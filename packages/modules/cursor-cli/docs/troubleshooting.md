@@ -4,7 +4,7 @@ Use this page to check that the module `cursor-cli` finds the Cursor CLI and to 
 
 ## Check the module
 
-The module has a check that `railhand doctor` runs. It also runs when `railhand serve` starts. The check writes nothing and starts no model run, so it costs nothing. It runs `agent --version` only. It does not check your login.
+The module has a check that `railhand doctor` runs. It also runs when `railhand serve` starts. The check writes nothing and starts no model run, so it costs nothing. It runs `agent --version` only. It does not check your login. It starts the program without any environment variable of your shell. The `agent` 2026.12.10 program starts with an empty environment, so this works.
 
 1. Run the doctor:
 
@@ -43,6 +43,11 @@ A message of a failed run is in the log `agent.log` of the run directory. See [F
 | The other name is not tried | The check fails for a name that you set | A command in `cursorCli.command` has no fallback. | Set the name of the program that you have, or remove the key to get `agent` with the fallback. |
 | The version check fails | `"agent --version" failed with exit code N` | The program starts but is broken. Run `agent --version` in the same terminal to see why. | Repair or update the Cursor CLI. |
 | Login problem | An error of kind `permanent` with `Cursor CLI login problem: ...` | The login is missing or has expired. Words such as `Not logged in`, `Authentication required` or `agent login` in the output, or a status 401 or 403, give this error. | Run `agent login` in a terminal. Start the story again. |
+| Wrong API key | `Cursor CLI login problem: ... The provided API key is invalid. Please check you have the right key, create a new one, or authenticate without it.`, error kind `permanent` | The CLI got a wrong API key. It ended with exit code 1, wrote nothing to stdout and wrote these two lines to stderr. The first line has color codes, which the module removes. | Use a right key, or log in with `agent login` and use no key. |
+| Unknown model | `Cursor CLI model problem: Cannot use this model: <name>. Available models: ...`, error kind `permanent` | The model of `agent.model` or of a role is not known to the CLI. The CLI ended with exit code 1. | Use a name from the list in the message, or `auto`. Only a change of the config helps, so the engine does not retry. |
+| A new login text | A login problem that has another text, and the run is `crashed` | A new CLI version or a wrapper prints a text that the module does not know. | Add a pattern to `cursorCli.authPatterns`, for example `["please sign in again"]`. |
+| A new busy text | A short problem of the service is `crashed` and not retried | The service prints a text that the module does not know. | Add a pattern to `cursorCli.transientPatterns`. |
+| Unknown option | The run is `crashed` with exit code 1 | The CLI refuses an unknown option, for example a wrong value in `cursorCli.extraArgs`. | Read the last lines in `agent.log`. Fix or remove the argument. |
 | Service error | An error of kind `transient` with `Cursor CLI service error: ...` | The service answered with a status 429 or 5xx, or the text says rate limit, too many requests, overloaded or a network timeout. | Wait. The engine retries by its rules. See the guide for `teamLead.maxTransientRetries`. |
 | The run crashed | Outcome `crashed`, message `the Cursor CLI exited with exit code N: ...` | The CLI ended with an exit code other than 0 and no error result. The text is the last line of standard error. | Open `agent.log`. Run the same `agent` call by hand in a test repository only when you accept the cost. |
 | The stream stopped early | Outcome `failed`, message `the Cursor CLI ended without a result event` | The CLI ended with exit code 0 but wrote no `result` event. | Open `agent.log`. A new CLI version can change the output. See the next row. |
@@ -56,8 +61,11 @@ A message of a failed run is in the log `agent.log` of the run directory. See [F
 | A read-only run changed files | `A read-only run changed files. They were restored.` | `--force` allows all tools, so the CLI changed a file in a run that must not. The engine reverted it. | Read `agent.log`. The run failed on purpose. Change the prompt or the task. |
 | A read-only run does not start | `The checkout has uncommitted changes, so a read-only run cannot start: <path>` | The checkout has changes. The guard would have to revert work of the story. | Commit or remove the changes in that folder. |
 | The mode is wrong | `Module cursor-cli does not support the mode service (it supports local)` | The module works in `local` mode only. | Use `mode: local`. |
-| The config is wrong | `[step 9] cursorCli.foo: unknown key cursorCli.foo` | The block `cursorCli` has a key that does not exist. Only `command` exists. | Remove the key. See [Configuration](configuration.md). |
+| The config is wrong | `[step 9] cursorCli.foo: unknown key cursorCli.foo` | The block `cursorCli` has a key that does not exist. It has `command`, `extraArgs`, `authPatterns` and `transientPatterns`. | Remove the key. See [Configuration](configuration.md). |
+| A bad pattern | `cursorCli.authPatterns[0]: Must be a regular expression` | A pattern is not a valid regular expression, or it has more than 200 characters. | Fix the text. Escape a special mark such as `(` with a backslash. |
 | A variable has no effect | `No config key matches this variable` | The name has a wrong spelling. | Use `RAILHAND__CURSOR_CLI__COMMAND`. See [Configuration](configuration.md#environment-variables-and-secrets). |
+
+The texts of the wrong key and the wrong model are the real stderr of the CLI 2026.12.10, recorded on 2026-12-12. A real 429 or 5xx answer was not seen, so a rate limit text comes from a hand-written file. The CLI updates itself often, so a text can change. Use the pattern keys then.
 
 If a problem is not in the table, read the log of the process and the run log. The guide lists their paths in [Where are the logs](../../../core-engine/docs/guide/troubleshooting.md#where-are-the-logs).
 

@@ -45,7 +45,10 @@ function stripSlash(path: string): string {
 /** The allowed tools of a run (AC-1301.2). */
 function allowedToolsFor(input: AgentRunInput, config: ArgsConfig): string[] {
   const resultRule = toolPathRule(`${stripSlash(input.runDir)}/result.json`);
-  return config.allowedTools?.[input.toolProfile] ?? defaultTools(input.toolProfile, resultRule);
+  const replaced = config.allowedTools?.[input.toolProfile];
+  if (replaced === undefined) return defaultTools(input.toolProfile, resultRule);
+  // A replaced list must not take away the one write that every run needs: the file `result.json`. `edit-build` has the Edit tool already.
+  return input.toolProfile === 'edit-build' || replaced.includes(resultRule) ? replaced : [...replaced, resultRule];
 }
 
 /**

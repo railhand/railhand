@@ -13,7 +13,7 @@ Agent module for `railhand` that runs tasks with the GitHub Copilot command line
 - Passes a short prompt that points to `prompt.md` in the run folder, and makes the skills of the run visible to the CLI.
 - Reads the event stream and reports an outcome to the engine: completed, failed, crashed, timeout, stalled or waiting for input.
 - Supports a model choice.
-- Checks the setup with `railhand doctor`: it starts `copilot --version` and warns about versions that are not tested.
+- Checks the setup with `railhand doctor`: it starts `copilot --version`. It never warns about a version.
 - Works in `local` mode only. It cannot enforce a turn limit or a cost limit, because the CLI has no flag for them.
 
 ## Install
@@ -43,7 +43,9 @@ copilotCli:
   extraArgs: []      # optional. Added at the end of every call
 ```
 
-The module needs no secret. It uses your Copilot login. You can omit the `copilotCli` block, because all keys have defaults. For the details and the limits, see [Configuration reference](#configuration-reference) and [Limits per system](#limits-per-system).
+The module needs no secret. It uses your Copilot login. You can omit the `copilotCli` block, because all keys have defaults.
+
+Three more keys are optional and have no value by default: `copilotCli.toolFlags`, `copilotCli.authPatterns` and `copilotCli.transientPatterns`. They let you follow a change of the `copilot` program without a new version of the module. See [Settings that follow the CLI](#settings-that-follow-the-cli). For the details and the limits, see [Configuration reference](#configuration-reference) and [Limits per system](#limits-per-system).
 
 ## Make changes
 
@@ -100,6 +102,8 @@ The module starts `copilot` as a subprocess (no SDK) and follows the run contrac
 
 Capabilities: `model`, `effortLevels` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: "skills" }` (the engine puts the skills into `<runDir>/skills`, the module sets `COPILOT_SKILLS_DIRS`, D-13). No `costReport` (D-12), no `sessionResume`, no `webSearch`. Mode: `local` only.
 
+The CLI refuses an unknown option with exit code 1. The flags of all three profiles were checked against `copilot` 1.0.122 (see [Recording the fixtures](#recording-the-fixtures-human-gate)).
+
 Each run calls `copilot -p "Read <runDir>/prompt.md and follow the instructions in it." --add-dir <runDir> --output-format json --no-ask-user`, with `--model` and `--reasoning-effort` (the effort of the role, D-63) when set, `copilotCli.extraArgs` at the end, and the environment variable `COPILOT_SKILLS_DIRS=<runDir>/skills`. The prompt is short because the Windows command line has a length limit. Nothing goes to stdin.
 
 | Tool profile | Extra flags |
@@ -108,6 +112,8 @@ Each run calls `copilot -p "Read <runDir>/prompt.md and follow the instructions 
 | `web-research` | `--deny-tool shell --allow-tool write --allow-tool url` |
 | `edit-build` | `--allow-all-tools` |
 
+The permission rule kinds of the CLI are `shell`, `write`, `read`, `url`, `memory` and the names of MCP servers (`copilot help permissions`). The config key `copilotCli.toolFlags` replaces the flags of one profile.
+
 ## Configuration reference
 
 ```yaml
@@ -115,13 +121,29 @@ modules: { agent: copilot-cli }
 copilotCli:
   command: copilot   # default "copilot". Program name on PATH, or an absolute path
   extraArgs: []      # default []. Added at the end of every call
+  # The next keys have no value by default. Each one is optional.
+  # toolFlags:                             # replaces the flags of a profile (keys read-only, edit-build, web-research)
+  #   read-only: [--deny-tool, shell, --allow-tool, write]
+  # authPatterns: ["please sign in"]       # error texts that give a permanent error
+  # transientPatterns: ["service is busy"] # error texts that give a transient error
 ```
 
-All keys are optional. The block is strict, an unknown key stops the start. The core keys `agent.timeoutMinutes` and `agent.stallMinutes` apply. `agent.maxTurns` and `agent.maxCostUsd` do not (see limits).
+All keys are optional. The block is strict, an unknown key stops the start. The core keys `agent.timeoutMinutes` and `agent.stallMinutes` apply. `agent.maxTurns` and `agent.maxCostUsd` do not (see limits). The CLI has the flags `--max-ai-credits` (at least 30) and `--log-level`. The module does not use them.
+
+### Settings that follow the CLI
+
+Decision D-86 adds these optional keys. They have no value until the config sets them.
+
+- `copilotCli.toolFlags` is an object with the keys `read-only`, `edit-build` and `web-research`. Each key is a list of CLI flags that replaces the flags of that profile. For example, a user can replace `--allow-all-tools` with `--allow-tool 'shell(npm:*)'` in code runs.
+- `copilotCli.authPatterns` and `copilotCli.transientPatterns` are lists of regular expressions as text. Each has at most 200 characters, is checked at the start and is matched without regard to case. A text of an error that matches `authPatterns` gives a `permanent` error. A match with `transientPatterns` gives `transient`. The patterns are added to the built-in rules and never remove one. A good use is a wrapper that prints a new login text of a new CLI version.
+
+A config that replaces flags can make a run weaker or stronger. The read-only guard of the engine still applies. Each key has an environment form, see [the configuration page](docs/configuration.md#environment-variables-and-secrets).
 
 ## Credentials
 
-The module has no secret. It uses the Copilot login of the developer (`copilot login`, or the GitHub token that the CLI reads itself). The module runs in `local` mode only.
+The module has no secret. It uses the Copilot login of the developer (`copilot login`). The module runs in `local` mode only.
+
+The CLI can also read a token from an environment variable. The order of precedence is `COPILOT_GITHUB_TOKEN`, then `GH_TOKEN`, then `GITHUB_TOKEN`. The engine passes such a variable to the CLI only when the config lists its name in `agent.buildCredentials`. Without that, the sandbox of the engine hides it. A test with a wrong `COPILOT_GITHUB_TOKEN` did not fail, because the CLI kept its stored login. So a login by variable alone was not tested.
 
 ## `doctor`
 
@@ -145,6 +167,8 @@ It does not call the network, so it cannot tell whether the developer is logged 
 
 - Error kind `permanent` with a login text: run `copilot login` once.
 - Error kind `transient`: the API answered 429 or 5xx. The engine retries by its rules.
+- Error kind `permanent` with `Copilot model problem: Execution failed: Model "<name>" is not available.`: the model of `agent.model` or of a role is not available for your account. The CLI ended with exit code 1. Use another model, or `auto`, which lets the CLI choose.
+- Outcome `completed` with `tools denied by the CLI: shell`: the CLI refused a tool because of a rule such as `--deny-tool shell`. The run goes on. Check `result.json`.
 - Outcome `waiting-for-input`: the agent asked a question, or a tool needed a permission that no flag allows. Read `agent.log` in the run directory and change the prompt or `copilotCli.extraArgs` (for example `--allow-tool 'shell(git status)'`).
 - Outcome `crashed`: the CLI ended with a non-zero code and no error event. Read `agent.log`.
 
@@ -152,22 +176,36 @@ It does not call the network, so it cannot tell whether the developer is logged 
 
 The spec leaves these details open. Each one was chosen as the simplest solution that changes no contract, test or gate.
 
-- **Config shape.** `configSchema` is `{ copilotCli: { command, extraArgs } }` with defaults, so `{}` is valid. `extraArgs` is an addition to the spec block, as in `claude-code`.
-- **`--allow-tool write` for `read-only` and `web-research`.** The spec only lists `--deny-tool shell`. In `-p` mode a tool without permission is denied, so the agent could not write `result.json`. The write rule is not limited to one path, because the path syntax of the CLI is not verified. The guard of the engine is the real protection (D-31). `web-research` also gets `--allow-tool url` for web fetch. Both are unverified until the fixtures are recorded.
-- **Event names.** The public docs list the events of the Copilot SDK (`assistant.message`, `assistant.turn_start`, `session.error`, `permission.requested`, `permission.completed`, `user_input.requested`) and a final `result` event. The parser reads those names and the `result` fields `sessionId`, `exitCode` and `usage.premiumRequests`. The `result` fields come from third party reports, not from the docs, so they are unverified.
+- **Config shape.** `configSchema` is `{ copilotCli: { command, extraArgs, toolFlags?, authPatterns?, transientPatterns? } }`. `command` and `extraArgs` have defaults, the other keys have none, so `{}` is valid. `extraArgs` is an addition to the spec block, as in `claude-code`.
+- **`--allow-tool write` for `read-only` and `web-research`.** In `-p` mode a tool without permission is denied, so the agent could not write `result.json`. The write rule is not limited to one path, because the path syntax of the CLI is not verified. The guard of the engine is the real protection (D-31). `web-research` also gets `--allow-tool url` for web fetch. The CLI 1.0.122 accepts both flags (checked on 2026-12-12). The kinds `write` and `url` are in `copilot help permissions`. A run that used them to change files or fetch pages was not recorded.
+- **Event names.** The public docs list the events of the Copilot SDK (`assistant.message`, `assistant.turn_start`, `session.error`, `permission.requested`, `permission.completed`, `user_input.requested`) and a final `result` event. The parser reads those names and the `result` fields `sessionId`, `exitCode` and `usage.premiumRequests`. The recorded runs of 1.0.115 and 1.0.122 hold the `result` event and the event `session.error`. The events `permission.requested` and `user_input.requested` were not seen in a real run. They come from the public docs.
 - **Turns** are the number of `assistant.turn_start` events, else of `assistant.message` events.
-- **Waiting for input.** A `user_input.requested` event stops the process at once. A `permission.requested` event without a `permission.completed` answer gives `waiting-for-input` when the CLI ends or stalls. A denied permission does not stop the run. The denied kinds go into the `message` of a completed outcome.
-- **Errors.** A `session.error` with status 429 or 5xx (or a rate limit type) throws kind `transient`. Status 401 or 403, or a login text, gives `permanent`. A login text on stderr without an error event is `permanent` too. Other errors give `failed`. A non-zero exit code without an error is `crashed`. Exit code 0 without a `result` event is `failed`.
+- **Waiting for input.** A `user_input.requested` event stops the process at once. A `permission.requested` event without a `permission.completed` answer gives `waiting-for-input` when the CLI ends or stalls. A denied permission does not stop the run. The denied kinds go into the `message` of a completed outcome. A tool that a rule of the CLI denied in a run without questions has no permission event. The CLI 1.0.122 sends a `tool.execution_complete` event with `success: false` and the text ``Permission to run this tool was denied due to the following rules: `shell` ``. The module reads the rule from that text (AC-1304.4). A run with `--deny-tool shell` ended with exit code 0.
+- **Errors.** A `session.error` with status 429 or 5xx (or a rate limit type) throws kind `transient`. Status 401 or 403, or a login text, gives `permanent`. A text that says that a model is not available (or not found, or unknown) gives `permanent` too (AC-1304.5). The CLI 1.0.122 sent `session.error` with `Execution failed: Model "gpt-5-mini" is not available.` and ended with exit code 1. The texts of `copilotCli.authPatterns` and `copilotCli.transientPatterns` are added to the built-in texts. A text of the transient rules is checked before the login rules and the model rule. A login text on stderr without an error event is `permanent` too. Other errors give `failed`. A non-zero exit code without an error is `crashed`. Exit code 0 without a `result` event is `failed`.
 - **`agent.log`** is opened in the run directory when the run starts. The module appends each stdout and stderr line at once, so a run that is killed keeps its log.
 - **Skills are not checked.** The CLI output has no list of loaded skills, so the module cannot check them as `claude-code` does.
 - **`version()` and `check()`** pass no `env` to `exec`. The text `GitHub Copilot CLI 1.1.3.` gives the version `1.1.3`.
-- **Fixture version.** The folder `test/fixtures/1.1.3/` is hand written from the public docs. `1.1.3` is the version that the docs name, and it is an assumption. It becomes the real version when a person records the fixtures (D-26).
+- **Fixture folders.** `test/fixtures/1.0.115/` and `1.0.122/` are real recordings. `1.0.122` was recorded on 2026-12-12. `test/fixtures/1.1.3/` is hand written from the public docs. `1.1.3` is the version that the docs name, and it is an assumption. The folder stays for the error cases that were not recorded (D-26).
 - **Review requests.** `AgentRunInput.untrustedCheckout` is not used, because the module knows no documented option of the Copilot CLI that ignores the instructions or settings of the workspace. A review request with this module still loads rules from the checkout of the pull request.
 - **Fake CLI for tests.** `test/helpers/fake-cli.mjs` prints fixture lines. The helper installs it as `copilot` (POSIX) or `copilot.cmd` (Windows). The tests use the `exec` of `testModuleContext` from `core-testkit`, which supports `signal`, `onLine` and `stallMs`.
 
 ## Recording the fixtures (human gate)
 
-This step needs a person (plan section 4). The folder `test/fixtures/1.0.115/` holds the real output of `copilot` 1.0.115 (Copilot Free): a read-only run, an edit run and a run where the model gave an empty final answer (the CLI exits with 1 then, see AC-1301.7). The flags and the event names of this module match. The hand-written folder `1.1.3` stays for the error cases. For a new CLI version, a person must:
+This step needs a person (plan section 4). The folder `test/fixtures/1.0.115/` holds the real output of `copilot` 1.0.115 (Copilot Free): a read-only run, an edit run and a run where the model gave an empty final answer (the CLI exits with 1 then, see AC-1304.3).
+
+The folder `test/fixtures/1.0.122/` was recorded on 2026-12-12 with `copilot` 1.0.122. The runs were small. The files hold a good run (`success.jsonl`), a run with `--deny-tool shell` (`permission-denied.jsonl`) and a run with a model that is not available (`model-unavailable.jsonl`). The long start events were cut and the paths were scrubbed. The test `test/real-runs.test.ts` uses them.
+
+These facts were checked with the real CLI:
+
+- All flags of `buildArgs` are accepted, including `--allow-tool write` and `--allow-tool url`. An unknown option gives exit code 1.
+- `--reasoning-effort` takes `none`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max`. The CLI refuses another value with exit code 1.
+- A run with `--deny-tool shell` ends with exit code 0. The shell tool is refused and shows up as `tool.execution_complete` with `success: false`. There are no permission events in this mode.
+- A model that is not available (`gpt-5-mini` on the account of the recording) gives `session.error` and exit code 1. The value `--model auto` lets the CLI choose a model.
+- The program starts with an empty environment, so `check()` works without `env`.
+
+These facts are not checked: a login by a token variable alone (a wrong `COPILOT_GITHUB_TOKEN` did not fail, because the CLI kept its stored login), a real 429 or 5xx answer, and an edit run with real tools in 1.0.122. The program updates itself often, so the versions change.
+
+The hand-written folder `1.1.3` stays for the error cases that were not recorded. For a new CLI version, a person must:
 
 1. Install the Copilot CLI and log in with their own license.
 2. Record one read-only run and one edit run (short, within the budget of D-26) with `--output-format json` into `test/fixtures/<cli version>/`, and save the output of `copilot --version` as `version.txt`.

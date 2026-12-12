@@ -20,6 +20,10 @@ export interface CursorCliRunnerOptions {
   extraEnv?: Record<string, string>;
   /** Added at the end of the argument list. */
   extraArgs?: string[];
+  /** Added to the built-in texts of a login problem (AC-1308.2). */
+  authPatterns?: readonly RegExp[];
+  /** Added to the built-in texts of a short problem of the service (AC-1308.2). */
+  transientPatterns?: readonly RegExp[];
 }
 
 /** No `skills` (D-13) and no `costReport` (D-12). The module has no web search tool of its own. */
@@ -49,6 +53,20 @@ async function openLog(ctx: RunnerContext, path: string): Promise<{ add(line: st
     }),
   };
 }
+
+/** The number of last lines of stderr that a failed run reports. The CLI writes its message over two lines. */
+const KEPT_ERROR_LINES = 3;
+
+/** Remembers the line without color codes and forgets the oldest line when the list is full. */
+function keepRecent(lines: string[], line: string): void {
+  const clean = line.replace(COLOR_CODES, '').trim();
+  if (clean === '') return;
+  lines.push(clean);
+  if (lines.length > KEPT_ERROR_LINES) lines.shift();
+}
+
+/** The color codes that the CLI writes around a warning. */
+const COLOR_CODES = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 
 /** Creates the `AgentRunner` for the Cursor CLI. */
 export function createCursorCliRunner(options: CursorCliRunnerOptions): AgentRunner {
@@ -82,11 +100,11 @@ async function runOnce(options: CursorCliRunnerOptions, command: string, input: 
   const args = buildArgs(input, options.extraArgs === undefined ? {} : { extraArgs: options.extraArgs });
   const parser = new StreamParser();
   const log = await openLog(ctx, logFile);
-  let lastError: string | undefined;
+  const recentErrors: string[] = [];
   const onLine = (line: string, stream: 'stdout' | 'stderr'): void => {
     log.add(line);
     input.onOutput(line);
-    if (stream === 'stderr') lastError = line;
+    if (stream === 'stderr') keepRecent(recentErrors, line);
     else parser.push(line);
   };
   try {
@@ -105,8 +123,8 @@ async function runOnce(options: CursorCliRunnerOptions, command: string, input: 
       timedOut: result.timedOut,
       stalled: result.stalled === true,
       aborted: signal.aborted,
-      ...(lastError === undefined ? {} : { lastErrorLine: lastError }),
-    });
+      ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
+    }, { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, decision.error.details);
     return { ...decision.outcome, logFile };
   } finally {

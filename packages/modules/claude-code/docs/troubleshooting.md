@@ -4,7 +4,7 @@ Use this page to check that the module `claude-code` can start `claude` and to f
 
 ## Check the module
 
-The module runs its check when you run `railhand doctor` and when `railhand serve` starts. The command `run-once` does not run it. The check starts `claude --version` and, in the server modes, it looks at the variable of `claudeCode.authEnv`. It writes nothing and it never calls the Anthropic API, so it costs nothing.
+The module runs its check when you run `railhand doctor` and when `railhand serve` starts. The command `run-once` does not run it. The check starts `claude --version` and, in the server modes, it looks at the variable of `claudeCode.authEnv`. It writes nothing and it never calls the Anthropic API, so it costs nothing. It starts the program without any environment variable of your shell. The `claude` 2.1.331 program starts with an empty environment, so this works.
 
 1. Set the credential variable in your terminal. See [Configuration](configuration.md#environment-variables-and-secrets).
 2. Run the check:
@@ -40,16 +40,23 @@ The log of each run is the file `agent.log` in the run directory `<workDir>/stor
 | Variable name needed | `claudeCode.authEnv is required in mode github-actions` | The mode needs a credential, and the config has no `authEnv`. | Add `claudeCode.authEnv`. See [Configuration](configuration.md#claudecodeauthenv). |
 | Variable empty | `the environment variable X is empty or not set` | The terminal that starts `railhand` has no value for the variable. | Export the variable in the same terminal or in the service. |
 | Bad variable name | `claudeCode.authEnv: Must be an environment variable name such as ANTHROPIC_API_KEY` | The value is not a name. It may be the credential itself, or it has small letters. | Write the name, for example `ANTHROPIC_API_KEY`. Revoke a credential that you pasted. |
-| Unknown key | `claudeCode.foo: unknown key claudeCode.foo` | The block is strict and has only `command`, `authEnv` and `extraArgs`. | Remove the key or fix the spelling. |
+| Unknown key | `claudeCode.foo: unknown key claudeCode.foo` | The block is strict and has only `command`, `authEnv`, `extraArgs`, `allowedTools`, `authPatterns` and `transientPatterns`. | Remove the key or fix the spelling. |
+| Unknown tool profile | `claudeCode.allowedTools.nope: unknown key claudeCode.allowedTools.nope` | `allowedTools` has only the keys `read-only`, `edit-build` and `web-research`. | Use one of these three names. |
+| `--bare` refused | `claudeCode.extraArgs: The argument --bare is not allowed (D-11)` | `--bare` drops the login of Claude.ai, so the config refuses it. | Remove `--bare` from `claudeCode.extraArgs`. |
+| Bad pattern | `claudeCode.authPatterns[0]: Must be a regular expression` | A pattern is not a valid regular expression, or it has more than 200 characters. | Fix the text of the pattern. Escape special marks such as `(` with a backslash. |
 | Empty program | `claudeCode.command: Too small: expected string to have >=1 characters` | The value of `command` is an empty text. | Use `claude` or a path. |
 | Credential does not arrive | The log has a login problem, but the variable is set in your terminal. | The agent gets only the variable that `authEnv` names. A name that starts with `RAILHAND_` never reaches it. | Name the variable in `authEnv` and do not use the prefix `RAILHAND_`. |
 | Login problem | `Claude Code login or API key problem: <text>`, error kind `permanent` | The login is missing or expired. The key is wrong. The text has `Invalid API key`, `Please run /login` or `API Error: 401`. | In `local` mode, run `claude` and log in. In the server modes, create a new credential. The story is blocked until you resume it. |
+| Wrong API key | `Claude Code login or API key problem: Invalid API key · Fix external API key`, error kind `permanent` | The variable that `authEnv` names holds a wrong key. The program ended with exit code 1 and the status 401. The cost is 0. | Create a new key and export it. |
+| New login text | A login problem that has another text, and the run is `crashed` or `failed` | A new version of the program or a gateway prints a text that the module does not know. | Add a pattern to `claudeCode.authPatterns`, for example `["please sign in again"]`. |
+| New busy text | A short problem of the service is `crashed` and not retried | The service prints a text without a status that the module does not know. | Add a pattern to `claudeCode.transientPatterns`. |
 | API is busy | `Claude Code API error 529: <text>`, error kind `transient` | The API answered 429 or a 5xx status. | Wait. The Team Lead waits and retries up to `teamLead.maxTransientRetries` times. |
-| Skills missing | `skills not loaded: <names>` | The `system/init` event does not list a skill of the run. The README names two checks: the program must load skills from `--add-dir` folders, and `--bare` must not be in `claudeCode.extraArgs`. | Remove `--bare` from `claudeCode.extraArgs`. Update Claude Code if the program does not load skills from `--add-dir`. |
+| Skills missing | `skills not loaded: <names>` | The `system/init` event does not list a skill of the run. The program must load skills from `--add-dir` folders. | Update Claude Code if the program does not load skills from `--add-dir`. The start refuses `--bare`, so it is not the cause. |
 | Permission asked | Outcome `waiting-for-input` with `permission request for <tool>` | The stream has a permission request. Nobody can answer it in a run. | Read `agent.log`. Find out why the tool was needed. The Team Lead blocks the story. |
 | Question asked | Outcome `waiting-for-input` with `the agent asked the user a question` | The agent used the tool `AskUserQuestion`. | Make the prompt clearer, or answer the story in the tracker. The Team Lead blocks the story. |
 | Tool denied | Outcome `completed` with `tools denied by dontAsk: Bash` | The agent used a tool that the profile does not allow. The run may still end without a good `result.json`. | A `read-only` run cannot run commands. Check the prompt kind. A wrapper module can change the lists. |
-| Turn limit | `crashed` with `claude exited with exit code 1, error_max_turns: error_max_turns` | The run used `agent.maxTurns` turns. | Read the log. Raise `agent.maxTurns` only when the work is useful. |
+| Turn limit | `crashed` with `claude exited with exit code 1, error_max_turns: Reached maximum number of turns (1)` | The run used `agent.maxTurns` turns. The number in the text is the limit. | Read the log. Raise `agent.maxTurns` only when the work is useful. |
+| Budget limit | `crashed` with `claude exited with exit code 1, error_max_budget_usd: Reached maximum budget ($0.0001)` | The run reached `agent.maxCostUsd`. The number in the text is the limit. The cost is in the outcome. | Read the log. Raise `agent.maxCostUsd` only when the work is useful. |
 | Other crash | `claude exited with exit code N: <last error line>` | The program ended with an error and without an error result. | Read the end of `agent.log`. |
 | Error result | `crashed` or `failed` with `<subtype>: <text>` | The program sent an error `result` that is not an API or login error. | Read the subtype and the text in `agent.log`. |
 | No result event | `claude ended without a result event` | The program ended with exit code 0 and sent no `result`. | Read `agent.log`. Run the program by hand. |
@@ -60,7 +67,7 @@ The log of each run is the file `agent.log` in the run directory `<workDir>/stor
 | Unknown effort | The start check names the key and the levels that the module knows | `agent.effort` or `roles.<id>.effort` is not one of `low`, `medium`, `high`, `xhigh` and `max`. | Use one of these values, or the word `default`. |
 | Budget stops the story | The story is blocked and the reason names the budget | The cost of the story plus the limit of one run is over `limits.maxStoryCostUsd`. | Read the cost of the story. Raise the limit only after you check the log. |
 
-Some facts are not checked in this repository. The recorded fixtures of Claude Code 2.1.322 hold a good run and an edit run. The files for the error cases are written by hand. So the exact text and exit code of a budget stop or a limit stop of the real program are not verified.
+The texts of the limits and of the wrong key above are the real output of Claude Code 2.1.331, recorded on 2026-12-12. Some facts are not checked. A real 429 or 5xx answer was not seen, so the text of a `transient` error comes from a hand-written file. An edit run with real tools in 2.1.331 was not recorded. The program updates itself often, so a text can change. Use the pattern keys then.
 
 ## Next steps
 

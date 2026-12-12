@@ -38,6 +38,12 @@ function stringList(value: unknown): string[] | undefined {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined;
 }
 
+/** The texts of the `errors` list of an error result, joined into one text. `undefined` when there is none. */
+function errorsText(value: unknown): string | undefined {
+  const texts = stringList(value) ?? [];
+  return texts.length === 0 ? undefined : texts.join(' ');
+}
+
 /** Reads the stream line by line. The same class serves the live checks of the runner and `parseStream`. */
 export class StreamParser {
   private readonly state: StreamSummary = { hasResult: false, permissionDenials: [], badLines: 0 };
@@ -117,12 +123,16 @@ export class StreamParser {
     if (typeof event.is_error === 'boolean') this.state.isError = event.is_error;
     const subtype = asString(event.subtype);
     if (subtype !== undefined) this.state.resultSubtype = subtype;
-    const text = asString(event.result);
+    // An error result of the CLI 2.1.331 has no `result` text. It has `errors`, a list of texts, for example "Reached maximum budget ($1)".
+    const text = asString(event.result) ?? errorsText(event.errors);
     if (text !== undefined) {
       this.state.resultText = text;
       const status = /API Error:?\s*(\d{3})/i.exec(text)?.[1];
       if (status !== undefined) this.state.apiStatus = Number(status);
     }
+    // The CLI 2.1.331 also gives the HTTP status of an API error as a number.
+    const apiStatus = asNumber(event.api_error_status);
+    if (apiStatus !== undefined) this.state.apiStatus = apiStatus;
     const cost = asNumber(event.total_cost_usd);
     if (cost !== undefined) this.state.costUsd = cost;
     const turns = asNumber(event.num_turns);

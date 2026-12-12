@@ -76,11 +76,27 @@ Before you start, you need these things:
 - The Claude Code program `claude` on your `PATH`. Claude Code is not part of this repository. You can also name another path in `claudeCode.command`.
 - A login for the program. In `local` mode, log in once with `claude`. In `github-actions` and `service` mode, you need a credential in an environment variable. It is `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The config names the variable and never holds the value.
 - Node.js 24.12 or newer for the `railhand` command.
-- No other tool. The module has no list of supported Claude Code versions, because the program changes often. The recorded test output comes from Claude Code 2.1.322.
+- No other tool. The module has no list of supported Claude Code versions, because the program changes often. The recorded test output comes from Claude Code 2.1.322 and 2.1.331.
 
 Warning: a real agent run uses the Anthropic API and costs money. Each run stops at `agent.maxCostUsd`, which is 10 USD by default. A story also stops at `limits.maxStoryCostUsd`, which is 50 USD by default. Set both values for your own budget before you start a story.
 
 Run `railhand doctor` to check the setup. The page [Troubleshooting](troubleshooting.md) shows what the check prints.
+
+## What was checked
+
+The tests use output that was recorded with the real program. The newest recording was made on 2026-12-12 with Claude Code 2.1.331. The runs were small and used the cheapest model. The checked facts are:
+
+| Fact | Result |
+|---|---|
+| The flags of the module | The program accepts all of them. |
+| `--max-turns` | It works, but it is not in `claude --help`. It is a hidden flag and it can go away. |
+| A good run | Exit code 0 and a `result` event with the cost and the turns. |
+| The turn limit and the budget limit | Exit code 1. The `result` event has no text. The text is in its `errors` list. The module gives `crashed`. |
+| A wrong API key | Exit code 1, the text `Invalid API key` and status 401. The module gives a `permanent` error. |
+| An unknown option | Exit code 1. |
+| An empty environment | The program starts, so the check of `railhand doctor` works. |
+
+These facts are not checked: a real 429 or 5xx answer from the API, and an edit run with real tools in 2.1.331. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
 
 ## Next steps
 

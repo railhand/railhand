@@ -22,6 +22,16 @@ interface RunError {
   details: Record<string, unknown>;
 }
 
+/** Texts that the config adds to the built-in rules (AC-1308.2). */
+export interface OutcomeRules {
+  /** A text of the error that means a login problem. */
+  authPatterns: readonly RegExp[];
+  /** A text of the error that means a short problem of the service. */
+  transientPatterns: readonly RegExp[];
+}
+
+const NO_RULES: OutcomeRules = { authPatterns: [], transientPatterns: [] };
+
 type Decision = { outcome: Omit<AgentRunOutcome, 'logFile'> } | { error: RunError };
 
 /** A login problem. A bare 401 or 403 in the text is not enough: only `API Error: 401` or `API Error: 403` counts. */
@@ -35,14 +45,24 @@ function spent(summary: StreamSummary): Record<string, unknown> {
   };
 }
 
+/** True for status 429, a status of 500 or more, or a text that the config names as a short problem of the service. */
+function isTransient(text: string, status: number | undefined, rules: OutcomeRules): boolean {
+  return (status !== undefined && (status === 429 || status >= 500)) || rules.transientPatterns.some((pattern) => pattern.test(text));
+}
+
+/** True for status 401 or 403, a built-in login text, or a text that the config names as a login problem. */
+function isLoginProblem(text: string, status: number | undefined, rules: OutcomeRules): boolean {
+  return status === 401 || status === 403 || AUTH_PATTERN.test(text) || rules.authPatterns.some((pattern) => pattern.test(text));
+}
+
 /** An error `result` event. An API or login error is thrown. Any other error is `crashed` with a non-zero exit code (AC-1301.6) and `failed` with exit code 0. */
-function classifyError(summary: StreamSummary, exitCode: number): Decision {
+function classifyError(summary: StreamSummary, exitCode: number, rules: OutcomeRules): Decision {
   const text = (summary.resultText ?? '').trim();
   const status = summary.apiStatus;
-  if (status !== undefined && (status === 429 || status >= 500)) {
-    return { error: { kind: 'transient', message: `Claude Code API error ${String(status)}: ${text.slice(0, 300)}`, details: { status, ...spent(summary) } } };
+  if (isTransient(text, status, rules)) {
+    return { error: { kind: 'transient', message: `Claude Code API error${status === undefined ? '' : ` ${String(status)}`}: ${text.slice(0, 300)}`, details: { ...(status === undefined ? {} : { status }), ...spent(summary) } } };
   }
-  if (AUTH_PATTERN.test(text) || status === 401 || status === 403) {
+  if (isLoginProblem(text, status, rules)) {
     return { error: { kind: 'permanent', message: `Claude Code login or API key problem: ${text.slice(0, 300)}`, details: { ...(status === undefined ? {} : { status }), ...spent(summary) } } };
   }
   const reason = text === '' ? (summary.resultSubtype ?? 'error') : text.slice(0, 300);
@@ -74,12 +94,12 @@ function early(done: Finished): Decision | undefined {
   return undefined;
 }
 
-/** Maps the facts of a finished process to an outcome or an error (AC-1301.4 to AC-1301.6). Pure. */
-export function decideOutcome(done: Finished): Decision {
+/** Maps the facts of a finished process to an outcome or an error (AC-1301.4 to AC-1301.6). `rules` adds texts from the config (AC-1308.2). Pure. */
+export function decideOutcome(done: Finished, rules: OutcomeRules = NO_RULES): Decision {
   const first = early(done);
   if (first !== undefined) return first;
   const { summary, exitCode } = done;
-  if (summary.hasResult && summary.isError === true) return classifyError(summary, exitCode);
+  if (summary.hasResult && summary.isError === true) return classifyError(summary, exitCode, rules);
   if (summary.hasResult && exitCode === 0) {
     const denied = summary.permissionDenials.length > 0 ? `tools denied by dontAsk: ${[...new Set(summary.permissionDenials)].join(', ')}` : undefined;
     return { outcome: { status: 'completed', ...(denied === undefined ? {} : { message: denied }), ...common(summary) } };

@@ -5,10 +5,29 @@ export const DEFAULT_COMMAND = 'agent';
 /** The older name of the Cursor CLI program (AC-1303.1). */
 export const FALLBACK_COMMAND = 'cursor-agent';
 
+/** Tests that a text is a regular expression. The patterns of the config are compiled with this rule. */
+function isRegularExpression(source: string): boolean {
+  try {
+    new RegExp(source, 'i');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A pattern of the config: a regular expression as text, matched without regard to case. */
+const PatternSchema = z.string().min(1).max(200).refine(isRegularExpression, 'Must be a regular expression');
+
 /** The `cursorCli` config block (agent-modules section 3). */
 export const CursorCliBlockSchema = z.strictObject({
   /** The program to start. A name on `PATH` or an absolute path. */
   command: z.string().min(1).default(DEFAULT_COMMAND),
+  /** Added at the end of every call (AC-1308.1). */
+  extraArgs: z.array(z.string()).optional(),
+  /** Texts of an error that mean a login problem, added to the built-in texts (AC-1308.2). */
+  authPatterns: z.array(PatternSchema).optional(),
+  /** Texts of an error that mean a short problem of the service, added to the built-in texts (AC-1308.2). */
+  transientPatterns: z.array(PatternSchema).optional(),
 });
 export type CursorCliBlock = z.infer<typeof CursorCliBlockSchema>;
 
