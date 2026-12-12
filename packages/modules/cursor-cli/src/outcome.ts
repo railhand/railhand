@@ -21,9 +21,21 @@ interface RunError {
   details: Record<string, unknown>;
 }
 
+/** Texts that the config adds to the built-in rules (AC-1308.2). */
+export interface OutcomeRules {
+  /** A text of the error that means a login problem. */
+  authPatterns: readonly RegExp[];
+  /** A text of the error that means a short problem of the service. */
+  transientPatterns: readonly RegExp[];
+}
+
+const NO_RULES: OutcomeRules = { authPatterns: [], transientPatterns: [] };
+
 export type Decision = { outcome: Omit<AgentRunOutcome, 'logFile'> } | { error: RunError };
 
-const AUTH_PATTERN = /not logged in|log ?in required|authentication (?:required|failed|error)|agent login|cursor-agent login|invalid api key|unauthori[sz]ed/i;
+const AUTH_PATTERN = /not logged in|log ?in required|authentication (?:required|failed|error)|agent login|cursor-agent login|invalid api key|api key is invalid|unauthori[sz]ed/i;
+/** The CLI text for a model that does not exist (CLI 2026.12.10). Only a change of the config helps. */
+const MODEL_PATTERN = /cannot use this model/i;
 const TRANSIENT_PATTERN = /rate limit|too many requests|overloaded|temporarily unavailable|timed out|econnreset|etimedout/i;
 
 function common(summary: StreamSummary): Pick<AgentRunOutcome, 'sessionId'> {
@@ -31,11 +43,14 @@ function common(summary: StreamSummary): Pick<AgentRunOutcome, 'sessionId'> {
 }
 
 /** Maps an error text to an `OrchError` kind, or `undefined` when it is a plain failure. */
-function classifyText(text: string, status: number | undefined): RunError | undefined {
-  if (status === 401 || status === 403 || AUTH_PATTERN.test(text)) {
+function classifyText(text: string, status: number | undefined, rules: OutcomeRules): RunError | undefined {
+  if (MODEL_PATTERN.test(text)) {
+    return { kind: 'permanent', message: `Cursor CLI model problem: ${text.slice(0, 300)}`, details: {} };
+  }
+  if (status === 401 || status === 403 || AUTH_PATTERN.test(text) || rules.authPatterns.some((pattern) => pattern.test(text))) {
     return { kind: 'permanent', message: `Cursor CLI login problem: ${text.slice(0, 300)}`, details: status === undefined ? {} : { status } };
   }
-  if ((status !== undefined && (status === 429 || status >= 500)) || TRANSIENT_PATTERN.test(text)) {
+  if ((status !== undefined && (status === 429 || status >= 500)) || TRANSIENT_PATTERN.test(text) || rules.transientPatterns.some((pattern) => pattern.test(text))) {
     return { kind: 'transient', message: `Cursor CLI service error: ${text.slice(0, 300)}`, details: status === undefined ? {} : { status } };
   }
   return undefined;
@@ -49,21 +64,21 @@ function early(done: Finished): Decision | undefined {
   return undefined;
 }
 
-/** Maps the facts of a finished process to an outcome or an error (AC-1303.1, AC-1307.1). Pure. */
-export function decideOutcome(done: Finished): Decision {
+/** Maps the facts of a finished process to an outcome or an error (AC-1303.1, AC-1307.1). `rules` adds texts from the config (AC-1308.2). Pure. */
+export function decideOutcome(done: Finished, rules: OutcomeRules = NO_RULES): Decision {
   const first = early(done);
   if (first !== undefined) return first;
   const { summary, exitCode } = done;
   if (summary.hasResult && summary.isError === true) {
     const text = (summary.resultText ?? '').trim();
-    const error = classifyText(text, summary.apiStatus);
+    const error = classifyText(text, summary.apiStatus, rules);
     if (error !== undefined) return { error };
     return { outcome: { status: 'failed', message: `${summary.resultSubtype ?? 'error'}: ${text === '' ? 'no text' : text.slice(0, 300)}`, ...common(summary) } };
   }
   if (summary.hasResult && exitCode === 0) return { outcome: { status: 'completed', ...common(summary) } };
   if (exitCode !== 0) {
     const tail = done.lastErrorLine ?? '';
-    const error = classifyText(tail, undefined);
+    const error = classifyText(tail, undefined, rules);
     if (error !== undefined) return { error };
     return { outcome: { status: 'crashed', message: `the Cursor CLI exited with exit code ${String(exitCode)}${tail === '' ? '' : `: ${tail.slice(0, 200)}`}`, ...common(summary) } };
   }

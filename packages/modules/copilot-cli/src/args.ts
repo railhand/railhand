@@ -1,4 +1,4 @@
-import type { AgentRunInput } from '@railhand/core-api';
+import type { AgentRunInput, ToolProfile } from '@railhand/core-api';
 
 /** The folder of the skills inside the run directory (`capabilities.skills.dir`). */
 export const SKILLS_DIR = 'skills';
@@ -9,6 +9,8 @@ export const SKILLS_ENV = 'COPILOT_SKILLS_DIRS';
 export interface ArgsConfig {
   /** Added at the end of the argument list. */
   extraArgs?: string[];
+  /** Replaces the flags of a tool profile. */
+  toolFlags?: Partial<Record<ToolProfile, string[]>>;
 }
 
 function trimmed(runDir: string): string {
@@ -25,7 +27,7 @@ export function skillsEnv(runDir: string): Record<string, string> {
   return { [SKILLS_ENV]: `${trimmed(runDir)}/${SKILLS_DIR}` };
 }
 
-function toolFlags(input: AgentRunInput): string[] {
+function defaultToolFlags(input: AgentRunInput): string[] {
   switch (input.toolProfile) {
     case 'edit-build':
       return ['--allow-all-tools'];
@@ -46,7 +48,7 @@ export function buildArgs(input: AgentRunInput, config: ArgsConfig): string[] {
     '--add-dir', input.runDir,
     '--output-format', 'json',
     '--no-ask-user',
-    ...toolFlags(input),
+    ...(config.toolFlags?.[input.toolProfile] ?? defaultToolFlags(input)),
     ...(input.model === undefined || input.model === '' ? [] : ['--model', input.model]),
     ...(input.effort === undefined || input.effort === '' ? [] : ['--reasoning-effort', input.effort]),
     ...(config.extraArgs ?? []),

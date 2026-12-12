@@ -8,7 +8,7 @@ The module `cursor-cli` is an agent module. It starts the Cursor CLI (the progra
 
 ## Ports and modes
 
-The module has one small config block, `cursorCli`, and it needs no secret. It gives the engine one adapter for the port `AgentRunner`.
+The module has one small config block, `cursorCli`, with four optional keys. It needs no secret. It gives the engine one adapter for the port `AgentRunner`.
 
 | Item | Value |
 |---|---|
@@ -74,6 +74,20 @@ Before you start, you need these things:
 Warning: a real run calls the Cursor service with your account. It can use your plan or cost money. The module reports no cost and passes no turn limit or budget limit to the CLI. The keys `agent.maxTurns` and `agent.maxCostUsd` have no effect, and `limits.maxStoryCostUsd` stays `NOT_VERIFIED` with this module. Only the time limits `agent.timeoutMinutes` and `agent.stallMinutes` stop a run. See [Configuration](configuration.md).
 
 Warning: the CLI runs with `--force`, so it can run any command and change any file in the checkout without a question. Use a test repository first. Also read [Limits and safety](how-it-works.md#limits-and-safety).
+
+## What was checked
+
+The tests use output that was recorded with the real CLI. The newest recording was made on 2026-12-12 with `agent` 2026.12.10. It is one small run with the cheapest model. The two real error texts of that CLI are stored in the test `test/real-runs.test.ts`. The checked facts are:
+
+| Fact | Result |
+|---|---|
+| The flags of the module | The CLI accepts all of them. An unknown option gives exit code 1. |
+| A good run | Exit code 0 and a final `result` event with `is_error` false. |
+| A wrong API key | Exit code 1, nothing on stdout, and two lines on stderr. The module gives a `permanent` error. |
+| A wrong model name | Exit code 1 and the text `Cannot use this model: <name>. Available models: ...`. The module gives a `permanent` error. |
+| An empty environment | The program starts, so the check of `railhand doctor` works. |
+
+These facts are not checked. The flag `agent --resume` was not run. A real 429 or 5xx answer was not seen. An edit run with real tools in 2026.12.10 was not recorded. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
 
 ## Next steps
 

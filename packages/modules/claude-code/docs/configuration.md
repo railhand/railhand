@@ -1,6 +1,6 @@
 # claude-code: configuration
 
-Use this page to set the keys of the block `claudeCode`, to name the credential of the agent and to set each key from the environment. The module needs no key in `local` mode.
+Use this page to set the keys of the block `claudeCode`, to name the credential of the agent and to set each key from the environment. The module needs no key in `local` mode. Three optional keys let you follow a change of the `claude` program.
 
 ## Minimal example
 
@@ -26,10 +26,16 @@ The module reads the block `claudeCode`. The schema checks each key when `railha
 
 | Key | Type | Default | Meaning | Required |
 |---|---|---|---|---|
-| `claudeCode` | object | all defaults | The block of the module. Without it, the module uses `command: claude` and `extraArgs: []`. | no |
+| `claudeCode` | object | all defaults | The block of the module. Without it, the module uses `command: claude` and `extraArgs: []`. The other keys have no value. | no |
 | `claudeCode.command` | text, not empty | `claude` | The program to start. Use a name on `PATH` or an absolute path. | no |
 | `claudeCode.authEnv` | variable name | none | The name of the environment variable that holds the credential. Never write the credential here. | no in `local`, yes in `github-actions` and `service` |
-| `claudeCode.extraArgs` | list of text | `[]` | Arguments that the module adds at the end of every `claude` call. | no |
+| `claudeCode.extraArgs` | list of text | `[]` | Arguments that the module adds at the end of every `claude` call. The value `--bare` stops the start. | no |
+| `claudeCode.allowedTools` | object | none | Tool lists that replace the built-in list of a profile. | no |
+| `claudeCode.allowedTools.read-only` | list of text | none | Replaces the tools of the profile `read-only`. | no |
+| `claudeCode.allowedTools.edit-build` | list of text | none | Replaces the tools of the profile `edit-build`. | no |
+| `claudeCode.allowedTools.web-research` | list of text | none | Replaces the tools of the profile `web-research`. | no |
+| `claudeCode.authPatterns` | list of text | none | Regular expressions for error texts that mean a login problem. | no |
+| `claudeCode.transientPatterns` | list of text | none | Regular expressions for error texts that mean a short problem of the service. | no |
 
 ### `claudeCode.command`
 
@@ -53,7 +59,35 @@ You can set `authEnv` in `local` mode too. Then the run uses that credential and
 
 ### `claudeCode.extraArgs`
 
-The module puts these arguments after all its own arguments. It does not check them. An argument can change or undo a safety flag of the module, so add only an argument that you understand. Which arguments the `claude` program accepts is not checked in this repository. See [How it works](how-it-works.md#functions) for the fixed arguments. The module never passes `--bare`, and you must not add it. The spec says that `--bare` drops the OAuth login of Claude Code and works with an API key only (D-11).
+The module puts these arguments after all its own arguments. It checks only one thing. The value `--bare` stops the start with the message `claudeCode.extraArgs: The argument --bare is not allowed (D-11)`. The spec says that `--bare` drops the OAuth login of Claude Code and works with an API key only. The program refuses an unknown option with exit code 1, and the run then ends as `crashed`.
+
+An argument can change or undo a safety flag of the module, so add only an argument that you understand. See [How it works](how-it-works.md#functions) for the fixed arguments. All fixed arguments were checked against the installed program 2.1.331. Note that `--max-turns` works but is not in `claude --help`. It is a hidden flag and it can go away.
+
+### Settings that follow the CLI
+
+The `claude` program changes often. The keys of this section let you follow a change without a new version of the module (D-86). They have no value until you set them. They only add rules or replace a list. They never remove a rule that is built into the module.
+
+`claudeCode.allowedTools` is an object. Its keys are the tool profiles `read-only`, `edit-build` and `web-research`. Each value is a list of tool rules, and it replaces the built-in list of that profile. A profile that you do not name keeps its built-in list. A replaced list of `read-only` or `web-research` still gets the rule `Edit(//<runDir>/result.json)`, so a run can always write its result. The profile `edit-build` has no such rule added, because your list decides.
+
+Example: a user allows `Bash(npm test)` and not the whole `Bash` tool in code runs.
+
+```yaml
+claudeCode:
+  allowedTools:
+    edit-build: [Read, Grep, Glob, Edit, Write, "Bash(npm test)"]
+```
+
+`claudeCode.authPatterns` and `claudeCode.transientPatterns` are lists of regular expressions written as text. Each one has at most 200 characters. The start checks that it is a valid expression, and a bad one stops the start with `Must be a regular expression`. A pattern is matched without regard to case. A text of an error that matches `authPatterns` gives a `permanent` error. A match with `transientPatterns` gives a `transient` error. The patterns are added to the built-in rules.
+
+Example: a gateway in front of Claude Code prints a new login text.
+
+```yaml
+claudeCode:
+  authPatterns: ["please sign in again"]
+  transientPatterns: ["service is busy"]
+```
+
+Warning: a config that replaces a tool list can make a run weaker or stronger. A list with `Bash` gives the agent a shell. The read-only guard of the engine still applies to the runs that must not change the checkout.
 
 ### Core keys that change a run
 
@@ -68,7 +102,7 @@ The limits and the model come from the core block `agent`, not from `claudeCode`
 | `agent.model` | empty | The model of every role that has none. It becomes `--model`. Empty means the default of Claude Code. |
 | `agent.effort` | empty | The effort of every role that has none. It becomes `--effort`. Empty means no effort is passed. |
 
-A role can set its own `model` and `effort`. The key `roles.<id>.model` has the same meaning as `agent.model` for one role. The engine accepts the effort values `low`, `medium`, `high`, `xhigh` and `max` for this module. It refuses any other value at the start. A model text can hold the context size, for example `sonnet[1m]`.
+A role can set its own `model` and `effort`. The key `roles.<id>.model` has the same meaning as `agent.model` for one role. The engine accepts the effort values `low`, `medium`, `high`, `xhigh` and `max` for this module. It refuses any other value at the start, because the program only warns about an unknown value. The program lowers a value that is above the limit of your account, for example `max` to `xhigh`. A model text can hold the context size, for example `sonnet[1m]`.
 
 ## Environment variables and secrets
 
@@ -80,8 +114,14 @@ A variable `RAILHAND__<PATH>` sets a config key. Use two underscores between lev
 | `claudeCode.command` | `RAILHAND__CLAUDE_CODE__COMMAND` |
 | `claudeCode.authEnv` | `RAILHAND__CLAUDE_CODE__AUTH_ENV` |
 | `claudeCode.extraArgs` | `RAILHAND__CLAUDE_CODE__EXTRA_ARGS` holds a YAML list and replaces the list of the file |
+| `claudeCode.allowedTools` | `RAILHAND__CLAUDE_CODE__ALLOWED_TOOLS` holds an object as YAML, for example `{edit-build: [Read, "Bash(npm test)"]}` |
+| `claudeCode.allowedTools.read-only` | `RAILHAND__CLAUDE_CODE__ALLOWED_TOOLS__READ_ONLY` holds a YAML list |
+| `claudeCode.allowedTools.edit-build` | `RAILHAND__CLAUDE_CODE__ALLOWED_TOOLS__EDIT_BUILD` holds a YAML list |
+| `claudeCode.allowedTools.web-research` | `RAILHAND__CLAUDE_CODE__ALLOWED_TOOLS__WEB_RESEARCH` holds a YAML list |
+| `claudeCode.authPatterns` | `RAILHAND__CLAUDE_CODE__AUTH_PATTERNS` holds a YAML list of text |
+| `claudeCode.transientPatterns` | `RAILHAND__CLAUDE_CODE__TRANSIENT_PATTERNS` holds a YAML list of text |
 
-An environment variable wins over the config file. Run `railhand config show` to see each value and its source, for example `claudeCode.command: /usr/local/bin/claude  # env:RAILHAND__CLAUDE_CODE__COMMAND`.
+All these forms were tested with `railhand config show`. The variable of a profile uses an underscore, and it matches the key with a dash. For example `READ_ONLY` matches `read-only`. A name of a profile that does not exist stops with `No config key matches this variable`. An environment variable wins over the config file. Run `railhand config show` to see each value and its source, for example `claudeCode.command: /usr/local/bin/claude  # env:RAILHAND__CLAUDE_CODE__COMMAND`.
 
 The credential itself is a different kind of variable. The config only names it, and you choose the name. These two names are the ones that the module expects:
 
@@ -127,7 +167,7 @@ On Windows (PowerShell), write `$env:RAILHAND__CLAUDE_CODE__COMMAND = "C:\Tools\
 
 ## Full example
 
-This config sets every key of the block and chooses the agent. In `local` mode the key `authEnv` is optional. Here it makes the agent use a token and not your login. The list `extraArgs` is empty, which is the default.
+This config sets every key of the block and chooses the agent. In `local` mode the key `authEnv` is optional. Here it makes the agent use a token and not your login. The list `extraArgs` is empty, which is the default. The tool list of `edit-build` allows one test command, and the two pattern lists add one text each.
 
 ```yaml
 # example-config
@@ -145,6 +185,12 @@ claudeCode:
   command: claude
   authEnv: CLAUDE_CODE_OAUTH_TOKEN
   extraArgs: []
+  allowedTools:
+    read-only: [Read, Grep, Glob]
+    edit-build: [Read, Grep, Glob, Edit, Write, "Bash(npm test)"]
+    web-research: [Read, WebSearch, WebFetch]
+  authPatterns: ["please sign in again"]
+  transientPatterns: ["service is busy"]
 ```
 
 The package `@railhand/cli` has full configs for the three modes. See [local-markdown.yaml](../../../cli/examples/config/local-markdown.yaml) for `local` mode.

@@ -57,7 +57,9 @@ The method `run(input, signal)` calls the program with this argument list. The p
 | `--force` | always, allows all tools and commands |
 | `--model <model>` | when the model is not empty |
 | `--resume <session ID>` | when the engine gives a session to resume |
+| `cursorCli.extraArgs` | at the end, when the config sets it |
 
+The CLI accepts all these flags (checked with `agent` 2026.12.10), except that `--resume` was not run. An unknown option gives exit code 1.
 The module starts the process with the checkout as the working folder. It sends the content of `prompt.md` on standard input. It gives the process only the environment that the engine built. It passes `timeoutMs` and `stallMs` to the `exec` helper of the engine, and that helper stops the process when a limit is reached. The module has no timer of its own.
 
 ### Read the stream
@@ -81,15 +83,25 @@ The function `decideOutcome` checks the facts of the finished process in this or
 | `exec` stopped the process because it wrote nothing for too long | outcome `stalled`, message `no output for too long` |
 | the time limit was reached | outcome `timeout`, message `time limit reached` |
 | the signal of the engine was aborted | outcome `failed`, message `the run was stopped` |
-| a `result` event with `is_error` and a login text or status 401 or 403 | error of kind `permanent`, message `Cursor CLI login problem: ...` |
-| a `result` event with `is_error` and a rate limit text or status 429 or 5xx | error of kind `transient`, message `Cursor CLI service error: ...` |
+| a `result` event with `is_error` and the text `Cannot use this model` | error of kind `permanent`, message `Cursor CLI model problem: ...` |
+| a `result` event with `is_error` and a login text, a text of `cursorCli.authPatterns` or status 401 or 403 | error of kind `permanent`, message `Cursor CLI login problem: ...` |
+| a `result` event with `is_error` and a rate limit text, a text of `cursorCli.transientPatterns` or status 429 or 5xx | error of kind `transient`, message `Cursor CLI service error: ...` |
 | a `result` event with `is_error` and another text | outcome `failed`, message `<subtype>: <text>` |
 | a `result` event and exit code 0 | outcome `completed` |
-| a non-zero exit code and a login or rate limit text on the last line of stderr | error of kind `permanent` or `transient` |
-| a non-zero exit code and another last line | outcome `crashed`, message `the Cursor CLI exited with exit code N: <last line>` |
+| a non-zero exit code and one of the texts above in the last three lines of stderr | error of kind `permanent` or `transient` |
+| a non-zero exit code and other stderr lines | outcome `crashed`, message `the Cursor CLI exited with exit code N: <last lines>` |
 | exit code 0 and no `result` event | outcome `failed`, message `the Cursor CLI ended without a result event` |
 
 The texts of the messages are cut to 300 characters. An outcome has no cost and no turn count, because the CLI reports none.
+
+The module keeps the last three lines of stderr, without color codes, and joins them with a space. The CLI writes some messages over two lines. These two cases were recorded with the real CLI 2026.12.10. Both end with exit code 1 and write nothing to stdout.
+
+| Case | Stderr of the CLI | Result of the module |
+|---|---|---|
+| A wrong `--api-key` | A yellow warning `The provided API key is invalid.` and the line `Please check you have the right key, create a new one, or authenticate without it.` | error of kind `permanent`, login problem |
+| A wrong `--model` | `Cannot use this model: <name>. Available models: ...` | error of kind `permanent`, model problem |
+
+The order of the checks is the model text, then the login text, then the transient text. The module gives the config patterns the same rank as the built-in texts of their kind.
 
 ### Check the module
 
@@ -116,6 +128,7 @@ The module creates `agent.log` empty at the start of a run. It appends each line
 - **No cost, no turns.** The CLI has no flag for a budget or for turns, so `agent.maxCostUsd` and `agent.maxTurns` are not passed. `limits.maxStoryCostUsd` is `NOT_VERIFIED` with this module. The time limit and the stall limit are the only limits that work.
 - **No questions.** With `--force` the CLI asks nothing in headless mode. The module never answers a question and has no outcome `waiting-for-input`. A hanging CLI ends as `stalled`.
 - **No retry in the module.** An error of kind `transient` is retried by the engine and the Team Lead, by their rules. An error of kind `permanent` needs your action. See [Troubleshooting](troubleshooting.md#common-problems).
+- **A config can add arguments.** `cursorCli.extraArgs` is added without a check. A wrong argument can weaken these rules. The patterns of the config only add error texts.
 - **No secret.** The module reads no `process.env` and stores no login. The CLI gets only the environment of the engine, without names that look like secrets.
 - **No shell.** The module starts the program with an argument list and never builds a command text.
 - **Skills.** The CLI has no skills folder. The engine lists the skills in `prompt.md`.
@@ -124,13 +137,15 @@ The module creates `agent.log` empty at the start of a run. It appends each line
 
 ### What was checked
 
-The Cursor CLI changes often, so this list is honest about the sources of each fact.
+The Cursor CLI changes often, so this list is honest about the sources of each fact. The newest recording was made on 2026-12-12.
 
 | Source | Facts |
 |---|---|
 | Recorded output of the real CLI 2026.11.22-e9042b2 (one read-only run and one edit run in a scratch repository, in `test/fixtures/2026.11.22-e9042b2/`) | The call with `-p`, `--output-format stream-json` and `--force`. The events `system` `init`, `tool_call` `started` and `result` with their fields. The version text. |
-| Fixtures written by hand from the public docs (`test/fixtures/2025.10.02-handwritten/`) | The error texts for a login problem, a status 503 and a stream without a `result` event. The CLI was never seen to print them. |
-| Not checked with a real CLI | `--resume`, the prompt on standard input, a model name with `--model`, a rate limit text, the exit codes of failed runs, a `.cmd` file on Windows, newer CLI versions and the loading of rules during a review request. |
+| Recorded output of the real CLI 2026.12.10-878bda3 (one small run with the cheapest model, in `test/fixtures/2026.12.10-878bda3/`) | A good run with exit code 0 and a final `result` event with `is_error` false. The version text. |
+| The real stderr of the same CLI (in `test/real-runs.test.ts`) | A wrong `--api-key` and a wrong `--model` give exit code 1 and the texts above. An unknown option gives exit code 1. The program starts with an empty environment. |
+| Fixtures written by hand from the public docs (`test/fixtures/2025.10.02-handwritten/`) | The error texts for a status 503 and a stream without a `result` event. The CLI was never seen to print them. |
+| Not checked with a real CLI | `agent --resume`, a rate limit text, a real 429 or 5xx answer, an edit run with real tools in 2026.12.10, a `.cmd` file on Windows, newer CLI versions and the loading of rules during a review request. |
 
 A test never starts the real CLI. The tests use a fake program that prints the fixture lines.
 

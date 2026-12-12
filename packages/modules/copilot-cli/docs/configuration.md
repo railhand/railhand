@@ -1,10 +1,10 @@
 # copilot-cli: configuration
 
-Use this page to select the module `copilot-cli`, to set its two keys and to learn how it logs in. The module needs no secret in the config.
+Use this page to select the module `copilot-cli`, to set its keys and to learn how it logs in. The module needs no secret in the config.
 
 ## Minimal example
 
-Select the module with `modules.agent`. You can leave out the block `copilotCli`, because both of its keys have defaults. Before you use the module, run `copilot login` once in a terminal. Your config file is `~/.railhand/config.yaml` by default.
+Select the module with `modules.agent`. You can leave out the block `copilotCli`, because all of its keys are optional. Before you use the module, run `copilot login` once in a terminal. Your config file is `~/.railhand/config.yaml` by default.
 
 ```yaml
 # example-config
@@ -26,8 +26,42 @@ The block is `copilotCli`. All keys are optional, and no key is required. The bl
 | `copilotCli` | block | all defaults | The block of the module. You can leave it out. | no |
 | `copilotCli.command` | text, at least 1 character | `copilot` | The program to start. Write a name on `PATH` or a full path. | no |
 | `copilotCli.extraArgs` | list of text | `[]` | Arguments that the module adds at the end of every agent run. The version check does not use them. | no |
+| `copilotCli.toolFlags` | object | none | Flag lists that replace the flags of a tool profile. | no |
+| `copilotCli.toolFlags.read-only` | list of text | none | Replaces the flags of the profile `read-only`. | no |
+| `copilotCli.toolFlags.edit-build` | list of text | none | Replaces the flags of the profile `edit-build`. | no |
+| `copilotCli.toolFlags.web-research` | list of text | none | Replaces the flags of the profile `web-research`. | no |
+| `copilotCli.authPatterns` | list of text | none | Regular expressions for error texts that mean a login problem. | no |
+| `copilotCli.transientPatterns` | list of text | none | Regular expressions for error texts that mean a short problem of the service. | no |
 
-The module does not check `extraArgs`. A wrong flag shows only when a run fails. The arguments of the module come first, so your arguments come last. Use them for a permission rule, for example `--allow-tool` with a rule that the CLI knows.
+The module does not check `extraArgs`. A wrong flag shows only when a run fails. The CLI refuses an unknown option with exit code 1. The arguments of the module come first, so your arguments come last. Use them for a permission rule, for example `--allow-tool` with a rule that the CLI knows. The kinds of rule are `shell`, `write`, `read`, `url`, `memory` and the names of MCP servers. You can read them with `copilot help permissions`.
+
+The CLI has two more flags that the module does not use. They are `--max-ai-credits` (at least 30) and `--log-level`. You can pass them with `extraArgs`.
+
+### Settings that follow the CLI
+
+The `copilot` program changes often. The keys of this section let you follow a change without a new version of the module (D-86). They have no value until you set them. They only add rules or replace a list. They never remove a rule that is built into the module.
+
+`copilotCli.toolFlags` is an object. Its keys are the tool profiles `read-only`, `edit-build` and `web-research`. Each value is a list of CLI flags, and it replaces the flags that the module adds for that profile. A profile that you do not name keeps its built-in flags. The built-in flags are in [How it works](how-it-works.md#arguments-and-environment-of-a-run).
+
+Example: a user allows only `npm` commands in code runs and not all tools.
+
+```yaml
+copilotCli:
+  toolFlags:
+    edit-build: [--allow-tool, "shell(npm:*)"]
+```
+
+`copilotCli.authPatterns` and `copilotCli.transientPatterns` are lists of regular expressions written as text. Each one has at most 200 characters. The start checks that it is valid, and a bad one stops the start with `Must be a regular expression`. A pattern is matched without regard to case. A text of an error that matches `authPatterns` gives a `permanent` error. A match with `transientPatterns` gives a `transient` error. The module checks the transient rules first, then the login rules and the model rule.
+
+Example: a new CLI version prints a new login text.
+
+```yaml
+copilotCli:
+  authPatterns: ["please sign in again"]
+  transientPatterns: ["service is busy"]
+```
+
+Warning: a config that replaces flags can make a run weaker or stronger. An empty list for `read-only` removes the deny rule for the shell. The read-only guard of the engine still applies to the runs that must not change the checkout.
 
 The module also uses these keys of the core. They are not keys of the module, and the core checks them.
 
@@ -44,7 +78,7 @@ The module also uses these keys of the core. They are not keys of the module, an
 | `agent.maxTurns` | no | The CLI has no turn limit, so the module cannot enforce it. |
 | `agent.maxCostUsd` | no | The CLI has no cost limit, so the module cannot enforce it. |
 
-The model name goes to the CLI as it is. The effort must be one of these levels: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max`. The start stops for another level with a message such as `agent.effort has the effort "x", which the agent module does not know`. A code comment says that the CLI also refuses levels that the chosen model does not accept. This page did not check it. The models that your license allows were not checked either.
+The model name goes to the CLI as it is. The value `auto` lets the CLI choose a model. The effort must be one of these levels: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max`. The start stops for another level with a message such as `agent.effort has the effort "x", which the agent module does not know`. The CLI 1.0.122 also refuses a level that is not in this list, with exit code 1. A code comment says that the CLI refuses levels that the chosen model does not accept. This page did not check it. A model that your account cannot use gives the text `Model "<name>" is not available.` and a `permanent` error.
 
 ## Environment variables and secrets
 
@@ -55,13 +89,19 @@ A variable `RAILHAND__<PATH>` sets a config key. Write the name in upper case. U
 | `copilotCli` | `RAILHAND__COPILOT_CLI` holds the whole block as YAML, for example `{command: copilot, extraArgs: []}` |
 | `copilotCli.command` | `RAILHAND__COPILOT_CLI__COMMAND` |
 | `copilotCli.extraArgs` | `RAILHAND__COPILOT_CLI__EXTRA_ARGS` holds a YAML list, for example `["--flag", "value"]` |
+| `copilotCli.toolFlags` | `RAILHAND__COPILOT_CLI__TOOL_FLAGS` holds an object as YAML, for example `{edit-build: [--allow-all-tools]}` |
+| `copilotCli.toolFlags.read-only` | `RAILHAND__COPILOT_CLI__TOOL_FLAGS__READ_ONLY` holds a YAML list |
+| `copilotCli.toolFlags.edit-build` | `RAILHAND__COPILOT_CLI__TOOL_FLAGS__EDIT_BUILD` holds a YAML list |
+| `copilotCli.toolFlags.web-research` | `RAILHAND__COPILOT_CLI__TOOL_FLAGS__WEB_RESEARCH` holds a YAML list |
+| `copilotCli.authPatterns` | `RAILHAND__COPILOT_CLI__AUTH_PATTERNS` holds a YAML list of text |
+| `copilotCli.transientPatterns` | `RAILHAND__COPILOT_CLI__TRANSIENT_PATTERNS` holds a YAML list of text |
 | `modules.agent` | `RAILHAND__MODULES__AGENT` |
 | `agent.timeoutMinutes` | `RAILHAND__AGENT__TIMEOUT_MINUTES` |
 | `agent.stallMinutes` | `RAILHAND__AGENT__STALL_MINUTES` |
 | `agent.model` | `RAILHAND__AGENT__MODEL` |
 | `agent.effort` | `RAILHAND__AGENT__EFFORT` |
 
-A value for `extraArgs` that is not a list stops the start with `copilotCli.extraArgs: Invalid input: expected array, received string`. Set the variables in the terminal where you run `railhand`.
+The whole block, the lists and the object forms were checked with `railhand config show`. The variable of a profile uses an underscore and matches the key with a dash. For example `READ_ONLY` matches `read-only`. A value for `extraArgs` that is not a list stops the start with `copilotCli.extraArgs: Invalid input: expected array, received string`. Set the variables in the terminal where you run `railhand`.
 
 macOS:
 
@@ -88,17 +128,27 @@ The paths above are only examples. The command `railhand config show` prints eac
 
 ### How the module logs in
 
-The module needs no secret and has no key for a secret. It names no environment variable and reads none. The program `copilot` uses the login that you made with `copilot login`. The module does not know where the CLI keeps this login, and this page did not check it.
+The module needs no secret and has no key for a secret. It names no environment variable and reads none. The program `copilot` uses the login that you made with `copilot login`. The module does not know where the CLI keeps this login.
 
 The engine starts the program with a short list of variables. The list has `PATH`, `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `SystemRoot`, `ComSpec`, `PATHEXT`, `LANG` and `TERM`. The engine adds `COPILOT_SKILLS_DIRS`. Any other variable of your shell does not reach the program. This includes a token variable.
 
-A token variable for the CLI is possible only through the core key `agent.buildCredentials`. It takes the names of variables, never values. The README says that the CLI can read a GitHub token by itself. The repository does not name the variable, and this page did not check it. Note that a name in `agent.buildCredentials` is also visible to the commands of a repository profile.
+The CLI can also read a token from a variable. These are the names in the order of precedence:
+
+| Variable | Order |
+|---|---|
+| `COPILOT_GITHUB_TOKEN` | first |
+| `GH_TOKEN` | second |
+| `GITHUB_TOKEN` | third |
+
+The engine passes such a variable to the program only when the config lists its name in the core key `agent.buildCredentials`. It takes the names of variables, never values. Note that a name in `agent.buildCredentials` is also visible to the commands of a repository profile.
+
+A login by a token variable alone was not tested. A test with a wrong `COPILOT_GITHUB_TOKEN` did not fail, because the CLI kept its stored login. So this page cannot say that a variable replaces the stored login.
 
 Warning: `copilot login` and a real agent run use your Copilot license and may cost money. Do not run a story only to test the login. Use `railhand doctor` to test that the program starts. It does not test the login.
 
 ## Full example
 
-This config sets both keys of the block and the core keys that the module uses. The model and the effort of the role `developer` are set. The other roles use the defaults of `agent`.
+This config sets every key of the block and the core keys that the module uses. The model and the effort of the role `developer` are set. The other roles use the defaults of `agent`.
 
 ```yaml
 # example-config
@@ -117,6 +167,12 @@ roles:
 copilotCli:
   command: copilot
   extraArgs: []
+  toolFlags:
+    read-only: [--deny-tool, shell, --allow-tool, write]
+    edit-build: [--allow-tool, "shell(npm:*)", --allow-tool, write]
+    web-research: [--deny-tool, shell, --allow-tool, write, --allow-tool, url]
+  authPatterns: ["please sign in again"]
+  transientPatterns: ["service is busy"]
 markdown: { dir: ~/railhand }
 ```
 

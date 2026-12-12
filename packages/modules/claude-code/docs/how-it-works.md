@@ -68,7 +68,9 @@ claude -p --output-format stream-json --verbose --setting-sources project --stri
 | `--effort` | The effort of the role (D-63). The module leaves it out when it is empty. |
 | `--resume` | The session ID that the engine gives for a continued session. |
 
-The module never passes `--bare` (D-11).
+The module never passes `--bare` (D-11). The config refuses it in `claudeCode.extraArgs`.
+
+All flags of this call were checked against the installed program 2.1.331. The program accepts them. `--max-turns` works but is not in `claude --help`, so it is a hidden flag that can go away. The values of `--permission-mode` are `acceptEdits`, `auto`, `bypassPermissions`, `manual`, `dontAsk` and `plan`. The values of `--effort` are `low`, `medium`, `high`, `xhigh` and `max`. An unknown option gives exit code 1.
 
 The tool list depends on the tool profile, which the engine takes from the prompt ID. The role file never sets it.
 
@@ -78,7 +80,7 @@ The tool list depends on the tool profile, which the engine takes from the promp
 | `edit-build` | `implement-part`, `fix-gate`, `fix-findings`, `resolve-conflicts` and `handle-pr-comment` | `Read`, `Grep`, `Glob`, `Edit`, `Write` and `Bash` |
 | `web-research` | `update-best-practices` | `Read`, `WebSearch`, `WebFetch` and `Edit(//<runDir>/result.json)` |
 
-The rule `Edit(//<path>)` lets the agent write one file. Claude Code gates the Write tool with `Edit` path rules. On Windows, the path `C:\a\b` becomes `Edit(//c/a/b)`. The profile `edit-build` has `Bash` without a pattern, so the agent can run any shell command in the sandbox. A wrapper module can replace the lists with code. The config cannot.
+The rule `Edit(//<path>)` lets the agent write one file. Claude Code gates the Write tool with `Edit` path rules. On Windows, the path `C:\a\b` becomes `Edit(//c/a/b)`. The profile `edit-build` has `Bash` without a pattern, so the agent can run any shell command in the sandbox. A wrapper module can replace the lists with code. The config can do it too with `claudeCode.allowedTools`, which replaces the list of one profile. A replaced list of `read-only` or `web-research` still gets the rule for `result.json`. The read-only guard of the engine still applies.
 
 A review request is special. The checkout holds the pull request of another person, so the engine sets `untrustedCheckout` (D-56). The module then runs `claude` with its working folder set to the run directory. It passes `--add-dir <runDir> --add-dir <checkout>`. The settings and `CLAUDE.md` of the checkout are not loaded. The agent can still read the files of the checkout. Other runs use the checkout as the working folder and one `--add-dir`.
 
@@ -95,7 +97,9 @@ The module reads each stdout line as one JSON event. A line that is not JSON is 
 | `system` with `init` | The session ID and the list of skills. |
 | `assistant` with the tool `AskUserQuestion` | The agent asks the user a question. |
 | `control_request` with `can_use_tool` | The agent asks for permission to use a tool. |
-| `result` | `is_error`, `subtype`, the text, `total_cost_usd`, `num_turns`, the session ID and the denied tools. The last `result` wins. |
+| `result` | `is_error`, `subtype`, the text, `total_cost_usd`, `num_turns`, the session ID, the denied tools and `api_error_status`. The last `result` wins. |
+
+An error `result` of the program 2.1.331 has no `result` text. The module then reads the text from the list `errors`. It also reads the HTTP status from the number `api_error_status`.
 
 Each line also goes to `agent.log` and to the engine, so the engine sees that the run is alive. A permission request or a question stops the process at once, because nobody can answer it.
 
@@ -110,15 +114,22 @@ The module checks these rules in order. The first rule that fits decides.
 | No output for `stallMs` | `stalled` | `no output for too long` |
 | The time limit is over | `timeout` | `time limit reached` |
 | The engine aborted the run | `failed` | `the run was stopped` |
-| An error result, API status 429 or 5xx | thrown error `transient` | `Claude Code API error <status>: <text>` |
-| An error result with a login text or status 401 or 403 | thrown error `permanent` | `Claude Code login or API key problem: <text>` |
+| An error result, API status 429 or 5xx, or a text of `claudeCode.transientPatterns` | thrown error `transient` | `Claude Code API error <status>: <text>` |
+| An error result with a login text, status 401 or 403, or a text of `claudeCode.authPatterns` | thrown error `permanent` | `Claude Code login or API key problem: <text>` |
 | Any other error result, exit code not 0 | `crashed` | `claude exited with exit code <n>, <subtype>: <text>` |
 | Any other error result, exit code 0 | `failed` | `<subtype>: <text>` |
 | A result, exit code 0 | `completed` | Empty, or `tools denied by dontAsk: <tools>` |
 | No error result and exit code not 0 | `crashed` | `claude exited with exit code <n>: <last stderr line>` |
 | Exit code 0 and no result | `failed` | `claude ended without a result event` |
 
-The turn limit gives the result subtype `error_max_turns`. With exit code 1 this is `crashed`, because the module maps any other non-zero exit to `crashed`. A login text is one of `invalid api key`, `please run /login`, `authentication_error`, `oauth token has expired`, `not logged in`, `API Error: 401` and `API Error: 403`. The text `403` alone is not a login problem.
+The two limits end with exit code 1 and an error result, so both are `crashed`. This was recorded with the real program 2.1.331.
+
+| Limit | Result subtype | `terminal_reason` | Text in `errors` |
+|---|---|---|---|
+| `agent.maxTurns` | `error_max_turns` | `max_turns` | `Reached maximum number of turns (1)` |
+| `agent.maxCostUsd` | `error_max_budget_usd` | `budget_exhausted` | `Reached maximum budget ($0.0001)` |
+
+The number in the text is the limit of that run. The result keeps the cost and the turns, so the outcome has them. A wrong API key in `ANTHROPIC_API_KEY` ends with exit code 1. The result has the subtype `success` but `is_error` is true. The text is `Invalid API key · Fix external API key`, `api_error_status` is 401 and the cost is 0. This is a `permanent` error. The built-in rules check the transient case first and the login case second. A login text is one of `invalid api key`, `please run /login`, `authentication_error`, `oauth token has expired`, `not logged in`, `API Error: 401` and `API Error: 403`. The text `403` alone is not a login problem.
 
 An outcome has the session ID, the cost in USD and the number of turns when the stream has them. A thrown error cannot carry an outcome. So the module puts `costUsd` and `turns` in `error.details`, and the engine copies them (D-12).
 
@@ -146,7 +157,7 @@ The module gets its environment from the engine and uses no other variable. The 
 
 - A run has four limits: `agent.maxTurns`, `agent.maxCostUsd`, `agent.timeoutMinutes` and `agent.stallMinutes`. Their defaults are 80, 10, 90 and 10.
 - The module has the capability `costReport`, so `limits.maxStoryCostUsd` counts the cost of each run. This also holds for a run that ends in an error.
-- Whether `--max-budget-usd` stops a run exactly at the limit is not checked here. The fixtures hold no such run.
+- The budget limit was recorded with the real program. A run with `--max-budget-usd 0.0001` ended with exit code 1 and the text `Reached maximum budget ($0.0001)`. The cost of the run was 0.0018 USD, which is above the limit, so the stop is not exact. The cost of a story is still checked by `limits.maxStoryCostUsd`.
 - The module has no retry. A `transient` error makes the Team Lead wait and retry, up to `teamLead.maxTransientRetries` times, which is 10 by default. A `permanent` error blocks the story. The outcome `waiting-for-input` also blocks it.
 
 ### Safety rules
@@ -158,8 +169,13 @@ The module gets its environment from the engine and uses no other variable. The 
 - The agent never sees your whole environment. The engine gives it a short list, and a name that starts with `RAILHAND_` never reaches it.
 - A review request does not load settings or rules of the checkout.
 - The engine puts wrappers for `git` and `gh` first on the `PATH`. An agent with `Bash` can still call the real `git` by its absolute path. This is a known risk that the spec accepts (D-29). The agent has no push credentials.
-- `claudeCode.extraArgs` is added without a check. A wrong argument can weaken these rules.
-- The recorded fixtures come from Claude Code 2.1.322. The files for the error cases are written by hand, so the real exit code of a limit stop is not checked.
+- `claudeCode.extraArgs` is added without a check, except that `--bare` stops the start. A wrong argument can weaken these rules.
+- A config that replaces a tool list with `claudeCode.allowedTools` can make a run weaker or stronger. The engine read-only guard still applies.
+- The error texts that you add with `claudeCode.authPatterns` and `claudeCode.transientPatterns` never remove a built-in rule.
+
+### What was checked
+
+The recorded files come from Claude Code 2.1.322 and from 2.1.331. The newest ones were recorded on 2026-12-12 in small runs with the cheapest model. The `init` and hook events were cut and the paths were scrubbed. They hold a good run, the turn limit, the budget limit and a wrong API key. Older files for other error cases are written by hand. These facts are not checked: a real 429 or 5xx answer, and an edit run with real tools in 2.1.331. The program updates itself often, so the versions change.
 
 ## Next steps
 

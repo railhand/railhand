@@ -9,7 +9,9 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 ## Boundaries
 
 - Skills come from `COPILOT_SKILLS_DIRS` (D-13). The module has no `costReport` capability (D-12).
-- Read-only runs rely on `--deny-tool shell` and on the read-only guard of the engine (D-31). Never remove the guard assumption.
+- Read-only runs rely on `--deny-tool shell` and on the read-only guard of the engine (D-31). Never remove the guard assumption. The config key `copilotCli.toolFlags` can replace the flags of a profile (D-86), and the guard still applies.
+- The keys `copilotCli.authPatterns` and `copilotCli.transientPatterns` only add error texts. The built-in rules stay in the code.
+- A new fact about the CLI needs a recorded run or a `--help` check first. Say in the docs what is checked and what is not. Not checked: a login by token variable alone, a real 429 or 5xx, and an edit run with real tools in 1.0.122.
 - The module never reads `process.env` and never runs the real `copilot` in tests. Tests use the fake binary.
 - Do not import another module. The runner code is a copy of the pattern of `claude-code` on purpose.
 - Import other packages only by package name, never by a relative path outside this folder.
@@ -19,7 +21,7 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 ## Layout
 
 - `src/index.ts` (provider and exports), `src/config.ts` (zod config block), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/runner.ts` (`createCopilotRunner`), `src/check.ts` (`doctor`)
-- `test/fixtures/<cli version>/` (hand written until a person records them, D-26), `test/helpers/` (fake `copilot` binary, real `exec`, setup)
+- `test/fixtures/<cli version>/` (`1.0.115` and `1.0.122` are real recordings, `1.0.122` of 2026-12-12, `1.1.3` is hand written and stays for error cases, D-26), `test/helpers/` (fake `copilot` binary, real `exec`, setup), `test/real-runs.test.ts`
 
 ## Check commands
 

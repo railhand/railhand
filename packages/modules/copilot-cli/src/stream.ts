@@ -79,6 +79,9 @@ export class StreamParser {
       case 'permission.completed':
         this.readPermissionAnswer(data);
         break;
+      case 'tool.execution_complete':
+        this.readToolResult(data);
+        break;
       case 'result':
         this.readResult(event);
         break;
@@ -124,6 +127,17 @@ export class StreamParser {
     if (request !== undefined && answer.startsWith('denied') && !this.state.deniedTools.includes(request.kind)) {
       this.state.deniedTools.push(request.kind);
     }
+  }
+
+  /**
+   * A tool that a rule of the CLI denied in a run without questions (CLI 1.0.122). The CLI sends no permission events then.
+   * The event `tool.execution_complete` has `success: false` and the text "Permission to run this tool was denied due to the following rules: `shell`".
+   */
+  private readToolResult(data: Json): void {
+    if (data.success !== false) return;
+    const text = asString(asObject(data.error)?.message) ?? '';
+    const rule = /denied due to the following rules:\s*`([^`]+)`/i.exec(text)?.[1];
+    if (rule !== undefined && !this.state.deniedTools.includes(rule)) this.state.deniedTools.push(rule);
   }
 
   private readResult(event: Json): void {

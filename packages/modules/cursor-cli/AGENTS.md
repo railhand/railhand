@@ -9,9 +9,11 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 ## Boundaries
 
 - No `skills` capability. Skills are listed in `prompt.md` (D-13). No `costReport` capability (D-12).
-- `--force` allows all tools. Read-only runs rely on the read-only guard of the engine (D-31). Do not remove `--force` without a decision of the owner.
-- Never run the real `agent` or `cursor-agent`. Tests use the fake binary of `test/helpers/`. Fixtures are hand written until a person records real ones (D-26).
+- `--force` allows all tools. Read-only runs rely on the read-only guard of the engine (D-31). Do not remove `--force` without a decision of Kiryl.
+- Never run the real `agent` or `cursor-agent`. Tests use the fake binary of `test/helpers/`. The folders `2026.11.22-e9042b2` and `2026.12.10-878bda3` are real recordings (the second one of 2026-12-12). `2025.10.02-handwritten` is hand written and stays for error cases that were not recorded (D-26).
 - Local mode only. The module reads no `process.env`.
+- The keys `cursorCli.extraArgs`, `cursorCli.authPatterns` and `cursorCli.transientPatterns` only add arguments or error texts (D-86). The built-in rules stay in the code.
+- A new fact about the CLI needs a recorded run or a `--help` check first. Say in the docs what is checked and what is not. Not checked: `agent --resume`, a real 429 or 5xx, and an edit run with real tools in 2026.12.10.
 - Import other packages only by package name, never by a relative path outside this folder.
 - Use only the placeholders `yourcompany`, `github.yourcompany.example` and `yourcompany.atlassian.net`.
 - Change files outside this package only where the plan allows it (shared files: add lines only).
@@ -19,7 +21,7 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 ## Layout
 
 - `src/index.ts` (provider and exports), `src/runner.ts` (process and outcome), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/command.ts` (`agent` or `cursor-agent`), `src/check.ts` (`doctor`), `src/config.ts`
-- `test/fixtures/<cli version>/` (hand written until a person records real ones, D-26), `test/helpers/` (fake CLI binary, real `exec`)
+- `test/fixtures/<cli version>/` (real recordings and one hand-written folder, D-26), `test/helpers/` (fake CLI binary, real `exec`), `test/real-runs.test.ts` (the real stderr texts of 2026-12-12)
 
 ## Check commands
 
