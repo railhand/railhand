@@ -73,6 +73,17 @@ Run one test file:
 node --test --conditions=source packages/core-testkit/test/fake-http.test.ts
 ```
 
+## Documentation
+
+The pages of `docs/` show how to run a contract test and how to use a fake in the test of a module. The page style is in [STYLE.md of core-engine](../core-engine/docs/STYLE.md).
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the package gives you and how the parts work together |
+| [docs/contract-tests.md](docs/contract-tests.md) | Run the contract test of a port, with every contract and its options |
+| [docs/fakes.md](docs/fakes.md) | Use a fake in a test, with what you can set and read for each fake |
+| [docs/fake-http.md](docs/fake-http.md) | The fake HTTP server on `127.0.0.1`, with routes, requests and safety |
+
 ## Package facts
 
 | Field | Value |
