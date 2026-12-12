@@ -53,11 +53,13 @@ These are the sites that the module accepts for `apiUrl`:
 | GitHub Enterprise Server | `https://github.yourcompany.example/api/v3` | `https://github.yourcompany.example/api/graphql` |
 | Enterprise Cloud with data residency | `https://api.yourcompany.ghe.com` | `https://api.yourcompany.ghe.com/graphql` |
 
-Any other URL stops the start with the message `apiUrl ... is not a GitHub API URL`. The URL must not hold a user name or a password.
+Any other URL stops the start with the message `its config is not valid: codeHosts.0.apiUrl: Use https://api.github.com or https://<host>/api/v3`. The text names two forms only, but the third form in the table is also accepted. The URL must not hold a user name or a password.
+
+The check of the config applies these GitHub rules to every entry of `codeHosts`, also to an entry with another `type`. An entry of another host type that does not pass them stops the start. Today `github` is the only host module, so this does not matter yet.
 
 ## Environment variables and secrets
 
-A variable `RAILHAND__<PATH>` sets a config key. Use two underscores between levels and one underscore between words. The key `codeHosts` is a list, and a variable can only replace a whole list. So the keys below it have no variable of their own.
+A variable `RAILHAND__<PATH>` sets a config key. Use two underscores between levels and one underscore between words. The key `codeHosts` is a list, and a variable can only replace a whole list. So the keys below it have no variable of their own. For example, `RAILHAND__CODE_HOSTS__0__API_URL` stops the start with `No config key matches this variable`.
 
 | Key | Variable |
 |---|---|

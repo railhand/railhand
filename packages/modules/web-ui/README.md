@@ -166,7 +166,7 @@ web:
 | `auth` | `none` | The login method. `none` is allowed only in local mode. `oidc` and `ldap` need their plugin packages. |
 | `sessionSecretEnv` | not set | The environment variable that holds the key for the session cookie (HMAC SHA-256). Required in service mode. In local mode a random key is made for each process, so a restart ends all sessions. |
 | `sessionHours` | `12` | Lifetime of a session. |
-| `roles` | not set | Group names of the login method for the roles `admin` and `operator`. A user in no listed group is a `viewer`, who can only read. An `operator` can add, check, cancel and resume stories. An `admin` can also use the kill switch. Without `roles` each logged-in user is an `admin`. The refusal is a 403 and an audit line. `GET /api/status` has the `role`. The page uses it to show the link "Settings" only to an `admin`. |
+| `roles` | not set | Group names of the login method for the roles `admin` and `operator`. A user in no listed group is a `viewer`, who can only read. An `operator` can add, check, cancel and resume stories. An `admin` can also use the kill switch. Without `roles` each logged-in user is an `admin`. The method `none` gives a user no group, so with `auth: none` and `roles` set each user is a `viewer`: do not set `roles` in local mode with `none`. The refusal is a 403 and an audit line. `GET /api/status` has the `role`. The page uses it to show the link "Settings" only to an `admin`. |
 | `trustedProxies` | not set | IP addresses (no names, no ranges) of reverse proxies in front of the server. A request from one of them may give the client address in `X-Forwarded-For`. The server reads the header from the right and takes the first address that is not a listed proxy. Without this key the header is ignored, so the login limits and the audit log see the address of the proxy. The proxy must set or append the header and must not pass a header from the client unchanged. |
 | `publicUrl` | not set | The address that users type, with `https://`. Required in service mode. It sets the accepted `Host` header, the accepted `Origin` and the address for login redirects. |
 
@@ -180,7 +180,7 @@ The config key list of the module is `web`. A config without the `web` block mak
 
 ## `doctor`
 
-`railhand doctor` runs `check`. It reads the files of `static/` (a missing file is a failure) and says on which address the page will listen. It starts no server and writes nothing. With `web.auth` other than `none` it adds a warning that the login plugin package is needed. Config errors (wrong host in local mode, `auth: none` in service mode, missing `publicUrl` or secret in service mode) stop the start with a message that lists all problems.
+`railhand doctor` runs `check`. It reads the files of `static/` (a missing file is a failure) and says on which address the page will listen. It starts no server and writes nothing. With `web.auth` other than `none` it always adds the warning `Login method <name> needs its plugin package`, also when the plugin works, because the module cannot see the other modules. Check the plugin with `railhand plugin list` and with the line of the plugin in the `doctor` output. Config errors (wrong host in local mode, `auth: none` in service mode, missing `publicUrl` or secret in service mode) stop the start with a message that lists all problems.
 
 ## Limits per system
 
@@ -282,7 +282,7 @@ AC-1706.8, draft and actions:
 
 AC-1706.9 and AC-1706.10, Generate and Save:
 - [x] Generate shows the target file, the other files, each block with its instruction and warnings, the YAML, the note and a "Copy" button that copies the YAML.
-- [x] A message with a `fieldId` shows next to its field and another message shows at the top of the section.
+- [x] A message with a `fieldId` shows next to its field and another message shows at the top of the section. A message names a field and never a row. The page has no `rowKey`.
 - [x] The button "Save" is next to Generate and also shown without a Generate. It has the normal size of a button, the full path of the target file is shown to the right of it, and "Save" asks "Write these blocks to <file>? Comments inside a replaced block may be lost." After a good Save the page shows the note and opens the section again. The scope and the reference project stay as they were (AC-1706.14).
 - [ ] When Save is not available the page shows the reason. When the file changed after you opened the section, the page shows "The file changed after you opened this section. Open the section again.". The demo cannot show these cases. The automated tests TC-1721 and TC-1723 cover the routes and the texts of the model.
 

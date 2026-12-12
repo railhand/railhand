@@ -162,7 +162,7 @@ A line never holds a token, a code, a code verifier or the client secret.
 | Retry of a transient error | Up to 3 times, after 1, 2 and 4 seconds. |
 | Session | `web.sessionHours`, 12 hours by default. |
 
-The module never sets its own retry. The `ctx.http` of the engine does it. It retries network errors, timeouts, HTTP 408, 429 and 5xx. It does not retry the errors 400, 401, 403 and 404. The browser waits while a call is retried, and the waits alone add up to 7 seconds.
+The module never sets its own retry. The `ctx.http` of the engine does it. It retries network errors, timeouts, HTTP 408, 429 and 5xx up to 3 times, also the POST to the token endpoint. It does not retry the errors 400, 401, 403 and 404. The browser waits while a call is retried, and the waits alone add up to 7 seconds.
 
 ### Safety rules
 

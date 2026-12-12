@@ -6,7 +6,8 @@ const POST_TIMEOUT_MS = 10_000;
 /**
  * A Slack post cannot be looked up, so a repeat after a lost answer can give a second message (D-47).
  * One retry keeps most of the delivery chance. The wait is about 21 s at most (two timeouts and a 1 s pause),
- * or longer when Slack sends Retry-After (the core caps that pause at 60 s).
+ * or up to 60 s longer when Slack sends Retry-After. The core does not wait for a Retry-After of more than 60 s.
+ * It throws at once and there is no retry.
  */
 const POST_RETRIES = 1;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);

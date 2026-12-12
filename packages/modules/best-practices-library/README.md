@@ -109,8 +109,10 @@ bestPracticesLibrary:
 | Key | Default | Meaning |
 |---|---|---|
 | `pack` | `@railhand/best-practices` | The installed package that holds the library files. It is found with `import.meta.resolve`. |
-| `dir` | not set | In `local` mode, this folder is read instead of the pack, and it is the only writable source. In `github-actions` and `service` mode the key is ignored and the pack is always used. `~` is expanded. |
+| `dir` | not set | In `local` mode, this folder is read instead of the pack, and it is the only writable source. In `github-actions` and `service` mode the key is ignored and the pack is always used. |
 | `overrideDir` | not set | A folder with the same layout (`<technology>/<file>.md`). A rule of an override file replaces the rule of the library file with the same ID. |
+
+`~` in `dir` and `overrideDir` is expanded by the engine, not by the module only: the engine expands the value of every key of a module block that is named `dir` or ends with `Dir`, `Path`, `File`, `Files` or `Roots`. A variable `RAILHAND__BEST_PRACTICES_LIBRARY__DIR` is expanded too, because the engine does it after it merged all sources.
 
 ## Credentials
 
@@ -122,7 +124,7 @@ None. The module reads and writes local files only.
 
 ## Limits per system
 
-- The source folder has one level: `<technology>/<file>.md`. The folders `history` and `docs` and files in other places are ignored by `list()`.
+- The source folder has one level: `<technology>/<file>.md`. `list()` ignores the folders `history`, `docs` and `node_modules`, every folder whose name does not start with a letter or a digit (for example `.git`), links (a link to a folder or a file is not listed), and files in other places.
 - A file name and a technology name may use letters, digits, `.`, `_` and `-`. A reference with a path separator or `..` is refused with a `permanent` error, so a reference never leaves the library folder.
 - `write()` calls `ctx.fs.writeFileAtomic` of the core (`atomicWrite`). The core writes a temp file in the same folder, flushes it to the disk (fsync) and renames it. On Windows a rename that fails with `EPERM` or `EBUSY` is tried again up to 5 times (50, 100, 200, 400 and 800 ms). When it still fails, the call fails and no temp file stays.
 - The override rules are matched by the line `### <RULE-ID>`. A heading inside a code fence is not a rule.
@@ -130,7 +132,8 @@ None. The module reads and writes local files only.
 ## Troubleshooting
 
 - `Cannot resolve the best-practices pack "<name>"`: the pack package is not installed next to this module. Install it, or set `bestPracticesLibrary.pack` to the right name, or set `dir` in local mode.
-- `best-practices source is read only`: `write()` was called in `github-actions` or `service` mode, or without `dir`. Set `dir` in local mode to a checkout of the library to change it.
+- `best-practices source is read only`: `write()` was called in `github-actions` or `service` mode, or without `dir`. Set `dir` in local mode to a checkout of the library to change it. The command `railhand best-practices update` checks this before it starts the agent run (the provider has the getter `writable`). Without `dir` it stops at once with exit code 2 and the text `The best-practices source is read only, so it cannot be updated. Set bestPracticesLibrary.dir to a folder that can be written`, so no money is spent.
+- A change of `overrideDir` alone does not rebuild an existing `best-practices/<technology>.md` of a repository. The knowledge step looks only at the `updated` dates of the library files (`bp-sync.ts`). Change the `updated` date of a library file to make the step run again.
 - `check()` names a path that does not exist: the folder in `dir` is wrong. Create it or fix the path.
 - An override does not apply: the rule ID in the override file must match the `### <RULE-ID>` heading exactly, and the override file must be in the same `<technology>/<file>.md` place. A rule that is only in the override file is not added.
 
@@ -158,7 +161,7 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 - **Resolution.** `import.meta.resolve("<pack>/package.json")` needs the pack to export `./package.json`. The pack manifest already does.
 - **`updated` date.** It is read from the YAML front matter. A file without a front matter, or with broken YAML, is still listed, without `updated`.
 - **Order.** `list()` sorts by technology, then by file name.
-- **`check()` result.** A failed check returns `{ ok: false, message }` and does not throw. `list()` and `read()` on a missing source throw a `permanent` error.
+- **`check()` result.** A failed check returns `{ ok: false, message }` and does not throw. `list()` on a missing source throws a `permanent` error. `read()` of a file in a missing `dir` gives `undefined`, because a missing file is not an error.
 - **`read()` of a missing file** gives `undefined`. The override file is only used when the library file exists.
 - **Override blocks.** A rule block ends at the next heading of level 1 to 3 (for example `## Change log`), so the change log is never replaced. The blank lines at the end of a replaced block stay as in the library file.
 - **Extra files.** The spec names `src/index.ts`, `src/provider.ts` and `src/rules.ts`. `src/config.ts` (the schema) and `src/files.ts` (list, front matter, read) were added to keep each file small. `LibraryProvider` takes an optional `resolvePack` function, so a test can use a fixture pack.

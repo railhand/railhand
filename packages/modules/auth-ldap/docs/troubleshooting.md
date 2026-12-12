@@ -106,7 +106,7 @@ The text after `is not reachable:` is the error of the connection. These are the
 | `self-signed certificate` or another certificate text | Node.js does not trust the CA of the directory. | Set `ldap.caFile` to the PEM file of the CA. |
 | `Hostname/IP does not match certificate's altnames` | The host in `ldap.url` is not in the certificate. | Use the host name of the certificate. The check cannot be switched off. |
 | `BindRequest: Operation timed out` | The server accepts TLS but does not answer as an LDAP server, or it is too slow. | Check the port. Raise `ldap.timeoutSeconds` only when the server is slow. |
-| An empty text | The host name has several addresses, such as IPv4 and IPv6. Node.js tried each one and all failed. The error has no text of its own. | Test each address of the name with the commands below. |
+| Several texts joined with a comma, for example `connect ECONNREFUSED 10.0.0.5:636, ENETUNREACH` | The host name has several addresses, such as IPv4 and IPv6. Node.js tried each one and all failed. The module shows the text of each failed try, or its error code when the text is empty. | Test each address of the name with the commands below. |
 
 Check the TLS connection from your computer with the same host and port.
 

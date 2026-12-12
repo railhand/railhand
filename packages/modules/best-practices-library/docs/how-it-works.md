@@ -69,7 +69,7 @@ The core commands call these functions. The module does not know about them.
 | `railhand best-practices update <technology>` | `list`, `read`, `write` | Starts an agent run with web search for one technology. It writes the new files into `dir`. |
 | The knowledge step | `list`, `read` | Merges `common.md` and the file of the version line into the knowledge of a repository. |
 
-Warning: `railhand best-practices update` starts a real agent run, so it can cost money. The core does not test the source before it starts the run. With no `dir`, the run happens, and then the write fails. See [Troubleshooting](troubleshooting.md#common-problems).
+Warning: `railhand best-practices update` starts a real agent run, so it can cost money. Before it starts the run, the core asks the provider if it can write (`writable`). With no `dir`, or in a mode other than `local`, the command stops at once with exit code 2 and the text `The best-practices source is read only, so it cannot be updated. Set bestPracticesLibrary.dir to a folder that can be written`. No run starts. See [Troubleshooting](troubleshooting.md#common-problems).
 
 What `update` does, step by step:
 

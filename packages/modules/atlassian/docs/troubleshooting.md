@@ -106,6 +106,8 @@ Some problems give no message. Use this table for them.
 | The spec review stays `pending` | The status name differs from `confluence.status`, or you set it on a child page, or you only wrote comments | Set the status on the root page. Use the names of `confluence.status`. The names ignore case. |
 | No comment with a mention appears | The notification has no story, so the notifier only logs it. Or the post failed, and the dispatcher logged it. | Look in the logs. See [Troubleshooting of the engine](../../../core-engine/docs/guide/troubleshooting.md). |
 | The module still uses an old status name | The module reads the statuses of a project once for each start | Restart `railhand serve` after you change the Jira workflow |
+| A light gray line `railhand:...` at the end of a comment | This is the marker of the module. Jira cannot hide text, so it shows as a small gray paragraph. | Do not delete it. The module uses it to find its own comments and to avoid a second comment. |
+| `No config key matches this variable (none)` for `RAILHAND__ATLASSIAN__AUTH__METHOD` or `RAILHAND__JIRA__PROJECTS__PAY` | Only the whole block or the whole map has a variable. A key inside `atlassian.auth` or inside a map with free keys has none. | Set the whole block or map as YAML text, for example `RAILHAND__JIRA__PROJECTS='{PAY: {}}'`. See [Configuration](configuration.md#environment-variables-and-secrets). |
 
 ## Next steps
 

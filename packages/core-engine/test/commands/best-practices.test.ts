@@ -167,6 +167,18 @@ test('TC-522 a path outside the library layout, a failed unit and a read only pr
   assert.match(locked.errors.join('\n'), /read only/);
 });
 
+test('TC-521 update stops before the agent run when the provider says it is read only', async (t) => {
+  const rig = await makeRig(t, {}, springLibrary());
+  const provider = Object.assign(new Writable(), { writable: false });
+  provider.files = rig.provider.files;
+  const io = output();
+  assert.equal(await bestPracticesCommand(['update', 'spring-boot'], depsOf(rig, { provider }), io), 2);
+  assert.match(io.errors.join('\n'), /read only/);
+  assert.match(io.errors.join('\n'), /bestPracticesLibrary\.dir/);
+  assert.equal(rig.units.count('update'), 0);
+  assert.deepEqual(provider.written, []);
+});
+
 test('TC-522 update --all runs once for each technology of the library', async (t) => {
   const rig = await makeRig(t, {}, springLibrary());
   const io = output();

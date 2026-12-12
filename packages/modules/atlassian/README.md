@@ -92,7 +92,7 @@ You need five values. Write them down, you use them in the config.
 | Your Atlassian email | Your profile at <https://id.atlassian.com>. The email must be visible in your Jira profile, because the module finds your account by this email | `atlassian.userEmail`. It is not `user.email`: that key is the git author, see [Who you are](../../../docs/identities.md) |
 | Jira project key | The letters in front of the number of an issue key (`PAY` in `PAY-12`) | `jira.projects` |
 | Base page ID | Open the Confluence page that will hold the specs. The number after `/pages/` in the address is the ID | `confluence.basePageId` (write it in quotes) |
-| Cloud ID (only for a scoped token, OAuth or a service account) | Open `https://yourcompany.atlassian.net/_edge/tenant_info` and copy `cloudId` | `atlassian.auth.cloudId` |
+| Cloud ID (only for a scoped token or a service account) | Open `https://yourcompany.atlassian.net/_edge/tenant_info` and copy `cloudId` | `atlassian.auth.cloudId` |
 
 ### Step 2. Choose how the orchestrator logs in
 
@@ -197,7 +197,7 @@ Some organizations block API tokens (for security rules) or allow only short tok
 3. **Use a service account** (step 3C). It needs an administrator once.
 4. **Use the `markdown` tracker.** Stories and specs are files on your computer. You lose the Jira and Confluence part, but the rest of the orchestrator works the same.
 
-**A token copied from the browser is not supported, and we advise against it.** You can see session cookies or temporary tokens in the developer tools of the browser, for example `cloud.session.token`. The module has no auth method for them, and it does not read them. The reasons:
+**A token copied from the browser is not supported, and it is not advised.** You can see session cookies or temporary tokens in the developer tools of the browser, for example `cloud.session.token`. The module has no auth method for them, and it does not read them. The reasons:
 
 - A session cookie is your full login, not a limited key. It has none of the scopes or the expiry date of an API token, and it also reaches everything that your single sign-on and multi-factor login protect.
 - It ends after some hours or when you log out, and it cannot be renewed by a program. The orchestrator runs for many hours, so it would stop in the middle of a story.
@@ -329,6 +329,8 @@ Q3: D, my own answer with more words
 
 The orchestrator saves each answer in `decisions.md` (the page "Clarifications log" in Confluence) with the question, the context, all options, your words and the text of the option that you chose. Nobody needs to look up what `B` meant.
 
+   Each comment of the orchestrator ends with a small paragraph in light gray text that starts with `railhand:`. It is a marker, and Jira cannot hide text, so you see it. Do not delete it. The orchestrator uses it to find its own comments.
+
 4. Set the Jira status to `Refined`. The orchestrator never sets this status itself. Without this step it waits.
 5. The first question round is the approval of the commands of the repository profile. Answer it with `Q1: approve`, or with `Q1: change` and the new commands.
 6. When the spec is ready, open the base page in Confluence. There is a root page for your story and one page for each part. Read them. Write your comments on the pages to ask for changes, and set the Confluence status of the **root page** to `Changes requested`. To accept the spec, set the status of the root page to `Approved`. The orchestrator reads only the status of the root page.
@@ -420,7 +422,7 @@ atlassian:
     method: api-token
     emailEnv: RAILHAND_ATLASSIAN_EMAIL             # the name of a variable, never the value
     tokenEnv: RAILHAND_ATLASSIAN_TOKEN
-    # cloudId: "<cloud ID>"                       # only for a scoped token (see Credentials)
+    # cloudId: "<cloud ID>"                       # only for a scoped token (see Credentials). oauth2-3lo has no such key
     # --- or OAuth 2.0 (3LO), then run `railhand atlassian login` once ---
     # method: oauth2-3lo
     # clientIdEnv: RAILHAND_OAUTH_CLIENT_ID        # names of variables, never the values
@@ -455,6 +457,13 @@ confluence:                                       # the DocsStore and `check()` 
 The default status map is the one of the spec (section 3.1). A state that is not in the map does not change the status (`SPEC_REVIEW`, `CANCELLED` and `DONE` of a story, and `REBASING` of a part). The order of the layers is: defaults, then `jira.workflow`, then `jira.projects.<KEY>.workflow` for the keys of that project only.
 
 A key that ends with `Env` holds the name of an environment variable. The name must match `^[A-Z][A-Z0-9_]*$` (capital letters, digits and `_`, starting with a letter).
+
+Defaults that `railhand config show` does not print:
+
+- `jira.workflow.answered` (`Refined`) and `jira.workflow.final` (`[Closed, Done]`) have their defaults in the code of the module, not in the config schema. So `config show` prints them only when your config sets them.
+- `jira.pollIntervalMinutes` is read by the engine (`serve/health.ts`) for the poll time and the heartbeat of `serve`, not by the module.
+
+Environment variables (`RAILHAND__<PATH>`, see the [configuration guide](../../core-engine/docs/guide/configuration.md)) work for the keys of a plain block, for example `RAILHAND__ATLASSIAN__SITE_URL`, `RAILHAND__ATLASSIAN__USER_EMAIL`, `RAILHAND__JIRA__POLL_INTERVAL_MINUTES` and `RAILHAND__CONFLUENCE__STATUS__REVIEW`. They do not work for the keys inside `atlassian.auth` or inside a map with free keys (`jira.projects`, `jira.workflow.story`, `jira.workflow.subTask`, `jira.workflow.transitionFields`). `RAILHAND__ATLASSIAN__AUTH__METHOD` stops the start with `No config key matches this variable`. Only the whole block or the whole map has a variable, and its value is YAML text, for example `RAILHAND__ATLASSIAN__AUTH='{method: api-token, emailEnv: RAILHAND_ATLASSIAN_EMAIL, tokenEnv: RAILHAND_ATLASSIAN_TOKEN}'` or `RAILHAND__JIRA__PROJECTS='{PAY: {}}'`.
 
 `atlassian.userEmail` is an addition to the spec. In `local` mode the module tracks only stories whose owner is this user. Without it the user of the credentials (`GET /rest/api/3/myself`) is used. You set it in the `atlassian` block, or with the variable `RAILHAND__ATLASSIAN__USER_EMAIL` when it must be a secret. The engine asks the module for this account with `currentUser` (AC-1810.3), so this key is the only place for your Jira e-mail. `user.email` is the e-mail of the git author. It is never used to look for a Jira account and it can be another address. See [Who you are](../../../docs/identities.md).
 
@@ -547,7 +556,7 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 - **`oauth2-client-credentials`.** The code is in `src/auth/client-credentials.ts`. The request body is `{ grant_type, client_id, client_secret, audience }` as JSON. The variables are read at each request, never written to disk. A transient error (HTTP 5xx or 429) is passed on as `transient`. Any other refusal is `permanent`, and its message names the two variables and holds no secret. Calls at the same time share one request. The login command refuses this method. The request format follows the public Atlassian documentation for service account credentials. It is checked only against a fake server, and the first real request is a human step.
 - **Extension points.** `src/auth/index.ts` (`createAuth`) and the `AuthSchema` in `src/config.ts` get a new case for each auth method. An auth method gives the `Authorization` header and the base URLs at each call (`AtlassianAuth`). `oauth2-3lo` is the model: `src/auth/oauth2-3lo.ts` has the token file, the refresh and `readClient`, and `OAuthEndpoints` is the seam for a fake token server in tests.
 - **Real calls.** Tests use only the fake HTTP server on `127.0.0.1` and fixtures written by hand from the public API docs. The first call against a real Jira and Confluence site, and a real OAuth login, are human steps (`e2e/SMOKE.md`) and are not done yet.
-- **Settings section.** `open` makes no HTTP call. The three actions `load-from-jira`, `change-scope` and `validate` read Jira with `GET` requests only, with the signal of the core, and each one is marked "Reads Jira". The button of `load-from-jira` is in the group Scope, `validate` has its button at the end, and `change-scope` has no button because the select `scope` runs it. The answers (project keys and statuses) are kept for the life of the module instance. `load-from-jira` always reads again, `change-scope` reads the statuses of the new project only after a load and only when it has not read them yet. The choices of a status field are `@inherit` (the key is not in the block), `@none` (the empty text), the ID of a status, `@text:<value>` (before a load) and `@raw:<value>` (a value that names no status of the list). An option value may have spaces (core-api section 3.11, decided by the owner), because a status name has them.
+- **Settings section.** `open` makes no HTTP call. The three actions `load-from-jira`, `change-scope` and `validate` read Jira with `GET` requests only, with the signal of the core, and each one is marked "Reads Jira". The button of `load-from-jira` is in the group Scope, `validate` has its button at the end, and `change-scope` has no button because the select `scope` runs it. The answers (project keys and statuses) are kept for the life of the module instance. `load-from-jira` always reads again, `change-scope` reads the statuses of the new project only after a load and only when it has not read them yet. The choices of a status field are `@inherit` (the key is not in the block), `@none` (the empty text), the ID of a status, `@text:<value>` (before a load) and `@raw:<value>` (a value that names no status of the list). An option value may have spaces (core-api section 3.11, decided by Kiryl), because a status name has them.
 - **Settings YAML.** A status is written by its name. It is written by its ID only when the config named it by its ID or when two statuses of the list have the same name (D-71). The change is the whole block of the scope. An empty block is a change without a value, so the core removes it. A list or an object in `transitionFields` is copied unchanged.
 - **Settings sources.** A value that a preset, a variable or an argument gives is not in the file block of the draft: the row inherits it and the label names the source. It still counts in the check. When the draft sets a key that a variable gives, the check warns that the variable wins over the file (D-75).
 - **Settings check.** The rules E1, E1a and E4 use `checkWorkflowMap` (the pure part of `check-workflow`). It has a fourth argument `{ project, subTaskType }` for the messages, in addition to the three arguments of the spec. The check also keeps the warning of `check-workflow` about the right "Delete own attachments". When Jira does not answer, the check gives one warning, and E2, E3 and W1 still run by the status text.

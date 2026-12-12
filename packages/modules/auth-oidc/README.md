@@ -37,7 +37,7 @@ npm ci --ignore-scripts
 > **Security.** This plugin decides who may open an admin page.
 > - Keep the client secret in an environment variable and never in the config file. The config holds only the name of the variable.
 > - With `groups: []` (the default) every person who can log in at your identity provider can use the page. List the allowed groups in `oidc.groups`.
-> - Use `https` for the issuer, the redirect URL and the `publicUrl` of the web page. Plain `http` is allowed only for `127.0.0.1` or `localhost` and never in service mode.
+> - Use `https` for the issuer, the redirect URL and the `publicUrl` of the web page. Plain `http` is allowed only for a loopback host (`127.0.0.1`, `localhost` or `[::1]`). In service mode the plugin refuses a plain `http` issuer and plain `http` endpoints of the discovery document, but the config check accepts a loopback `http` `redirectUrl` in any mode, so do not use one in service mode.
 > - A person must review the security code before each merge: `src/jwt.ts`, `src/claims.ts`, `src/jwks.ts` and `src/provider.ts`.
 
 Register the orchestrator as a web application at your identity provider. Use the authorization code flow and the redirect URL `https://orch.yourcompany.example/login/callback`. Then add this to your config file (by default `~/.railhand/config.yaml`):
@@ -154,14 +154,14 @@ oidc:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `issuer` | none | The issuer URL. The plugin reads `<issuer>/.well-known/openid-configuration`. It must be `https` (plain `http` only for `127.0.0.1` or `localhost`, and never in service mode). No query, no fragment. |
+| `issuer` | none | The issuer URL. The plugin reads `<issuer>/.well-known/openid-configuration`. It must be `https`. Plain `http` is accepted by the config only for `127.0.0.1`, `localhost` or `[::1]`, and in service mode the plugin refuses it when it starts a login and in `doctor`. No query, no fragment. |
 | `clientId` | none | The client ID of this application at the provider. It must be the audience (`aud`) of the ID token. |
 | `clientSecretEnv` | none | The NAME of the environment variable that holds the client secret. It must match `^[A-Z][A-Z0-9_]*$` (capital letters, digits and `_`). The config never holds the secret. |
-| `redirectUrl` | none | The address that the provider sends the browser back to. Register the same URL at the provider. The web page answers only the path `/login/callback`. |
+| `redirectUrl` | none | The address that the provider sends the browser back to. Register the same URL at the provider. The web page answers only the path `/login/callback`. The config check accepts `https`, and `http` for a loopback host in any mode (also in service mode, where it makes no sense). No query, no fragment. |
 | `scopes` | `[openid, profile, email, groups]` | The scopes of the login request. |
 | `groups` | `[]` | Allowed groups. When it is set, a user needs at least one of them in the `groups` claim, else the login ends with "Access denied". |
 
-The `oidc` block is optional for the schema, so an installed but unused plugin does not stop the start. Without the block the plugin gives no adapter, and `web.auth: oidc` then fails at start because no `AuthProvider` named `oidc` exists.
+The `oidc` block is optional for the schema, so an installed but unused plugin does not stop the start. Without the block the plugin gives no adapter. `railhand doctor` still passes with the note "not configured". With `web.auth: oidc`, `serve` starts without the web page and logs `The login method "oidc" is not running. Install its plugin or change web.auth`, because no `AuthProvider` named `oidc` exists. So check that the `oidc` block is there when you set `web.auth: oidc`.
 
 ## Credentials
 
@@ -179,7 +179,7 @@ The `oidc` block is optional for the schema, so an installed but unused plugin d
 - The ID token must not be longer than 32768 characters. A login may take 10 minutes from the redirect to the callback.
 - The discovery document and the keys are cached for one hour. An unknown `kid` loads the keys once more, but at most once in 30 seconds (this stops a request storm from forged tokens).
 - Clock skew for `exp`, `nbf` and `iat` is 60 seconds.
-- Each call to the provider has the core timeout of 30 s. The plugin does not follow redirects of the provider.
+- Each call to the provider has the core timeout of 30 s. The plugin does not follow redirects of the provider. `ctx.http` retries a `transient` error (HTTP 408, 429, 5xx or a network error) up to 3 times, also the POST to the token endpoint. The waits alone add up to 7 seconds, and the browser waits.
 
 ## Troubleshooting
 

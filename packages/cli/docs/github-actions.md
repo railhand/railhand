@@ -96,6 +96,7 @@ The watchdog runs on the second schedule. It uses `GITHUB_TOKEN` with `permissio
    | `RAILHAND_ATLASSIAN_TOKEN` | The Atlassian API token. |
    | `RAILHAND_GITHUB_APP_ID` | The GitHub App. |
    | `RAILHAND_GITHUB_APP_KEY` | The private key of the GitHub App. |
+   | `SLACK_WEBHOOK_URL` (optional) | The Slack webhook URL of the module `slack-webhook`. The name is the one that `slackWebhook.webhooks` holds in your config. Remove the `#` before the line `SLACK_WEBHOOK_URL` in the `env` of the step "Run railhand for one story". |
 
 5. Add the repository variable `RAILHAND_GITLEAKS_SHA256`. It holds the SHA-256 of the gitleaks archive `gitleaks_8.28.0_linux_x64.tar.gz`. The pinned values are in `scripts/gitleaks-checksums.json` of the repository.
 6. Pin each `uses:` line to a full commit SHA.

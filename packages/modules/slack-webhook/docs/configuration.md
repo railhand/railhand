@@ -108,7 +108,7 @@ Warning: a webhook URL lets anyone post to your channel. Never write it in the c
 
 For a long running process, put the variable where the process starts. On macOS and Linux, use the service file or the shell profile of the user that runs `railhand`. On Windows, use the environment of the task or the service.
 
-In `github-actions` mode, save the URL as a repository secret and pass it to the step that runs `railhand`. The example workflow `packages/cli/examples/github-actions/railhand.yml` has no such line, so add it to the `env` of the step "Run railhand for one story":
+In `github-actions` mode, save the URL as a repository secret and pass it to the step that runs `railhand`. The example workflow `packages/cli/examples/github-actions/railhand.yml` has this line as a comment. Remove the `#` in the `env` of the step "Run railhand for one story", or add the line if you wrote your own workflow:
 
 ```yaml
 SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

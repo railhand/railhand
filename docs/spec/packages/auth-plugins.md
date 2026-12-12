@@ -65,6 +65,17 @@ Without `groupFilter` there is no group check and `AuthUser.groups` is empty. In
 
 A try is refused when one of the tables has a lock for its key. A refusal by the source table has the text of a wrong password and gives no hint. A good login clears the failures of its pair. It does not clear the source table, so a person with one good account cannot reset the counter of a spray. Each table keeps at most 10000 keys and removes the oldest key first, but a locked key stays while a key without a lock is left. Because the tables are apart, a flood of one kind of key cannot remove the locks of the others. The limits are constants of the plugin, because the `ldap` block has no similar keys. The tables are lost at a restart. The limit of 50 is the price of the pair lock: a stranger needs failures from about 10 sources to lock a user name for everyone, and each source can add only 5 in 15 minutes.
 
+**Notes from the review of the code (module checks and edge cases).**
+
+- `auth-oidc` accepts a plain `http` URL for a loopback host (`127.0.0.1`, `localhost` or `[::1]`) in the config check, for `oidc.issuer` and for `oidc.redirectUrl`, in any mode. In `service` mode the plugin refuses a plain `http` issuer and plain `http` endpoints of the discovery document when it starts a login and in `check()`. It does not refuse a loopback `http` `redirectUrl` in `service` mode.
+- `auth-oidc` and `auth-ldap` give no adapter when their block is missing, and their `check()` returns `ok` (with a note) in that case, because a module cannot see `web.auth`. With `web.auth: oidc` or `web.auth: ldap` and no block, `railhand doctor` passes, `serve` starts without the web page and logs `The login method "<id>" is not running. Install its plugin or change web.auth`.
+- `ctx.http` retries a `transient` error up to 3 times (`ModuleContext.http`), also the POST to the token endpoint of `auth-oidc`.
+- `web-ui` always shows the warning `Login method <name> needs its plugin package` in `check()` when `web.auth` is not `none`, also when the plugin works, because it cannot see the other modules.
+- `auth-ldap` `check()` text for an unreachable directory is `The directory at <host> is not reachable: <reason>`. For an `AggregateError` (a host with an IPv4 and an IPv6 address, where all fail) the reason joins the messages of the inner errors, or their error codes when a message is empty. It is never empty. The text for a missing password variable at `doctor` comes from `create()`: `The environment variable X (ldap.bindPasswordEnv) is not set`.
+- `auth-ldap` behind a reverse proxy: the source of a login is the address that `web-ui` gives. Without `web.trustedProxies` of `web-ui` it is the address of the proxy, so all users share one source limit (AC-1902.8).
+- `auth-ldap` in the AND form gives the user no groups. With `web.roles` set, every such user is a `viewer` (AC-1705.3).
+- `auth-ldap` has the runtime dependency `ldapts`, so `railhand plugin add @railhand/auth-ldap` stops with exit code 2 until the package has an `npm-shrinkwrap.json` (AC-211.2). The file is a step of the release, and T-35 stays open for it. `auth-oidc` has no runtime dependency, so it installs without the file.
+
 ## 4. Test cases
 
 | ID | Covers | Given | When | Then |

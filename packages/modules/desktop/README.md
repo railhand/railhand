@@ -44,7 +44,7 @@ modules:
   notifiers: [desktop]
 ```
 
-The module supports the mode `local` only. In the modes `github-actions` and `service` the start fails with a `wrong-mode` error. Details, limits per system and troubleshooting are in [Configuration reference](#configuration-reference) and the sections after it.
+The module supports the mode `local` only. In the modes `github-actions` and `service` the start fails with a `wrong-mode` error. `railhand doctor` prints it as `Start problem: Module desktop does not support the mode service (it supports local)`. A missing `user.name` in `local` mode is a start problem too (`user.name is required in the mode local`). Only `doctor`, `serve` and `run-once` find these two problems. `railhand config show` does not, because it only merges and checks the keys. Details, limits per system and troubleshooting are in [Configuration reference](#configuration-reference) and the sections after it.
 
 ## Make changes
 
@@ -110,7 +110,7 @@ The module runs a program of the system with an argument list and no shell. The 
 
 ## Configuration reference
 
-The module has no config block and no config keys. The module schema is an empty strict object, so any other key under the module is an error. Turn it on with `modules.notifiers: [desktop]` in the core config, as shown in [Configure](#configure).
+The module has no config block and no config keys. The module schema is an empty strict object. A block `desktop:` at the top level of the config is an error: the start stops with `[step 9] desktop: unknown key desktop`. Turn it on with `modules.notifiers: [desktop]` in the core config, as shown in [Configure](#configure).
 
 ## Credentials
 
@@ -126,7 +126,7 @@ None. The module reads no secret and calls no network service.
 | Linux and others | `notify-send --version` |
 | Windows | `powershell.exe -NoProfile -NonInteractive -Command 'exit 0'` |
 
-When the program is missing or fails, `check()` passes with a warning, and only the `console` notifier works (AC-1602.3).
+When the program is missing or fails, `check()` passes with a warning, and only the `console` notifier works (AC-1602.3). On Linux the probe only starts `notify-send --version`. This needs no screen, so on a server without a desktop session `doctor` can say `ok` and the real pop-up still fails (`notify-send exited with code 1`).
 
 ## Limits per system
 
@@ -143,7 +143,7 @@ The call has a timeout of 10 seconds. The mode is `local` only, so the module is
 - `doctor` warns that `notify-send` is missing: install `libnotify-bin` (Debian and Ubuntu) or `libnotify` (Fedora and Arch). Until then only the console notifier works.
 - No pop-up on macOS: open System Settings, Notifications, and allow notifications for "Script Editor" or your terminal.
 - No pop-up on Windows: check that Focus assist or Do not disturb is off. Run `powershell.exe -NoProfile -Command 'exit 0'` to see that PowerShell starts.
-- A log warning `Notifier failed` with `desktop`: the program exited with an error. The warning has the error text of the program. The step is never stopped by this.
+- A log warning `Notifier failed` with `desktop`: the program exited with an error. The warning has the error text of the program. The step is never stopped by this. The warning is in `<workDir>/logs/railhand.log` (default `~/.railhand/work/logs/railhand.log`), not in `process.jsonl`. The engine does not send the notification again, because the dispatcher catches the error and the story notice counts as sent.
 
 ## Minimal example
 
@@ -160,6 +160,7 @@ const check = await desktop.check(instance); // ok is true, warnings list a miss
 Details that the spec does not fix. Each entry says what was chosen and why.
 
 - **Title and text.** The title is `railhand <key>`. The key is the story key, else the project key, else the kind of the notification. The text is `<title>: <action>`.
+- **No cut.** The module never cuts the text. It sets no length limit, so the system decides how much of a long text shows.
 - **Control characters.** Line breaks and other control characters in the text become one space each, so a notification always has one line.
 - **Leading dash.** A text that starts with `-` gets one space in front, so `notify-send` and `osascript` never read it as an option. The spec fixes the argument list, so `--` is not used.
 - **Environment.** The module passes only a short list of variables to the program, not the full environment: `PATH`, `HOME`, `DISPLAY`, `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR`, `SystemRoot`, `USERPROFILE`, `LANG` and `WAYLAND_DISPLAY`. No token or other secret goes to the program. On Windows it adds the two `RAILHAND_NOTIFY_*` variables. The module may read `process.env` because the `ModuleContext` has no environment access. The tests pass their own environment.

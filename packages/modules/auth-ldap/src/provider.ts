@@ -3,6 +3,7 @@ import type { AuthProvider, AuthRequest, AuthStep, AuthUser, CheckResult, Module
 import type { LdapBlock } from './config.ts';
 import { TooManyEntriesError, type LdapConnect, type LdapConnection, type LdapEntry } from './connection.ts';
 import { groupNames, isAllowed, toUser, userAttributes } from './directory.ts';
+import { failureText } from './error-text.ts';
 import { andFilters, fillFilter, hasPlaceholder } from './escape.ts';
 import { BAD_CREDENTIALS, limiterKey, readCredentials, sourceKey, type Credentials } from './input.ts';
 import { LoginGuard, type GuardResult } from './login-guard.ts';
@@ -109,7 +110,7 @@ export class LdapAuthProvider implements AuthProvider {
       const accepted = await connection.bind(config.bindDn, password);
       return accepted ? { ok: true, message: `The service account can bind to ${host}` } : { ok: false, message: `The directory at ${host} refused the service account` };
     } catch (error) {
-      return { ok: false, message: `The directory at ${host} is not reachable: ${error instanceof Error ? error.message : 'unknown error'}` };
+      return { ok: false, message: `The directory at ${host} is not reachable: ${failureText(error)}` };
     } finally {
       await connection?.close();
     }
@@ -123,7 +124,7 @@ export class LdapAuthProvider implements AuthProvider {
   #serviceError(error: unknown): OrchError {
     const { ctx } = this.#deps;
     if (ctx.isOrchError(error)) return error;
-    ctx.logger.warn('ldap directory problem', { error: error instanceof Error ? error.name : 'unknown', message: error instanceof Error ? error.message : '' });
+    ctx.logger.warn('ldap directory problem', { error: error instanceof Error ? error.name : 'unknown', message: failureText(error) });
     return ctx.error('transient', 'The directory is not reachable, try again later');
   }
 

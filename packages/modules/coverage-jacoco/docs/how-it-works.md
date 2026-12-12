@@ -76,7 +76,7 @@ The module reads the line data and the two method counters above. It does not re
 
 ### How the engine maps a report to changed files
 
-A path in the report has no source folder, for example `com/example/app/Greeter.kt`. A changed file of the diff has the full repository path, for example `src/main/kotlin/com/example/app/Greeter.kt`. The engine finds the entry of the report with the longest path suffix match. The file path must be the same or must end with `/` and the path of the entry.
+A path in the report has no source folder, for example `com/example/app/Greeter.kt`. A changed file of the diff has the full repository path, for example `src/main/kotlin/com/example/app/Greeter.kt`. The engine finds the entry of the report with the longest path suffix match. The file path must be the same or must end with `/` and the path of the entry. When two entries have the same path, the first one is used. So two files with the same package path in different Maven or Gradle modules cannot be told apart.
 
 For each added line of the diff, the engine looks at the entry:
 
