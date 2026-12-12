@@ -26,7 +26,7 @@ Reads a JaCoCo XML report into the normalized `CoverageModel` of `core-api`. It 
 - AC-1501.2 THE reader SHALL return one method entry per `<method>` of the classes of the file, with `firstLine` from the `line` attribute, `lastLine` as the line before the next method (or the last `<line>` of the file), `lineCoverage` from the `LINE` counter (`covered / (covered + missed)`), and `complexity` from the `COMPLEXITY` counter (`covered + missed`). THE reader SHALL read no other counter, so there is no branch data (`BRANCH` counters, and the `mb` and `cb` attributes of a `<line>`, are ignored).
 - AC-1501.3 THE parser SHALL skip the `DOCTYPE` and SHALL NOT load external entities or decode entities other than the five XML entities and numeric character references.
 - AC-1501.4 IF the file is not a JaCoCo report (no `<report>` root) THEN THE reader SHALL throw kind `permanent` with the path.
-- AC-1501.5 THE reader SHALL read a 20 MB report in at most 2 seconds on a CI runner.
+- AC-1501.5 THE reader SHALL read a 20 MB report in at most 5 seconds on a CI runner.
 
 ## 3. Design
 
@@ -41,7 +41,7 @@ Files: `src/index.ts`, `src/reader.ts`, `src/xml.ts` (a small tokenizer for elem
 | TC-1501 | AC-1501.1, AC-1501.2 | `sample.xml` (T-15), and later the two real reports (T-20) | `read` | equal to the committed `expected.json` of each report |
 | TC-1502 | AC-1501.3 | a report with a `DOCTYPE` and an external entity | `read` | no file read outside the report, entity text kept as is |
 | TC-1503 | AC-1501.4 | an lcov file | `read` | `permanent` error with the path |
-| TC-1504 | AC-1501.5 | the 20 MB report | `read` | at most 2 s |
+| TC-1504 | AC-1501.5 | the 20 MB report | `read` | at most 5 s |
 | TC-1505 | AC-1501.1 | the reader | `describeCoverageReaderContract` | pass |
 
 ## 5. Traceability

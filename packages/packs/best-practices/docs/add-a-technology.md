@@ -51,7 +51,7 @@ The pack has nine technologies now. The specification `docs/spec/packages/best-p
 2. **Choose the version model.** Use `minor` when a line is two numbers, such as `3.15`. Use `major` when a line is the first number, such as `25`.
 3. **Make the folder.** Add `<technology>/index.md`, `<technology>/common.md` and one file for each line. Follow [Format of a library file](file-format.md).
 4. **Add the folder to `files`.** Edit `packages/packs/best-practices/package.json` and add one line to the list `files`. Read the file again before you edit it.
-5. **Add the folder to `TECHNOLOGIES`.** Edit `packages/packs/best-practices/test/helpers.ts` and add one entry with the `folder`, the `tech` part of the rule IDs and the `model`. Until you do this, the tests do not read the new folder.
+5. **Add the folder to `TECHNOLOGIES`.** Edit `packages/packs/best-practices/test/helpers.ts` and add one entry with the `folder`, the `tech` part of the rule IDs and the `model`. Until you do this, a TC-2101 test fails for the new folder.
 6. **Update the counts.** The files `README.md` and `AGENTS.md` of the package name the number of technologies and list them. Update both.
 
 ## Add a new version line

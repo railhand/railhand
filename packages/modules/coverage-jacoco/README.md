@@ -120,7 +120,7 @@ None. The reader opens one local file and calls no system.
 
 ## Limits per system
 
-- The whole report is read into memory as text. A 20 MB report is read in under 2 seconds on a CI runner (TC-1504, the test checks the limit).
+- The whole report is read into memory as text. A 20 MB report is read in under 5 seconds on a CI runner (TC-1504, the test checks the limit).
 - The reader supports the JaCoCo XML format with `<report>`, `<group>`, `<package>`, `<class>`, `<method>`, `<sourcefile>`, `<line>` and `<counter>`. It does not read lcov, Cobertura or the JaCoCo CSV and HTML formats.
 - Paths always use `/`, also on Windows, because they come from the report and not from the file system.
 

@@ -60,7 +60,7 @@ To add a rule or a version line:
 3. Set `updated` in the front matter and add a line to `## Change log`. The core merges again when `updated` is newer.
 4. Run the tests. They check the structure, the IDs, the front matter, the size, links and secrets.
 
-For a new technology, add its folder to `files` in `package.json` and to `TECHNOLOGIES` in `test/helpers.ts` first. The test then fails until the folder is complete. The tests of TC-2101 compare the folders with the list `TECHNOLOGIES`, so a folder that is not in that list is not tested, and the tests pass for any list. Keep the list and the folders equal.
+For a new technology, add its folder to `files` in `package.json` and to `TECHNOLOGIES` in `test/helpers.ts` first. The test then fails until the folder is complete. A TC-2101 test compares every folder that has an `index.md` with the list `TECHNOLOGIES`, so the tests fail for a folder that is not in the list. Keep the list and the folders equal.
 
 ## Check and build
 

@@ -91,3 +91,8 @@ describe('TC-2101 structure of the pack', () => {
     }
   });
 });
+
+test('TC-2101 every folder with an index.md is in the list TECHNOLOGIES, so no technology folder is left untested', () => {
+  const withIndex = readdirSync(PACK_ROOT).filter((name) => existsSync(join(PACK_ROOT, name, 'index.md')));
+  assert.deepEqual(withIndex.sort(), TECHNOLOGIES.map((item) => item.folder).sort());
+});

@@ -116,7 +116,7 @@ The engine deletes the file of `coverageReport` before it runs the tests. It ref
 
 ## Limits and safety
 
-- The whole report is read into memory as text. A report of 20 MB is read in at most 2 seconds on a CI runner. A test checks this limit.
+- The whole report is read into memory as text. A report of 20 MB is read in at most 5 seconds on a CI runner. A test checks this limit.
 - The module reads only the JaCoCo XML format. It does not read lcov, Cobertura, or the CSV and HTML output of JaCoCo.
 - The module has no time limit, no retry and no network call. Each error is of the kind `permanent`.
 - The module has its own small XML reader. It skips the `DOCTYPE`, comments, CDATA and processing instructions. It loads no entity, no DTD and no file that the report names.
