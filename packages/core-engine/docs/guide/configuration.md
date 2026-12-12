@@ -360,7 +360,7 @@ Durations are text such as `30m`, `12h` or `7d`.
 
 Each module has its own block in the config. The block has the name of the module in camel case. The block of `markdown` is `markdown`, the block of `claude-code` is `claudeCode` and the block of `slack-webhook` is `slackWebhook`. The module `atlassian` has three blocks: `atlassian`, `jira` and `confluence`. The module `web-ui` has the block `web`. The module `github` has no block. It reads the core key `codeHosts`.
 
-The README of each module lists its keys. See for example [`markdown`](../../../modules/markdown/README.md), [`atlassian`](../../../modules/atlassian/README.md) and [`claude-code`](../../../modules/claude-code/README.md). A block is strict, so an unknown key stops the start. A module block is used only when the config selects the module. The start stops when a selected module has required keys and no block.
+The page `configuration.md` of a module lists its keys. See [`markdown`](../../../modules/markdown/docs/configuration.md), [`github`](../../../modules/github/docs/configuration.md) and [`atlassian`](../../../modules/atlassian/docs/configuration.md). The module [`claude-code`](../../../modules/claude-code/README.md) has only its README for now. A block is strict, so an unknown key stops the start. A module block is used only when the config selects the module. The start stops when a selected module has required keys and no block.
 
 ## Check your config
 

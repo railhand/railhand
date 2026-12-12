@@ -72,7 +72,7 @@ Legend: blue is a slot of the engine, green is a module and orange is a pack.
 
 ## Replace the tracker setup
 
-The tracker setup gives `IssueTracker`, `StateStore` and `DocsStore` together, so one value replaces all three. The module `markdown` keeps stories in local files and works in `local` mode. The module `atlassian` keeps them in Jira and Confluence and works in every mode. Only `atlassian` works in `github-actions` and `service` mode.
+The tracker setup gives `IssueTracker`, `StateStore` and `DocsStore` together, so one value replaces all three. The module [`markdown`](../../../modules/markdown/docs/overview.md) keeps stories in local files and works in `local` mode. The module [`atlassian`](../../../modules/atlassian/docs/overview.md) keeps them in Jira and Confluence and works in every mode. Only `atlassian` works in `github-actions` and `service` mode.
 
 Before:
 
@@ -135,7 +135,7 @@ The program must be installed and logged in on your computer. A model or an effo
 
 ## Replace the code host
 
-The only code host module today is `github`. The list `codeHosts` names each host with its API URL and its login. You can have several entries, for example GitHub and a GitHub Enterprise Server. You can change the login from a token to a GitHub App without a change of other parts.
+The only code host module today is [`github`](../../../modules/github/docs/overview.md). The list `codeHosts` names each host with its API URL and its login. You can have several entries, for example GitHub and a GitHub Enterprise Server. You can change the login from a token to a GitHub App without a change of other parts.
 
 Before:
 

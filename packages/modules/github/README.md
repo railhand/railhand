@@ -82,6 +82,17 @@ Run one test file:
 node --test --conditions=source packages/modules/github/test/<file>.test.ts
 ```
 
+## Documentation
+
+The user pages of this module are in `docs/`. Read them in this order.
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the module does, its port and modes, where it fits and what you need |
+| [docs/configuration.md](docs/configuration.md) | The `codeHosts` keys, the secrets and examples for a token, a GitHub App and Enterprise Server |
+| [docs/how-it-works.md](docs/how-it-works.md) | The main flow, the port functions, the data and the limits and safety rules |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | What `railhand doctor` prints and the causes and fixes of common problems |
+
 ## Package facts
 
 | Field | Value |
