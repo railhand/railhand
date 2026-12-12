@@ -42,6 +42,7 @@ export async function makePack(t: TestContext): Promise<string> {
     'kotlin/2.2.md': libraryFile('2026-10-03', '### BP-KOTLIN-2.2-001 Use context parameters\nText.\n'),
     'kotlin/notes.txt': 'not a markdown file',
     'history/kotlin-old.md': libraryFile('2025-01-01', ''),
+    'docs/overview.md': '# A page about the pack, not a technology\n',
     'java/index.md': '# no front matter\n',
     'java/broken.md': '---\nupdated: [unclosed\n---\ntext\n',
     'README.md': 'a file at the top level is ignored\n',

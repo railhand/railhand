@@ -43,7 +43,7 @@ test('TC-1401 list gives one entry per technology file with the updated date', a
   ]);
   assert.deepEqual(list.filter((ref) => ref.technology === 'java').map((ref) => ref.file), ['broken.md', 'index.md']);
   assert.ok(list.filter((ref) => ref.technology === 'java').every((ref) => ref.updated === undefined));
-  assert.ok(!list.some((ref) => ref.technology === 'history' || ref.file === 'notes.txt' || ref.file === 'README.md'));
+  assert.ok(!list.some((ref) => ref.technology === 'history' || ref.technology === 'docs' || ref.file === 'notes.txt' || ref.file === 'README.md'));
 });
 
 test('TC-1401 read gives the file text and undefined for a missing file', async (t) => {
