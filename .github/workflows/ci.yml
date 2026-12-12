@@ -66,8 +66,6 @@ jobs:
       - name: G-05 Build
         run: npm run build
       - name: G-06 e2e-fast
-        # TEMPORARY (documentation work): the slow e2e step does not run on pull requests. Remove this line to restore it.
-        if: ${{ github.event_name != 'pull_request' }}
         run: npm run e2e:fast
 
   supply-chain:
