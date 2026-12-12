@@ -86,7 +86,9 @@ async function whereOf(ctx: ExecContext, action: NotifyAction): Promise<string> 
 
 /**
  * Sends a notification once. The idempotency key is saved in `handled.commentIds`, so a repeated action sends nothing.
- * A notifier that fails never fails the step. The notification is tried again at the next tick.
+ * A notifier that fails never fails the step. The dispatcher (`notify/dispatch.ts`) catches the error of each notifier and
+ * writes a warning, so the call here returns normally and the key is saved. A failed notification is not sent again.
+ * The catch below is only for a port that is not the dispatcher. Then the key is not saved and the action runs again.
  */
 export async function notifyPeople(ctx: ExecContext, action: NotifyAction): Promise<void> {
   const record = await ctx.load(action.storyKey);

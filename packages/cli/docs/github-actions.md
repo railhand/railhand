@@ -96,6 +96,7 @@ The watchdog runs on the second schedule. It uses `GITHUB_TOKEN` with `permissio
    | `RAILHAND_ATLASSIAN_TOKEN` | The Atlassian API token. |
    | `RAILHAND_GITHUB_APP_ID` | The GitHub App. |
    | `RAILHAND_GITHUB_APP_KEY` | The private key of the GitHub App. |
+   | `SLACK_WEBHOOK_URL` (optional) | The Slack webhook URL of the module `slack-webhook`. The name is the one that `slackWebhook.webhooks` holds in your config. Remove the `#` before the line `SLACK_WEBHOOK_URL` in the `env` of the step "Run railhand for one story". |
 
    The example workflow does not pass `SLACK_WEBHOOK_URL`. When you turn on the `slack-webhook` module, add a secret with this name and pass it in the `env` of the steps that run `railhand`. The example workflow does not do it for you.
 

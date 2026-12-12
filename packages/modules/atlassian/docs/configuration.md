@@ -80,7 +80,7 @@ All keys of this block are optional. A key in `jira.workflow` applies to every p
 |---|---|---|---|---|
 | `jira` | map | all defaults | The Jira settings | no |
 | `jira.label` | text without spaces | `railhand` | The label that starts a story. The module also puts it on sub-tasks. | no |
-| `jira.pollIntervalMinutes` | integer, at least 1 | `10` | The minutes between two polls of Jira. The engine waits this time between two ticks. | no |
+| `jira.pollIntervalMinutes` | integer, at least 1 | `10` | The minutes between two polls of Jira. The engine reads this key (`serve/health.ts`), not the module, and it waits this time between two ticks. | no |
 | `jira.subTask` | map | the two values below | The sub-task settings | no |
 | `jira.subTask.issueType` | text | `Sub-task` | The issue type of the sub-tasks that the module makes | no |
 | `jira.subTask.linkType` | text | `Blocks` | The link type that says "is blocked by" between sub-tasks | no |
@@ -88,8 +88,8 @@ All keys of this block are optional. A key in `jira.workflow` applies to every p
 | `jira.workflow` | map | empty | The status map for all projects. See [The default status map](#the-default-status-map). | no |
 | `jira.workflow.story` | map of state to status | `{}` | The Jira status for a story state. A value is a status name (case does not matter) or a status ID. The value `""` means no change. | no |
 | `jira.workflow.subTask` | map of state to status | `{}` | The same for the states of a part, which is a sub-task | no |
-| `jira.workflow.answered` | text | `Refined` in the code | The status that tells the module that you answered the questions | no |
-| `jira.workflow.final` | list of text | `[Closed, Done]` in the code | The statuses that tell the module that a person closed the issue | no |
+| `jira.workflow.answered` | text | `Refined` in the code | The status that tells the module that you answered the questions. The default is in the code and not in the schema, so `railhand config show` does not print it | no |
+| `jira.workflow.final` | list of text | `[Closed, Done]` in the code | The statuses that tell the module that a person closed the issue. The default is in the code and not in the schema, so `railhand config show` does not print it | no |
 | `jira.workflow.transitionFields` | map of status to a map of field to value | `{}` | The fields that the module sends when it moves an issue into that status. The value for `resolution` and `priority` is sent as `{ name }`. | no |
 | `jira.projects` | map of project key to a block | `{}` | One entry for each project, for example `PAY: {}`. The start checks the workflow of each key in this map. | no |
 | `jira.projects.workflow` | map | empty | The status map of one project. It has the same keys as `jira.workflow`, and it wins over `jira.workflow`. | no |
@@ -158,7 +158,7 @@ A variable cannot reach into a map that has free keys, and it cannot reach into 
 | `RAILHAND__CONFLUENCE__STATUS__CHANGES` | `confluence.status.changes` |
 | `RAILHAND__CONFLUENCE__MERMAID_MACRO` | `confluence.mermaidMacro` |
 
-The keys of `atlassian.auth` and the keys below `jira.projects` have no variable of their own. They follow the two rows `RAILHAND__ATLASSIAN__AUTH` and `RAILHAND__JIRA__PROJECTS`. The same holds for the keys below `jira.projects.workflow`.
+The keys of `atlassian.auth` and the keys below `jira.projects` have no variable of their own. They follow the two rows `RAILHAND__ATLASSIAN__AUTH` and `RAILHAND__JIRA__PROJECTS`. The same holds for the keys below `jira.projects.<KEY>.workflow`. Only the whole block or the whole map has a variable, and its value is YAML text.
 
 The module needs these secrets. The config names the variables and the module reads them at each call. The value goes only in the `Authorization` header, and it is never logged.
 

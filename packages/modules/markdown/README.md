@@ -123,7 +123,7 @@ None. The module reads no secret and calls no external system.
 
 ## `doctor`
 
-`railhand doctor` runs `check()`. It writes nothing. It fails when the folder is not readable and writable. It prints the number of stories and inbox files, and it lists every person file that the module cannot read as a warning.
+`railhand doctor` starts the module before it runs `check()`. The start (`create()`) makes the folder, the subfolders and the first files when they are missing, and it writes `BOARD.md` and `ATTENTION.md`. It never overwrites a person file. `check()` itself writes nothing. It fails when the folder is not readable and writable. It prints the number of stories and inbox files, and it lists every person file that the module cannot read as a warning.
 
 ## Limits per system
 
@@ -135,7 +135,7 @@ None. The module reads no secret and calls no external system.
 
 ## Troubleshooting
 
-- A file stays in `inbox/`: open `ATTENTION.md`. It names the file and says why the front matter is not valid (for example `type must be feature, bug, review or pr-fix`). Fix the file. The orchestrator reads it again at the next poll.
+- A file stays in `inbox/`: open `ATTENTION.md`. It names the file and says why the front matter is not valid (for example `type: type must be feature, bug, review or pr-fix`, the reason starts with the name of the field). Fix the file. The orchestrator reads it again at the next poll.
 - A story does not move on after you answered: check that `status: answered` is set in the round file, and that the front matter of `story.md` is valid YAML. A broken file is listed in `ATTENTION.md`.
 - `state.json` is broken: the module reports a `permanent` error for this story. Restore the file from a backup. Do not edit it by hand.
 - `ATTENTION.md` and `BOARD.md` are written by the orchestrator. A change by hand is overwritten.
@@ -175,7 +175,7 @@ Look at all comments of the pull request https://github.com/yourcompany/demo-ser
 
 The spec leaves these details open. Each one was chosen as the simplest solution that changes no contract, test or gate.
 
-- **Config shape.** `configSchema` is `{ markdown: { dir, keyPrefix, pollSeconds, archiveAfterDays, owner? } }` because a module can have several config blocks (for example `atlassian` and `jira`). `owner` is an optional addition. The spec says that a story without `owner` gets `user.name`, but a module does not see the `user` block. `prepareEngineConfig` of core-engine copies `user.name` into `markdown.owner` (see the next entry). Without it the module uses the name of the system user.
+- **Config shape.** `configSchema` is `{ markdown: { dir, keyPrefix, pollSeconds, archiveAfterDays, owner? } }` because a module can have several config blocks (for example `atlassian` and `jira`). `owner` is an optional addition. The spec says that a story without `owner` gets `user.name`, but a module does not see the `user` block. `prepareEngineConfig` of core-engine copies `user.name` into `markdown.owner` (see the next entry). Without it the module uses the name of the system user. `railhand config show` does not print `markdown.owner`, because the copy is made after the merge of the config.
 - **Owner default.** `prepareEngineConfig` of core-engine makes the block `markdown: { owner: user.name }` when the config has no `markdown` block. The module commands do not call it, so `railhand markdown start` uses the OS login for a file without `owner`.
 - **`currentUser`.** The tracker returns `{ id: owner, name: owner }` with the `owner` of the config (AC-1110.4). A story without `owner` has this account as reporter and assignee, so the web page filters "My issues" and "Needs my attention" find the stories of the person. `findUserByEmail` still gives `undefined`, because a folder has no user list.
 - **Slug check.** `publishSpec` refuses a part slug that does not match `^[a-z0-9][a-z0-9-]{0,62}$` with a `permanent` error before it writes any file, so a slug like `x/../../y` cannot write outside `spec/`.
@@ -190,7 +190,7 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 - **Sub-task files.** `dependsOn` has sub-task keys (`TASK-0001-01`). `setBlockedBy` replaces that list. The body ends with a `## Links` section with relative links to the spec part and to the newest `plan*` and `tasks*` file of `subtasks/<KEY>/`. It is written again after each `attach`.
 - **Sub-task URL.** `readIssue` of a sub-task key gives the file `subtasks/<KEY>.md` as `url` (the first end-to-end run found that it gave `story.md`, so the pull request body linked the story twice).
 - **Messages.** `postMessage` writes `messages/<id>.md` (the id is a hash of the marker, so the same marker gives the same file). `readIssue` returns them as comments.
-- **Attention items.** `ATTENTION.md` shows, for each story, the open notifications of `markdown-attention`, or else one item that the story state gives (questions, spec review, blocked, ready for review). A notification item ends when the story state moved on after the item was made, when the story is `DONE` or `CANCELLED`, or after 14 days. The items and the file problems are kept in `<dataDir>/attention.json`. The notifier ignores the kinds `breaker` and `process-crash`.
+- **Attention items.** `ATTENTION.md` shows, for each story, the open notifications of `markdown-attention`, or else one item that the story state gives (questions, spec review, blocked, ready for review). A notification item ends when the story state moved on after the item was made, when the story is `DONE` or `CANCELLED`, or after 14 days. The items and the file problems are kept in `<dataDir>/attention.json`. The notifier accepts only seven kinds (`questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing` and `reminder`) and ignores all others, for example `breaker` and `process-crash`.
 - **Archive.** The end time of a story is the time of its last history entry that reached the final state.
 - **Board.** `BOARD.md` lists the stories in `stories/` only, not the archive.
 - **Templates.** The Markdown templates are files in `src/templates/`. The build script copies them to `dist/templates/` (`scripts/copy-templates.mjs`), because `tsc` copies only `.ts` files.

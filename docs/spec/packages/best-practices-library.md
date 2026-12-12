@@ -30,10 +30,11 @@ Lists, reads and writes best-practices library files. It never merges and never 
 - AC-1402.1 `list()` SHALL return one entry per `<technology>/<file>.md` with the `updated` date of its front matter.
 - AC-1402.2 `write()` SHALL write atomically (with `ctx.fs.writeFileAtomic`, so the text has LF) into `dir`, and IF the provider is not writable THEN it SHALL throw kind `permanent` with "best-practices source is read only".
 - AC-1402.3 `check()` SHALL fail WHEN the pack cannot be resolved or `dir` does not exist.
+- AC-1402.4 THE provider SHALL have a getter `writable` that is true only in `local` mode with `dir` set. `railhand best-practices update` SHALL read it before it starts an agent run, and WHEN it is `false` THE command SHALL stop with exit code 2 and the text "The best-practices source is read only", without a run (the test is in core-engine). A provider without the getter counts as writable.
 
 ## 3. Design
 
-Config block `bestPracticesLibrary`: `pack`, `dir` (optional), `overrideDir` (optional). Files: `src/index.ts`, `src/provider.ts`, `src/rules.ts` (split and replace rule blocks by heading). The pack layout is in [best-practices-pack](best-practices-pack.md).
+Config block `bestPracticesLibrary`: `pack`, `dir` (optional), `overrideDir` (optional). The engine expands `~` in `dir` and `overrideDir` (every module key named `dir` or ending with `Dir`, `Path`, `File`, `Files` or `Roots`). `list()` ignores the folders `history`, `docs` and `node_modules`, folders whose name does not start with a letter or a digit, and links. `list()` of a missing source throws `permanent`, but `read()` of a file in a missing `dir` gives `undefined`. A change of `overrideDir` alone does not rebuild an existing `best-practices/<technology>.md` of a repository, because the knowledge step looks only at the `updated` dates of the library files. Files: `src/index.ts`, `src/provider.ts`, `src/rules.ts` (split and replace rule blocks by heading). The pack layout is in [best-practices-pack](best-practices-pack.md).
 
 ## 4. Test cases
 

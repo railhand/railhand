@@ -33,7 +33,8 @@ The first tracker setup. Stories, questions, spec review, sub-tasks and state li
     questions/round-01.md
     spec/index.md  spec/01-<slug>.md      generated, read only for people
     spec-review.md   person: comments and decision
-    files/           generated: requirements.md, decisions.md, state-history.json
+    files/           generated: decisions.md (the clarifications log) and the files that `attach` writes
+    messages/        generated: one file for each message that `postMessage` wrote (`<id>.md`)
     subtasks/TASK-0001-01.md               generated record of part 1
     subtasks/TASK-0001-01/                 generated: spec part, plan and tasks versions
   archive/           finished stories
@@ -43,11 +44,12 @@ The first tracker setup. Stories, questions, spec review, sub-tasks and state li
 
 #### FR-1101 First start
 - AC-1101.1 WHEN `markdown.dir` has no `README.md` THE module SHALL create `README.md`, `templates/story.md`, `templates/bug.md`, `templates/review.md`, `inbox/`, `stories/` and `archive/`, and SHALL NOT overwrite an existing file.
+- Note. `railhand doctor` starts the module (`create()`) before it runs `check()`, so a doctor run on a new folder also makes the folder, the first files, `BOARD.md` and `ATTENTION.md`. Only `check()` itself writes nothing. A second run overwrites no person file.
 
 #### FR-1102 Start a story
 - AC-1102.1 WHEN a file in `inbox/` has `status: ready` and valid front matter (section 3.1) `findStarts` SHALL return a start request without a write, and `acceptStart` SHALL take the next key (`<keyPrefix>-NNNN`, one more than the highest key in `stories/` and `archive/`), move the file to `stories/<KEY>/story.md` and add `key: <KEY>`.
 - AC-1102.2 THE module SHALL ignore files with `status: draft`.
-- AC-1102.3 IF the front matter is invalid THEN THE file SHALL stay in `inbox/`, and the reason SHALL be written to `ATTENTION.md` and the log.
+- AC-1102.3 IF the front matter is invalid THEN THE file SHALL stay in `inbox/`, and the reason SHALL be written to `ATTENTION.md` and the log. The reason starts with the name of the field, for example `type: type must be feature, bug, review or pr-fix`.
 - AC-1102.4 `railhand start <file>` SHALL copy the file to `inbox/` with `status: ready`, and `railhand review <pr-url>` SHALL create an inbox file from `templates/review.md` with `type: review` and `pullRequest: <url>`.
 - AC-1102.5 A story of type `pr-fix` SHALL have the pull request URL in `pullRequest`. WHEN that is empty THE module SHALL take the first URL of the form `http(s)://<host>/<owner>/<name>/pull/<n>` of the text. WITHOUT a URL the file SHALL stay in `inbox/` with a reason (AC-1102.3).
 
@@ -83,7 +85,7 @@ The first tracker setup. Stories, questions, spec review, sub-tasks and state li
 - AC-1109.1 WHEN a story is `DONE` or `CANCELLED` for more than `markdown.archiveAfterDays` (default 30) days THE module SHALL move its folder to `archive/`.
 
 #### FR-1110 Mapping
-- AC-1110.1 THE module SHALL map `priority` (`highest`, `high`, `medium`, `low`, `lowest`, default `medium`) to 1 to 5, `type` (`feature`, `bug`, `review`, `pr-fix`) to the story kind, and `owner` (default `user.name`). The loader copies `user.name` into `markdown.owner` (D-40).
+- AC-1110.1 THE module SHALL map `priority` (`highest`, `high`, `medium`, `low`, `lowest`, default `medium`) to 1 to 5, `type` (`feature`, `bug`, `review`, `pr-fix`) to the story kind, and `owner` (default `user.name`). The loader copies `user.name` into `markdown.owner` (D-40). This copy is made by `prepareEngineConfig` when the engine starts, so `railhand config show` does not print `markdown.owner`. The module commands (`railhand markdown start`) do not call it and use the login name of the system.
 - AC-1110.2 `setStatus` SHALL write the internal state names into `status.md` and the sub-task file, and SHALL return the expected status for principle 10.
 - AC-1110.3 THE module SHALL write UTF-8 with LF, read LF and CRLF, and use relative Markdown links.
 - AC-1110.4 `currentUser` SHALL return the account of the configured person: the `owner` of the config (AC-1110.1) as ID and as name. A story without `owner` has the same account as reporter and assignee, so the filters "My issues" and "Needs my attention" of the web page find the stories of the person.
@@ -138,7 +140,7 @@ Answer:
 
 ### 3.4 File layout and test seams
 
-`src/index.ts` (provider), `src/tracker.ts`, `src/state-store.ts`, `src/docs-store.ts`, `src/attention.ts`, `src/board.ts`, `src/front-matter.ts`, `src/templates/*.md`. Tests use a temp folder and `fixedClock`. The adapters pass the `core-testkit` contracts.
+`src/index.ts` (provider), `src/tracker.ts`, `src/state-store.ts`, `src/docs-store.ts`, `src/attention.ts`, `src/overview.ts` and `src/overview-render.ts` (`BOARD.md` and `ATTENTION.md`), `src/front-matter.ts`, `src/templates/*.md`. Tests use a temp folder and `fixedClock`. The adapters pass the `core-testkit` contracts.
 
 ## 4. Test cases
 

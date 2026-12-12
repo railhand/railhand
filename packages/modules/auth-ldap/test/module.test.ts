@@ -83,4 +83,17 @@ describe('check', () => {
     assert.equal(down.ok, false);
     assert.equal(JSON.stringify(down).includes(SERVICE_PASSWORD), false);
   });
+
+  test('TC-1909 an unreachable host with many addresses gives the messages of the inner errors, not an empty text', async () => {
+    const directory = sampleDirectory();
+    const ldap = makeProvider(() => directory.connect);
+    const ctx = await testModuleContext({ mode: 'service', moduleId: 'ldap', secrets });
+    const instance = await ldap.create(ldap.configSchema.parse({ ldap: BLOCK }), ctx);
+    const first = Object.assign(new Error('connect ECONNREFUSED 10.0.0.5:636'), { code: 'ECONNREFUSED' });
+    const second = Object.assign(new Error(''), { code: 'ENETUNREACH' });
+    directory.failConnect = new AggregateError([first, second], '');
+    const down = await ldap.check(instance);
+    assert.equal(down.ok, false);
+    assert.match(down.message, /is not reachable: connect ECONNREFUSED 10\.0\.0\.5:636, ENETUNREACH$/);
+  });
 });

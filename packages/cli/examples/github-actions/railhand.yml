@@ -207,6 +207,8 @@ jobs:
           RAILHAND_ATLASSIAN_TOKEN: ${{ secrets.RAILHAND_ATLASSIAN_TOKEN }}
           RAILHAND_GITHUB_APP_ID: ${{ secrets.RAILHAND_GITHUB_APP_ID }}
           RAILHAND_GITHUB_APP_KEY: ${{ secrets.RAILHAND_GITHUB_APP_KEY }}
+          # Optional, for the module slack-webhook. Use the name that `slackWebhook.webhooks` holds in your config.
+          # SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
           case "${ACTION:-run}" in
             resume) railhand resume "${ISSUE_KEY}" --mode github-actions ;;

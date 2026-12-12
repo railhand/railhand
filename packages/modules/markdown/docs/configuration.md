@@ -33,7 +33,7 @@ Some notes on the keys:
 
 - The key `markdown.dir` is made absolute. A relative path counts from the folder where you start `railhand`, so use an absolute path or a path with `~`.
 - The folder is made on the first start, with its subfolders and a few files. See [Files and data](how-it-works.md#files-and-data).
-- The key `markdown.owner` is usually not set by you. The loader copies `user.name` into it when it is missing.
+- The key `markdown.owner` is usually not set by you. The loader copies `user.name` into it when it is missing. This copy is made when the engine starts, so `railhand config show` does not print `markdown.owner`.
 - A story file can set its own `owner` in its front matter. That value wins over `markdown.owner`.
 - The key `markdown.pollSeconds` is used by the engine, not by the module. It also sets the time that the command `health` accepts.
 

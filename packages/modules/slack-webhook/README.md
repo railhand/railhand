@@ -125,6 +125,8 @@ The module makes no Slack call other than one POST to the webhook URL. The `cons
 
 The block is optional. With no entry the module sends nothing. Any other key is an error (strict schema).
 
+Environment variables: only the whole block or the whole map has a variable, and its value is YAML text. `RAILHAND__SLACK_WEBHOOK` holds the block, for example `'{webhooks: {default: SLACK_WEBHOOK_URL}}'`, and `RAILHAND__SLACK_WEBHOOK__WEBHOOKS` holds the map, for example `'{default: SLACK_WEBHOOK_URL, PROJ: SLACK_WEBHOOK_PROJ}'`. A key inside the map has no variable. `RAILHAND__SLACK_WEBHOOK__WEBHOOKS__DEFAULT` stops the start with `No config key matches this variable`.
+
 ## Credentials
 
 The webhook URL is a secret (FR-203). The config names only the variable. The module reads the value with `ctx.secrets.get(<name>)`, never from YAML. In `github-actions` mode, set the variable from a repository secret. The URL is never written to a log or to an error message.
@@ -138,13 +140,13 @@ The webhook URL is a secret (FR-203). The config names only the variable. The mo
 | System | Limit |
 |---|---|
 | Slack incoming webhook | One message is `{ "text": ... }` as JSON. Slack allows about one message per second per webhook and answers HTTP 429 when you send faster. |
-| This module | The text never has more than 3000 characters. Each part has its own limit, and a longer part is cut and ends with `...`. One POST has a timeout of 10 seconds and is retried once for a `transient` error (HTTP 408, 429, 5xx and network errors). The wait is about 21 seconds at most, or longer when Slack sends `Retry-After` (the core caps it at 60 seconds). |
+| This module | The text never has more than 3000 characters. Each part has its own limit, and a longer part is cut and ends with `...`. One POST has a timeout of 10 seconds and is retried once for a `transient` error (HTTP 408, 429, 5xx and network errors). The wait is about 21 seconds at most, or longer when Slack sends `Retry-After`. The core waits for a `Retry-After` of up to 60 seconds. For a longer time it does not wait: it throws the error at once and there is no retry. |
 
 ## Troubleshooting
 
 - `doctor` says a variable is empty: export the variable in the shell, or add it as a secret of the workflow.
 - A log warning `Slack webhook: Slack answered HTTP 404`: the webhook was revoked or the URL is wrong. Create a new webhook in Slack.
-- Nothing arrives in Slack and no warning: no entry fits the project and there is no `default`. Look for the debug line `No webhook is named for this notification`.
+- Nothing arrives in Slack and no warning: no entry fits the project and there is no `default`. The module writes a debug line `No webhook is named for this notification`, but the logger of `railhand` starts at the level `info` and has no setting for the level, so you never see that line. Check the entries with `railhand config show` instead.
 - `doctor` says `not an https URL`: the value must start with `https://`. Fix a typed `http://` URL.
 - Titles show `&lt;` instead of `<`: this is on purpose, see "Chosen details".
 
@@ -166,7 +168,7 @@ Details that the spec does not fix. Each entry says what was chosen and why.
 - **Message text.** `<key>: <title>`, then the action, then the place, as three lines (AC-1603.1). The key is the story key, else the project key, else the kind. Control characters and line breaks inside a part become a space, so the message keeps three lines.
 - **No personal data, no mention (AC-1603.2).** The message never has the recipients or the Team Lead report. `&`, `<` and `>` are escaped (`&amp;`, `&lt;`, `&gt;`), so `<!channel>`, `<@U123>` and links in a title never notify anyone.
 - **Project key.** The project key is `projectKey` of the notification. When it is missing, the part of the story key before the last dash is used (`PROJ-12` gives `PROJ`). Then the `default` entry. This extends the spec because the engine may set only the story key.
-- **Empty variable at send time.** `notify()` rejects with a `permanent` error that names the variable. The dispatcher logs a warning and the step goes on. This differs from "no entry", which is a silent skip with a debug line.
+- **Empty variable at send time.** `notify()` rejects with a `permanent` error that names the variable. The dispatcher logs a warning and the step goes on. This differs from "no entry", which is a silent skip with a debug line that the logger of `railhand` does not write (see Troubleshooting).
 - **Errors.** The core maps the HTTP answer. 408, 429 and 5xx and a network failure give a `transient` error. 400, 401, 403, 404 and 422 give a `permanent` error. Other answers, for example 410 (an archived channel), keep the kind `unknown`. The message has the status only. The status is in `details.httpStatus`.
 - **One retry.** A Slack post cannot be looked up, so a repeat after a lost answer can give a second message. The module asks the core for one retry (`retries: 1`), not the default of three. A repeat is rare and a duplicate message is better than a lost one. If Slack is still down, the notification is lost and the dispatcher only logs a warning.
 - **Message limits.** The key has at most 100 characters, the title 600, the action 1000 and the place 1000 (counted after the escaping). A cut never stays inside an entity such as `&amp;` and never splits a surrogate pair. The place line always stays.

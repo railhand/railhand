@@ -25,6 +25,8 @@ Code host adapter for any number of GitHub sites at the same time (github.com an
 - AC-1201.1 THE module SHALL create one `CodeHost` per `codeHosts[]` entry of type `github`, with REST base `apiUrl` and GraphQL URL `https://api.github.com/graphql` for github.com, else `<apiUrl without /api/v3>/api/graphql`.
 - AC-1201.2 `parsePullRequestUrl` SHALL accept `https://<web host>/<owner>/<name>/pull/<n>` only for the web host of this entry, and return `undefined` for other hosts.
 - AC-1201.3 `parseRepositoryUrl` SHALL accept `https://<web host>/<owner>/<name>` (also `http`) with an optional `.git` and an optional last `/`, only for the web host of this entry. It SHALL return `undefined` for other hosts, for a path with more or fewer parts, and for text that is not a URL.
+- Note. The schema of a `codeHosts[]` entry (`CodeHostEntrySchema`) applies the GitHub rules to every entry of the list, whatever its `type`: `apiUrl` must be a GitHub API URL and `auth` must be a token or an App. The module makes an adapter only for `type: github`, but the schema check runs for all entries, so an entry of another host type that does not pass these rules stops the start. A future code host module with other keys needs a change of this schema. The check message is `codeHosts.<n>.apiUrl: Use https://api.github.com or https://<host>/api/v3`. It names two forms, and the form `https://api.<name>.ghe.com` is accepted too.
+- Note. A variable `RAILHAND__CODE_HOSTS` holds the whole list as YAML text. A key inside an entry has no variable (`RAILHAND__CODE_HOSTS__0__API_URL` gives "No config key matches this variable").
 
 #### FR-1202 Authentication
 - AC-1202.1 WITH `auth.tokenEnv` THE module SHALL send `Authorization: Bearer <token>`.
@@ -38,12 +40,12 @@ Code host adapter for any number of GitHub sites at the same time (github.com an
 
 #### FR-1204 Pull requests
 - AC-1204.1 `findPullRequest` SHALL return the open PR whose head is `<owner>:<branch>`.
-- AC-1204.2 `openDraftPullRequest` SHALL create the PR with `draft: true`. `markReady` SHALL use the GraphQL mutation `markPullRequestReadyForReview`. The workflow keeps every part PR as a draft until a person marks it ready (AC-314.1); the engine does not call `markReady`.
+- AC-1204.2 `openDraftPullRequest` SHALL create the PR with `draft: true`. `markReady` SHALL use the GraphQL mutation `markPullRequestReadyForReview`. The workflow keeps every part PR as a draft until a person marks it ready (AC-314.1). The engine does not call `markReady`. The engine has a handler for the action `mark-ready`, but no code of the workflow creates this action.
 - AC-1204.4 `updatePullRequest`, `requestReviewers` (users and teams from `codeHosts[].reviewers` and `reviewerTeams`, no call when both are empty, so GitHub uses CODEOWNERS) and `addLabels` SHALL call the matching REST endpoints.
 - AC-1204.3 `readPullRequest` SHALL return state, merged flag, head SHA, the repository of the head branch (`headRepo`, an empty text when it is gone), `mergeable_state` (`dirty` means conflict, `behind` means behind), body, commits and all files with `patch` (all pages).
 
 #### FR-1205 Checks
-- AC-1205.1 `listChecks` SHALL merge check runs and commit statuses of the SHA into one list with name, status, conclusion and URL.
+- AC-1205.1 `listChecks` SHALL merge check runs and commit statuses of the SHA into one list with name, status, conclusion and URL. The commit statuses need the permission Commit statuses (read) of a fine-grained token or a GitHub App.
 - AC-1205.2 `readCheckLog` SHALL download the log of the GitHub Actions job of a check run and return at most `maxLines` lines, and return an empty text for checks of other CI systems.
 
 #### FR-1206 Review threads

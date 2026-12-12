@@ -10,6 +10,7 @@ Module for `railhand` that reads a JaCoCo XML coverage report and turns it into 
 
 - Reads one JaCoCo XML report file and returns the covered lines, the missed lines and the methods of each source file.
 - Gives each method its first and last line, its line coverage and, when the report has it, its complexity.
+- Reads only the attributes `ci` and `mi` of each `<line>`, and the `LINE` and `COMPLEXITY` counters of each `<method>`. It reads no `BRANCH` counter, so the model has no branch data.
 - Walks `<group>` elements, so reports of several modules work.
 - Uses its own small XML reader. It loads no entity, no DTD and no file that the report names.
 - Does no math, reads no git diff and knows no thresholds. The engine does that.
@@ -115,7 +116,7 @@ None. The reader opens one local file and calls no system.
 
 ## `doctor`
 
-`railhand doctor` lists the module with its package hash and the `zod` version. `check()` always passes, because the reader needs no setup.
+`railhand doctor` lists the module with its package hash and the `zod` version. `check()` always passes, because the reader needs no setup. It does not look at its `instance` argument and reads no file, so a wrong report path is not found by `doctor`.
 
 ## Limits per system
 
@@ -150,6 +151,6 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 - **Methods without a `LINE` counter** (or with an empty one) get `lineCoverage: 0`. A method without a `COMPLEXITY` counter has no `complexity` field (the `node-mini` fixture writes no complexity).
 - **Lines.** A line with `ci > 0` is covered, also when some instructions are missed. A line with `ci = 0` and `mi = 0` is neither covered nor missed. Lines with `nr` below 1 are ignored.
 - **Packages without a name** (the default package) give the path `<sourcefile name>` without a leading `/`.
-- **Groups.** `<group>` elements (aggregate reports) are walked. A path that appears in two groups gives two entries, and the engine decides what to do with them.
+- **Groups.** `<group>` elements (aggregate reports) are walked. A path that appears in two groups gives two entries, and the engine decides what to do with them. The engine finds the entry of a changed file by the longest path suffix match, and for equal paths it takes the first entry. So two files with the same package path in different Maven or Gradle modules (for example `com/example/Util.kt`) cannot be told apart, and the coverage of the first one is used for both.
 - **Entities.** Only `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and numeric character references are decoded. Any other entity, such as one that a `DOCTYPE` declares, stays as text. The `DOCTYPE` is skipped and nothing is loaded from a file or a URL.
 - **Fixtures.** `test/fixtures/sample.xml` is written by hand with `expected.json` (reviewed by a person in the PR). `TC-1501` also compares every other `<name>.xml` in that folder with `<name>.expected.json`, so a new report needs only the report and its expected file. `maven-kotlin.xml` and `gradle-java.xml` come from the fixture repositories `fixtures/repos/kotlin-maven` and `fixtures/repos/java-gradle` (clean builds, the host name in `<sessioninfo>` replaced by `fixture-host`). Their expected files were written from the reader output and checked number by number against the `<line>` and `<counter>` elements with a second, independent calculation.

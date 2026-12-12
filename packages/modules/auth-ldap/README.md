@@ -39,7 +39,7 @@ npm ci --ignore-scripts
 > - Keep the password of the service account in an environment variable and never in the config file. The config holds only the name of the variable.
 > - Use `ldaps://` only. The plugin refuses `ldap://` and has no setting to switch off the certificate check.
 > - Without `groupFilter`, every user that `userFilter` finds can log in. Set `groupFilter` (and `allowedGroups` where it fits) to limit access.
-> - The limits of failed logins are kept in memory and use the address of the client from the web server. Behind a reverse proxy that address is the address of the proxy unless the web server sees the real one. Check this, or all users share one source limit. See [Limits of failed logins](#limits-of-failed-logins).
+> - The limits of failed logins are kept in memory and use the address of the client from the web server. Behind a reverse proxy that address is the address of the proxy unless the web server sees the real one. List the proxy in `web.trustedProxies` of the `web-ui` module, or all users share one source limit. See [Limits of failed logins](#limits-of-failed-logins).
 > - The tests use a fake directory only. A person must run the [manual check](#manual-check-a-person-with-a-real-directory) with a real directory, and must review the security code before each merge: `src/provider.ts`, `src/login-limiter.ts`, `src/login-guard.ts`, `src/escape.ts`, `src/input.ts` and `src/ldapts-client.ts`.
 
 Add this to your config file (by default `~/.railhand/config.yaml`):
@@ -206,6 +206,8 @@ ldap:
 
 In the AND form `userFilter` and `groupFilter` must each be one filter with balanced parentheses. The user name is escaped inside the user part. The text of `groupFilter` comes from the config and is used as written.
 
+In the AND form the user has no groups. The key `web.roles` of the `web-ui` module maps groups to roles, so when `web.roles` is set, every user of the AND form is a `viewer` and nobody is an `admin` or an `operator`. Use the group search form when you need these roles.
+
 ## Credentials
 
 | Secret | Where | Used for |
@@ -216,7 +218,14 @@ The service account needs read rights on user and group entries below `baseDn`. 
 
 ## `doctor`
 
-`railhand doctor` calls `check`. It reads the secret, opens one TLS connection and binds the service account. It does not search and does not write. It reports one of: the service account can bind, the variable is not set, the directory refused the service account, or the directory is not reachable (with the error text of the TLS or network layer).
+`railhand doctor` calls `check`. It reads the secret, opens one TLS connection and binds the service account. It does not search and does not write. It reports one of these lines:
+
+- `ldap: ok (The service account can bind to <host>)`.
+- `ldap: FAILED (The environment variable X (ldap.bindPasswordEnv) is not set)`. The module checks the variable when it starts, so `doctor` shows this text and not a shorter one.
+- `ldap: FAILED (The directory at <host> refused the service account)`.
+- `ldap: FAILED (The directory at <host> is not reachable: <reason>)`. The reason is the text of the TLS or network layer. A host name that has an IPv4 and an IPv6 address gives one reason for each address, joined with a comma, or the error code when the text is empty.
+
+Without an `ldap` block the check returns `ok` with the note that the login method `ldap` is not available. The module cannot see `web.auth`, so it does not fail when `web.auth: ldap` is set and the block is missing. Then `serve` starts without the web page and logs `The login method "ldap" is not running. Install its plugin or change web.auth`. Check that the `ldap` block is there when you set `web.auth: ldap`.
 
 ## Limits per system
 
@@ -243,6 +252,7 @@ How it works:
 - A refusal by the source limit shows the text "Wrong user name or password" and no wait time, and no directory call is made. A refusal by the pair or user name limit shows "Too many failed logins for this user" with the wait time. Neither text says whether the user name exists.
 - A good login clears the failures of its pair. It does not clear the source table or the user name table, it only takes back its own try. So a person with one good account cannot reset the counter of a spray.
 - A request without an address is not counted in the source table. It shares one pair for each user name.
+- Behind a reverse proxy the address is the address of the proxy. Set `web.trustedProxies` (the key of the `web-ui` module, a list of IP addresses of your proxies). Then the web server reads `X-Forwarded-For` from the right and takes the first address that is not a listed proxy, and the three tables use the real address of the client. Without the key the header is ignored. The proxy must set or append the header and must not pass a header of the client unchanged.
 - Each table keeps at most 10000 keys. When a table is full, the oldest key goes first. A key with a lock goes last: it is removed only when every key of the table has a lock.
 
 The logs hold the reason (`locked` or `source-limit`) and a keyed hash of the user name. They hold no password and no address.
@@ -271,7 +281,7 @@ Details that the spec does not fix. Each entry says what was chosen and why.
 - **No anonymous bind.** An empty password is refused before any call. The connector also refuses an empty DN or password. Many servers treat a simple bind with an empty password as an anonymous bind that succeeds.
 - **One message for two causes.** An unknown user and a wrong password give the same text, and both count as failed logins. A user name that matches more than one entry is a refusal too. The response time still differs a little, because an unknown user needs no second bind. A person who needs to hide this must add a delay.
 - **What counts as a failed login.** A try is counted when it starts and is removed again when the password was right or when the directory was down or the service account was refused. This way tries that run at the same time cannot get around the limit. A good login also forgets the earlier failures of that name. A refused try is not counted, so it does not make the lock longer. The key is the user name after trim, NFKC and lower case.
-- **Limits by source, pair and user name.** The first version locked by user name only. A stranger could lock any known user out with 5 bad logins, one source could spray many user names, and 10000 user names could push out the locks. Now the lock counts failures for each pair of user name and source, a higher ceiling of 50 locks the user name for everyone, and a source that fails 20 times is refused for all names. The IPv4 form `::ffff:a.b.c.d` is the same source as `a.b.c.d`. IPv6 addresses are not grouped by prefix.
+- **Limits by source, pair and user name.** The first version locked by user name only. A stranger could lock any known user out with 5 bad logins, one source could spray many user names, and 10000 user names could push out the locks. Now the lock counts failures for each pair of user name and source, a higher ceiling of 50 locks the user name for everyone, and a source that fails 20 times is refused for all names. The IPv4 form `::ffff:a.b.c.d` is the same source as `a.b.c.d`. An IPv6 address counts by its first 64 bits, so one /64 block is one source (AC-1902.8).
 - **Logs.** A failed login logs the reason and a short code of the user name (an HMAC with a random key made at process start). The typed user name is not logged, because people sometimes type the password in that field.
 - **Two connections.** The user bind runs on its own connection, so the service identity of the first connection never changes. The group search runs on the service connection after the user bind succeeded.
 - **TLS.** `rejectUnauthorized` is always true, the oldest TLS version is 1.2 and the host name is checked by Node.js. `caFile` adds one CA to the built-in list.

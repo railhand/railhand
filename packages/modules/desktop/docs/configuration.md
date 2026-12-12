@@ -34,6 +34,8 @@ modules:
 
 The module works in `local` mode only. In `github-actions` and `service` mode the start stops with `Module desktop does not support the mode github-actions (it supports local)`.
 
+`railhand config show` does not find this problem, and it does not find a missing `user.name` either. It only merges the config and checks the keys. Only `doctor`, `serve` and `run-once` print these start problems.
+
 ## All keys
 
 The module has no config keys. Its `configKeys` list in `package.json` is empty, and its schema is an empty strict object. A block named `desktop` is an error. It stops the start with this message:

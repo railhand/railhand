@@ -108,7 +108,7 @@ The module makes one `CodeHost` for each `codeHosts[]` entry with `type: github`
 
 ## Configuration reference
 
-The module reads the core list `codeHosts` (D-25). Entries of other types are ignored.
+The module reads the core list `codeHosts` (D-25). It makes a `CodeHost` only for the entries with `type: github`. But the schema of an entry applies the GitHub rules (`apiUrl` must be a GitHub API URL, `auth` must be a token or an App) to every entry of the list, whatever its `type`. So an entry of another host type that does not pass these rules stops the start of this module. A future code host module with other keys needs a change of this schema first (see the spec, [github.md](../../../docs/spec/packages/github.md)).
 
 ```yaml
 codeHosts:
@@ -134,12 +134,14 @@ codeHosts:
 
 `auth` is either `tokenEnv`, or `appIdEnv` and `privateKeyEnv` with an optional `installationId` (GitHub App, AC-1202.2).
 
+Environment variables: `codeHosts` is a list, so only the whole list has a variable, `RAILHAND__CODE_HOSTS`, and its value is YAML text. A key inside an entry has none, for example `RAILHAND__CODE_HOSTS__0__API_URL` stops the start with `No config key matches this variable`.
+
 ## Credentials
 
 - `auth.tokenEnv` names an environment variable with a GitHub token. The module reads it at each call, so a new token works without a restart.
 - A fine-grained personal access token needs these repository permissions: Contents (read and write), Pull requests (read and write), Issues (write, for labels), Commit statuses (read), Actions (read, for job logs), Metadata (read). A fine-grained personal access token has no `Checks` permission, because the check run endpoints support only GitHub App tokens. On a public repository the check runs are read without it. On a private repository use a GitHub App, or a classic token with the `repo` scope. For the required checks of a protected branch, Administration (read) is also useful. Without it the module logs a warning and reports no required checks from the protection (rules are still read).
 - A classic token needs the scope `repo`. For private organizations with single sign-on, authorize the token for the organization.
-- **GitHub App.** `appIdEnv` names a variable with the App ID. `privateKeyEnv` names a variable with the private key in PEM format (PKCS1 or PKCS8, one line with `\n` for the line breaks is also accepted, as secret stores often hold it). The module signs an RS256 JWT with `node:crypto` (`iat` 60 seconds in the past, `exp` 9 minutes ahead), finds the installation, asks for an installation token and keeps it until 5 minutes before its `expires_at`. Then it asks again. The App needs the rights Contents, Pull requests (read and write), Checks (read) and Actions (read), and it must be installed on the organization or the user. The key is read only from the variable, never from a file path in the config. Neither the key, the JWT nor the installation token is written to a log or into an error message.
+- **GitHub App.** `appIdEnv` names a variable with the App ID. `privateKeyEnv` names a variable with the private key in PEM format (PKCS1 or PKCS8, one line with `\n` for the line breaks is also accepted, as secret stores often hold it). The module signs an RS256 JWT with `node:crypto` (`iat` 60 seconds in the past, `exp` 9 minutes ahead), finds the installation, asks for an installation token and keeps it until 5 minutes before its `expires_at`. Then it asks again. The App needs the rights Contents, Pull requests (read and write), Checks (read), Actions (read) and Commit statuses (read), and it must be installed on the organization or the user. The key is read only from the variable, never from a file path in the config. Neither the key, the JWT nor the installation token is written to a log or into an error message.
 - The token is sent only in the `Authorization` header to the host of `apiUrl`. For git calls the token goes into `GIT_CONFIG_*` variables (an `http.<web origin>/.extraheader`), never into a URL or a command argument (D-24).
 
 ## `doctor`
@@ -160,7 +162,7 @@ codeHosts:
 - `The environment variable X is not set or empty`: export the variable that `auth.tokenEnv` names in the shell that starts `railhand`.
 - `check()` fails with HTTP 401: the token is wrong, expired or not authorized for single sign-on.
 - A 403 on `repoInfo` log line `Cannot read the branch protection`: the token has no Administration read right. Add it or accept that required checks come only from rules.
-- `apiUrl ... is not a GitHub API URL`: use `https://api.github.com` or `https://<host>/api/v3`.
+- `its config is not valid: codeHosts.0.apiUrl: Use https://api.github.com or https://<host>/api/v3`: the `apiUrl` is not one of the three forms of the table above. The text names two forms only, but `https://api.<name>.ghe.com` is also accepted. The check of the config stops the start before the module can write its own text `apiUrl ... is not a GitHub API URL`.
 - The Copilot review does not start: set `botReviewer: copilot`, check that Copilot code review is on for the repository, and look for a log line about the GraphQL fallback.
 - A review has no inline comments: GitHub answered 422 (a line is not in the diff), so the module sent the comments in the review body and logged the reason.
 - `The page link points to another host`: an Enterprise Server answered with a link to another host. Check `apiUrl` and the proxy settings.
@@ -181,7 +183,7 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 - **Paging.** The module follows the `Link: rel="next"` header and only to the same origin as `apiUrl`, so the token never goes to another host.
 - **`readPullRequest`.** `mergeable` is false only for `mergeable_state` `dirty`. `behind` is true only for `behind`. The state `unknown` (GitHub still computes it) counts as mergeable and not behind. The engine reads again at the next tick.
 - **`requestReviewers`.** When the call has no users and no teams, the lists of the config entry are used. With no reviewer at all, there is no call. The pull request author is removed from the users, because GitHub refuses the whole request otherwise (in local mode the person and the orchestrator can use one login). A team may be written as `org/slug` and only the slug is sent.
-- **`markReady`** reads the pull request first and does nothing when it is not a draft.
+- **`markReady`** reads the pull request first and does nothing when it is not a draft. The engine has a handler for the action `mark-ready` (`HANDLERS` and `META`), but no code of the workflow creates this action. So nothing calls `markReady` today, and a person marks each pull request ready (AC-1204.2).
 - **`requestBotReview`.** After the REST call the requested reviewers are read back. The bot is found by a login that starts with `copilot` (GitHub lists it as `Copilot`). A 422 on the REST call also goes to the GraphQL fallback. `latestBotReview` reads the reviews even when `botReviewer` is `none`.
 - **`readCheckLog`.** It returns the last `maxLines` lines, because the error is at the end. A check is a GitHub Actions job when its URL has `/actions/runs/<id>`. The job ID is taken from `/job/<id>` or else from the check ID. A 404 or 410 gives an empty text.
 - **`replyToThread`** reads the first comment of the thread with GraphQL and then uses the REST reply endpoint for that comment.
