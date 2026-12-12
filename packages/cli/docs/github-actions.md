@@ -97,6 +97,8 @@ The watchdog runs on the second schedule. It uses `GITHUB_TOKEN` with `permissio
    | `RAILHAND_GITHUB_APP_ID` | The GitHub App. |
    | `RAILHAND_GITHUB_APP_KEY` | The private key of the GitHub App. |
 
+   The example workflow does not pass `SLACK_WEBHOOK_URL`. When you turn on the `slack-webhook` module, add a secret with this name and pass it in the `env` of the steps that run `railhand`. The example workflow does not do it for you.
+
 5. Add the repository variable `RAILHAND_GITLEAKS_SHA256`. It holds the SHA-256 of the gitleaks archive `gitleaks_8.28.0_linux_x64.tar.gz`. The pinned values are in `scripts/gitleaks-checksums.json` of the repository.
 6. Pin each `uses:` line to a full commit SHA.
 7. Set `RAILHAND_CLAUDE_CODE_VERSION` in the `env` block of the workflow to the exact version of `@anthropic-ai/claude-code` that you tested. The value `X.Y.Z` is a placeholder on purpose, so the install fails until you change it.

@@ -112,7 +112,7 @@ In service mode one `railhand serve` process runs in a container, for example in
 
 Run only one container for one `/data` volume. A second `serve` on the same work folder stops and names the process that holds the lock. The image sets `RAILHAND__MODE=service` and `RAILHAND__WORK_DIR=/data/work`. A health check runs `railhand health`.
 
-`SIGTERM` stops `serve` in at most 20 seconds. Keep `terminationGracePeriodSeconds` at 30 or more, or use `docker stop -t 30`. The web page in service mode needs a login plugin, `auth-oidc` or `auth-ldap`.
+`SIGTERM` stops `serve` in at most 25 seconds. Keep `terminationGracePeriodSeconds` at 30 or more, or use `docker stop -t 30`. The web page in service mode needs a login plugin, `auth-oidc` or `auth-ldap`.
 
 Not tested: a stop in a real Kubernetes cluster. The Kubernetes example is in the README of the `cli` package.
 

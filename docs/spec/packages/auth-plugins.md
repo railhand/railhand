@@ -11,7 +11,7 @@ tags: [railhand, spec, package]
 |---|---|
 | Packages | `@railhand/auth-oidc` (module ID `oidc`, task T-34), `@railhand/auth-ldap` (module ID `ldap`, task T-35) |
 | Port | `AuthProvider` |
-| Modes | `service`. Unit tests run on all three systems |
+| Modes | `auth-oidc`: `local` and `service`. `auth-ldap`: `service`. Unit tests run on all three systems |
 | Milestone | M5 |
 | Index | [README](../README.md) |
 
@@ -23,7 +23,7 @@ Two optional login plugins for the web UI, installed with `railhand plugin add`.
 
 #### FR-1901 `auth-oidc`
 - AC-1901.1 THE plugin SHALL read the discovery document of `oidc.issuer` (`/.well-known/openid-configuration`) and run the Authorization Code flow with PKCE (S256), `state` and `nonce`, and the client secret from `oidc.clientSecretEnv`.
-- AC-1901.2 THE plugin SHALL check the ID token: issuer, audience (`oidc.clientId`), RS256 signature with the JWKS key of its `kid` (with `node:crypto` `createPublicKey` from the JWK and `verify`), `exp` with 60 s clock skew, and `nonce`.
+- AC-1901.2 THE plugin SHALL check the ID token: issuer, audience (`oidc.clientId`), RS256 or ES256 signature (the algorithm follows the key type of the JWK: `RSA` gives RS256, `EC` gives ES256) with the JWKS key of its `kid` (with `node:crypto` `createPublicKey` from the JWK and `verify`), `exp` with 60 s clock skew, and `nonce`.
 - AC-1901.3 THE plugin SHALL cache the JWKS keys and load them again once for an unknown `kid`.
 - AC-1901.4 WHERE `oidc.groups` is set THE plugin SHALL allow only users whose `groups` claim has at least one of them, else return kind `permanent` "Access denied".
 - AC-1901.5 THE plugin SHALL have no JWT library and SHALL be tested with a local fake OIDC server (any provider that follows OIDC Core 1.0 works).

@@ -1,7 +1,7 @@
 {
   "name": "@railhand/best-practices",
   "version": "0.1.0",
-  "description": "Best-practices rules for 8 technologies as Markdown files, with no code.",
+  "description": "Best-practices rules for 9 technologies as Markdown files, with no code.",
   "type": "module",
   "license": "Apache-2.0",
   "author": {

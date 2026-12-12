@@ -60,7 +60,7 @@ The column "Tool profile" is the value of `toolProfileOf` in the engine. It come
 
 Some facts are not clear from the table:
 
-- The prompt `repair-result` has `role: inherit` and `outputSchema: agent-result` in its file. The engine replaces both with the role and the schema of the failed run. It is not in the table of the engine, so it gets the profile `read-only`.
+- The prompt `repair-result` has `role: inherit` and `outputSchema: agent-result` in its file. The engine replaces both with the role and the schema of the failed run. The table `toolProfileOf` of the engine has no entry for it and would give `read-only`. The repair run does not use that table. It copies the profile of the failed run, so a repair after `implement-part` keeps `edit-build`.
 - The prompt `write-pr-description` has the profile `read-only`, but it runs with the checkout of the part because it reads the diff.
 - The prompts `review-code-spec` and `review-code-standards` are also the two AI reviews of a review request. A review request is a story of the kind `review`.
 - The prompt `lead-triage` uses the limits `teamLead.maxTurns` and `teamLead.maxCostUsd`. The other prompts use the limits `agent.*`.

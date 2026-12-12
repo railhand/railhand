@@ -67,7 +67,7 @@ Legend: blue is a slot of the engine, green is a module and orange is a pack.
 | Notifiers | `modules.notifiers` | `desktop`, `slack-webhook`, custom IDs | `desktop`: `local`. `slack-webhook`: all |
 | Coverage | `modules.coverage` | `coverage-jacoco` | all |
 | Best practices | `modules.bestPractices` | `library`, `none` | all |
-| Web login | `web.auth` | `none`, `oidc`, `ldap` | `none`: `local` and `service`. `oidc`: `local` and `service`. `ldap`: `service` |
+| Web login | `web.auth` | `none`, `oidc`, `ldap` | `none`: `local` only (`web-ui` refuses `none` in `service` mode). `oidc`: `local` and `service`. `ldap`: `service` |
 | Prompts, roles, skills | `prompts.pack`, `prompts.overrideDir`, `skills.overrideDir` | a pack name, a folder | all |
 
 ## Replace the tracker setup

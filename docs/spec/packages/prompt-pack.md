@@ -17,6 +17,12 @@ tags: [railhand, spec, package]
 
 All prompts, role files and default skills of the core and the open source modules, as Markdown files with no code. The code knows only IDs. A company can replace the whole pack, or single items with `replaces` (FR-210).
 
+What each way of replacement covers (the code is the reference):
+
+- The override folders `prompts.overrideDir` and `skills.overrideDir` cover prompts and skills only. A role changes only through `replaces` of a plugin or through `roles.<id>` in the config.
+- The check that a replacing prompt keeps the `outputSchema` of the original runs for `replaces` of a plugin only, not for a file in an override folder.
+- The required phrases of AC-2002.2 to AC-2002.9 are checked only by the test of the pack (TC-2004), not for a replacing prompt.
+
 ```
 prompts/
   knowledge/     analyze-repository, refresh-knowledge, fix-profile, update-best-practices
@@ -85,6 +91,8 @@ THIRD_PARTY_LICENSES.md
 | `handle-pr-comment` | developer | `pr-comment` | `pullRequest`, `diff`, `specPart` |
 | `lead-triage` | team-lead | `lead-decision` | `incident` |
 | `repair-result` | the role of the failed run | the failed schema | the result and the validation errors |
+
+All 21 prompt files have `skills: []`. The skills come from the role of the prompt and from the engine (`bug-fix-test-first` for bug stories). `repair-result` has no entry in the tool profile table of `agent-runs` section 3.2, so `toolProfileOf` gives it `read-only`. The repair run itself uses the profile, the role and the schema of the failed run.
 
 ### 3.2 Roles
 

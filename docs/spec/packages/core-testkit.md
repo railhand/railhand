@@ -35,7 +35,7 @@ Contract tests that every adapter of a port must pass, and fakes for the engine 
 - AC-902.5 THE package SHALL export `testModuleContext()`, a `ModuleContext` for module tests. Its `exec` gives each line to `onLine` while the program runs, stops the program on `signal`, and supports `stallMs` and `stalled`. It has `isOrchError` and `fs.writeFileAtomic`. Its `http` accepts `retries` but never retries.
 
 #### FR-903 Fake HTTP server
-- AC-903.1 `startFakeHttp(routes)` SHALL start a `node:http` server on `127.0.0.1` with a random port, answer from a route table (method, path pattern, status, headers, JSON body or fixture file), record every request, and fail the test on an unmatched request.
+- AC-903.1 `startFakeHttp(routes)` SHALL start a `node:http` server on `127.0.0.1` with a random port, answer from a route table (method, path pattern, status, headers, JSON body or fixture file), record every request, and answer an unmatched request with status 404 and record it. The test fails later: `close()` and `assertNoUnmatched()` throw when an unmatched request exists.
 - AC-903.2 THE fake server SHALL support a sequence per route (for example 429 with `Retry-After: 1`, then 200).
 
 #### FR-904 Fixed clock and temp folders

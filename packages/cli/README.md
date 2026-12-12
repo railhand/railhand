@@ -11,7 +11,7 @@ The installable `railhand` command with all open source modules and packs, examp
 - Gives the `railhand` command. Run `railhand --help` to see all commands.
 - Bundles all open source modules (trackers, code host, agents, notifiers, web page) and the two content packs, so they load without any setup.
 - Ships four example config files for the modes `local`, `github-actions` and `service`.
-- Ships a GitHub Actions workflow example and a `Dockerfile` for the mode `service`.
+- Ships a GitHub Actions workflow example and a `Dockerfile` for the mode `service`. The `Dockerfile` is in the repository and not in the npm package (`files` of `package.json` has no `Dockerfile`).
 - Does not bundle the login plugins `auth-oidc` and `auth-ldap`. Add them with `railhand plugin add`.
 
 The packages are listed in [Bundled packages](#bundled-packages).
@@ -75,7 +75,7 @@ Layout of `packages/cli`:
 - `src/dist-dir.ts` finds the package folder, `src/index.ts` exports it
 - `examples/config/*.yaml` the four example configs (placeholders only)
 - `examples/github-actions/railhand.yml` the workflow example
-- `Dockerfile` and `.dockerignore` for the image of the mode `service`
+- `Dockerfile` and `.dockerignore` for the image of the mode `service` (in the repository only, not in the npm package)
 - `test/` tests of the entry, the examples, the Docker files and the workflow example
 
 Write the test first. Start the test name with its test case ID, watch it fail, then write the code. Read the rules in [AGENTS.md](AGENTS.md) before you start.
@@ -86,7 +86,7 @@ To add an example config:
 2. Add `examples/config/<name>.yaml`. Use only the placeholders `yourcompany`, `github.yourcompany.example` and `yourcompany.atlassian.net`, and name each secret by its environment variable.
 3. Run the tests. They run `config show` on each example with dummy values.
 
-To bundle a new open source module, add it to `dependencies` in `package.json` and to the list that `test/bin.test.ts` checks. This changes `package-lock.json`, so ask the owner first.
+To bundle a new open source module, add it to `dependencies` in `package.json` and to the list that `test/bin.test.ts` checks. This changes `package-lock.json`, so ask Kiryl first.
 
 ## Check and build
 
@@ -157,7 +157,7 @@ Write a story file in `~/railhand/inbox/` or run `railhand start <file>`. See th
 | Notifiers and web | `desktop`, `slack-webhook`, `web-ui` |
 | Packs | `@railhand/prompts`, `@railhand/best-practices` |
 
-`auth-oidc` and `auth-ldap` are not bundled. They are plugins for the login of the web page in service mode. Install them with `railhand plugin add`.
+`auth-oidc` and `auth-ldap` are not bundled. They are plugins for the login of the web page in service mode. Install them with `railhand plugin add`. `plugin add` refuses a package that has runtime dependencies and no `npm-shrinkwrap.json`. `auth-oidc` has no runtime dependency, so it installs. `auth-ldap` has the dependency `ldapts` and has no `npm-shrinkwrap.json` yet, so `plugin add` ends with exit code 2 until the release step adds the file.
 
 ## Configuration
 
@@ -236,7 +236,7 @@ docker run --rm --init -v railhand-data:/data \
 - Without `RAILHAND_CONFIG`, the image reads `/data/home/.railhand/config.yaml`.
 - `docker run --rm <image> doctor` lists the packages, `git` and `gitleaks`. The module checks fail until the agent CLI and the logins exist.
 - Use `--init` (or `shareProcessNamespace` in Kubernetes), so that finished child processes of agent runs are collected.
-- `SIGTERM` stops `serve` in at most 20 seconds with exit code 0. Keep `terminationGracePeriodSeconds` at 30 or more. `docker stop` waits only 10 seconds by default and then kills the process (exit code 137), so use `docker stop -t 30` or `--stop-timeout 30` in `docker run`.
+- `SIGTERM` stops `serve` in at most 25 seconds with exit code 0. Keep `terminationGracePeriodSeconds` at 30 or more. `docker stop` waits only 10 seconds by default and then kills the process (exit code 137), so use `docker stop -t 30` or `--stop-timeout 30` in `docker run`.
 - Run only one container for one `/data` volume. A second `serve` on the same `workDir` stops with the message that names the PID that holds the lock.
 
 ### Kubernetes example

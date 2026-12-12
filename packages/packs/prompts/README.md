@@ -140,6 +140,13 @@ roles:
 
 A company can replace the whole pack with its own package of kind `prompt-pack`. It can also replace single items with `replaces` in its manifest, for example `prompt:write-spec`. A replacing prompt must keep the `outputSchema` of the original.
 
+What each way can change:
+
+- The override folders `prompts.overrideDir` and `skills.overrideDir` cover prompts and skills only. There is no override folder for roles. A role changes only through `replaces` of a plugin or through `roles.<id>` in the config.
+- The check of the `outputSchema` of a replacing prompt runs only for `replaces` of a plugin. A file in an override folder is not compared with the original, so keep the `outputSchema` yourself.
+- The required phrases are checked only by the test of this pack (`test/required-phrases.yaml`). Nothing checks a replacing prompt or an override file.
+- All 21 prompts have `skills: []`. The skills come from the role of the prompt and from the engine (`bug-fix-test-first` for bug stories).
+
 ## Credentials
 
 None. The pack has no secrets and calls no system.
@@ -161,6 +168,7 @@ None. The pack has no secrets and calls no system.
 - `lists the variable x, which the code does not provide`: the name is not a known variable. Use one of the known names.
 - `The prompt x is needed, but no pack or plugin gives it`: a file is missing in `prompts/<group>/`, or its `id` differs from the file name.
 - `uses the unknown role`: the `role` of the front matter has no file in `roles/`. Only `repair-result` may use `inherit`.
+- `repair-result` is not in the tool profile table of the engine (`toolProfileOf` gives `read-only` for it). The repair run uses the tool profile, the role and the schema of the failed run.
 - A skill is not copied: check that the `name` equals the folder name, that `description` exists and that `gitleaks dir` finds nothing.
 
 ## Minimal example
@@ -197,7 +205,7 @@ Details that the spec does not fix.
 - **Best-practices IDs.** A line file uses `BP-<TECH>-<LINE>-NNN`. How a dot of the line is written in the ID is left to the style of the current file.
 - **Tests.** `test/` loads the pack files with the real `FilePromptStore`, `checkPrompts`, `syncSkills` and the plugin loader of `core-engine`. It uses `yaml` through `core-engine` and has no own dependency on it, because the repository allows `yaml` only as a runtime dependency. The secret scan of the skills is a regular expression check, because `gitleaks` may be missing on a computer. The structure checks are TC-2001 to TC-2006. Behavior evals with a real model (TC-2208 to TC-2211) are manual.
 - **Required phrases.** `test/required-phrases.yaml` has one phrase per item of AC-2002.2 to AC-2002.9. A person reviews it in the pull request. Case and line breaks do not matter.
-- **`review-spec` has no checkout.** Gate 1 runs with the run directory as the working folder and passes no checkout. The prompt says so. It checks names and paths of the spec only against the variables `spec` and `repoKnowledge` (and knowledge files in the run directory, when the engine passes `knowledgeFiles`). A thing that the knowledge does not mention is not a finding. If the owner wants the check "this class really exists", the engine must give Gate 1 a read-only clone as `checkout` and AC-402.5 must change. Then change check 5 of the prompt back.
+- **`review-spec` has no checkout.** Gate 1 runs with the run directory as the working folder and passes no checkout. The prompt says so. It checks names and paths of the spec only against the variables `spec` and `repoKnowledge` (and knowledge files in the run directory, when the engine passes `knowledgeFiles`). A thing that the knowledge does not mention is not a finding. If Kiryl wants the check "this class really exists", the engine must give Gate 1 a read-only clone as `checkout` and AC-402.5 must change. Then change check 5 of the prompt back.
 - **Sides of a rebase.** The engine only runs `git rebase origin/<default>` (`core-engine/src/actions/git.ts`), never a merge. `resolve-conflicts` names the sides by their markers (`<<<<<<< HEAD` is the default branch, `>>>>>>> <commit>` is the commit of the part) and does not use "ours" and "theirs".
 - **File size in `update-best-practices`.** The prompt says 20 KB per file, the value of `knowledge.maxFileKb`. The engine checks a pack file as kind `library` with the one-times limit. Only the merged file of a repository may have 40 KB (AC-505.2).
 - **Empty `src/index.ts`.** It stays on purpose, so the package builds and type checks like the others. No test or manifest depends on its content.

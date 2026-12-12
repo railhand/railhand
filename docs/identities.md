@@ -57,7 +57,7 @@ atlassian:
 
 ### 2. In environment variables (the value is not in the file)
 
-Every key can be set with a variable that starts with `RAILHAND__`. Use `__` between the levels and `_` between the words of a name. The case does not matter.
+A key of a plain block can be set with a variable that starts with `RAILHAND__`. A key below a list of objects, a map with free keys or a choice between forms (for example `atlassian.auth`) has no variable. Use the variable of the whole value for it, see [Configuration](../packages/core-engine/docs/guide/configuration.md#environment-variables). Use `__` between the levels and `_` between the words of a name. The case does not matter.
 
 | Key | Variable |
 |---|---|

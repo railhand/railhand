@@ -131,6 +131,8 @@ These rules apply to the values:
 - A variable with the prefix that matches no key, or more than one key, stops the start and names the variable.
 - On Windows the prefix `RAILHAND__` is compared without case.
 
+Not every key has its own variable. The path walks plain blocks only. It does not go below a list of objects (`codeHosts`), a map with free keys (`jira.projects`, `repositories.catalog`, `slackWebhook.webhooks`) or a key that is a choice between forms (`atlassian.auth`). For these, set the whole value as YAML: `RAILHAND__CODE_HOSTS`, `RAILHAND__SLACK_WEBHOOK__WEBHOOKS` or `RAILHAND__ATLASSIAN__AUTH`. A name such as `RAILHAND__CODE_HOSTS__0__API_URL` or `RAILHAND__ATLASSIAN__AUTH__METHOD` stops the start with `No config key matches this variable`. A key in a plain block works at any depth, for example `RAILHAND__ATLASSIAN__USER_EMAIL` or `RAILHAND__JIRA__WORKFLOW__ANSWERED`. Run `railhand config show` to check the result.
+
 A variable with one underscore, such as `RAILHAND_GITHUB_TOKEN`, sets no key. It holds a secret that a key like `tokenEnv` names.
 
 ## Provide GitHub and Claude Code tokens

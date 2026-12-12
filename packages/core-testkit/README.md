@@ -180,7 +180,7 @@ test('retries after a 429', async (t) => {
 
 | Name | Notes |
 |---|---|
-| `FakeIssueTracker` | `new FakeIssueTracker({ clock?, starts? })`. The default clock is a fixed clock that does not move. To let `listChanged(since)` see a change, pass your own `fixedClock` and call `advance`. Has one start request by default. Passes its own contract. Test helpers: `addStart`, `addUser`, `addComment`, `pushSignal`, `clearSignals`, `setAnswers`, `addForeignLink`, `questionRounds`, `subTaskKeys`, `blockedBy`, `storedFiles`. Sub-task keys look like `TASK-0001-01`. Messages are idempotent by marker. |
+| `FakeIssueTracker` | `new FakeIssueTracker({ clock?, starts? })`. The default clock is a fixed clock that does not move. To let `listChanged(since)` see a change, pass your own `fixedClock` and call `advance`. Has one start request by default. Passes its own contract. Test helpers: `addStart`, `addUser`, `setCurrentUser`, `addComment`, `pushSignal`, `clearSignals`, `setAnswers`, `addForeignLink`, `questionRounds`, `subTaskKeys`, `blockedBy`, `storedFiles`. Sub-task keys look like `TASK-0001-01`. Messages are idempotent by marker. |
 | `FakeStateStore` | Validates each record with `parseStoryRecord`, stores a copy, and increases `record.revision` by one on each save (also on the object that the caller passed). `size`. |
 | `FakeDocsStore` | `published(key)`, `setReview(key, decision, comments?)`. Links look like `fake-docs://<key>/01-<slug>.md`. |
 | `FakeCodeHost` | `await FakeCodeHost.create({ dir, repos?, hostId?, defaultBranch?, baseUrl?, botReview?, clock? })`. The default clock is a fixed clock that does not move. To let `latestBotReview(afterIso)` see a newer review, pass your own `fixedClock` and call `advance`. Each repository has a real bare git repository at `bareRepoPath(repo)`, which is also `repoInfo().cloneUrl`. Push branches there. `headSha` comes from the branch tip when the branch exists. Helpers: `branches`, `branchTip`, `setPullRequest`, `setPullRequestContent`, `setChecks`, `setCheckLog`, `addThread`, `addBotReview`, `setSearchHits`, `createdReviews`, `reviewerRequests`, `botReviewRequests`, `pullRequests`. `listReviews` gives the bot reviews and the reviews of `createReview`. A second open PR for one branch fails with status 422. |
@@ -221,7 +221,7 @@ Each port has `describe<Port>Contract(name, factory, options?)`, which registers
 | `describeIssueTrackerContract` | `IssueTracker` with **one pending start request** | none | start requests, key and issue facts, idempotent `postMessage` by marker, idempotent `upsertSubTask`, repeatable `setBlockedBy` and `closeSubTask`, status and signals, `attach` replaces, unknown user, errors are `OrchError` |
 | `describeStateStoreContract` | `StateStore` | none | unknown key, save then load equal (revision plus one), copy on load, `listActive` |
 | `describeDocsStoreContract` | `DocsStore` | `storyKey?` | links per part, same links on a second publish, `pending` decision |
-| `describeCodeHostContract` | `CodeHost` | `repo`, `head`, `base?` (required) | repo info without credentials, draft PR flow, labels, reviews, URL parsing, errors are `OrchError` |
+| `describeCodeHostContract` | `CodeHost` | `repo`, `head` (required), `base?`, `repositoryUrl?` (the web URL of the repository, to check `parseRepositoryUrl`) | repo info without credentials, draft PR flow, labels, reviews, URL parsing, errors are `OrchError` |
 | `describeRepoLocatorContract` | `RepoLocator` | `knownName?`, `hints?`, `readable?` | unknown name gives `undefined`, known name gives a folder, `readFile` refuses a path outside the repository and a missing file, and with `readable` it reads that file |
 | `describeAgentRunnerContract` | `(setup: { root, runDir, cwd }) => AgentRunner` | `promptId?` (default `contract-check`), `partNumber?`, `files?` | capabilities (`effortLevels` has levels or is not set), version, one scripted run, nothing written outside `runDir` and `cwd` |
 | `describeNotifierContract` | `Notifier` | none | `id`, accepts notifications |
@@ -230,10 +230,10 @@ Each port has `describe<Port>Contract(name, factory, options?)`, which registers
 | `describeAuthProviderContract` | `AuthProvider` | none | kind, step fits kind, `complete` for `none`, refusal of wrong data for the other kinds |
 | `describePromptStoreContract` | `PromptStore` | `promptId?`, `roleId?`, `skillName?` | unknown names fail with `OrchError`, known names have valid fields |
 | `describeBestPracticesProviderContract` | `BestPracticesProvider` | `writable?` (default true) | list, unknown read, write then read, or refusal when read only |
-| `describeCoverageReaderContract` | `CoverageReader` | `reportPath` (path or function, required) | model passes `CoverageModelSchema`, `/` separators, missing report is an `OrchError` |
+| `describeCoverageReaderContract` | `CoverageReader` | `reportPath` (a path, required) | model passes `CoverageModelSchema`, `/` separators, missing report is an `OrchError` |
 | `describeModuleProviderContract` | the default export of the module | `packageDir` (required), `validConfig?` | `ModuleProviderSchema`, `ManifestSchema`, manifest ID equals provider ID, `configSchema` rejects an unknown key, `zod` major version equals the core one |
 
-Also exported: `expectOrchError(action)`, `registerContract`, `resolveLazy`, and the types `ContractCase`, `Factory`, `Lazy`.
+Also exported: `expectOrchError(action)`, `registerContract`, and the types `ContractCase` and `Factory`.
 
 ## Chosen details
 
