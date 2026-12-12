@@ -73,6 +73,17 @@ Run one test file:
 node --test --conditions=source packages/modules/claude-code/test/<file>.test.ts
 ```
 
+## Documentation
+
+The user pages of this module are in `docs/`. Read them in this order.
+
+| File | What it is |
+|---|---|
+| [docs/overview.md](docs/overview.md) | What the module does, its port and modes, where it fits and what you need |
+| [docs/configuration.md](docs/configuration.md) | The `claudeCode` keys, the credential variable, the environment form of each key and examples |
+| [docs/how-it-works.md](docs/how-it-works.md) | The main flow, the arguments of `claude`, the outcomes, the files and the limits and safety rules |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | What `railhand doctor` prints and the causes and fixes of common problems |
+
 ## Package facts
 
 | Field | Value |

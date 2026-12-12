@@ -109,7 +109,7 @@ Set the two variables with your Atlassian e-mail and API token. Run `railhand at
 
 ## Replace the agent
 
-The agent module runs the coding agent. The other parts do not change. `claude-code` works in all modes. `cursor-cli` and `copilot-cli` work in `local` mode only.
+The agent module runs the coding agent. The other parts do not change. [`claude-code`](../../../modules/claude-code/docs/overview.md) works in all modes. [`cursor-cli`](../../../modules/cursor-cli/docs/overview.md) and [`copilot-cli`](../../../modules/copilot-cli/docs/overview.md) work in `local` mode only.
 
 Before:
 
@@ -194,9 +194,9 @@ slackWebhook:
 
 ## Coverage and best practices
 
-`modules.coverage` is a list of coverage readers. The only one today is `coverage-jacoco`. A custom module with the port `CoverageReader` adds another format.
+`modules.coverage` is a list of coverage readers. The only one today is [`coverage-jacoco`](../../../modules/coverage-jacoco/docs/overview.md). A custom module with the port `CoverageReader` adds another format.
 
-`modules.bestPractices` is `library` or `none`. With `none`, no best practices are used.
+`modules.bestPractices` is `library` (the module [`best-practices-library`](../../../modules/best-practices-library/docs/overview.md)) or `none`. With `none`, no best practices are used.
 
 Before:
 
