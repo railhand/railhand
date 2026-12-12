@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { StoryRecord } from '@railhand/core-api';
 import type { E2eEnv } from './env.ts';
 import { mergePullRequest, playBot, pullRequests } from './host.ts';
@@ -108,6 +109,26 @@ async function oneCall(env: E2eEnv, index: number, options: DriveOptions, killAf
   return { index, args, result, writes: (await writeKeys(env)).size - before, ...(killAfter === undefined ? {} : { killAfter }) };
 }
 
+/** Part of the message of exit code 1 when another process holds the lock (core-engine `src/work/lock.ts`). */
+const LOCK_HELD_TEXT = 'holds the work folder lock';
+
+/** How often and how long the restart waits for the lock of the killed process (a Windows process can stay visible for a short time after its end). */
+const LOCK_RETRIES = 10;
+const LOCK_WAIT_MS = 1000;
+
+/**
+ * The call after a kill. It tries again when the lock of the killed process is still seen as held, like a person who starts again.
+ * Any other failure ends the retries and the caller reports it.
+ */
+async function restartAfterKill(env: E2eEnv, options: DriveOptions, index: number): Promise<RunInfo> {
+  let info = await oneCall(env, index, options);
+  for (let retry = 0; retry < LOCK_RETRIES && info.result.code === 1 && info.result.stderr.includes(LOCK_HELD_TEXT); retry += 1) {
+    await sleep(LOCK_WAIT_MS);
+    info = await oneCall(env, index, options);
+  }
+  return info;
+}
+
 /** What `drive` keeps between the calls. */
 interface Loop {
   runs: RunInfo[];
@@ -126,7 +147,7 @@ async function callOnce(env: E2eEnv, options: DriveOptions, call: number, loop: 
   if (kill !== undefined) {
     if (info.result.code === 137) {
       loop.killed = true;
-      info = await oneCall(env, loop.runs.length + 1, options);
+      info = await restartAfterKill(env, options, loop.runs.length + 1);
       loop.runs.push(info);
     } else if (kill.probe === true && info.result.code === 0) {
       return { key: loop.key, record: undefined, runs: loop.runs, stuck: false, killed: false };
