@@ -24,6 +24,7 @@ Each page is about one goal. Say the goal in the first sentence.
 5. When a command, a path or a credential store differs by system, show three blocks: macOS, Linux and Windows.
 6. Show a small example first and the full example second.
 7. Use a table for facts that you compare, such as keys, modes and errors. Use text for reasons.
+8. Start a YAML block with the line `# example-config` when `railhand` must accept it as a config. The check runs the block through `railhand config show` with all bundled modules. Do not mark a block that needs a plugin or another file.
 
 This is the template of a page:
 

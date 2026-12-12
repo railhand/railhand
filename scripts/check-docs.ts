@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import { runCheckCli } from './lib/cli.ts';
 import type { DocsFacts } from './lib/docs-facts.ts';
 import { loadDocsFacts } from './lib/docs-facts.ts';
+import { checkExampleConfigs } from './lib/docs-example.ts';
 import { checkCommandsShown, checkKeysShown, checkModuleLinks } from './lib/docs-facts-check.ts';
 import { checkPage } from './lib/docs-page.ts';
 import { checkGuideLinks, checkOverviewLinks, checkPackageReadme, checkRootReadme } from './lib/docs-readme.ts';
@@ -28,6 +29,7 @@ interface Scope {
   readonly root: string;
   readonly files: readonly string[];
   readonly done: ReadonlySet<string>;
+  readonly facts: DocsFacts | undefined;
 }
 
 interface Pkg {
@@ -61,6 +63,7 @@ async function checkPages(scope: Scope, pkg: Pkg): Promise<string[]> {
     const rule = pkg.rules.find((candidate) => `${pkg.dir}/docs/${candidate.file}` === path && scope.done.has(candidate.task));
     const text = await readFile(join(scope.root, path), 'utf8');
     findings.push(...(await checkPage({ root: scope.root, path, label: pkg.name, text, rule })));
+    if (scope.facts !== undefined) findings.push(...(await checkExampleConfigs(path, text, scope.facts)));
     if (pkg.dir.startsWith('packages/modules/') && path.endsWith('/docs/overview.md')) {
       findings.push(...checkOverviewLinks(path, pkg.name, text));
     }
@@ -139,7 +142,7 @@ async function checkGuideFacts(scope: Scope, core: Pkg, facts: DocsFacts): Promi
  */
 export async function checkDocs(root: string, options: DocsOptions): Promise<string[]> {
   const done = new Set(options.tasksDone);
-  const scope: Scope = { root, files: await listRepoFiles(root), done };
+  const scope: Scope = { root, files: await listRepoFiles(root), done, facts: options.facts };
   const findings: string[] = [];
   const packages = await readPackages(root, done);
   for (const pkg of packages) {

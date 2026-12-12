@@ -94,6 +94,7 @@ Follow these steps for the first example:
 A small config for local mode looks like this. The full examples have more comments:
 
 ```yaml
+# example-config
 mode: local
 user: { name: jdoe }
 modules: { tracker: markdown, agent: claude-code }
@@ -155,6 +156,7 @@ A variable with one underscore, such as `RAILHAND_GITHUB_TOKEN`, sets no key. It
 4. Decide how the agent logs in. In `local` mode, `claude-code` uses the login of the Claude Code program on your computer, so you can leave out the whole `claudeCode` block. In `github-actions` and `service` mode, `claudeCode.authEnv` is required. It names the variable that holds a credential, which is `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`:
 
    ```yaml
+   # example-config
    claudeCode: { authEnv: CLAUDE_CODE_OAUTH_TOKEN }
    ```
 
