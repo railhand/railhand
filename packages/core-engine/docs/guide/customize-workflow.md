@@ -78,6 +78,7 @@ This table maps a wish to the place to change. Each row names a key, a prompt ID
 Level 1 needs only the config file. The blocks are `limits`, `gates`, `review`, `notify`, `teamLead` and `knowledge`. Every key with its default is in [Configuration](configuration.md#core-keys). This example allows two parts at the same time and a stricter coverage:
 
 ```yaml
+# example-config
 limits:
   maxParallelParts: 2
   maxParallelRuns: 2
@@ -92,6 +93,7 @@ Check the result with `railhand config show`. In `github-actions` mode, `limits.
 The key `extraContext` is a text. `railhand` adds it to every prompt, after the untrusted-input notice. Use it for rules that apply to all work, such as the language of the comments or a banned library:
 
 ```yaml
+# example-config
 extraContext: |
   Write all code comments in English.
   Do not add a new dependency without a note in the pull request.
@@ -106,6 +108,7 @@ A prompt tells the agent what to do. A role is the setup of one agent run. A ski
 1. **Change a prompt or a skill with a file.** Make a folder and name it in the config:
 
    ```yaml
+   # example-config
    prompts:
      overrideDir: ~/.railhand/prompts
    skills:
@@ -117,6 +120,7 @@ A prompt tells the agent what to do. A role is the setup of one agent run. A ski
 3. **Change a role with the config.** There is no folder for roles. Use the key `roles.<role id>`:
 
    ```yaml
+   # example-config
    roles:
      developer:
        model: my-fast-model

@@ -17,6 +17,7 @@ const FACTS: DocsFacts = {
   coreKeys: () => Promise.resolve(['mode', 'modules.tracker']),
   commands: () => Promise.resolve(['serve', 'knowledge refresh']),
   moduleKeys: (id) => Promise.resolve(id === 'markdown' ? ['markdown', 'markdown.retry.max'] : []),
+  checkConfig: () => Promise.resolve([]),
 };
 
 const WITH_CODE = (items: readonly string[]): string => page({ extra: items.map((item) => `- \`${item}\``).join('\n') });
@@ -95,6 +96,7 @@ test('TC-2307 the facts are not read and no finding is made when the page or the
     coreKeys: () => Promise.reject(new Error('must not be read')),
     commands: () => Promise.reject(new Error('must not be read')),
     moduleKeys: () => Promise.reject(new Error('must not be read')),
+    checkConfig: () => Promise.reject(new Error('must not be read')),
   };
   const findings = await checkDocs(root, { tasksDone: ['T-42'], facts: failing });
   assert.deepEqual(findings.filter((finding) => KEY_FINDING.test(finding)), []);

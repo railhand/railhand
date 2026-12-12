@@ -1,3 +1,5 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runCapture } from './run.ts';
@@ -10,6 +12,11 @@ export interface DocsFacts {
   commands(): Promise<readonly string[]>;
   /** The key paths of the config schema of the module in `packages/modules/<id>`. A folder without `src/index.ts` has none. */
   moduleKeys(id: string): Promise<readonly string[]>;
+  /**
+   * Runs `railhand config show` for a YAML text with all bundled modules and dummy values for the named
+   * environment variables (AC-2308.4). Gives the error lines, none when the config passes.
+   */
+  checkConfig(yaml: string, envNames: readonly string[]): Promise<readonly string[]>;
 }
 
 interface CoreProbe {
@@ -38,5 +45,16 @@ export function loadDocsFacts(root: string): DocsFacts {
     coreKeys: async () => (await getCore()).coreKeys,
     commands: async () => (await getCore()).commands,
     moduleKeys: async (id) => (await runProbe(root, ['module', join(root, 'packages', 'modules', id)])) as string[],
+    checkConfig: async (yaml, envNames) => {
+      const folder = await mkdtemp(join(tmpdir(), 'railhand-docs-config-'));
+      try {
+        const file = join(folder, 'config.yaml');
+        await writeFile(file, `${yaml}\n`);
+        const errors = (await runProbe(root, ['config', file, join(root, 'packages', 'cli'), ...envNames])) as string[];
+        return errors.map((line) => line.replaceAll(file, 'the block'));
+      } finally {
+        await rm(folder, { recursive: true, force: true });
+      }
+    },
   };
 }

@@ -155,6 +155,7 @@ An OAuth token is useful when the agent must not use your login, and it is requi
 4. Name the variable in your config:
 
    ```yaml
+   # example-config
    claudeCode: { authEnv: CLAUDE_CODE_OAUTH_TOKEN }
    ```
 

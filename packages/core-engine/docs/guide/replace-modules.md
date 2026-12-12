@@ -77,6 +77,7 @@ The tracker setup gives `IssueTracker`, `StateStore` and `DocsStore` together, s
 Before:
 
 ```yaml
+# example-config
 modules:
   tracker: markdown
 markdown:
@@ -86,6 +87,7 @@ markdown:
 After:
 
 ```yaml
+# example-config
 modules:
   tracker: atlassian
 atlassian:
@@ -112,6 +114,7 @@ The agent module runs the coding agent. The other parts do not change. `claude-c
 Before:
 
 ```yaml
+# example-config
 modules:
   agent: claude-code
 claudeCode:
@@ -121,6 +124,7 @@ claudeCode:
 After:
 
 ```yaml
+# example-config
 modules:
   agent: cursor-cli
 cursorCli:
@@ -136,6 +140,7 @@ The only code host module today is `github`. The list `codeHosts` names each hos
 Before:
 
 ```yaml
+# example-config
 codeHosts:
   - id: corp
     type: github
@@ -147,6 +152,7 @@ codeHosts:
 After:
 
 ```yaml
+# example-config
 codeHosts:
   - id: corp
     type: github
@@ -168,6 +174,7 @@ A notifier tells a person to act. The notifier `console` is always on. The track
 Before:
 
 ```yaml
+# example-config
 modules:
   notifiers: [desktop]
 ```
@@ -175,6 +182,7 @@ modules:
 After:
 
 ```yaml
+# example-config
 modules:
   notifiers: [slack-webhook]
 slackWebhook:
@@ -193,6 +201,7 @@ slackWebhook:
 Before:
 
 ```yaml
+# example-config
 modules:
   bestPractices: library
 ```
@@ -200,6 +209,7 @@ modules:
 After:
 
 ```yaml
+# example-config
 modules:
   bestPractices: none
 ```
@@ -215,6 +225,7 @@ railhand plugin add @railhand/auth-oidc
 Before:
 
 ```yaml
+# example-config
 web:
   host: 127.0.0.1
   port: 8787
@@ -223,6 +234,7 @@ web:
 After:
 
 ```yaml
+# example-config
 web:
   host: 0.0.0.0
   port: 8787
