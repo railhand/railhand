@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readWorkspacePatterns } from './files.ts';
+import { exists, readWorkspacePatterns } from './files.ts';
 import { runCapture } from './run.ts';
 
 /** The package of the command line tool. */
@@ -87,10 +87,14 @@ export function projectJson(cliName: string, tarballs: Record<string, string>): 
   return JSON.stringify({ name: 'railhand-pack-smoke', version: '1.0.0', private: true, dependencies: { [cliName]: `file:${tarballs[cliName] ?? ''}` }, overrides }, null, 2);
 }
 
-/** What a packed package must contain: `dist`, and for the cli also the bin file and the example configs. */
-export function checkTarballFiles(pack: { name: string; isCli: boolean }, files: readonly string[]): string[] {
+/**
+ * What a packed package must contain: `dist`, the `docs` folder when the package has one (AC-2301.3),
+ * and for the cli also the bin file and the example configs.
+ */
+export function checkTarballFiles(pack: { name: string; isCli: boolean; hasDocs?: boolean }, files: readonly string[]): string[] {
   const findings: string[] = [];
   if (!files.some((file) => file.startsWith('dist/'))) findings.push(`${pack.name}: the tarball has no dist folder. Run npm run build first`);
+  if (pack.hasDocs === true && !files.some((file) => file.startsWith('docs/'))) findings.push(`${pack.name}: the tarball has no docs folder. Add "docs" to "files" of package.json`);
   if (!pack.isCli) return findings;
   const wanted = ['dist/bin.js', ...EXAMPLE_CONFIGS.map((name) => `examples/config/${name}.yaml`)];
   for (const file of wanted) if (!files.includes(file)) findings.push(`${pack.name}: the tarball has no ${file}`);
@@ -124,7 +128,8 @@ export async function packOne(info: PackageInfo, tarDir: string, options: PackOp
   const packed = parsePackOutput(result.stdout);
   if (packed === undefined) return { findings: [`npm pack of ${info.name} printed no JSON with a tarball`] };
   const isCli = info.name === (options.cliName ?? CLI_NAME);
-  return { filename: packed.filename, findings: checkTarballFiles({ name: info.name, isCli }, packed.files.map((entry) => entry.path)) };
+  const hasDocs = await exists(join(info.dir, 'docs'));
+  return { filename: packed.filename, findings: checkTarballFiles({ name: info.name, isCli, hasDocs }, packed.files.map((entry) => entry.path)) };
 }
 
 /**

@@ -100,6 +100,39 @@ Other folders:
 | [`docs/spec/`](docs/spec/README.md) | The approved specification |
 | [`docs/identities.md`](docs/identities.md) | User guide: git author and tracker account, and all ways to set them (also as secrets) |
 
+## Documentation
+
+Start with the [guide index](packages/core-engine/docs/guide/README.md). It explains the parts of `railhand` and shows which page to read next.
+
+| I want to | Page |
+|---|---|
+| Understand the parts of `railhand` and how they connect | [Architecture](packages/core-engine/docs/guide/architecture.md) |
+| Learn what a story, a part, a port and a module are | [Concepts](packages/core-engine/docs/guide/concepts.md) |
+| Go from a clean computer to a first story | [Getting started in local mode](packages/core-engine/docs/guide/getting-started-local.md) |
+| Write the config, set the tokens and see every key | [Configuration](packages/core-engine/docs/guide/configuration.md) |
+| Choose between local, GitHub Actions and service mode | [Run modes](packages/core-engine/docs/guide/run-modes.md) |
+| Follow a story, see the states and the gates | [Processing workflow](packages/core-engine/docs/guide/processing-workflow.md) |
+| Change how `railhand` works for my team | [Customize the workflow](packages/core-engine/docs/guide/customize-workflow.md) |
+| Replace the tracker, the agent, the notifiers or the login | [Replace modules](packages/core-engine/docs/guide/replace-modules.md) |
+| Write my own module and load it | [Write a custom module](packages/core-engine/docs/guide/write-a-custom-module.md) |
+| Find a command, an option or an exit code | [CLI reference](packages/core-engine/docs/guide/cli-reference.md) |
+| Find the cause of an error or a waiting story | [Troubleshooting](packages/core-engine/docs/guide/troubleshooting.md) |
+| Use Markdown files as the tracker | [`markdown` module](packages/modules/markdown/docs/overview.md) |
+| Use GitHub as the code host | [`github` module](packages/modules/github/docs/overview.md) |
+| Use Jira and Confluence | [`atlassian` module](packages/modules/atlassian/docs/overview.md) |
+| Run the agent with Claude Code | [`claude-code` module](packages/modules/claude-code/docs/overview.md) |
+| Run the agent with the Cursor CLI | [`cursor-cli` module](packages/modules/cursor-cli/docs/overview.md) |
+| Run the agent with the GitHub Copilot CLI | [`copilot-cli` module](packages/modules/copilot-cli/docs/overview.md) |
+| Give the agent best-practices rules | [`best-practices-library` module](packages/modules/best-practices-library/docs/overview.md) |
+| Read JaCoCo coverage reports | [`coverage-jacoco` module](packages/modules/coverage-jacoco/docs/overview.md) |
+| Get desktop notices | [`desktop` module](packages/modules/desktop/docs/overview.md) |
+| Send notices to Slack | [`slack-webhook` module](packages/modules/slack-webhook/docs/overview.md) |
+| Open the web page with the kill switch | [`web-ui` module](packages/modules/web-ui/docs/overview.md) |
+| Sign in with OpenID Connect | [`auth-oidc` module](packages/modules/auth-oidc/docs/overview.md) |
+| Sign in with LDAP | [`auth-ldap` module](packages/modules/auth-ldap/docs/overview.md) |
+
+Some module pages are still short placeholders. The full pages come with the tasks T-42 to T-44 of [the plan](docs/spec/plan.md).
+
 ## Development quick start
 
 You need the same Node.js and npm versions as above. On a Mac with an older default Node.js, run `export PATH=/opt/homebrew/bin:$PATH` first.
