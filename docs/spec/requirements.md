@@ -31,7 +31,7 @@ Milestones M1 to M6 of [plan](plan.md). All packages of [architecture](architect
 
 - Core: `core-api`, `core-engine`, `core-testkit`, and the distribution (`railhand` CLI and the Docker image).
 - Modules: `markdown`, `github`, `claude-code`, `cursor-cli`, `copilot-cli`, `best-practices-library`, `coverage-jacoco`, `desktop`, `slack-webhook`, `web-ui`, `atlassian`, `auth-oidc`, `auth-ldap`. The `console` notifier is part of `core-engine`.
-- Packs: the prompt pack (prompts, roles, skills) and the best-practices pack (8 technologies).
+- Packs: the prompt pack (prompts, roles, skills) and the best-practices pack (9 technologies).
 - Documentation (M6): a `docs/` folder in every package with module pages, one integration guide (architecture overview, join the modules, local run with step-by-step config YAML, GitHub and Claude Code tokens including the Claude Code OAuth token, answers with `status: answered`, spec approval, and story monitoring on macOS, Linux and Windows, replace a module, write a custom module, change the workflow), colorful diagrams, and a check script ([documentation](packages/documentation.md)).
 - Three run modes: local, GitHub Actions and service (4. Run modes).
 - Stories of type feature and bug, PR review requests, and PR fix requests.
@@ -135,7 +135,7 @@ Functional requirements live in the package notes, next to their design and test
 | 18xx | [atlassian](packages/atlassian.md) | Jira tracker and state, Confluence docs, Jira mention notifier, auth methods |
 | 19xx | [auth-plugins](packages/auth-plugins.md) | `auth-oidc`, `auth-ldap` |
 | 20xx | [prompt-pack](packages/prompt-pack.md) | Prompts, roles, skills |
-| 21xx | [best-practices-pack](packages/best-practices-pack.md) | Best-practices files for 8 technologies |
+| 21xx | [best-practices-pack](packages/best-practices-pack.md) | Best-practices files for 9 technologies |
 | 22xx | [test-strategy](test-strategy.md) | End-to-end test cases |
 | 23xx | [documentation](packages/documentation.md) | Module documentation, integration guide, diagrams, language rules, documentation checks, link rewrite at the split |
 
