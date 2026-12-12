@@ -142,7 +142,7 @@ node --test --conditions=source packages/core-engine/test/<file>.test.ts
 
 ## Documentation
 
-The guide has one page for each task. Start with the [guide index](docs/guide/README.md). The page style is in [STYLE.md](docs/STYLE.md).
+The guide has one page for each task. Start with the [guide index](docs/guide/README.md). The pages of `docs/internals/` explain the parts of the engine. The page style is in [STYLE.md](docs/STYLE.md).
 
 | File | What it is |
 |---|---|
@@ -158,6 +158,14 @@ The guide has one page for each task. Start with the [guide index](docs/guide/RE
 | [docs/guide/write-a-custom-module.md](docs/guide/write-a-custom-module.md) | Write a module and load it |
 | [docs/guide/cli-reference.md](docs/guide/cli-reference.md) | Commands, options and exit codes |
 | [docs/guide/troubleshooting.md](docs/guide/troubleshooting.md) | Causes and fixes of common problems |
+| [docs/internals/overview.md](docs/internals/overview.md) | Layers, the composition root and one tick |
+| [docs/internals/config-and-plugins.md](docs/internals/config-and-plugins.md) | The config loader, the plugin loader and the registry |
+| [docs/internals/workflow.md](docs/internals/workflow.md) | Decide, actions, outcomes and the executor |
+| [docs/internals/quality-gates.md](docs/internals/quality-gates.md) | Gates 0 to 6, the runner and the results |
+| [docs/internals/knowledge.md](docs/internals/knowledge.md) | Repository knowledge and the approval of the profile |
+| [docs/internals/agent-runs.md](docs/internals/agent-runs.md) | One agent run, prompts, roles, skills and the sandbox |
+| [docs/internals/team-lead.md](docs/internals/team-lead.md) | Failures, priority, health checks and the advisor |
+| [docs/internals/platform.md](docs/internals/platform.md) | Work folder, lock, requests, logs, polling and the console notifier |
 | [docs/STYLE.md](docs/STYLE.md) | Palette, page template and rules for the pages |
 
 ## Contents
