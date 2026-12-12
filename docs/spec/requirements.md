@@ -104,7 +104,8 @@ External facts checked on 2026-10-25 with the official docs. They shape decision
 | `atlassian` | yes | yes | yes | M3 |
 | `slack-webhook` | opt | opt | opt | M3 |
 | `cursor-cli`, `copilot-cli` | yes | - | - | M4 |
-| `auth-oidc`, `auth-ldap` | - | - | opt, with `web-ui` | M5 |
+| `auth-oidc` | opt, with `web-ui` | - | opt, with `web-ui` | M5 |
+| `auth-ldap` | - | - | opt, with `web-ui` | M5 |
 
 Rules: one run uses exactly one agent module and one tracker setup. Each module names its modes in its manifest. The start stops with a clear message when the config selects a module for another mode. A preset can allow fewer modules with `modules.allowed`.
 

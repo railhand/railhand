@@ -60,7 +60,7 @@ To add a rule or a version line:
 3. Set `updated` in the front matter and add a line to `## Change log`. The core merges again when `updated` is newer.
 4. Run the tests. They check the structure, the IDs, the front matter, the size, links and secrets.
 
-For a new technology, add its folder to `files` in `package.json` and to `TECHNOLOGIES` in `test/helpers.ts` first. The test then fails until the folder is complete.
+For a new technology, add its folder to `files` in `package.json` and to `TECHNOLOGIES` in `test/helpers.ts` first. The test then fails until the folder is complete. The tests of TC-2101 compare the folders with the list `TECHNOLOGIES`, so a folder that is not in that list is not tested, and the tests pass for any list. Keep the list and the folders equal.
 
 ## Check and build
 
@@ -134,6 +134,7 @@ None.
 
 - A file has at most 20 KB (AC-2102.1, `knowledge.maxFileKb`). The merged file of a repository may have 40 KB (AC-505.2). The prompt `update-best-practices` also says 20 KB, because the engine checks a pack file with the one-times limit.
 - No `http://` or `https://` link in a file. Describe a source in words.
+- The key `line:` in the front matter of a line file is not checked by any test or check. The check requires the section `## Change log` and does not require `## Rules`.
 - The technology folders are directly in the package root. Only `<technology>/<file>.md` is read. The folder `history` is ignored.
 - Rule IDs are `BP-<TECH>-NNN` in `common.md` and `BP-<TECH>-<LINE>-NNN` in a line file. `<TECH>` is the folder name in capital letters without a dash (`SPRINGBOOT`). IDs are unique in the whole pack.
 - A rule starts with `### <ID> <title>`, has a short text and one `Good:` and one `Bad:` line.
@@ -141,6 +142,7 @@ None.
 ## Troubleshooting
 
 - `kotlin/2.5.md is missing` notification: the repository uses a line that has no file. The core uses the newest older line. Add the file with `railhand best-practices update kotlin --version 2.5` or write it by hand.
+- `railhand best-practices update` fails with `best-practices source is read only` (exit code 2) when `bestPracticesLibrary.dir` is not set, because the installed pack is read only. Set `bestPracticesLibrary.dir` to a folder that you can write to, then run the command again.
 - A test names a rule ID: fix the ID, a heading or a missing `Good:` or `Bad:` line in that file.
 - `checkKnowledgeFile` finds a link or a missing `## Change log`: remove the link or add the section.
 
@@ -181,7 +183,7 @@ This is the manual test TC-2104. A person with knowledge of the technology does 
 
 - **Rule ID part for Spring Boot.** The folder is `spring-boot` and the ID part is `SPRINGBOOT`, because the check of the core accepts letters and digits in the parts.
 - **`webflux` lines.** WebFlux is a part of Spring Framework, so its lines are `6.2` and `7.0` of Spring Framework. The index tells how to map a Spring Boot version to a line.
-- **`java` lines.** Only the LTS versions 21 and 25 have files. The file `25.md` also holds features that became final in Java 22 to 24. Java 26 and 27 are not LTS and use `25.md` through the fallback of the core. `latest` is `25`, because AC-2101.3 needs a file for the latest line (test `TC-2101 ... keeps the latest version line`, for all 9 technologies). Decision of the owner (OD-02, closed): there is no `27.md`, and AC-2101.3 says "latest line that has a file". A new LTS file (`29.md`) is added when Java 29 is out.
+- **`java` lines.** Only the LTS versions 21 and 25 have files. The file `25.md` also holds features that became final in Java 22 to 24. Java 26 and 27 are not LTS and use `25.md` through the fallback of the core. `latest` is `25`, because AC-2101.3 needs a file for the latest line (test `TC-2101 ... keeps the latest version line`, for all 9 technologies). Decision of Kiryl (OD-02, closed): there is no `27.md`, and AC-2101.3 says "latest line that has a file". A new LTS file (`29.md`) is added when Java 29 is out.
 - **`javascript` lines.** The line is the ECMAScript edition year (`2024` to `2026`), as `versionModel: major` takes the first number of a version.
 - **`grpc` has one line.** The rules for contracts and operations are in `common.md`. `1.85.md` has the changes of gRPC Java 1.84 and 1.85 that were found in the release notes.
 - **Both examples.** The test requires a `Good:` and a `Bad:` line in every rule, as AC-2102.1 asks for a short good and bad example.

@@ -27,7 +27,7 @@ Some options belong to one command. `railhand` stops with exit code 2 when you g
 | `--version <line>` | `best-practices update` | Update one version line of a technology. |
 | `--all` | `best-practices update` | Update every technology. |
 
-A variable such as `RAILHAND__LIMITS__MAX_FIX_ROUNDS=2` can also set a config key. The prefix is `RAILHAND__` and the rest is the key path in upper case.
+A variable such as `RAILHAND__LIMITS__MAX_FIX_ROUNDS=2` can also set a config key. The prefix is `RAILHAND__` and the rest is the key path in upper case. A key below a list of objects, a map with free keys or a choice between forms has no variable. Use the variable of the whole value. See [Configuration](configuration.md#environment-variables).
 
 ## Commands
 

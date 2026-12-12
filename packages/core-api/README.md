@@ -49,7 +49,7 @@ Layout of `packages/core-api`:
 - `scripts/write-schemas.ts` writes `schemas/*.schema.json` (generated and committed)
 - `test/*.test.ts` and the helpers `test/builders.ts` and `test/temp.ts`
 
-Write the test first. Start the test name with its test case ID, watch it fail, then write the code. Read the rules in [AGENTS.md](AGENTS.md) before you start. A breaking change of a port, of the plugin interface or of an output schema needs a new major version, so ask the owner first.
+Write the test first. Start the test name with its test case ID, watch it fail, then write the code. Read the rules in [AGENTS.md](AGENTS.md) before you start. A breaking change of a port, of the plugin interface or of an output schema needs a new major version, so ask Kiryl first.
 
 To add an output schema (the result file of a new agent task):
 

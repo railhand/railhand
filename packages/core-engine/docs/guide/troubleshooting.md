@@ -61,7 +61,7 @@ A start error stops `serve` and `run-once` with exit code 2 and prints the line 
 |---|---|---|
 | `[step 4] limits.maxFixRound: unknown key` | A typo in a key. The text names the file or the variable. | Fix the key. See [Configuration](configuration.md). |
 | `[step 9] markdown: unknown key markdown` | The module of the block is not installed or not selected. | Install the module with `railhand plugin add`, or select it in `modules`. |
-| `[step 3] RAILHAND__LIMITS__NOPE: No config key matches this variable` | A variable with the prefix `RAILHAND__` names no key. | Fix the name or delete the variable. |
+| `[step 3] RAILHAND__LIMITS__NOPE: No config key matches this variable` | A variable with the prefix `RAILHAND__` names no key. | Fix the name or delete the variable. A key below a list of objects, a map with free keys or a choice between forms has no variable of its own. Set the whole value, for example `RAILHAND__ATLASSIAN__AUTH` or `RAILHAND__CODE_HOSTS`, as YAML. See [Environment variables](configuration.md#environment-variables). |
 | `... names "x", but no installed module or adapter has this ID` | A module ID in `modules` is unknown. | Fix the ID or install the plugin. |
 | `Module x does not support the mode y` | The module does not work in the run mode. | Choose a module of [this mode](run-modes.md) or change `mode`. |
 | `Module x is not in modules.allowed` | `modules.allowed` is set and does not list the module. | Add the module to the list, or select another one. |
@@ -113,7 +113,8 @@ Story files that people read are in `markdown.dir`. The logs are private and are
 
 | Log | Where |
 |---|---|
-| The process log, one JSON line for each event | `<workDir>/logs/process.jsonl` |
+| The text log of every command, with the warnings and errors of modules (for example `Notifier failed`) | `<workDir>/logs/railhand.log` |
+| The process event log, one JSON line for each process event, for example a crash | `<workDir>/logs/process.jsonl` |
 | The run log of a story, one event for each outside write and each agent run | `<workDir>/stories/<KEY>/logs/run-log.jsonl` |
 | The output of the agent runs of a story. The folder is the unit ID with `:` replaced by `-` | `<workDir>/stories/<KEY>/logs/agents/<unit id>/` |
 | The output of the agent runs of a part | `<workDir>/stories/<KEY>/<SUB-TASK KEY>/logs/agents/` |

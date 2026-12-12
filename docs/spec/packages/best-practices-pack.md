@@ -23,7 +23,7 @@ best-practices/
     index.md      versionModel, lines, latest checked release, date of the last check
     common.md     rules true for all current version lines
     <line>.md     rules of one version line: new features, deprecated and removed APIs, changed defaults, migration notes
-  history/        older files
+    history/      older files of this technology (not read, not created yet)
 ```
 
 ## 2. Requirements
@@ -31,10 +31,10 @@ best-practices/
 #### FR-2101 Technologies and version lines
 - AC-2101.1 THE pack SHALL have folders for `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript` (D-06) and `junit` (lines 5 and 6, added on the decision of the owner of 2026-11-22, because many repositories still use JUnit 5 and new code uses the latest line).
 - AC-2101.2 EACH `index.md` SHALL have front matter `technology`, `versionModel` (`minor` for Kotlin, Spring Boot, gRPC, WebFlux, Python, TypeScript, `major` for Java, JUnit and JavaScript as ECMAScript editions), `lines[]`, `latest`, `checked`.
-- AC-2101.3 THE pack SHALL keep the latest version line that has a file and each line used by the two JVM fixture repositories, and SHALL keep older files in `history/`.
+- AC-2101.3 THE pack SHALL keep the latest version line that has a file and each line used by the two JVM fixture repositories, and SHALL keep older files in `<technology>/history/`.
 
 #### FR-2102 File content
-- AC-2102.1 EACH file SHALL follow the knowledge file rules (FR-505): front matter with `updated`, rule IDs (`BP-<TECH>-NNN` in `common.md`, `BP-<TECH>-<LINE>-NNN` in a line file), each rule in full with a short good and bad example, no external links, at most 20 KB, and a `## Change log`.
+- AC-2102.1 EACH file SHALL follow the knowledge file rules (FR-505): front matter with `updated`, rule IDs (`BP-<TECH>-NNN` in `common.md`, `BP-<TECH>-<LINE>-NNN` in a line file), each rule in full with a short good and bad example, no external links, at most 20 KB, and a `## Change log`. The check requires only the `## Change log` section, not `## Rules`, and it does not read the key `line:` of a line file.
 - AC-2102.2 THE pack SHALL declare `coreApi: 1` in its manifest and SHALL have no code.
 - AC-2102.3 THE first version of every file SHALL be created by the implementing agent from public official docs and reviewed by a person in the PR (human gate of T-18).
 

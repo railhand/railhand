@@ -71,7 +71,7 @@ The function `errorFromHttp` sets the kind from the status code:
 | 400, 401, 403, 404 and 422 | `permanent` |
 | Any other status | `unknown` |
 
-The function also reads a wait time from the headers and sets `retryAfterMs`. The header `Retry-After` can be a number of seconds or an HTTP date. When it is missing, the headers `x-ratelimit-remaining` with the value `0` and `x-ratelimit-reset` (Unix seconds) give the wait. A `403` with a wait time is a rate limit, so its kind is `transient`. The default message is `HTTP <status>` and the default system is `http`.
+The function also reads a wait time from the headers and sets `retryAfterMs`. The header `Retry-After` can be a number of seconds or an HTTP date. When it is missing, the headers `x-ratelimit-remaining` with the value `0` and `x-ratelimit-reset` (Unix seconds) give the wait. The function sets `retryAfterMs` for any status that has these headers, not only for 429 and 403. A `403` with a wait time is a rate limit, so its kind is `transient`. The default message is `HTTP <status>` and the default system is `http`.
 
 ```ts
 import { errorFromHttp } from '@railhand/core-api';
