@@ -39,6 +39,7 @@
     "typescript",
     "junit",
     "dist",
+    "docs",
     "README.md",
     "LICENSE"
   ],

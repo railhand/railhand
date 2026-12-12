@@ -57,6 +57,13 @@ test('TC-1001 checkTarballFiles needs dist, and for the cli the bin and the four
   assert.ok(findings.some((line) => line.includes('examples/config/service.yaml')));
 });
 
+test('TC-1001 checkTarballFiles needs docs when the package folder has a docs folder (AC-2301.3)', () => {
+  const lib = { name: '@s/api', isCli: false, hasDocs: true };
+  assert.deepEqual(checkTarballFiles(lib, ['dist/index.js', 'docs/overview.md']), []);
+  assert.match(checkTarballFiles(lib, ['dist/index.js'])[0] ?? '', /@s\/api.*docs/);
+  assert.deepEqual(checkTarballFiles({ ...lib, hasDocs: false }, ['dist/index.js']), []);
+});
+
 const LISTING = [
   'Plugins:',
   '@s/mod 0.1.0 (module x, distribution)',
@@ -173,6 +180,15 @@ test('TC-1001 packSmoke fails when a tarball has no dist', async (t) => {
   const { code, log } = await run(t, runner);
   assert.equal(code, 1);
   assert.match(log.join('\n'), /has no dist/);
+});
+
+test('TC-1001 packSmoke fails when a package has a docs folder that is not in its tarball', async (t) => {
+  const root = await makeRoot(t);
+  await mkdir(join(root, 'packages', 'api', 'docs'), { recursive: true });
+  await writeFile(join(root, 'packages', 'api', 'docs', 'overview.md'), '# api\n');
+  const { code, log } = await run(t, fakeRunner([]), { root });
+  assert.equal(code, 1);
+  assert.match(log.join('\n'), /FAIL: @s\/api: the tarball has no docs folder/);
 });
 
 test('TC-1001 packSmoke stops when the cli package is not in the workspace', async (t) => {

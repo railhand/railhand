@@ -140,9 +140,29 @@ node --test --conditions=source packages/core-engine/test/<file>.test.ts
 
 `npm test` uses real files and a real `git` in temporary folders, and it needs coverage of at least 90 % of lines and 80 % of branches. Run it in a normal shell. A restricted sandbox can block `git` and make tests fail. A build also copies the files `test-patterns.yaml` and `known-files.yaml` to `dist/` (script `postbuild`).
 
+## Documentation
+
+The guide has one page for each task. Start with the [guide index](docs/guide/README.md). The page style is in [STYLE.md](docs/STYLE.md).
+
+| File | What it is |
+|---|---|
+| [docs/guide/README.md](docs/guide/README.md) | Index of the guide and the big picture |
+| [docs/guide/architecture.md](docs/guide/architecture.md) | The parts of `railhand` and how they connect |
+| [docs/guide/concepts.md](docs/guide/concepts.md) | Story, part, port and module |
+| [docs/guide/getting-started-local.md](docs/guide/getting-started-local.md) | From a clean computer to a first story |
+| [docs/guide/configuration.md](docs/guide/configuration.md) | Config sources, keys and tokens |
+| [docs/guide/run-modes.md](docs/guide/run-modes.md) | Local, GitHub Actions and service mode |
+| [docs/guide/processing-workflow.md](docs/guide/processing-workflow.md) | The states of a story, the gates and where a person acts |
+| [docs/guide/customize-workflow.md](docs/guide/customize-workflow.md) | Change the workflow, from a setting to the code |
+| [docs/guide/replace-modules.md](docs/guide/replace-modules.md) | Replace the tracker, the agent, the notifiers or the login |
+| [docs/guide/write-a-custom-module.md](docs/guide/write-a-custom-module.md) | Write a module and load it |
+| [docs/guide/cli-reference.md](docs/guide/cli-reference.md) | Commands, options and exit codes |
+| [docs/guide/troubleshooting.md](docs/guide/troubleshooting.md) | Causes and fixes of common problems |
+| [docs/STYLE.md](docs/STYLE.md) | Palette, page template and rules for the pages |
+
 ## Contents
 
-The six sections above are the overview. Everything below is the reference. Use these links to find a topic.
+The six sections before "Documentation" are the overview. Everything below is the reference. Use these links to find a topic.
 
 - [Reference: config, plugins and start](#reference-config-plugins-and-start)
   - [Config keys, defaults and sources](#config-keys-defaults-and-sources)
