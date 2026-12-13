@@ -91,3 +91,26 @@ export function collectItems(plugins: LoadedPlugin[], packName: string): { items
   }
   return { items, errors };
 }
+
+/**
+ * Checks the prompt files of the override folder (AC-210.3). A file that replaces a prompt of the pack or of a plugin must keep its `outputSchema`,
+ * as a replacing prompt of a plugin must. A file with a new ID has no original and is not checked.
+ */
+export function overrideSchemaErrors(items: ReadonlyMap<string, ItemSource>, overrides: ReadonlyMap<string, ItemSource>): StartError[] {
+  const errors: StartError[] = [];
+  for (const [key, override] of overrides) {
+    const original = items.get(key);
+    if (override.kind !== 'prompt' || original === undefined) continue;
+    const fail = (reason: string): void => {
+      errors.push({ code: 'item-schema', message: `The override file ${override.file} replaces ${key}, but ${reason}` });
+    };
+    try {
+      const wanted = frontMatterField(original.file, 'outputSchema');
+      const got = frontMatterField(override.file, 'outputSchema');
+      if (wanted !== got) fail(`it has another outputSchema (${String(got)} instead of ${String(wanted)})`);
+    } catch (error) {
+      fail(`the YAML header of a prompt file cannot be read: ${errorMessage(error).split('\n')[0] ?? ''}`);
+    }
+  }
+  return errors;
+}
