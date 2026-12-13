@@ -150,3 +150,38 @@ test('TC-223 a replacing prompt with a broken header names the YAML problem', as
   assert.match(errors[0].message, /review-spec\.md/);
   assert.match(errors[0].message, /YAML/i);
 });
+
+test('TC-223 a prompt file in the override folder with another outputSchema than the original is a start error', async (t) => {
+  const root = await tempDir(t);
+  await packFolder(root);
+  const overrides = `${await tempDir(t)}/override`;
+  await write(`${overrides}/review-spec.md`, prompt('plan'));
+  const { errors } = await build(root, overrides);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0]?.code, 'item-schema');
+  assert.match(errors[0].message, /prompt:review-spec/);
+  assert.match(errors[0].message, /plan instead of findings/);
+  assert.match(errors[0].message, /override/);
+});
+
+test('TC-223 an override prompt with the same outputSchema, or without an original, is accepted', async (t) => {
+  const root = await tempDir(t);
+  await packFolder(root);
+  const overrides = `${await tempDir(t)}/override`;
+  await write(`${overrides}/review-spec.md`, prompt('findings', 'mine'));
+  await write(`${overrides}/brand-new.md`, prompt('plan'));
+  const { registry, errors } = await build(root, overrides);
+  assert.deepEqual(errors, []);
+  assert.equal(registry?.lookup('prompt', 'review-spec')?.origin, 'override');
+});
+
+test('TC-223 an override prompt with a broken header names the YAML problem and the file', async (t) => {
+  const root = await tempDir(t);
+  await packFolder(root);
+  const overrides = `${await tempDir(t)}/override`;
+  await write(`${overrides}/review-spec.md`, '---\noutputSchema: [findings\n---\nmine\n');
+  const { errors } = await build(root, overrides);
+  assert.equal(errors[0]?.code, 'item-schema');
+  assert.match(errors[0].message, /review-spec\.md/);
+  assert.match(errors[0].message, /YAML/i);
+});

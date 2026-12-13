@@ -143,7 +143,7 @@ A company can replace the whole pack with its own package of kind `prompt-pack`.
 What each way can change:
 
 - The override folders `prompts.overrideDir` and `skills.overrideDir` cover prompts and skills only. There is no override folder for roles. A role changes only through `replaces` of a plugin or through `roles.<id>` in the config.
-- The check of the `outputSchema` of a replacing prompt runs only for `replaces` of a plugin. A file in an override folder is not compared with the original, so keep the `outputSchema` yourself.
+- The check of the `outputSchema` of a replacing prompt runs for `replaces` of a plugin and for a prompt file in an override folder. Both stop the start with `item-schema` when the `outputSchema` differs from the original. A file with a new ID has no original and is not compared.
 - The required phrases are checked only by the test of this pack (`test/required-phrases.yaml`). Nothing checks a replacing prompt or an override file.
 - All 21 prompts have `skills: []`. The skills come from the role of the prompt and from the engine (`bug-fix-test-first` for bug stories).
 

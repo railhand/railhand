@@ -20,7 +20,7 @@ All prompts, role files and default skills of the core and the open source modul
 What each way of replacement covers (the code is the reference):
 
 - The override folders `prompts.overrideDir` and `skills.overrideDir` cover prompts and skills only. A role changes only through `replaces` of a plugin or through `roles.<id>` in the config.
-- The check that a replacing prompt keeps the `outputSchema` of the original runs for `replaces` of a plugin only, not for a file in an override folder.
+- The check that a replacing prompt keeps the `outputSchema` of the original runs for `replaces` of a plugin and for a prompt file in an override folder. A file with a new ID has no original and is not compared.
 - The required phrases of AC-2002.2 to AC-2002.9 are checked only by the test of the pack (TC-2004), not for a replacing prompt.
 
 ```

@@ -66,7 +66,7 @@ The values come from command-line arguments, environment variables, one YAML fil
 #### FR-210 Registry
 - AC-210.1 THE registry SHALL be built once at start, in a fixed order (distribution packages by name, then plugin folders by name), and SHALL NOT change while the process runs.
 - AC-210.2 THE lookup of a prompt, role or skill SHALL return the first match of: the override folder (`prompts.overrideDir`, `skills.overrideDir`), then a plugin that lists the item in `replaces`, then the pack.
-- AC-210.3 THE start SHALL stop when: two items have the same ID and none of them is in `replaces`, two plugins replace the same item, an item in `replaces` does not exist in the pack, a replacing prompt has another `outputSchema`, or a manifest names a prompt, role or skill that the plugin does not contain. A replacing prompt whose header is not valid YAML gives an error that names the YAML problem and the file.
+- AC-210.3 THE start SHALL stop when: two items have the same ID and none of them is in `replaces`, two plugins replace the same item, an item in `replaces` does not exist in the pack, a replacing prompt (of a plugin, or a file in `prompts.overrideDir`) has another `outputSchema` than the original, or a manifest names a prompt, role or skill that the plugin does not contain. A replacing prompt whose header is not valid YAML gives an error that names the YAML problem and the file.
 
 #### FR-211 `plugin add`
 - AC-211.1 `railhand plugin add <tarball | name@version>` SHALL unpack the package into `<plugins.dir>/<name>/` and run `npm ci --omit=dev --ignore-scripts` there.

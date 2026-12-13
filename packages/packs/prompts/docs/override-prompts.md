@@ -53,7 +53,7 @@ A replacing prompt must still work with the code of the engine. The code knows t
 |---|---|
 | The file name equals the `id` in the front matter | The loader reads the ID from the file name. |
 | The front matter has only the keys `id`, `version`, `description`, `role`, `skills`, `outputSchema` and `variables` | An unknown key is an error. |
-| Keep the same `outputSchema` as the original | The workflow reads the result as this schema. A plugin that changes it stops the start with `item-schema`. The override folder is not compared, so you must keep it yourself. |
+| Keep the same `outputSchema` as the original | The workflow reads the result as this schema. A plugin or an override file that changes it stops the start with `item-schema`. |
 | Keep the same variables | The engine gives only known variables. Each `{{name}}` in the text must be in the `variables` list. Each listed name must be a known variable. |
 | Use a role that exists | An unknown role is an error. |
 | Keep the review pairs | A reviewer prompt must have another role than the prompt that it reviews. |

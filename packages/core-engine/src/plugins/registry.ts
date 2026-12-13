@@ -4,7 +4,7 @@ import type { Result } from '../config/types.ts';
 import { fail, ok } from '../config/types.ts';
 import type { ItemKind, ItemSource } from './items.ts';
 import { itemKey, listItems } from './items.ts';
-import { collectItems } from './registry-items.ts';
+import { collectItems, overrideSchemaErrors } from './registry-items.ts';
 import type { LoadedPlugin, StartError } from './types.ts';
 
 /** The part of the config that the registry needs (core keys only, step 7 of AC-202.4). */
@@ -114,8 +114,9 @@ export function buildRegistry(loaded: readonly LoadedPlugin[], config: RegistryC
   const plugins = sortPlugins(loaded);
   const { items, errors } = collectItems(plugins, config.prompts.pack);
   errors.push(...ownerErrors(plugins));
-  if (errors.length > 0) return fail(errors);
   const override = overrides(config);
+  errors.push(...overrideSchemaErrors(items, override.map));
+  if (errors.length > 0) return fail(errors);
   const adapters: RegisteredAdapter[] = [
     ...BUILTIN_ADAPTERS,
     ...plugins.flatMap((plugin) => plugin.manifest.provides.adapters.map((adapter) => ({ port: adapter.port, id: adapter.id, plugin }))),
