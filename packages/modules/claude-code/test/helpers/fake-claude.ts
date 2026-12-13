@@ -18,6 +18,10 @@ export interface FakeClaudeOptions {
   /** The fake writes its arguments, stdin, cwd and environment as JSON to this file. */
   dumpTo?: string;
   stderr?: string;
+  /** Flags that the fake does not know. A probe `-p <flag>` of `check()` for one of them prints "unknown option". */
+  unknownFlags?: string[];
+  /** The fake appends the flag of each probe `-p <flag>` to this file. */
+  probesTo?: string;
   /** Keep the process alive after the output, so a test can stop it. */
   hang?: boolean;
 }

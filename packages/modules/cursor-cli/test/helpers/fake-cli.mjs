@@ -23,7 +23,20 @@ function main(stdin) {
   process.exitCode = config.exitCode === undefined ? 0 : config.exitCode;
 }
 
-if (args[0] === '--version') {
+/** The real `agent --help` lists these flags (2026.12.10). A test removes some with `helpWithout`. */
+const HELP_LINES = [
+  '  -p, --print                  Print responses to console',
+  '  --output-format <format>     Output format (only works with --print)',
+  '  --resume [chatId]            Select a session to resume',
+  '  --model <model>              Model to use',
+  '  -f, --force                  Force allow commands unless explicitly denied',
+];
+
+if (args[0] === '--help') {
+  const hidden = config.helpWithout ?? [];
+  process.stdout.write('Usage: agent [options] [command] [prompt...]\n\nOptions:\n' + HELP_LINES.filter((line) => !hidden.some((flag) => line.includes(flag))).join('\n') + '\n');
+  process.exit(0);
+} else if (args[0] === '--version') {
   process.stdout.write((config.version === undefined ? '2025.10.02-handwritten' : config.version) + '\n');
   process.exit(config.versionExitCode === undefined ? 0 : config.versionExitCode);
 } else {

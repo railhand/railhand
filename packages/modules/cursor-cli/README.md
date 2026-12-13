@@ -51,7 +51,7 @@ Code is in `src/`. The main files:
 
 - `index.ts` (provider and exports), `runner.ts` (process and outcome), `config.ts`
 - `args.ts` (builds the argument list, pure), `stream.ts` (reads the event lines, pure), `outcome.ts` (outcome rules, pure)
-- `command.ts` (finds `agent` or `cursor-agent`), `check.ts` (`doctor`)
+- `command.ts` (finds `agent` or `cursor-agent`), `check.ts` (`doctor`), `flags.ts` (the free flag check of `doctor`)
 - `test/helpers/` (a fake CLI program), `test/fixtures/<cli version>/` (event streams)
 
 Write the test first. Start the test name with its test case ID, see the root [AGENTS.md](../../../AGENTS.md). Tests never start the real Cursor CLI. The rules for this package are in [AGENTS.md](AGENTS.md).
@@ -135,7 +135,8 @@ This module has no tool lists, because `--force` allows all tools. Each key has 
 `check()` runs `agent --version` (then `cursor-agent --version` when `agent` cannot start and the command is the default) and:
 
 - fails when no program starts or `--version` ends with a non-zero code,
-- reports the version and never warns about it.
+- reports the version and never warns about it,
+- warns for each flag of `buildArgs` and `cursorCli.extraArgs` that `agent --help` does not list (AC-1307.6). The module reads the help text and does not start the flag, because `agent --resume` opens a full-screen session. The call costs nothing. The result stays `ok`.
 
 It does not check the login, because that needs a real model call.
 

@@ -7,7 +7,22 @@ import path from 'node:path';
 const config = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'config.json'), 'utf8'));
 const args = process.argv.slice(2);
 
+/** A flag probe of `check()`: `<flag> --help`. Like the real CLI, it never runs a model. */
+function probe(flag) {
+  if (config.probesTo) fs.appendFileSync(config.probesTo, flag + '\n');
+  if ((config.unknownFlags ?? []).includes(flag)) {
+    process.stderr.write(`error: unexpected argument '${flag}' found\n`);
+    process.exitCode = 2;
+  } else {
+    process.stdout.write('Usage: copilot [OPTIONS] [COMMAND]\n');
+  }
+}
+
 function main(stdin) {
+  if (args.length === 2 && args[1] === '--help') {
+    probe(args[0]);
+    return;
+  }
   const addDir = args[args.indexOf('--add-dir') + 1];
   if (config.dumpTo) {
     fs.writeFileSync(config.dumpTo, JSON.stringify({ args, stdin, cwd: process.cwd(), env: process.env }));

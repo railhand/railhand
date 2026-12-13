@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { tempDir } from '@railhand/core-testkit';
 import provider from '../src/index.ts';
 import { FIXTURES } from './helpers/fake-copilot.ts';
 import { makeContext, setupRun } from './helpers/setup.ts';
@@ -49,4 +50,30 @@ test('TC-1311 the config block is strict and has defaults', () => {
 test('TC-1311 the module has no cost report and only the local mode', async () => {
   const manifest = JSON.parse(await readFile(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { railhand: { modes: string[] } };
   assert.deepEqual(manifest.railhand.modes, ['local']);
+});
+
+test('TC-1316 a flag that the CLI does not know is a warning, and a version number is not', async (t) => {
+  const result = await (await createCheck(t, { fake: { unknownFlags: ['--reasoning-effort', '--no-ask-user'], version: 'GitHub Copilot CLI 9.9.9.' } }))();
+  assert.equal(result.ok, true);
+  assert.equal(result.warnings?.length, 1);
+  assert.match(result.warnings[0] ?? '', /--no-ask-user, --reasoning-effort|--reasoning-effort, --no-ask-user/);
+});
+
+test('TC-1316 a CLI that knows every flag gives no warning, and the probes use no prompt', async (t) => {
+  const probesTo = join(await tempDir(t), 'probes.txt');
+  const result = await (await createCheck(t, { fake: { probesTo } }))();
+  assert.equal(result.warnings, undefined);
+  const flags = (await readFile(probesTo, 'utf8')).trim().split('\n');
+  for (const flag of ['-p', '--add-dir', '--output-format', '--no-ask-user', '--allow-all-tools', '--deny-tool', '--allow-tool', '--model', '--reasoning-effort']) {
+    assert.ok(flags.includes(flag), `the flag ${flag} is probed`);
+  }
+  assert.ok(flags.every((flag) => flag.startsWith('-')), 'a probe never has a prompt');
+});
+
+test('TC-1316 a missing binary gives the problem and no flag warning', async () => {
+  const ctx = await makeContext();
+  const config = provider.configSchema.parse({ copilotCli: { command: join(FIXTURES, 'no-such-copilot') } });
+  const result = await provider.check(await provider.create(config, ctx));
+  assert.equal(result.ok, false);
+  assert.equal(result.warnings, undefined);
 });

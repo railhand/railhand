@@ -51,7 +51,7 @@ Code is in `src/`. The main files:
 
 - `index.ts` (provider and public exports), `runner.ts` (`createClaudeCodeRunner`), `config.ts`
 - `args.ts` (builds the argument list, pure), `stream.ts` (reads the event lines, pure), `outcome.ts` (maps the result to an outcome, pure)
-- `check.ts` (`doctor`), `skills.ts`
+- `check.ts` (`doctor`), `flags.ts` (the free flag check of `doctor`), `skills.ts`
 - `test/helpers/` (a fake `claude` program), `test/fixtures/<cli version>/` (event streams)
 
 Write the test first. Start the test name with its test case ID, see the root [AGENTS.md](../../../AGENTS.md). Tests never start the real `claude`. The rules for this package are in [AGENTS.md](AGENTS.md).
@@ -150,7 +150,8 @@ A config that replaces a tool list can make a run weaker or stronger. The read-o
 
 - fails when the program cannot start,
 - fails in `github-actions` and `service` mode when `authEnv` is not set or its variable is empty,
-- reports the version and never warns about it (AC-1302.2).
+- reports the version and never warns about it (AC-1302.2),
+- warns for each flag that this CLI does not know (AC-1307.6). For each flag of `buildArgs` and `claudeCode.extraArgs` it runs `claude -p <flag>` with an empty input. A known flag gives an error about a missing prompt or value, an unknown flag gives "unknown option". The call starts no model run and costs nothing. The result stays `ok`. The check finds a flag that the CLI removed, also a hidden one like `--max-turns`.
 
 ## Limits per system
 
