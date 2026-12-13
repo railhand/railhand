@@ -130,7 +130,7 @@ An `AgentRunner` runs one AI coding agent CLI. The engine gives it an `AgentRunI
 
 | `AgentRunner` member | What it does |
 |---|---|
-| `capabilities` | Says what the agent can do: `webSearch`, `sessionResume`, `model`, `effortLevels?`, `skills` (a folder or `false`) and `costReport`. |
+| `capabilities` | Says what the agent can do: `webSearch`, `model`, `effortLevels?`, `skills` (a folder or `false`) and `costReport`. |
 | `version()` | Gives the version of the agent CLI. |
 | `run(input, signal)` | Runs the unit and returns the outcome. The engine reads the file `result.json` itself. |
 
@@ -142,7 +142,6 @@ An `AgentRunner` runs one AI coding agent CLI. The engine gives it an `AgentRunI
 | `toolProfile` | `read-only`, `edit-build` or `web-research`. |
 | `model?`, `effort?` | The model, and one of `effortLevels`. |
 | `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs` | The limits of the run. |
-| `resumeSessionId?` | The session to continue. |
 | `env` | The full allowed environment. The module never uses `process.env`. |
 | `untrustedCheckout?` | `true` when the checkout holds code of another person. The module must not load settings, rules or skills from it. |
 | `onOutput(line)` | Called for each output line, so the engine sees that the run is alive. |

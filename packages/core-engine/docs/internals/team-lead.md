@@ -63,7 +63,7 @@ These facts matter when you read `failures.ts` and `decide-failures.ts`:
 
 The `agent` advisor (`lead/advisor.ts`) runs the prompt `lead-triage` with the `read-only` tool profile, no web search and no session. It gets an incident file with the story, the step, the masked log excerpt, the counters and the allowed actions.
 
-The allowed actions are `retry`, `retry-with-hint`, `fresh-session`, `replan`, `wait` and `block`. The function `checkAdvice` turns an action that is not allowed, or that the counters do not allow, into `block`. A failed advisor, a time out or an invalid result also gives `block`. The advisor is called at most `teamLead.maxAdviceCalls` times for each story. The advisor `none` turns every `ask` into `block`.
+The allowed actions are `retry`, `retry-with-hint`, `replan`, `wait` and `block`. The function `checkAdvice` turns an action that is not allowed, or that the counters do not allow, into `block`. A failed advisor, a time out or an invalid result also gives `block`. The advisor is called at most `teamLead.maxAdviceCalls` times for each story. The advisor `none` turns every `ask` into `block`.
 
 ## Health
 

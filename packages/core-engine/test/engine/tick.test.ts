@@ -97,7 +97,7 @@ test('a unit that runs is not started again by the next tick, and the kill switc
       run: (input) =>
         new Promise((resolve) => {
           release = () => {
-            resolve({ ok: false, unitId: `${KEY}:${input.promptId}:${String(input.round)}`, promptId: input.promptId, runDir: '', error: new OrchError('agent', 'stopped', { system: 'agent' }), outcome: 'crashed', dropSession: true, costUsd: 0, runs: 1 });
+            resolve({ ok: false, unitId: `${KEY}:${input.promptId}:${String(input.round)}`, promptId: input.promptId, runDir: '', error: new OrchError('agent', 'stopped', { system: 'agent' }), outcome: 'crashed', costUsd: 0, runs: 1 });
           };
           const stop = (): void => {
             aborted = true;

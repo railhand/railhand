@@ -37,10 +37,10 @@ flowchart LR
 - AC-601.2 THE run SHALL be successful only WHEN `result.json` in the run directory exists and passes the `zod` schema of the prompt's `outputSchema`. Stdout and stderr SHALL only be saved as `agent.log`. THE orchestrator SHALL read `result.json` only WHEN it is a regular file inside the run directory (the agent can write there). A link or a special file counts as missing. A file over 5 MB is invalid and is not read (D-37).
 - AC-601.3 WHEN `result.json` is invalid THE orchestrator SHALL make one `repair-result` run with the validation errors, and only a second failure SHALL count as a failed round (failure kind `agent`).
 
-#### FR-602 Run limits and session reuse
+#### FR-602 Run limits and no session reuse
 - AC-602.1 EACH run SHALL get `agent.maxTurns`, `agent.maxCostUsd` and `agent.timeoutMinutes`, and WHEN no output line arrives for `agent.stallMinutes` THE orchestrator SHALL stop the process tree (FR-805), save the log, and report outcome `stalled`.
-- AC-602.2 WHERE the agent module has `sessionResume` THE fix rounds of one part MAY continue the saved session. THE session of a stalled or crashed run SHALL be dropped.
-- AC-602.3 A review run SHALL never continue a session and SHALL use the tool profile `read-only`.
+- AC-602.2 NO run SHALL continue a session (D-87). Each run, also a fix round and a retry, SHALL start a new session. THE session ID of a run MAY go to the outcome and the run log, for a person who opens the session in the CLI.
+- AC-602.3 A review run SHALL use the tool profile `read-only`.
 
 #### FR-603 Prompt store and renderer
 - AC-603.1 THE store SHALL find a prompt by `id` (the file name) in any sub-folder, with the lookup order of FR-210, and the start SHALL fail on a duplicate ID.
@@ -90,7 +90,7 @@ Additional rules (D-37, they extend D-29):
 
 ### 3.1 Units and the run service
 
-`UnitRunner.run(unit: UnitInput): Promise<UnitResult>` is the one entry for the workflow, the gates, the knowledge service and the Team Lead advisor. `UnitInput`: unit ID, prompt ID, variables, context files, checkout (optional), part, resume session. `UnitResult`: the typed result or a failure (`OrchError` kind `agent`).
+`UnitRunner.run(unit: UnitInput): Promise<UnitResult>` is the one entry for the workflow, the gates, the knowledge service and the Team Lead advisor. `UnitInput`: unit ID, prompt ID, variables, context files, checkout (optional), part. `UnitResult`: the typed result or a failure (`OrchError` kind `agent`).
 
 ### 3.2 Tool profiles per prompt kind
 
@@ -147,7 +147,7 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | TC-602 | AC-601.2 | fake agent writes valid JSON to stdout but no `result.json` | run | failure kind `agent` |
 | TC-603 | AC-601.3 | first result invalid, repair valid. Second case: both invalid | run | first: success after one repair run. Second: failure after exactly 2 runs |
 | TC-604 | AC-602.1 | fake agent silent for 11 minutes, `stallMinutes: 10`, fake clock | run | `killTree` called, outcome `stalled`, log saved |
-| TC-605 | AC-602.2, AC-602.3 | fix round after a stalled run, and a review run | run | no `resumeSessionId` in both, review uses `read-only` |
+| TC-605 | AC-602.2, AC-602.3 | fix round after a stalled run, and a review run | run | the input of the agent has no resume field in both, the session ID of the good run is returned for the log, review uses `read-only` |
 | TC-606 | AC-603.1 | two prompt files with id `write-spec` in different folders | start check | error names both paths |
 | TC-607 | AC-603.2 | prompt uses `{{foo}}` not in `variables` | start check | error names `foo` and the prompt |
 | TC-608 | AC-603.3 | pack with `coreApi: 2`, core is 1 | start check | error |

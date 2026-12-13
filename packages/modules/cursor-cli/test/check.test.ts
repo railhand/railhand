@@ -61,10 +61,10 @@ test('TC-1311 an instance of another module has no check', async () => {
 });
 
 test('TC-1316 a flag that the help of the CLI does not list is a warning', async (t) => {
-  const result = await check(t, { extraArgs: ['--brand-new'] }, { fake: { helpWithout: ['--resume'], version: '2030.01.01-abc' } });
+  const result = await check(t, { extraArgs: ['--brand-new'] }, { fake: { helpWithout: ['--model'], version: '2030.01.01-abc' } });
   assert.equal(result.ok, true);
   assert.equal(result.warnings?.length, 1);
-  assert.match(result.warnings[0] ?? '', /--resume, --brand-new/);
+  assert.match(result.warnings[0] ?? '', /--model, --brand-new/);
 });
 
 test('TC-1316 a CLI that lists every flag gives no warning', async (t) => {

@@ -7,7 +7,6 @@
       "enum": [
         "retry",
         "retry-with-hint",
-        "fresh-session",
         "replan",
         "wait",
         "block"

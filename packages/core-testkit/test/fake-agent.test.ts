@@ -69,13 +69,6 @@ test('TC-904 the scenario can be JSON, a step without a cost has no cost, and th
   assert.equal(await readFile(join(s.cwd, 'hello.txt'), 'utf8'), 'hello\n');
 });
 
-test('TC-904 a resumed session keeps its ID', async () => {
-  const s = await setup('schemaVersion: 1\nsteps:\n  fix-gate:\n    - outcome: stalled\n');
-  const runner = new FakeAgentRunner({ scenarioFile: s.scenarioFile });
-  const outcome = await runner.run(buildAgentRunInput({ runDir: s.runDir, cwd: s.cwd, promptId: 'fix-gate', resumeSessionId: 'abc' }), NEVER);
-  assert.equal(outcome.sessionId, 'abc');
-});
-
 test('TC-904 an outcome of a step is returned with a message and the step still writes its result', async () => {
   const s = await setup(
     ['schemaVersion: 1', 'steps:', '  fix-gate:', '    - outcome: stalled', '    - outcome: crashed', '      result: results/one.json', '    - outcome: waiting-for-input', '    - result: results/two.json', ''].join('\n'),
@@ -108,7 +101,7 @@ test('TC-904 the runner has default capabilities, accepts changes of them and gi
   assert.equal(await runner.version(), '0.0.0-fake');
   const other = new FakeAgentRunner({ scenarioFile: s.scenarioFile, version: '9.9.9', capabilities: { webSearch: true } });
   assert.equal(other.capabilities.webSearch, true);
-  assert.equal(other.capabilities.sessionResume, true);
+  assert.equal('sessionResume' in other.capabilities, false);
   assert.equal(await other.version(), '9.9.9');
 });
 

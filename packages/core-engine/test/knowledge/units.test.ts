@@ -40,7 +40,7 @@ test('TC-501 the units call the four prompts with the checkout and the story fol
 test('TC-509 a failed run and a thrown error give a message and no exception', async () => {
   const failing: UnitRunLike = {
     run: () =>
-      Promise.resolve({ ok: false, unitId: 'u', promptId: 'p', runDir: '/run', error: new OrchError('agent', 'it stalled'), outcome: 'stalled', dropSession: true, costUsd: 0, runs: 1 }),
+      Promise.resolve({ ok: false, unitId: 'u', promptId: 'p', runDir: '/run', error: new OrchError('agent', 'it stalled'), outcome: 'stalled', costUsd: 0, runs: 1 }),
   };
   const first = await createKnowledgeUnits(failing, { baseDirOf: () => '/b' }).refresh(CALL);
   assert.equal(first.ok, false);

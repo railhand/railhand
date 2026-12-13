@@ -29,7 +29,7 @@ test('TC-821 SIGTERM during an agent run stops the run, keeps the saved state, r
         new Promise((resolve) => {
           const stop = (): void => {
             aborted = true;
-            resolve({ ok: false, unitId: `${KEY}:${input.promptId}:${String(input.round)}`, promptId: input.promptId, runDir: '', error: new OrchError('agent', 'stopped', { system: 'agent' }), outcome: 'crashed', dropSession: true, costUsd: 0, runs: 1 });
+            resolve({ ok: false, unitId: `${KEY}:${input.promptId}:${String(input.round)}`, promptId: input.promptId, runDir: '', error: new OrchError('agent', 'stopped', { system: 'agent' }), outcome: 'crashed', costUsd: 0, runs: 1 });
           };
           if (input.signal?.aborted === true) stop();
           else input.signal?.addEventListener('abort', stop);

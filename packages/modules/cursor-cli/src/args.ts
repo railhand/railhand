@@ -20,7 +20,6 @@ export function buildArgs(input: AgentRunInput, config: ArgsConfig = {}): string
     '--output-format', 'stream-json',
     '--force',
     ...(input.model === undefined || input.model === '' ? [] : ['--model', input.model]),
-    ...(input.resumeSessionId === undefined ? [] : ['--resume', input.resumeSessionId]),
     ...(config.extraArgs ?? []),
   ];
 }

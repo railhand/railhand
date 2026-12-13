@@ -43,7 +43,7 @@ export class FakeUnits implements UnitService {
     const failing = this.#failures.get(input.promptId) ?? 0;
     if (failing > 0) {
       this.#failures.set(input.promptId, failing - 1);
-      const failure: UnitFailure = { ok: false, unitId, promptId: input.promptId, runDir: join(input.baseDir, 'run'), error: new OrchError(this.#failureKinds.get(input.promptId) ?? 'agent', 'The agent stalled', { system: 'agent' }), outcome: 'stalled', dropSession: true, costUsd: 0.1, runs: 1 };
+      const failure: UnitFailure = { ok: false, unitId, promptId: input.promptId, runDir: join(input.baseDir, 'run'), error: new OrchError(this.#failureKinds.get(input.promptId) ?? 'agent', 'The agent stalled', { system: 'agent' }), outcome: 'stalled', costUsd: 0.1, runs: 1 };
       return Promise.resolve(failure);
     }
     const script = this.#queues.get(input.promptId)?.shift();

@@ -36,7 +36,7 @@ export class UnitRunner {
 
   constructor(agent: AgentRunner, store: PromptStore, deps: UnitRunnerDeps) {
     const runLog = (key: string): RunLog => new RunLog(workPaths(deps.workDir).runLog(key), { clock: deps.clock, masker: deps.masker });
-    this.#services = { agent, store, deps: { runLog, ...deps }, dropped: new Set(), wrapperDir: () => this.#wrapperDir() };
+    this.#services = { agent, store, deps: { runLog, ...deps }, wrapperDir: () => this.#wrapperDir() };
   }
 
   #wrapperDir(): Promise<string> {
@@ -68,7 +68,6 @@ export class UnitRunner {
       limits: limitsFor(prompt.id, services.deps.config, input.limits),
       ...(input.checkout === undefined ? {} : { checkout: input.checkout }),
       ...(input.untrustedCheckout === true ? { untrustedCheckout: true as const } : {}),
-      ...(input.resumeSessionId === undefined ? {} : { resumeSessionId: input.resumeSessionId }),
       ...(input.profileEnv === undefined ? {} : { profileEnv: input.profileEnv }),
       ...(input.extraSkills === undefined ? {} : { extraSkills: input.extraSkills }),
       ...(input.signal === undefined ? {} : { signal: input.signal }),
@@ -87,7 +86,6 @@ export class UnitRunner {
     const executed = await launchRun(services, spec, prepared);
     const durationMs = services.deps.clock.now().getTime() - launchedAt;
     const { outcome } = executed;
-    if (outcome.sessionId !== undefined && (outcome.status === 'stalled' || outcome.status === 'crashed' || outcome.status === 'timeout')) services.dropped.add(outcome.sessionId);
     const check = judge(executed).kind === 'completed' ? await readResult(spec.runDir, spec.schema) : undefined;
     await services.deps.runLog?.(spec.storyKey).append({
       kind: 'agent-run-end',
@@ -118,7 +116,6 @@ export class UnitRunner {
       vars: { ...first.spec.vars, result: check.text.slice(0, MAX_REPAIR_TEXT), validationErrors: validationText(check) },
       limits: limitsFor(REPAIR_PROMPT_ID, this.#services.deps.config, input.limits),
     };
-    delete spec.resumeSessionId;
     return this.#attempt(spec);
   }
 
@@ -152,7 +149,6 @@ function describe(check: ResultCheck | undefined, repaired: boolean): string {
 function success(services: RunServices, last: Attempt, base: Pick<UnitFailure, 'unitId' | 'promptId' | 'runDir' | 'costUsd' | 'runs'>, repaired: boolean): UnitSuccess {
   const { outcome } = last.executed;
   const check = last.check;
-  const session = services.agent.capabilities.sessionResume ? outcome.sessionId : undefined;
   const result: UnitSuccess = {
     ok: true,
     ...base,
@@ -160,7 +156,7 @@ function success(services: RunServices, last: Attempt, base: Pick<UnitFailure, '
     result: check?.ok === true ? check.value : undefined,
     repaired,
   };
-  if (session !== undefined) result.sessionId = session;
+  if (outcome.sessionId !== undefined) result.sessionId = outcome.sessionId;
   if (outcome.turns !== undefined) result.turns = outcome.turns;
   return result;
 }

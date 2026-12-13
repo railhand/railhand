@@ -11,7 +11,7 @@ Agent module for `railhand` that runs tasks with the Cursor command line program
 - Starts the Cursor CLI as a subprocess for each task. It uses no SDK.
 - Finds the program: it tries `agent` first and then `cursor-agent`.
 - Reads the event stream and reports an outcome to the engine: completed, failed, crashed, timeout or stalled.
-- Supports a model choice and resumes a session.
+- Supports a model choice. Each run starts a new session.
 - Checks the setup with `railhand doctor`: it starts the program with `--version`. It never warns about a version.
 - Works in `local` mode only. It cannot limit the tools of the agent, because the CLI runs with `--force`. The engine guards read-only runs instead.
 
@@ -98,9 +98,9 @@ The user pages of this module are in `docs/`. Read them in this order.
 
 The module starts `agent` (or `cursor-agent`) as a subprocess (no SDK) and follows the run contract and the sandbox of the engine.
 
-Capabilities: `sessionResume`, `model`. No `effortLevels`: the CLI has no effort flag, and Cursor takes the effort and the context size in the text of the model, for example `claude-opus-4-8[context=1m,effort=high]`. Write them in `model`. A role with `effort` is refused at the start (D-63). No `webSearch`, no `skills` (D-13) and no `costReport` (D-12). Mode: `local` only (requirements section 4).
+Capabilities: `model`. No `effortLevels`: the CLI has no effort flag, and Cursor takes the effort and the context size in the text of the model, for example `claude-opus-4-8[context=1m,effort=high]`. Write them in `model`. A role with `effort` is refused at the start (D-63). No `webSearch`, no `skills` (D-13) and no `costReport` (D-12). Mode: `local` only (requirements section 4).
 
-Each run calls `agent -p --output-format stream-json --force`, with `--model <m>` when set and `--resume <session>` when given. It runs in `cwd` (the checkout) and the prompt is the content of `prompt.md` on stdin. When `agent` is not found, the module uses `cursor-agent` (AC-1303.1).
+Each run calls `agent -p --output-format stream-json --force`, with `--model <m>` when set. It runs in `cwd` (the checkout) and the prompt is the content of `prompt.md` on stdin. When `agent` is not found, the module uses `cursor-agent` (AC-1303.1).
 
 ## Configuration reference
 
@@ -175,7 +175,6 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 
 - **Runner options.** `createCursorCliRunner({ ctx, command?, extraEnv?, extraArgs?, authPatterns?, transientPatterns? })`. The runner needs the `exec` helper (FR-1307.1), so it takes the module context `ctx`. It uses `ctx.exec`, `ctx.clock` and `ctx.error` only. The config block sets `command`, `extraArgs`, `authPatterns` and `transientPatterns`. `extraEnv` is only for code that wraps the runner.
 - **Finding the program.** Before the first run, the runner calls `<command> --version`. WHEN the command is the default `agent` and it cannot start, the runner tries `cursor-agent`. The found name is kept for the next runs. A command set in the config has no fallback.
-- **Resume flag.** `--resume <session id>`, from the public docs. It was not run with the real CLI, so it is not checked.
 - **Prompt on stdin.** `agent -p` without a prompt argument reads the prompt from stdin. The recorded runs show the prompt text in the `user` event, but the files do not store how it was given. If the CLI does not read stdin, the call must change to pass the prompt as the last argument.
 - **Stream events used.** `system` with subtype `init` (`session_id`, `model`), `tool_call` with subtype `started` (counted) and `result` (`subtype`, `is_error`, `result` text, `session_id`). Other events are ignored. The session ID of `init` wins over the one of `result`.
 - **No waiting outcome.** `--force` runs in headless mode without permission questions, so the module has no `waiting-for-input` outcome. The stall limit stops a hanging CLI (outcome `stalled`).
@@ -200,12 +199,12 @@ These facts were checked with the real CLI:
 - A wrong `--api-key` and a wrong `--model` give exit code 1, as described in the chosen details above.
 - The program starts with an empty environment, so `check()` works without `env`.
 
-These facts are not checked: the flag `agent --resume` was not run, a real 429 or 5xx answer was not seen, and an edit run with real tools in 2026.12.10 was not recorded. The program updates itself often, so the versions change.
+These facts are not checked: a real 429 or 5xx answer was not seen, and an edit run with real tools in 2026.12.10 was not recorded. The program updates itself often, so the versions change.
 
 The hand-written folder `2025.10.02-handwritten` stays for the error cases that were not recorded. For a new CLI version, a person must:
 
 1. Log in with their own Cursor account and note `agent --version`.
 2. Record one read-only run and one edit run of a small task (two runs, at most 1 USD, D-26) with `agent -p --output-format stream-json --force` and save the stdout lines into `test/fixtures/<cli version>/` as `success.jsonl` and `edit-run.jsonl`. Record or keep the error fixtures for the login and API cases.
 3. Run `npm run scrub-fixture -- <folder>` before any commit.
-4. Compare the flags and event names with this module (`-p`, `--output-format stream-json`, `--force`, `--model`, `--resume`, prompt on stdin, `result` event fields, the version text) and update `expected.json` and `docs/spec/packages/agent-modules.md` when they differ (AC-1305.1: stop and ask).
+4. Compare the flags and event names with this module (`-p`, `--output-format stream-json`, `--force`, `--model`, prompt on stdin, `result` event fields, the version text) and update `expected.json` and `docs/spec/packages/agent-modules.md` when they differ (AC-1305.1: stop and ask).
 5. Check that a read-only run really changes nothing through the read-only guard (D-31), because `--force` allows all tools.

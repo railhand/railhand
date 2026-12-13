@@ -79,7 +79,6 @@ export async function logRunStart(services: RunServices, spec: RunSpec, prepared
     toolProfile: spec.profile,
     ...(used.model === undefined ? {} : { model: used.model }),
     ...(used.effort === undefined ? {} : { effort: used.effort }),
-    ...(spec.resumeSessionId === undefined ? {} : { resumeSessionId: spec.resumeSessionId }),
     configHash: sha256Text(JSON.stringify(config)),
   });
 }

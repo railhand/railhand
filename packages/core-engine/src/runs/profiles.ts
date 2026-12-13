@@ -38,14 +38,6 @@ export function isGuarded(profile: ToolProfile): boolean {
   return profile !== 'edit-build';
 }
 
-/**
- * True for a review run. It never continues a session (AC-602.3).
- * A prompt that the core does not know is treated as a review too, because it is read-only.
- */
-export function isReviewPrompt(promptId: string): boolean {
-  return promptId.startsWith('review-') || !Object.hasOwn(PROFILES, promptId);
-}
-
 /** The part of the config that sets the limits of a run. */
 export type LimitsConfig = Pick<CoreConfig, 'agent'> & { teamLead: Pick<CoreConfig['teamLead'], 'maxTurns' | 'maxCostUsd'> };
 

@@ -19,14 +19,14 @@ Each module starts one coding agent CLI as a subprocess (no SDK), follows the ru
 
 | Module | Capabilities | Modes | Auth |
 |---|---|---|---|
-| `claude-code` | `webSearch`, `sessionResume`, `model`, `effortLevels` (`low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: ".claude/skills" }`, `costReport` | local, github-actions, service | The CLI's own login, or the variable named in `claudeCode.authEnv` (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`) |
-| `cursor-cli` | `sessionResume`, `model` | local | The developer's own Cursor login |
+| `claude-code` | `webSearch`, `model`, `effortLevels` (`low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: ".claude/skills" }`, `costReport` | local, github-actions, service | The CLI's own login, or the variable named in `claudeCode.authEnv` (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`) |
+| `cursor-cli` | `model` | local | The developer's own Cursor login |
 | `copilot-cli` | `model`, `effortLevels` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: "skills", env: "COPILOT_SKILLS_DIRS" }` | local | The developer's own Copilot license |
 
 ## 2. Requirements
 
 #### FR-1301 `claude-code` call
-- AC-1301.1 THE module SHALL call `claude -p --output-format stream-json --verbose --setting-sources project --strict-mcp-config --max-turns <n> --max-budget-usd <usd> --permission-mode dontAsk --allowedTools <list> --add-dir <runDir> --settings <runDir>/claude-settings.json`, where `claude-settings.json` is `{"disableAllHooks": true}` (D-29), with `--model <m>` when set, `--effort <level>` when the input has an effort and `--resume <session>` when given, and SHALL pass the prompt as the content of `prompt.md` on stdin. It SHALL NOT pass `--bare` (D-11). WHEN `AgentRunInput.untrustedCheckout` is true THE module SHALL also pass `--add-dir <checkout>` and SHALL set the process cwd to `<runDir>` so skills from `--add-dir` still load under `project` sources while a `.claude/settings.json` or `CLAUDE.md` of the checkout is not loaded (D-56).
+- AC-1301.1 THE module SHALL call `claude -p --output-format stream-json --verbose --setting-sources project --strict-mcp-config --max-turns <n> --max-budget-usd <usd> --permission-mode dontAsk --allowedTools <list> --add-dir <runDir> --settings <runDir>/claude-settings.json`, where `claude-settings.json` is `{"disableAllHooks": true}` (D-29), with `--model <m>` when set, and `--effort <level>` when the input has an effort, and SHALL pass the prompt as the content of `prompt.md` on stdin. It SHALL NOT pass `--bare` (D-11). WHEN `AgentRunInput.untrustedCheckout` is true THE module SHALL also pass `--add-dir <checkout>` and SHALL set the process cwd to `<runDir>` so skills from `--add-dir` still load under `project` sources while a `.claude/settings.json` or `CLAUDE.md` of the checkout is not loaded (D-56).
 - AC-1301.2 THE allowed tools SHALL be: `read-only` gives `Read`, `Grep`, `Glob` and a path rule that allows Write of `<runDir>/result.json` only. `edit-build` gives `Read`, `Grep`, `Glob`, `Edit`, `Write`, `Bash`. `web-research` gives `Read`, `WebSearch`, `WebFetch` and the same result path rule. The path rule SHALL be `Edit(//<absolute path>)` (Claude Code gates the Write tool with Edit path rules, not `Write(path)`), checked by the unit tests.
 - AC-1301.3 THE module SHALL read stdout line by line through the `onLine` callback of `ctx.exec`, pass each line to `onOutput`, take `session_id` from the `system` `init` event, and take `total_cost_usd`, `num_turns` and `is_error` from the last `result` event.
 - AC-1301.4 WHEN the `init` event does not list every skill name of the run THE outcome SHALL be `failed` with the message "skills not loaded: <names>".
@@ -39,7 +39,7 @@ Each module starts one coding agent CLI as a subprocess (no SDK), follows the ru
 - AC-1302.2 `check()` SHALL run `claude --version` and report the version. It SHALL NOT warn about a version and has no list of supported versions, because Claude Code updates often and a changed behavior is fixed in the code (owner decision of 2026-11-22).
 
 #### FR-1303 `cursor-cli` call (M4)
-- AC-1303.1 THE module SHALL call `agent -p --output-format stream-json --force` (falling back to `cursor-agent` when `agent` is not found) with `--model` when set and the resume flag when given, in `cwd`, with the prompt on stdin.
+- AC-1303.1 THE module SHALL call `agent -p --output-format stream-json --force` (falling back to `cursor-agent` when `agent` is not found) with `--model` when set, in `cwd`, with the prompt on stdin.
 - AC-1303.3 THE module SHALL keep the last three lines of stderr, without color codes, as the text of a failed run. The text "The provided API key is invalid" (recorded with the CLI 2026.12.10, exit code 1, nothing on stdout) SHALL give an `OrchError` of kind `permanent`, and so SHALL the text "Cannot use this model: <name>" of an unknown model.
 - AC-1303.2 THE module SHALL report no cost (`costReport` false) and SHALL use the skill list of `prompt.md` (D-13). Read-only runs rely on the read-only guard (AC-606.6, D-31), because `--force` allows all tools.
 
@@ -80,7 +80,7 @@ Test seams: `buildArgs(input: AgentRunInput, cfg): string[]`, `parseStream(lines
 
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
-| TC-1301 | AC-1301.1, AC-1301.2 | `read-only` input with model `m` and a resume ID | `buildArgs` | exact list of AC-1301.1 with the `Edit(//…/result.json)` rule for the Write tool, no `--bare` |
+| TC-1301 | AC-1301.1, AC-1301.2 | `read-only` input with model `m` | `buildArgs` | exact list of AC-1301.1 with the `Edit(//…/result.json)` rule for the Write tool, no `--bare` |
 | TC-1302 | AC-1301.3 | the fixture `success.jsonl` (hand-written first with session ID `s-1`, cost 0.42 USD, 12 turns, later replaced by the recorded run with its own values in `expected.json`) | `parseStream` | the values of the fixture |
 | TC-1303 | AC-1301.4 | init event without the skill `code-smells` | run with fake binary | `failed`, message names `code-smells` |
 | TC-1304 | AC-1301.5 | recorded stream with a permission request | run | `waiting-for-input` |

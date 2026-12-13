@@ -120,9 +120,11 @@ test('lead-decision hint is limited to 2000 characters and waitUntil must be a U
   assert.equal(LeadDecisionSchema.safeParse({ ...base, hint: 'a'.repeat(2001) }).success, false);
   assert.equal(LeadDecisionSchema.safeParse({ ...base, waitUntil: '2026-10-28T10:00:00+02:00' }).success, false);
   assert.equal(LeadDecisionSchema.safeParse({ ...base, action: 'ignore' }).success, false);
-  for (const action of ['retry', 'retry-with-hint', 'fresh-session', 'replan', 'wait', 'block']) {
+  for (const action of ['retry', 'retry-with-hint', 'replan', 'wait', 'block']) {
     assert.equal(LeadDecisionSchema.safeParse({ ...base, action }).success, true, action);
   }
+  // No run continues a session, so the action `fresh-session` does not exist.
+  assert.equal(LeadDecisionSchema.safeParse({ ...base, action: 'fresh-session' }).success, false);
 });
 
 test('requirement IDs and the other enumerations are checked', () => {

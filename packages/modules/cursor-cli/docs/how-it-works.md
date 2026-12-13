@@ -56,10 +56,9 @@ The method `run(input, signal)` calls the program with this argument list. The p
 | `--output-format stream-json` | always, one JSON object for each line |
 | `--force` | always, allows all tools and commands |
 | `--model <model>` | when the model is not empty |
-| `--resume <session ID>` | when the engine gives a session to resume |
 | `cursorCli.extraArgs` | at the end, when the config sets it |
 
-The CLI accepts all these flags (checked with `agent` 2026.12.10), except that `--resume` was not run. An unknown option gives exit code 1.
+The CLI accepts all these flags (checked with `agent` 2026.12.10). An unknown option gives exit code 1.
 The module starts the process with the checkout as the working folder. It sends the content of `prompt.md` on standard input. It gives the process only the environment that the engine built. It passes `timeoutMs` and `stallMs` to the `exec` helper of the engine, and that helper stops the process when a limit is reached. The module has no timer of its own.
 
 ### Read the stream
@@ -72,7 +71,7 @@ The module reads each line of standard output as JSON. A line that is not a JSON
 | `tool_call` with subtype `started` | A count of tool calls |
 | `result` | `subtype`, `is_error`, the text `result` and `session_id` |
 
-The session ID of the `init` event wins over the one of the `result` event. A later `result` event replaces an earlier one. The module reads the model and the tool count, but it does not report them. Only the session ID goes to the engine, so the engine can resume the session.
+The session ID of the `init` event wins over the one of the `result` event. A later `result` event replaces an earlier one. The module reads the model and the tool count, but it does not report them. Only the session ID goes to the engine, for the log. No run continues a session.
 
 ### Choose the outcome
 
@@ -145,7 +144,7 @@ The Cursor CLI changes often, so this list is honest about the sources of each f
 | Recorded output of the real CLI 2026.12.10-878bda3 (one small run with the cheapest model, in `test/fixtures/2026.12.10-878bda3/`) | A good run with exit code 0 and a final `result` event with `is_error` false. The version text. |
 | The real stderr of the same CLI (in `test/real-runs.test.ts`) | A wrong `--api-key` and a wrong `--model` give exit code 1 and the texts above. An unknown option gives exit code 1. The program starts with an empty environment. |
 | Fixtures written by hand from the public docs (`test/fixtures/2025.10.02-handwritten/`) | The error texts for a status 503 and a stream without a `result` event. The CLI was never seen to print them. |
-| Not checked with a real CLI | `agent --resume`, a rate limit text, a real 429 or 5xx answer, an edit run with real tools in 2026.12.10, a `.cmd` file on Windows, newer CLI versions and the loading of rules during a review request. |
+| Not checked with a real CLI | a rate limit text, a real 429 or 5xx answer, an edit run with real tools in 2026.12.10, a `.cmd` file on Windows, newer CLI versions and the loading of rules during a review request. |
 
 A test never starts the real CLI. The tests use a fake program that prints the fixture lines.
 

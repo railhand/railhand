@@ -83,7 +83,7 @@ test('TC-1316 a CLI that knows every flag gives no warning, and the probes use n
   assert.equal(result.ok, true);
   assert.equal(result.warnings, undefined);
   const flags = (await readFile(probesTo, 'utf8')).trim().split('\n');
-  for (const flag of ['--max-turns', '--max-budget-usd', '--permission-mode', '--allowedTools', '--setting-sources', '--strict-mcp-config', '--add-dir', '--settings', '--model', '--effort', '--resume', '--output-format', '--verbose']) {
+  for (const flag of ['--max-turns', '--max-budget-usd', '--permission-mode', '--allowedTools', '--setting-sources', '--strict-mcp-config', '--add-dir', '--settings', '--model', '--effort', '--output-format', '--verbose']) {
     assert.ok(flags.includes(flag), `the flag ${flag} is probed`);
   }
   assert.ok(!flags.includes('-p'), 'the flag -p is not probed, because the probe uses it');

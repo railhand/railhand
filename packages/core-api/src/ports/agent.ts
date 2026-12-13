@@ -4,7 +4,6 @@ import type { LeadDecision, LeadDecisionAction } from '../schemas/lead-decision.
 /** What an agent module can do. */
 export interface AgentCapabilities {
   webSearch: boolean;
-  sessionResume: boolean;
   /** True when the module can run a chosen model. */
   model: boolean;
   /**
@@ -51,7 +50,6 @@ export interface AgentRunInput {
   maxCostUsd: number;
   timeoutMs: number;
   stallMs: number;
-  resumeSessionId?: string;
   /** The full allowed environment (FR-606). The module never uses `process.env`. */
   env: Record<string, string>;
   /** Called for each output line, so the engine can see that the run is alive. */
@@ -63,6 +61,7 @@ export type AgentRunStatus = 'completed' | 'failed' | 'stalled' | 'timeout' | 'w
 /** The outcome of one agent run. The engine reads `result.json` itself. */
 export interface AgentRunOutcome {
   status: AgentRunStatus;
+  /** The session ID of the run. The engine only logs it, so a person can open the session in the CLI. No run continues a session. */
   sessionId?: string;
   costUsd?: number;
   turns?: number;

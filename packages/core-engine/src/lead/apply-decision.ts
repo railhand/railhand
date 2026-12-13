@@ -85,21 +85,13 @@ export async function markApplied(ctx: ExecContext, storyKey: string, unitId: st
   });
 }
 
-/** Options of `consumeFailure`. */
-export interface ConsumeOptions {
-  /** Forget the saved session of the part (`fresh-session`). */
-  freshSession?: boolean;
-}
-
 /**
  * Uses the failed outcome, so `decide` runs the unit again with the next round (workflow part 1, "Failures").
  * The wait entry of the unit is removed. The same save does all changes.
  */
-export async function consumeFailure(ctx: ExecContext, storyKey: string, failure: Failure, options: ConsumeOptions = {}): Promise<void> {
+export async function consumeFailure(ctx: ExecContext, storyKey: string, failure: Failure): Promise<void> {
   await ctx.update(storyKey, (record) => {
     addHandled(record, [failure.unitId]);
     record.due = record.due.filter((entry) => entry.unit !== failure.unitId);
-    const part = failure.partNumber === undefined ? undefined : record.parts.find((candidate) => candidate.number === failure.partNumber);
-    if (options.freshSession === true && part !== undefined) delete part.sessionId;
   });
 }

@@ -185,7 +185,7 @@ test('TC-1310 an untrusted checkout runs in runDir and adds the checkout as --ad
 test('TC-1302 version() reads claude --version and capabilities describe the module', async (t) => {
   const setup = await setupRun(t);
   assert.equal(await setup.runner.version(), '2.1.0');
-  assert.deepEqual(setup.runner.capabilities, { webSearch: true, sessionResume: true, model: true, effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'], skills: { dir: '.claude/skills' }, costReport: true });
+  assert.deepEqual(setup.runner.capabilities, { webSearch: true, model: true, effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'], skills: { dir: '.claude/skills' }, costReport: true });
   await setup.fake.configure({ version: 'weird output' });
   assert.equal(await setup.runner.version(), 'weird output');
   await setup.fake.configure({ exitCode: 3 });

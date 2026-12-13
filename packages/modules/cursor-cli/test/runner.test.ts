@@ -33,7 +33,7 @@ test('TC-1307 a successful run reports the session, no cost, no turns, passes li
 });
 
 test('TC-1307 the prompt file goes to stdin with its skill list, the CLI runs in cwd with the call flags', async (t) => {
-  const setup = await setupRun(t, { input: { model: 'm-1', resumeSessionId: 'c-7' } });
+  const setup = await setupRun(t, { input: { model: 'm-1' } });
   const prompt = 'Skills for this run:\n- code-smells\n- tdd\n\nDo the task.\n';
   await writeFile(setup.input.promptFile, prompt);
   const dumpTo = join(setup.root, 'dump.json');
@@ -42,7 +42,7 @@ test('TC-1307 the prompt file goes to stdin with its skill list, the CLI runs in
   const dump = await readDump(dumpTo);
   assert.equal(dump.stdin, prompt);
   assert.equal(dump.cwd, setup.cwd);
-  assert.deepEqual(dump.args, ['-p', '--output-format', 'stream-json', '--force', '--model', 'm-1', '--resume', 'c-7']);
+  assert.deepEqual(dump.args, ['-p', '--output-format', 'stream-json', '--force', '--model', 'm-1']);
   assert.deepEqual(await readdir(setup.runDir), ['agent.log', 'prompt.md']);
 });
 
@@ -65,7 +65,7 @@ test('TC-1307 a configured command has no fallback and a missing program is an e
 
 test('TC-1307 capabilities have no skills and no cost report', async (t) => {
   const setup = await setupRun(t);
-  assert.deepEqual(setup.runner.capabilities, { webSearch: false, sessionResume: true, model: true, skills: false, costReport: false });
+  assert.deepEqual(setup.runner.capabilities, { webSearch: false, model: true, skills: false, costReport: false });
   assert.equal(await setup.runner.version(), '2025.10.02-handwritten');
   await setup.fake.configure({ version: 'weird output' });
   assert.equal(await setup.runner.version(), 'weird output');

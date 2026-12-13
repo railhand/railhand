@@ -11,7 +11,7 @@ Agent module for `railhand` that runs tasks with the Claude Code command line pr
 - Starts `claude` as a subprocess for each task. It uses no SDK.
 - Gives the agent only the tools that the task needs: read only, edit and build, or web research.
 - Reads the event stream of the program and reports an outcome to the engine: completed, failed, crashed, timeout, stalled or waiting for input.
-- Reports cost and turns, supports a model choice and resumes a session.
+- Reports cost and turns and supports a model choice. Each run starts a new session.
 - Loads the skills that the engine prepares for the run.
 - Checks the setup with `railhand doctor`: it starts `claude --version` and checks the key variable in the server modes. It never warns about a version.
 
@@ -98,9 +98,9 @@ The user pages of this module are in `docs/`. Read them in this order.
 
 The module starts `claude` as a subprocess (no SDK) and follows the run contract and the sandbox of the engine.
 
-Capabilities: `webSearch`, `sessionResume`, `model`, `effortLevels` (`low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: ".claude/skills" }`, `costReport` (D-12).
+Capabilities: `webSearch`, `model`, `effortLevels` (`low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: ".claude/skills" }`, `costReport` (D-12).
 
-Each run calls `claude -p --output-format stream-json --verbose --setting-sources project --strict-mcp-config --max-turns <n> --max-budget-usd <usd> --permission-mode dontAsk --allowedTools <list> --add-dir <runDir> --settings <runDir>/claude-settings.json`, with `--model`, `--effort` (the effort of the role, D-63) and `--resume` when set, and `claudeCode.extraArgs` at the end. The CLI only warns about an unknown `--effort` value and runs with its default, and it lowers a value above the limit of the account (for example `max` to `xhigh`). So the engine checks the value at the start. The context size goes into the model text, for example `sonnet[1m]`. The prompt is the content of `prompt.md` on stdin. The module never passes `--bare` (D-11), and `claudeCode.extraArgs` with `--bare` stops the start with a config error. The file `claude-settings.json` is `{"disableAllHooks": true}` (D-29).
+Each run calls `claude -p --output-format stream-json --verbose --setting-sources project --strict-mcp-config --max-turns <n> --max-budget-usd <usd> --permission-mode dontAsk --allowedTools <list> --add-dir <runDir> --settings <runDir>/claude-settings.json`, with `--model`, and `--effort` (the effort of the role, D-63) when set, and `claudeCode.extraArgs` at the end. The CLI only warns about an unknown `--effort` value and runs with its default, and it lowers a value above the limit of the account (for example `max` to `xhigh`). So the engine checks the value at the start. The context size goes into the model text, for example `sonnet[1m]`. The prompt is the content of `prompt.md` on stdin. The module never passes `--bare` (D-11), and `claudeCode.extraArgs` with `--bare` stops the start with a config error. The file `claude-settings.json` is `{"disableAllHooks": true}` (D-29).
 
 For a review request the engine sets `AgentRunInput.untrustedCheckout`, because the checkout holds the pull request of another person. The module keeps `--setting-sources project` (skills from `--add-dir` need the `project` source), runs with cwd=`runDir`, and passes `--add-dir <runDir> --add-dir <checkout>`. A checkout `.claude/settings.json` or `CLAUDE.md` is not loaded. The flag `--settings` and `--strict-mcp-config` stay the same (D-56).
 

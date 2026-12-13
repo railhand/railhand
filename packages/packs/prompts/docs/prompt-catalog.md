@@ -64,7 +64,7 @@ Some facts are not clear from the table:
 - The prompt `write-pr-description` has the profile `read-only`, but it runs with the checkout of the part because it reads the diff.
 - The prompts `review-code-spec` and `review-code-standards` are also the two AI reviews of a review request. A review request is a story of the kind `review`.
 - The prompt `lead-triage` uses the limits `teamLead.maxTurns` and `teamLead.maxCostUsd`. The other prompts use the limits `agent.*`.
-- A review prompt never continues the session of an earlier run.
+- No prompt continues the session of an earlier run. Each run starts a new session.
 
 ## Variables of each prompt
 
