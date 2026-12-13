@@ -27,6 +27,6 @@ export const META: Record<ActionKind, ActionMeta> = {
   'write-plan-files': LOCAL, 'remove-checkout': LOCAL, 'update-delivery': LOCAL, 'stop-runs': LOCAL, 'publish-spec': { system: 'docs' },
   'set-state': TRACKER, 'set-part-state': TRACKER, 'close-subtask': TRACKER, 'attach-plan': TRACKER, 'set-dependencies': TRACKER,
   'post-questions': TRACKER, 'post-message': TRACKER, 'start-new-review': TRACKER, 'upsert-subtasks': TRACKER,
-  'create-checkout': CODE_HOST, 'open-or-update-pr': CODE_HOST, 'mark-ready': CODE_HOST, 'request-reviewers': CODE_HOST, 'request-bot-review': CODE_HOST, 'reply-thread': CODE_HOST, 'post-pr-comment': CODE_HOST, 'create-review': CODE_HOST,
+  'create-checkout': CODE_HOST, 'open-or-update-pr': CODE_HOST, 'request-reviewers': CODE_HOST, 'request-bot-review': CODE_HOST, 'reply-thread': CODE_HOST, 'post-pr-comment': CODE_HOST, 'create-review': CODE_HOST,
   'review-read': HEAVY, rebase: HEAVY, 'commit-push': HEAVY,
 };

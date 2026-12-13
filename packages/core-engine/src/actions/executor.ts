@@ -13,7 +13,7 @@ import { writeRequirements, writeSpecFiles } from './spec-files.ts';
 import { notifyPeople, postMessage, postQuestions, publishSpec, reportFailure, startNewReview, upsertSubtasks } from './tracker-actions.ts';
 import { prepareKnowledge, runGates, runUnit } from './unit-actions.ts';
 import { runCodeGates } from './code-gates.ts';
-import { commitPush, markReady, postPrComment, rebase, replyThread, requestBotReview, requestReviewers } from './delivery-actions.ts';
+import { commitPush, postPrComment, rebase, replyThread, requestBotReview, requestReviewers } from './delivery-actions.ts';
 import { attachPlan, closeSubtask, makeCheckout, removeCheckout, setDependencies, setPartState, stopRuns, updateDelivery, writePlanFiles } from './part-handlers.ts';
 import { openOrUpdatePr } from './pr-actions.ts';
 import { createReview, reviewGates } from './review-actions.ts';
@@ -64,7 +64,6 @@ const HANDLERS: { [K in ActionKind]: Handler<K> } = {
   'stop-runs': stopRuns,
   'commit-push': commitPush,
   'open-or-update-pr': openOrUpdatePr,
-  'mark-ready': markReady,
   'request-reviewers': requestReviewers,
   'request-bot-review': requestBotReview,
   'reply-thread': replyThread,

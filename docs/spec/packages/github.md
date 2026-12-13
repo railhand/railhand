@@ -40,7 +40,7 @@ Code host adapter for any number of GitHub sites at the same time (github.com an
 
 #### FR-1204 Pull requests
 - AC-1204.1 `findPullRequest` SHALL return the open PR whose head is `<owner>:<branch>`.
-- AC-1204.2 `openDraftPullRequest` SHALL create the PR with `draft: true`. `markReady` SHALL use the GraphQL mutation `markPullRequestReadyForReview`. The workflow keeps every part PR as a draft until a person marks it ready (AC-314.1). The engine does not call `markReady`. The engine has a handler for the action `mark-ready`, but no code of the workflow creates this action.
+- AC-1204.2 `openDraftPullRequest` SHALL create the PR with `draft: true`. `markReady` SHALL use the GraphQL mutation `markPullRequestReadyForReview`. The workflow keeps every part PR as a draft until a person marks it ready (AC-314.1). The engine never calls `markReady`, and it has no action kind for it. The method stays in the port for other tools.
 - AC-1204.4 `updatePullRequest`, `requestReviewers` (users and teams from `codeHosts[].reviewers` and `reviewerTeams`, no call when both are empty, so GitHub uses CODEOWNERS) and `addLabels` SHALL call the matching REST endpoints.
 - AC-1204.3 `readPullRequest` SHALL return state, merged flag, head SHA, the repository of the head branch (`headRepo`, an empty text when it is gone), `mergeable_state` (`dirty` means conflict, `behind` means behind), body, commits and all files with `patch` (all pages).
 

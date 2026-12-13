@@ -1,5 +1,5 @@
 import { OrchError } from '@railhand/core-api';
-import type { CommitPushAction, MarkReadyAction, PostPrCommentAction, RebaseAction, ReplyThreadAction, RequestBotReviewAction, RequestReviewersAction } from '../workflow/actions.ts';
+import type { CommitPushAction, PostPrCommentAction, RebaseAction, ReplyThreadAction, RequestBotReviewAction, RequestReviewersAction } from '../workflow/actions.ts';
 import { partUnitId } from '../workflow/ids.ts';
 import { settingsOf } from './code-gates.ts';
 import { externalWrite } from './context.ts';
@@ -45,14 +45,6 @@ export async function commitPush(ctx: ExecContext, action: CommitPushAction): Pr
   // `pushedAt` is the time when the branch last moved. A repeat of the push with the same commit (after a kill) must not move it,
   // else a bot review that came after the first push would count as older than the push and the part would wait for it for ever.
   await saveDelivery(env.subTaskDir, (old) => ({ ...old, pushedAt: old.headSha === sha && old.pushedAt !== undefined ? old.pushedAt : ctx.clock.now().toISOString(), headSha: sha }));
-}
-
-/** Marks the pull request as ready (AC-314.1). */
-export async function markReady(ctx: ExecContext, action: MarkReadyAction): Promise<void> {
-  const env = await partEnv(ctx, action.storyKey, action.part);
-  const pr = needPr(env);
-  const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'code-host', target: String(pr.number), action: 'mark-ready' };
-  await externalWrite(ctx, event, () => env.host.markReady(env.repo, pr.number));
 }
 
 /** Requests the human reviewers (AC-314.1). With no reviewer in the config nothing is requested. */

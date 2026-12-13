@@ -45,7 +45,7 @@ test('TC-326 a check that has not started before the wait time only waits', () =
   assert.deepEqual(decide(record(), obsWith(facts(patch)), cfg, at(10)), []);
   const review = { id: 'r1', author: 'copilot', submittedAt: '2026-10-28T09:10:00Z', state: 'COMMENTED', body: '' };
   const late = decide(record(), obsWith(facts({ ...patch, botReview: review })), cfg, at(31));
-  assert.equal(find(late, 'mark-ready'), undefined);
+  assert.ok(!kinds(late).includes('mark-ready'));
   assert.ok(find(late, 'post-message'));
 });
 
@@ -130,7 +130,7 @@ test('TC-330 passed checks and a finished bot review make the part ready for peo
   const review = { id: 'r1', author: 'copilot', submittedAt: '2026-10-28T09:10:00Z', state: 'COMMENTED', body: '' };
   const actions = decide(record(), obsWith(facts({ botReview: review })), cfg, at(20));
   assert.deepEqual(kinds(actions), ['open-or-update-pr', 'request-reviewers', 'notify', 'set-part-state', 'remove-checkout']);
-  assert.equal(find(actions, 'mark-ready'), undefined);
+  assert.ok(!kinds(actions).includes('mark-ready'));
   assert.deepEqual(must(actions, 'request-reviewers').users, ['alice']);
   assert.equal(must(actions, 'notify').notification.kind, 'pr-ready');
 });

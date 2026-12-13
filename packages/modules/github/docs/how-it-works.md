@@ -49,7 +49,7 @@ The module implements the `CodeHost` port. Each group below is a set of port met
 - `updatePullRequest` changes the title, the body or the base branch.
 - `readPullRequest` reads state, head commit, body, labels, all commits and all files with their patch. A conflict is `mergeable_state` `dirty`. Behind the base branch is `behind`.
 - `addLabels` adds labels.
-- `markReady` turns a draft into a ready pull request. The engine does not call it today, so a person marks each pull request ready.
+- `markReady` turns a draft into a ready pull request. The engine never calls it (AC-314.1), so a person marks each pull request ready. The method stays in the port for other tools.
 
 ### Reviewers and bot review
 

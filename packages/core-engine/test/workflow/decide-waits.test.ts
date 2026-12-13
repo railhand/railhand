@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { decide } from '../../src/workflow/decide.ts';
 import type { PartObservation } from '../../src/workflow/part-types.ts';
 import { buildCfg } from '../builders.ts';
-import { find, findAll, must } from './helpers.ts';
+import { findAll, kinds, must } from './helpers.ts';
 import { check, obsWith, part, pullRequest, storyWith } from './parts-helpers.ts';
 
 const cfg = buildCfg();
@@ -47,7 +47,7 @@ test('a bot review that never comes blocks the part after the limit', () => {
   const actions = decide(record(), obsWith(quiet), cfg, at(10 + limit + 1));
   assert.equal(must(actions, 'set-part-state').to, 'BLOCKED');
   assert.match(must(actions, 'notify').notification.report ?? '', /bot review did not come/);
-  assert.equal(find(actions, 'mark-ready'), undefined);
+  assert.ok(!kinds(actions).includes('mark-ready'));
 });
 
 test('a resume of a part with a pull request saves the time that the waits start from', () => {
