@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-06
+updated: 2026-12-13
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -11,7 +11,7 @@ tags: [railhand, spec]
 |---|---|
 | Status | Approved |
 | Index | [README](README.md) |
-| Last updated | 2026-11-29 |
+| Last updated | 2026-12-13 |
 
 This note gives the structure that every package follows. Package notes in `packages/` hold the details. Decisions `D-xx` are in the [decision log](README.md#decision-log).
 
@@ -86,6 +86,7 @@ All packages use the npm scope `@railhand` (D-02), license Apache 2.0, and have 
 | `@railhand/slack-webhook` | `packages/modules/slack-webhook` | module | `slack-webhook` | peer `zod` | M3 |
 | `@railhand/cursor-cli` | `packages/modules/cursor-cli` | module | `cursor-cli` | peer `zod` | M4 |
 | `@railhand/copilot-cli` | `packages/modules/copilot-cli` | module | `copilot-cli` | peer `zod` | M4 |
+| `@railhand/pi` | `packages/modules/pi` | module | `pi` | peer `zod` | M7 |
 | `@railhand/auth-oidc` | `packages/modules/auth-oidc` | module | `oidc` | peer `zod` | M5 |
 | `@railhand/auth-ldap` | `packages/modules/auth-ldap` | module | `ldap` | `ldapts` (peer `zod`) | M5 |
 
@@ -123,7 +124,7 @@ Interfaces are in `core-api` (FR-102). Signatures are in [core-api](packages/cor
 | `IssueTracker`, `StateStore`, `DocsStore` | Tracker setup: `markdown` or `atlassian` |
 | `CodeHost` | `github` (later `gitlab`) |
 | `RepoLocator` | core-engine |
-| `AgentRunner` | `claude-code`, `cursor-cli`, `copilot-cli`, or a company module |
+| `AgentRunner` | `claude-code`, `cursor-cli`, `copilot-cli`, `pi`, or a company module |
 | `Notifier` | core-engine `console`, `markdown-attention` (in `markdown`), `desktop`, `slack-webhook`, `jira-mention` (in `atlassian`), `web-ui` |
 | `WebUi` | `web-ui` |
 | `AuthProvider` | `web-ui` (`none`), `auth-oidc`, `auth-ldap` |
@@ -133,6 +134,8 @@ Interfaces are in `core-api` (FR-102). Signatures are in [core-api](packages/cor
 | `LeadAdvisor` | core-engine: `agent` and `none` |
 
 **Module settings (M5.1).** A module can also give sections of the page "Settings" in `ModuleInstance.settings` ([core-api](packages/core-api.md) section 3.11). A section is not a port: it describes a form as data, and the core checks it, routes the calls, and writes the YAML ([config-and-plugins](packages/core-engine/config-and-plugins.md) FR-214 to FR-216). `web-ui` shows every section with one editor and knows no module ([web-ui](packages/web-ui.md) FR-1706). The path is: module, `core-api` contract, core, `ControlApi.settings`, `web-ui`.
+
+**Local models (M7).** The core config block `localModel` names a local inference server that the person starts. The core probes it over HTTP ([config-and-plugins](packages/core-engine/config-and-plugins.md) FR-218) and gives each run of the agent module a `LocalModelTarget` ([core-api](packages/core-api.md) section 3.12). The agent module turns the target into the settings of its CLI ([agent-modules](packages/agent-modules.md) FR-1309, FR-1312). While the block is set, every agent run uses the local model (D-93).
 
 ## 6. Runtime flow
 

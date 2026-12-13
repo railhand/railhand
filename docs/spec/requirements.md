@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-06
+updated: 2026-12-13
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -13,7 +13,7 @@ tags: [railhand, spec]
 | Work type | AI agentic workflow (main), TypeScript library and CLI (second) |
 | Depth | Full |
 | Index | [README](README.md) |
-| Last updated | 2026-11-29 |
+| Last updated | 2026-12-13 |
 
 ## 1. Context and goal
 
@@ -27,15 +27,16 @@ tags: [railhand, spec]
 
 ### 2.1 In scope
 
-Milestones M1 to M6 of [plan](plan.md). All packages of [architecture](architecture.md#packages):
+Milestones M1 to M7 of [plan](plan.md). All packages of [architecture](architecture.md#packages):
 
 - Core: `core-api`, `core-engine`, `core-testkit`, and the distribution (`railhand` CLI and the Docker image).
-- Modules: `markdown`, `github`, `claude-code`, `cursor-cli`, `copilot-cli`, `best-practices-library`, `coverage-jacoco`, `desktop`, `slack-webhook`, `web-ui`, `atlassian`, `auth-oidc`, `auth-ldap`. The `console` notifier is part of `core-engine`.
+- Modules: `markdown`, `github`, `claude-code`, `cursor-cli`, `copilot-cli`, `pi`, `best-practices-library`, `coverage-jacoco`, `desktop`, `slack-webhook`, `web-ui`, `atlassian`, `auth-oidc`, `auth-ldap`. The `console` notifier is part of `core-engine`.
 - Packs: the prompt pack (prompts, roles, skills) and the best-practices pack (9 technologies).
 - Documentation (M6): a `docs/` folder in every package with module pages, one integration guide (architecture overview, join the modules, local run with step-by-step config YAML, GitHub and Claude Code tokens including the Claude Code OAuth token, answers with `status: answered`, spec approval, and story monitoring on macOS, Linux and Windows, replace a module, write a custom module, change the workflow), colorful diagrams, and a check script ([documentation](packages/documentation.md)).
 - Three run modes: local, GitHub Actions and service (4. Run modes).
 - Stories of type feature and bug, PR review requests, and PR fix requests.
 - Module settings (M5.1): the page "Settings" of `web-ui` with sections that modules give as data, the first section for the Jira status map of `atlassian`, Generate of a YAML block with the place in the config file, `railhand serve --setup` for a first setup, and Save in local mode (D-64 to D-80).
+- Pi agent and local models (M7): the core block `localModel` for a local inference server that the person starts (Splash, or a server with an OpenAI or Anthropic compatible API), `claude-code` with a local model, and the open source agent module `pi` for cloud providers and local models (D-88 to D-95).
 
 ### 2.2 Out of scope
 
@@ -52,6 +53,7 @@ Milestones M1 to M6 of [plan](plan.md). All packages of [architecture](architect
 - Product Owner and Project Manager roles.
 - Sharing one `markdown.dir` between several people.
 - In module settings: HTML, JavaScript, CSS or browser code from a module, an editor for every config file, a change of the running config without a restart, a change of a Jira workflow or its statuses, and a change of Jira issues while a person edits the settings.
+- With local models: the start, stop or install of the local server, the wrappers `splash claude` and `splash pi`, local models with `cursor-cli` and `copilot-cli`, cloud models for some roles and local models for others, `localModel` in GitHub Actions mode, a second probe or a health watch while `serve` runs, web search for `pi`, the `pi` CLI in the Docker image, and `pi` in the nightly flag workflow.
 
 ### 2.3 Must not change
 
@@ -77,6 +79,8 @@ External facts checked on 2026-10-25 with the official docs. They shape decision
 | Confluence page status: v1 API `/wiki/rest/api/content/{id}/state` (`GET`, `PUT`). | https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-content-states/ |
 | gitleaks 8.19 or newer: `gitleaks dir <path>` and `gitleaks stdin`. Exit code 1 means a leak or an error, `--exit-code` changes the leak code. `detect` is deprecated. | https://github.com/gitleaks/gitleaks |
 | OSC 9 notifications work in iTerm2, WezTerm and Ghostty, not in Windows Terminal, GNOME Terminal or macOS Terminal. | https://ghostty.org/docs/vt/osc/9 |
+| Splash 1.8.0 (checked on 2026-12-13): default URL `http://127.0.0.1:8000`, Anthropic Messages API at `POST /v1/messages`, OpenAI API at `/v1` (`GET /v1/models`, `POST /v1/chat/completions`), `GET /health` (200, or 503 while it stops), `GET /status`. An optional key (`--api-key`, `SPLASH_API_KEY`) is sent as `Authorization: Bearer <key>` or `x-api-key: <key>`. `splash claude` sets the `ANTHROPIC_*` and `CLAUDE_CODE_*` variables of AC-1309.1 and `--disallowedTools WebSearch`. `splash pi` writes a provider into `~/.pi/agent/models.json` (A-06) | the installed source of Splash 1.8.0: `install/clients.py`, `install/launcher.py`, `server/frontend.py` |
+| pi 1.10.0 (checked on 2026-12-13 with `pi --help`): `--mode json`, `-p`, `--agent-dir` (config folder for settings, auth and resources), `--provider`, `--model`, `--tools`, `--thinking` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), `--no-session`, `--no-extensions`, `--no-mcp`, `--no-skills`, `--skill`, `--no-prompt-templates`, `--no-themes`, `--no-context-files`, `--no-approve`, `--offline`. A custom provider is read only from `models.json` of the agent folder. An `apiKey` of the form `$NAME` is read from a variable, a value that starts with `!` runs a shell command (A-07) | `pi --help`, https://pi.dev/ |
 
 ## 4. Run modes
 
@@ -84,7 +88,7 @@ External facts checked on 2026-10-25 with the official docs. They shape decision
 |---|---|---|---|
 | Where | The developer's computer: macOS, Linux or Windows | One GitHub Actions job per event or schedule | A Linux Docker image, one instance, for example in Kubernetes |
 | Command | `railhand serve`, or `railhand run-once` from cron or Task Scheduler | `railhand run-once`, then the job ends | `railhand serve` |
-| AI agent | `claude-code`, `cursor-cli` or `copilot-cli` with the developer's own login | `claude-code` with an API key from the secrets | `claude-code` with an API key |
+| AI agent | `claude-code`, `cursor-cli`, `copilot-cli` or `pi` with the developer's own login, or `claude-code` or `pi` with a local model (`localModel`) | `claude-code` or `pi` with an API key from the secrets | `claude-code` or `pi` with an API key, or with a local model |
 | Tracker setup | `markdown` or `atlassian` | `atlassian` only | `atlassian` only |
 | Web UI | Optional, without login, only on `127.0.0.1` | No | Optional, only with a login plugin |
 | Identity | The developer's own logins | A GitHub App and repository secrets | Service identities |
@@ -105,6 +109,7 @@ External facts checked on 2026-10-25 with the official docs. They shape decision
 | `slack-webhook` | opt | opt | opt | M3 |
 | `cursor-cli`, `copilot-cli` | yes | - | - | M4 |
 | `auth-oidc` | opt, with `web-ui` | - | opt, with `web-ui` | M5 |
+| `pi` | yes | yes | yes | M7 |
 | `auth-ldap` | - | - | opt, with `web-ui` | M5 |
 
 Rules: one run uses exactly one agent module and one tracker setup. Each module names its modes in its manifest. The start stops with a clear message when the config selects a module for another mode. A preset can allow fewer modules with `modules.allowed`.
@@ -127,7 +132,7 @@ Functional requirements live in the package notes, next to their design and test
 | 10xx | [distribution](packages/distribution.md) | `railhand` package, Docker image, GitHub Actions example, local debug of GitHub Actions mode |
 | 11xx | [markdown](packages/markdown.md) | Story folder, inbox, questions, spec review, `state.json`, board and attention files |
 | 12xx | [github](packages/github.md) | Several GitHub sites, clone, branch, PR, CI checks, review threads, bot reviewer, PR review comments, code search |
-| 13xx | [agent-modules](packages/agent-modules.md) | `claude-code`, `cursor-cli`, `copilot-cli` |
+| 13xx | [agent-modules](packages/agent-modules.md) | `claude-code`, `cursor-cli`, `copilot-cli`, `pi` |
 | 14xx | [best-practices-library](packages/best-practices-library.md) | Provider over the pack, a local checkout and an override folder |
 | 15xx | [coverage-jacoco](packages/coverage-jacoco.md) | JaCoCo XML reader |
 | 16xx | [notifiers](packages/notifiers.md) | `console`, `desktop`, `slack-webhook` |

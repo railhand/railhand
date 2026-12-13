@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-06
+updated: 2026-12-13
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -13,13 +13,15 @@ tags: [railhand, spec]
 | Work type | AI agentic workflow (main), TypeScript library and CLI (second) |
 | Depth | Full |
 | Implementing model | Claude Sonnet 5.5 |
-| Last updated | 2026-12-06 |
+| Last updated | 2026-12-13 |
 
 Changes after implementation: see decisions D-34 to D-57 and Open decisions OD-01 to OD-10.
 
 Documentation step (milestone M6, tasks T-39 to T-45): see [documentation](packages/documentation.md) and decisions D-54 and D-55.
 
 Module settings (milestone M5.1, tasks T-46 to T-52): see FR-110 of [core-api](packages/core-api.md), FR-214 to FR-216 of [config-and-plugins](packages/core-engine/config-and-plugins.md), FR-815 of [cli-and-platform](packages/core-engine/cli-and-platform.md), FR-1706 of [web-ui](packages/web-ui.md), FR-1811 of [atlassian](packages/atlassian.md), and decisions D-64 to D-80, D-84 and D-85.
+
+Pi agent and local models (milestone M7, tasks T-53 to T-58): see FR-111 of [core-api](packages/core-api.md), FR-217 to FR-219 of [config-and-plugins](packages/core-engine/config-and-plugins.md), FR-608 of [agent-runs](packages/core-engine/agent-runs.md), FR-1309 to FR-1315 of [agent-modules](packages/agent-modules.md), AC-1001.4 and AC-1001.5 of [distribution](packages/distribution.md), decisions D-88 to D-95 and assumptions A-06 and A-07.
 
 ## 1. Summary
 
@@ -52,7 +54,7 @@ Reading order:
 | [distribution](packages/distribution.md) | `railhand` package, Docker image, GitHub Actions |
 | [markdown](packages/markdown.md) | Tracker setup in local Markdown files |
 | [github](packages/github.md) | Code host GitHub |
-| [agent-modules](packages/agent-modules.md) | `claude-code`, `cursor-cli`, `copilot-cli` |
+| [agent-modules](packages/agent-modules.md) | `claude-code`, `cursor-cli`, `copilot-cli`, `pi` |
 | [best-practices-library](packages/best-practices-library.md) | Best-practices provider |
 | [coverage-jacoco](packages/coverage-jacoco.md) | JaCoCo coverage reader |
 | [notifiers](packages/notifiers.md) | `console`, `desktop`, `slack-webhook` |
@@ -154,6 +156,14 @@ Reading order:
 | D-85 | The view of the section "Jira workflow" has the button "Load projects and statuses from Jira" in the group Scope, and no button for `change-scope`. The select `scope` runs `change-scope` by itself, and the same action for the same scope only did what "Open again" does. The action stays declared | The three buttons at the bottom of the section | The scope and the project of the status list decide what to load, so the button belongs to them. Asked by the owner on 2026-12-09 |
 | D-86 | The agent CLIs are checked against the real programs (2026-12-12) and their behavior is set in the config. 1. Recorded with `claude` 2.1.331, `agent` 2026.12.10 and `copilot` 1.0.122, small runs on the cheapest model: the flags of the three modules are accepted (`claude --max-turns` works but is not in `--help`), the turn limit and the budget limit of `claude` end with exit code 1, a wrong key gives exit code 1 with an error `result` (`claude`) or two lines on stderr (`agent`), and `copilot` reports a denied tool only in `tool.execution_complete` (AC-1301.7, AC-1303.3, AC-1304.4, AC-1304.5). 2. Each agent block gets the optional keys `extraArgs`, `authPatterns` and `transientPatterns`, and `claudeCode.allowedTools` and `copilotCli.toolFlags` replace the lists of a tool profile (AC-1308.1 to AC-1308.3). The built-in rules stay in the code and the keys only add or replace, so a changed CLI is followed with a config change | Move every flag and rule into a config file. A new version of the module for each CLI change | A full template of the arguments would let a config remove the safety flags (`dontAsk`, `--setting-sources`). The lists and texts are the parts that change most. Decided by the owner, 2026-12-12 |
 | D-87 | No run continues a session (2026-12-13). Each run, also a fix round and a retry, starts a new session. The module never passes `--resume`. The capability `sessionResume`, the input `resumeSessionId`, `PartRecord.sessionId` and the Team Lead action `fresh-session` are removed. The session ID stays in the outcome and in the run log, so a person can open the session in the CLI | Continue the session of the earlier round (AC-602.2 before this decision) | A long session fills its context, the CLI shortens it, and an important fact can get lost, so the model works worse. A new run with its own prompt, the variable `{{leadHint}}` and the files of the checkout is easier to predict. The workflow never used a saved session (no code set `resumeSessionId`), so no behavior is lost. Decided by Kiryl, 2026-12-13 |
+| D-88 | Local models and the `pi` agent are milestone M7 (tasks T-53 to T-58) after M6 and before the release T-37. The spec is extended in `docs/spec/` | A separate spec folder, the work after 1.0 | One spec is the reference of the gates. The release should include the new module. Decided by Kiryl, 2026-12-13 |
+| D-89 | The core has the config block `localModel` (`provider`: `splash`, `openai-compatible` or `anthropic-compatible`). The core probes the server and gives the resolved `LocalModelTarget` to the agent module in each run. `claude-code` uses Anthropic variables, `pi` uses `<runDir>/pi-agent/models.json` and `--agent-dir`. `LOCAL_MODEL_APIS` says which API each provider offers, and `AgentCapabilities.localModelApis` says which API a module uses (`claude-code`: `anthropic-messages`, `pi`: `openai-completions`). Any other pair stops the start. Railhand never starts `splash claude` or `splash pi`. This amends D-28: an open source agent module is now part of the spec | Call `splash claude` and `splash pi` as wrappers. A local model block in each agent module | The wrappers print a banner on stdout, force `--permission-mode default`, and change `~/.pi/agent/models.json`. One core block keeps the routing in one place. Decided by Kiryl, 2026-12-13 |
+| D-90 | The person starts the local server. Railhand only reads `GET /health`, `GET /v1/models` and, for `splash`, `GET /status`, in `doctor` and at the start of `serve` and `run-once`. For the other providers a 404 on `/health` is accepted. `http` to another computer is allowed, and `doctor` warns about it | Railhand starts the server. A check before every run. Only `https` for other hosts | A server start needs model downloads and GPU settings that belong to the person. Ollama and LM Studio have no `/health`. A container in service mode often reaches the server with `http://host.docker.internal:8000`. Decided by Kiryl, 2026-12-13 |
+| D-91 | `@railhand/pi` is a bundled open source agent module in `packages/modules/pi/`. It runs cloud providers (`pi.provider` and `pi.authEnv`, or the user's own `~/.pi/agent/auth.json` in local mode) and local models. It always passes `--no-context-files` and `--no-approve`, also for a trusted checkout | Local models only. A plugin outside `cli`. Load the `AGENTS.md` of a trusted checkout | A free agent next to the three vendor CLIs. The knowledge step already gives the rules of the repository in `prompt.md`, and without `--agent-dir` the global `AGENTS.md` of the user would load (AC-606.5). Decided by Kiryl, 2026-12-13 |
+| D-92 | With `localModel` the cost of every run is 0, the story cost check is always `ok`, and `webSearch` counts as false. `claude-code` does not pass `--max-budget-usd` and passes `--disallowedTools WebSearch`. `pi` stops the process after `maxTurns` turns (`crashed`, as OD-01) and, for cloud runs, after `maxCostUsd` | Keep the budget flags. Count tokens as cost | A local run costs no money, and the price table of a cloud vendor would compute a false cost for a model name that it does not know. The turn, time and stall limits stay (NFR-05). Decided by Kiryl, 2026-12-13 |
+| D-93 | WHILE `localModel` is set, every agent run of the instance uses the local model. A module refuses a run without a target (fail closed). The cloud credential of the agent module is not given to the run | Local models for some roles only | No cloud cost by accident. Decided by Kiryl, 2026-12-13 |
+| D-94 | `pi` lists the modes `local`, `github-actions` and `service`. It needs `pi.authEnv` and `pi.provider` in `github-actions` and `service` unless `localModel` is set, and `pi.provider` whenever `pi.authEnv` is set, in every mode. `localModel` is refused in `github-actions` | Allow `localModel` in every mode | A GitHub runner has no local model server. Decided by Kiryl, 2026-12-13 |
+| D-95 | Model discovery. For `splash`, the default model is `data[0].id` of `/v1/models`, the context is its `context_length`, the input is its `input_modalities` (only `text` and `image` are kept), and `laterSystem` is true when `/status` `chat_template.later_system` has at least one value and every value is `native` or `patched`. `GET /status` is best effort and never stops the start. For the other providers the default model is `localModel.model`, else the only served model, and `localModel.model` is required when the server serves more than one model. The model of a run is the first value that is not empty and not `default` of the role config, the role file, `agent.model`, `localModel.model` and the default model (AC-219.2), and it must be a served model ID | Ask the person for every value | Splash configures its own clients this way (`install/launcher.py` and `install/clients.py` of Splash 1.8.0). Splash has no field `maximum_context_tokens`. Decided by Kiryl, 2026-12-13 |
 
 ## Open decisions after implementation
 
@@ -181,3 +191,5 @@ These questions came up during implementation. The code follows the column "Curr
 | A-03 | CI Linux runners can install JDK 21, Maven 3.9 and use the Gradle wrapper for `e2e-jvm` | yes |
 | A-04 | The CLI flags of Claude Code, Cursor CLI and Copilot CLI are as of 2026-10-25. Each agent module has fixtures of the CLI versions that were recorded, and `railhand doctor` shows the version and does not warn about any version (owner decision of 2026-11-22) | yes |
 | A-05 | The first test repositories of the manual smoke run are the two JVM fixtures in `fixtures/repos/`. A public GitHub test repository is created from each fixture for the PR steps | yes |
+| A-06 | The HTTP answers of Splash 1.8.0 are as read from its installed source (`server/frontend.py`, `install/launcher.py`, `install/clients.py`): `/v1/models` gives `data[]` with `id`, `owned_by: "splash"`, `context_length` and `input_modalities`, and `/status` gives `chat_template.later_system` as a text or a map of texts (`native`, `patched`, `unsupported`) | yes |
+| A-07 | The JSONL events of pi 1.10.0 and their fields are as in the pi docs, and `--skill <path>` still loads a skill after `--no-skills`. The fixtures are written by hand first and recorded by Kiryl under the human gate of T-57 (D-26, AC-1307.3). The module reads only the `stopReason` values `error` and `aborted` | yes |

@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-28
+updated: 2026-12-13
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -10,7 +10,7 @@ tags: [railhand, spec, package]
 | Field | Value |
 |---|---|
 | Package | `@railhand/core-engine`, folders `src/runs/`, `src/prompts/` |
-| Milestone | M1 (task T-05), plugin review checks M2 (task T-23) |
+| Milestone | M1 (task T-05), plugin review checks M2 (task T-23), local models M7 (task T-55) |
 | Index | [README](../../README.md) |
 
 ## 1. Purpose
@@ -87,6 +87,22 @@ Additional rules (D-37, they extend D-29):
 - AC-607.1 THE Quality Engineer (or the role of the check) SHALL run each review check of the registry whose `appliesTo` matches a changed file, as a read-only run with output schema `findings`.
 - AC-607.2 A review check SHALL only add findings and SHALL NOT change a gate result or the next state.
 
+#### FR-608 Runs with a local model (M7, task T-55)
+- AC-608.1 WHILE `localModel` is set, EVERY call of `AgentRunner.run` SHALL get `AgentRunInput.localModel` (the target) and `AgentRunInput.model` (AC-219.2 of [config-and-plugins](config-and-plugins.md) for its role). This holds for workflow units, gates, the knowledge step, the Team Lead advisor, review checks and repair runs. Only the module context of the module named in `modules.agent` SHALL have `localModel` (`provider`, `baseUrl`).
+- AC-608.2 WHILE `localModel` is set, THE model credentials of the sandbox (AC-606.1) SHALL be only the variable of `localModel.apiKeyEnv`. THE engine SHALL remove the cloud agent credentials from the environment of every run: the variable named in `authEnv` of the agent module block, `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN`. This holds also WHEN such a name is listed in `agent.buildCredentials`. Only the variable of `localModel.apiKeyEnv` itself is kept. On `win32` THE engine SHALL match the names without regard to case, because variable names are not case sensitive there.
+- AC-608.3 WHEN the run environment has a non-empty `http_proxy`, `https_proxy` or `all_proxy` (any case), THE engine SHALL build the no-proxy value in these steps:
+  1. Start from `NO_PROXY`, or from `no_proxy` WHEN `NO_PROXY` is not set.
+  2. Split it at `,`, trim each entry, drop empty entries, and drop a repeated entry, keeping the first one.
+  3. WHEN an entry is `*`, keep the value as it is and add nothing.
+  4. Otherwise add each missing host at the end. For a loopback host of `baseUrl` (`127.0.0.1`, `localhost` or `::1`) these are `127.0.0.1`, `localhost` and `::1`. For another host it is the host name of `baseUrl`, without the brackets of an IPv6 address.
+  5. Write the result, joined with `,`, to both `NO_PROXY` and `no_proxy`.
+
+  Without such a proxy variable, `NO_PROXY` and `no_proxy` stay as they are.
+- AC-608.4 WHILE `localModel` is set, THE cost check before a unit (AC-703.5) SHALL give `ok` for every value of `limits.maxStoryCostUsd` and `agent.maxCostUsd`, and SHALL write no `budget-not-verified` note. THE engine SHALL add 0 to the story cost for each run, whatever `costUsd` the module reports.
+- AC-608.5 WHILE `localModel` is set, THE engine SHALL treat `capabilities.webSearch` as false. `railhand best-practices update` SHALL exit with code 2 and the text "best-practices update needs web search. A local model has no web search. Run it with a config without localModel".
+- AC-608.6 THE `agent-run` event SHALL have `model`. WHILE `localModel` is set, it SHALL also have `localModel` with `provider` and `baseUrl`, and no key.
+- AC-608.7 THE read-only guard (AC-606.6) SHALL accept new files below `<runDir>/pi-agent/`, in the same way as it accepts `claude-settings.json`.
+
 ## 3. Design
 
 ### 3.1 Units and the run service
@@ -129,6 +145,8 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | `src/prompts/store.ts`, `src/prompts/render.ts`, `src/prompts/checks.ts` | FR-603 |
 | `src/prompts/roles.ts`, `src/prompts/skills.ts` | FR-604, FR-605 |
 | `src/runs/review-checks.ts` | FR-607 |
+| `src/runs/launch.ts` or `src/runs/prepare.ts`, `src/runs/sandbox.ts`, `src/runs/guard.ts`, `src/engine/services-build.ts`, `src/lead/health.ts`, `src/lead/config.ts`, `src/commands/best-practices.ts`, `src/cli/runtime.ts`, `src/platform/module-context.ts` | added lines (T-55). FR-608 |
+| `e2e/harness/fake-local-model-server.ts`, `e2e/fast/local-model.test.ts`, `e2e/plugins/fake-agent/src/index.ts` (added lines) | T-55. TC-2222 |
 
 ### 3.5 Test seams
 
@@ -139,6 +157,8 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | Prompt checks | `checkPrompts(store, needs: PromptNeeds, schemas): StartError[]` | fixture pack in `test/fixtures/pack/` |
 | Sandbox env | `buildAgentEnv(base: Record<string, string>, allow: EnvAllow): Record<string, string>` | none |
 | Wrappers | `writeWrappers(dir: string, platform: NodeJS.Platform, realGit: string): Promise<void>` | temp folder |
+| No proxy | `withLocalNoProxy(env: Record<string, string>, baseUrl: string): Record<string, string>` | none |
+| Budget | `budgetCheck(story, unit, cfg)` (existing), `cfg` gets `localModel: boolean` | none |
 
 ## 4. Test cases
 
@@ -172,6 +192,13 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | TC-623 | AC-606.7 | a rebase stopped by a conflict, an agent adds an `exec` line to the todo list | `continueRebase`, and the git state guard | the call is refused and the command does not run, a plain todo list goes on, the guard restores the todo list |
 | TC-624 | AC-606.7 | a global git config with `http.sslVerify = false` | `safeGit config --get http.sslVerify` | `true` |
 | TC-620 | AC-607.1, AC-607.2 | a review check returning one `HIGH` finding | Gate 6 | finding added, no other result changed |
+| TC-629 | AC-608.1 | `FakeAgentRunner` with `localModelApis: [anthropic-messages]`, a `splash` target with `local-model-1`, a unit with a repair run, and an advisor run | run | 3 inputs, each with the target and `model: local-model-1`. Only the context of the agent module has `localModel` |
+| TC-630 | AC-608.2 | `claudeCode.authEnv: ANTHROPIC_API_KEY`, `localModel.apiKeyEnv: SPLASH_API_KEY`, `agent.buildCredentials: [ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, NPM_TOKEN]`, and all four variables in `process.env`. Then platform `win32` with the names `anthropic_api_key` and `Claude_Code_OAuth_Token` | build the run environment | `SPLASH_API_KEY` and `NPM_TOKEN` are kept, `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` are dropped. On `win32` both names in other case are dropped too |
+| TC-631 | AC-608.3 | `HTTPS_PROXY=http://proxy.yourcompany.example:3128` and `NO_PROXY=internal.yourcompany.example` with `http://127.0.0.1:8000`, then `https://llm.yourcompany.example`, then `NO_PROXY=*`, then `no_proxy=" a.yourcompany.example , a.yourcompany.example,,localhost"` and no `NO_PROXY`, then `http://[fd00::5]:8000`, then no proxy variable | `withLocalNoProxy` | `internal.yourcompany.example,127.0.0.1,localhost,::1` in `NO_PROXY` and `no_proxy`, then `llm.yourcompany.example` added, then `*` unchanged, then `a.yourcompany.example,localhost,127.0.0.1,::1` in both, then `fd00::5` added, then nothing changed |
+| TC-632 | AC-608.4 | `limits.maxStoryCostUsd: 0.01`, `agent.maxCostUsd: 10`, and the module reports `costUsd` 0.5. The same story without `localModel` | tick | the unit starts, the story cost stays 0 and there is no note. Without the block: a `LEAD-BUDGET` block |
+| TC-633 | AC-608.5 | `claude-code` with `localModel` | `railhand best-practices update java` | exit code 2 with the text of AC-608.5 |
+| TC-634 | AC-608.6 | a run with a local model and `apiKeyEnv: SPLASH_API_KEY` | read the run log | the `agent-run` event has `model`, and `localModel` with `provider` `splash` and `baseUrl`, and holds no key |
+| TC-635 | AC-608.7 | a fake read-only run that leaves `pi-agent/models.json` and `notes.txt` in the run directory | the read-only guard | `pi-agent/models.json` is accepted, and the run fails for `notes.txt` with kind `agent` |
 
 ## 5. Traceability
 
@@ -184,3 +211,4 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | FR-605 | TC-614 to TC-616 | T-05 |
 | FR-606 | TC-617 to TC-619, TC-621 to TC-624, TC-1310 (AC-606.5) | T-05, T-14 |
 | FR-607 | TC-620 | T-23 |
+| FR-608 | TC-629 to TC-635, TC-2222 (T-55) | T-55 |
