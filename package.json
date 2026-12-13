@@ -52,6 +52,7 @@
     "e2e:fast": "node --test --conditions=source --test-concurrency=1 \"e2e/fast/**/*.test.ts\"",
     "e2e:jvm": "node --test --conditions=source --test-concurrency=1 \"e2e/jvm/**/*.test.ts\"",
     "pack:smoke": "node scripts/pack-smoke.ts",
+    "check:agent-flags": "node scripts/check-agent-flags.ts",
     "docker:context": "node scripts/docker-context.ts",
     "docker:smoke": "node scripts/docker-smoke.ts",
     "scrub-fixture": "node scripts/scrub-fixture.ts",
