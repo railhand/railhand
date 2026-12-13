@@ -83,6 +83,14 @@ test('TC-1305 an exit code 1 without a result event is crashed', async (t) => {
   assert.match(outcome.message ?? '', /exit code 1/);
 });
 
+test('TC-1305 a crashed run reports the last stderr lines, not only the last line', async (t) => {
+  const setup = await setupRun(t);
+  await setup.fake.configure({ exitCode: 1, stderr: 'first line\n\n  second line  \nthird line\nfourth line' });
+  const outcome = await setup.runner.run(setup.input, NEVER);
+  assert.equal(outcome.status, 'crashed');
+  assert.match(outcome.message ?? '', /exit code 1: second line third line fourth line$/);
+});
+
 test('TC-1305 an error result with exit code 1 that is no API or login error is crashed, has the cost, and the text 403 alone is no login error', async (t) => {
   const setup = await setupRun(t, { fake: { fixture: 'error-during-execution.jsonl', exitCode: 1 } });
   const outcome = await setup.runner.run(setup.input, NEVER);

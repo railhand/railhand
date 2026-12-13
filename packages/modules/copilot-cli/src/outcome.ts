@@ -10,6 +10,7 @@ export interface Finished {
   aborted: boolean;
   /** True when `exec` stopped the process because it wrote nothing for too long. */
   stalled?: boolean;
+  /** The last lines that the process wrote to stderr, joined with a space. */
   lastErrorLine?: string;
 }
 

@@ -118,7 +118,7 @@ The module checks these rules in order. The first rule that fits decides.
 | Any other error result, exit code not 0 | `crashed` | `claude exited with exit code <n>, <subtype>: <text>` |
 | Any other error result, exit code 0 | `failed` | `<subtype>: <text>` |
 | A result, exit code 0 | `completed` | Empty, or `tools denied by dontAsk: <tools>` |
-| No error result and exit code not 0 | `crashed` | `claude exited with exit code <n>: <last stderr line>` |
+| No error result and exit code not 0 | `crashed` | `claude exited with exit code <n>: <last stderr lines>` |
 | Exit code 0 and no result | `failed` | `claude ended without a result event` |
 
 The two limits end with exit code 1 and an error result, so both are `crashed`. This was recorded with the real program 2.1.331.
