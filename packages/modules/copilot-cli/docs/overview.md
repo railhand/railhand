@@ -34,7 +34,6 @@ The agent can do these things:
 | Skills | yes, in the folder `skills` of the run folder, found through the variable `COPILOT_SKILLS_DIRS` |
 | Cost report | yes, in USD from the usage file of the CLI, so `limits.maxStoryCostUsd` counts it |
 | Web search | no |
-| Session resume | no |
 
 Only one agent module can be active. You choose it with `modules.agent: copilot-cli`.
 

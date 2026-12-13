@@ -17,7 +17,6 @@ function sampleInput(): AgentRunInput {
     maxCostUsd: 1,
     timeoutMs: 1000,
     stallMs: 1000,
-    resumeSessionId: 'sample-session',
     env: {},
     onOutput: () => undefined,
   };

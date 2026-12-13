@@ -47,7 +47,6 @@ The port reports what the agent can do. This list is fixed.
 | `skills` | the folder `skills` of the run folder |
 | `costReport` | yes |
 | `webSearch` | no |
-| `sessionResume` | no |
 
 ### Arguments and environment of a run
 
@@ -146,7 +145,7 @@ The module keeps nothing in memory between runs. It reads no environment variabl
 - The CLI has no turn limit, so `agent.maxTurns` does nothing for this module. `agent.maxCostUsd` becomes `--max-ai-credits` (at least 30).
 - The module reports the cost of a run from the usage file of the CLI, so `limits.maxStoryCostUsd` counts it. When the file is missing or partial, one warning line is in `agent.log` and the cost of that run may be too low.
 - The module never retries. The Team Lead retries an error of kind `transient` after a wait, up to `teamLead.maxTransientRetries` times. It blocks the story at once for an error of kind `permanent`.
-- The module has no session resume. A new run always starts a new session.
+- A new run always starts a new session.
 
 ### Safety rules
 

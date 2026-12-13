@@ -138,7 +138,7 @@ A question has the same shape in `requirements-review` and in `spec`. It has `id
 - A finding needs a `ruleId` that is not empty. A `severity` is one of `CRITICAL`, `HIGH`, `MEDIUM` and `LOW`.
 - The `slug` of a spec part matches `^[a-z0-9][a-z0-9-]{0,62}$`. It becomes part of a file name and a branch name, so a path or a separator is refused.
 - In a `spec`, `dependsOn` holds part numbers. In a `plan`, it holds task IDs.
-- The `action` of `lead-decision` is `retry`, `retry-with-hint`, `fresh-session`, `replan`, `wait` or `block`. The `hint` has at most 2000 characters. The `waitUntil` is a UTC time that ends with `Z`.
+- The `action` of `lead-decision` is `retry`, `retry-with-hint`, `replan`, `wait` or `block`. The `hint` has at most 2000 characters. The `waitUntil` is a UTC time that ends with `Z`.
 
 The package also exports the types of the parts, for example `Question`, `Requirement`, `SpecPart`, `Finding`, `PlanTask`, `PlanProblem` and `LeadDecisionAction`.
 
@@ -156,7 +156,7 @@ Three more groups of schemas are part of the contract.
 | `PartRecordSchema` | The saved record of one part, inside a story record. | The same as above. |
 | `CoverageModelSchema` | The coverage of a build: files, covered and missed lines and methods. | A `CoverageReader` makes it. The quality gates read it. |
 
-A `StoryRecord` has `schemaVersion`, `revision`, `key`, `kind`, `state`, `stateBefore?`, `owner`, `priority`, `repository?`, `pullRequestUrl?`, `counters`, `costUsd?`, `expected`, `knowledgeVersions`, `handled`, `due`, `lastFailure?`, `decisions`, `history` and `parts`. A `PartRecord` has `number`, `title`, `slug`, `subTaskKey?`, `state`, `stateBefore?`, `specHash`, `planVersion`, `branch?`, `pr?`, `dependsOn`, `counters`, `sessionId?`, `findingFingerprints`, `handledThreadIds`, `expected?` and `removed?`.
+A `StoryRecord` has `schemaVersion`, `revision`, `key`, `kind`, `state`, `stateBefore?`, `owner`, `priority`, `repository?`, `pullRequestUrl?`, `counters`, `costUsd?`, `expected`, `knowledgeVersions`, `handled`, `due`, `lastFailure?`, `decisions`, `history` and `parts`. A `PartRecord` has `number`, `title`, `slug`, `subTaskKey?`, `state`, `stateBefore?`, `specHash`, `planVersion`, `branch?`, `pr?`, `dependsOn`, `counters`, `findingFingerprints`, `handledThreadIds`, `expected?` and `removed?`.
 
 The function `parseStoryRecord(json)` returns a `StoryRecord` or an `OrchError`. It never throws. The error has the kind `permanent` when the `schemaVersion` is higher than the code knows and for any other schema error. A caller checks `result instanceof Error`. A record from before the field `counters.transientRetries` existed still passes, and the field gets the default `{}`.
 

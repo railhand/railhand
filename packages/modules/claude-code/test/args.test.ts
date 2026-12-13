@@ -11,7 +11,7 @@ function input(overrides: Partial<AgentRunInput> = {}): AgentRunInput {
 }
 
 test('TC-1301 read-only call has the exact flags, the result.json write rule and no --bare', () => {
-  const args = buildArgs(input({ model: 'm', resumeSessionId: 'sess-9', maxTurns: 7, maxCostUsd: 2.5 }), {});
+  const args = buildArgs(input({ model: 'm', maxTurns: 7, maxCostUsd: 2.5 }), {});
   assert.deepEqual(args, [
     '-p',
     '--output-format', 'stream-json',
@@ -25,7 +25,6 @@ test('TC-1301 read-only call has the exact flags, the result.json write rule and
     '--add-dir', RUN_DIR,
     '--settings', '/work/run/claude-settings.json',
     '--model', 'm',
-    '--resume', 'sess-9',
   ]);
   assert.ok(!args.includes('--bare'));
 });
@@ -50,7 +49,7 @@ test('a run with untrustedCheckout false or not set loads the project settings a
   }
 });
 
-test('TC-1301 model and resume flags are left out when not set', () => {
+test('TC-1301 the model flag is left out when not set, and no call ever has --resume', () => {
   const args = buildArgs(input(), {});
   assert.ok(!args.includes('--model'));
   assert.ok(!args.includes('--resume'));
@@ -81,5 +80,5 @@ test('TC-1313 the effort goes to --effort right after the model, and it is left 
   assert.deepEqual(args.slice(at, at + 4), ['--model', 'sonnet[1m]', '--effort', 'high']);
   assert.ok(!buildArgs(input({ model: 'm' }), {}).includes('--effort'));
   assert.deepEqual(buildArgs(input({ effort: 'max' }), {}).slice(-2), ['--effort', 'max']);
-  assert.deepEqual(buildArgs(input({ effort: 'low', resumeSessionId: 's1' }), { extraArgs: ['--foo'] }).slice(-5), ['--effort', 'low', '--resume', 's1', '--foo']);
+  assert.deepEqual(buildArgs(input({ effort: 'low' }), { extraArgs: ['--foo'] }).slice(-3), ['--effort', 'low', '--foo']);
 });

@@ -13,7 +13,7 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 - Never run the real `agent` or `cursor-agent`. Tests use the fake binary of `test/helpers/`. The folders `2026.11.22-e9042b2` and `2026.12.10-878bda3` are real recordings (the second one of 2026-12-12). `2025.10.02-handwritten` is hand written and stays for error cases that were not recorded (D-26).
 - Local mode only. The module reads no `process.env`.
 - The keys `cursorCli.extraArgs`, `cursorCli.authPatterns` and `cursorCli.transientPatterns` only add arguments or error texts (D-86). The built-in rules stay in the code.
-- A new fact about the CLI needs a recorded run or a `--help` check first. Say in the docs what is checked and what is not. Not checked: `agent --resume`, a real 429 or 5xx, and an edit run with real tools in 2026.12.10.
+- A new fact about the CLI needs a recorded run or a `--help` check first. Say in the docs what is checked and what is not. Not checked: a real 429 or 5xx, and an edit run with real tools in 2026.12.10.
 - Import other packages only by package name, never by a relative path outside this folder.
 - Use only the placeholders `yourcompany`, `github.yourcompany.example` and `yourcompany.atlassian.net`.
 - Change files outside this package only where the plan allows it (shared files: add lines only).

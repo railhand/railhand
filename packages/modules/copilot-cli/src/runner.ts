@@ -30,10 +30,9 @@ export interface CopilotRunnerOptions {
 /** The values of `copilot --reasoning-effort` (CLI 1.0.115). Which of them a model accepts depends on the model, and the CLI refuses the others. */
 const EFFORT_LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 
-/** Cost report from the usage file (D-12, AC-1304.6), no session resume and no web search. Skills come from `COPILOT_SKILLS_DIRS` (D-13). */
+/** Cost report from the usage file (D-12, AC-1304.6), no web search. Skills come from `COPILOT_SKILLS_DIRS` (D-13). */
 const CAPABILITIES: AgentCapabilities = {
   webSearch: false,
-  sessionResume: false,
   model: true,
   effortLevels: EFFORT_LEVELS,
   skills: { dir: SKILLS_DIR },

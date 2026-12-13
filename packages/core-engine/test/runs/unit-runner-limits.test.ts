@@ -45,7 +45,6 @@ test('TC-604 an agent that is silent for 11 minutes with stallMinutes 10 is stop
   assert.ok(!result.ok);
   assert.equal(result.outcome, 'stalled');
   assert.equal(result.error.kind, 'agent');
-  assert.equal(result.dropSession, true);
   assert.equal(await waitUntilGone(pids[0] ?? 0), true, 'the child process is still alive');
   await access(join(result.runDir, 'agent.log'));
   assert.match(await readFile(join(result.runDir, 'agent.log'), 'utf8'), /run TASK-0001:write-spec:1/);
@@ -134,33 +133,17 @@ test('TC-604 the caller can stop a run with a signal', async (t) => {
   assert.equal(result.error.message, 'aborted by the caller');
 });
 
-test('TC-605 a fix round after a stalled run does not resume that session, a good session is resumed', async (t) => {
+test('TC-605 no run continues a session: a fix round after a stalled run and a review run get none', async (t) => {
   const kit = await makeRunner(t, {
-    behaviors: [writes(VALID_AGENT_RESULT, { status: 'stalled', sessionId: 'sess-1' }), writes(VALID_AGENT_RESULT, { sessionId: 'sess-2' })],
+    behaviors: [writes(VALID_AGENT_RESULT, { status: 'stalled', sessionId: 'sess-1' }), writes(VALID_AGENT_RESULT, { sessionId: 'sess-2' }), writes('{"findings":[],"summary":"s"}', { sessionId: 'sess-3' })],
   });
   const stalled = await kit.runner.run(kit.input({ promptId: 'implement-part', partNumber: 1, variables: { specPart: 'P' } }));
   assert.ok(!stalled.ok);
-  assert.equal(stalled.dropSession, true);
-  const fix = await kit.runner.run(kit.input({ promptId: 'fix-gate', partNumber: 1, round: 1, variables: { failedCommand: 'mvn test' }, resumeSessionId: 'sess-1' }));
+  const fix = await kit.runner.run(kit.input({ promptId: 'fix-gate', partNumber: 1, round: 1, variables: { failedCommand: 'mvn test' } }));
   assert.ok(fix.ok);
-  assert.equal(kit.agent.inputs[1]?.resumeSessionId, undefined);
-  assert.equal(fix.sessionId, 'sess-2');
-  await kit.runner.run(kit.input({ promptId: 'fix-gate', partNumber: 1, round: 2, variables: { failedCommand: 'mvn test' }, resumeSessionId: 'sess-2' }));
-  assert.equal(kit.agent.inputs[2]?.resumeSessionId, 'sess-2');
-});
-
-test('TC-605 a review run never resumes a session and uses read-only', async (t) => {
-  const kit = await makeRunner(t, { behaviors: [writes('{"findings":[],"summary":"s"}', { sessionId: 'sess-9' })] });
-  const result = await kit.runner.run(kit.input({ promptId: 'review-spec', variables: { spec: 'S' }, resumeSessionId: 'sess-9' }));
-  assert.ok(result.ok);
-  assert.equal(kit.agent.inputs[0]?.resumeSessionId, undefined);
-  assert.equal(kit.agent.inputs[0]?.toolProfile, 'read-only');
-});
-
-test('TC-605 an agent without sessionResume gets no session and gives none back', async (t) => {
-  const kit = await makeRunner(t, { capabilities: { sessionResume: false }, behaviors: [writes(VALID_AGENT_RESULT, { sessionId: 'sess-3' })] });
-  const result = await kit.runner.run(kit.input({ promptId: 'fix-gate', variables: { failedCommand: 'x' }, resumeSessionId: 'sess-3' }));
-  assert.ok(result.ok);
-  assert.equal(kit.agent.inputs[0]?.resumeSessionId, undefined);
-  assert.equal(result.sessionId, undefined);
+  assert.equal(fix.sessionId, 'sess-2', 'the session ID is kept for the log only');
+  const review = await kit.runner.run(kit.input({ promptId: 'review-spec', variables: { spec: 'S' } }));
+  assert.ok(review.ok);
+  for (const input of kit.agent.inputs) assert.equal('resumeSessionId' in input, false);
+  assert.equal(kit.agent.inputs[2]?.toolProfile, 'read-only');
 });

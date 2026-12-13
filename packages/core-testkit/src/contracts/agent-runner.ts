@@ -66,7 +66,7 @@ function agentRunnerContractCases(options: AgentRunnerContractOptions = {}): Con
       name: 'capabilities describe the module',
       run({ runner }) {
         const c = runner.capabilities;
-        for (const flag of [c.webSearch, c.sessionResume, c.model, c.costReport]) assert.equal(typeof flag, 'boolean');
+        for (const flag of [c.webSearch, c.model, c.costReport]) assert.equal(typeof flag, 'boolean');
         assert.ok(c.skills === false || typeof c.skills.dir === 'string');
         assert.ok(c.effortLevels === undefined || (c.effortLevels.length > 0 && c.effortLevels.every((level) => level !== '' && level !== 'default')), 'effortLevels has levels, never the word default');
       },

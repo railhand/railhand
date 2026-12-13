@@ -141,7 +141,6 @@ test('TC-603 a run that did not complete is a failure with its outcome and gets 
     assert.equal(result.error.kind, 'agent');
     assert.equal(result.error.message, `scripted ${status}`);
     assert.equal(kit.agent.inputs.length, 1);
-    assert.equal(result.dropSession, status === 'crashed' || status === 'timeout');
   }
 });
 

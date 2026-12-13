@@ -18,7 +18,7 @@ The module has one small config block, `cursorCli`, with four optional keys. It 
 | Adapter ID | `cursor-cli` |
 | Config key | `cursorCli` |
 | Core API | 1 |
-| Capabilities | `sessionResume` and `model` |
+| Capabilities | `model` |
 | Not supported | `effortLevels`, `skills`, `costReport` and `webSearch` |
 
 The module has no effort flag, because Cursor puts the effort into the model name. It reports no cost. It has no skills folder, so the engine lists the skills in the file `prompt.md`.
@@ -87,7 +87,7 @@ The tests use output that was recorded with the real CLI. The newest recording w
 | A wrong model name | Exit code 1 and the text `Cannot use this model: <name>. Available models: ...`. The module gives a `permanent` error. |
 | An empty environment | The program starts, so the check of `railhand doctor` works. |
 
-These facts are not checked. The flag `agent --resume` was not run. A real 429 or 5xx answer was not seen. An edit run with real tools in 2026.12.10 was not recorded. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
+These facts are not checked. A real 429 or 5xx answer was not seen. An edit run with real tools in 2026.12.10 was not recorded. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
 
 ## Next steps
 

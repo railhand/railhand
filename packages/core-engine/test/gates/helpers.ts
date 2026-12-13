@@ -138,7 +138,7 @@ export class FakeReviewer implements ReviewRunner {
     this.inputs.push(input);
     const findings = this.#answers[input.promptId];
     if (findings === undefined && input.promptId in this.#answers) {
-      return Promise.resolve({ ok: false, unitId: 'u', promptId: input.promptId, runDir: '/x', error: new OrchError('agent', 'agent failed'), outcome: 'failed', dropSession: false, costUsd: 0, runs: 1 });
+      return Promise.resolve({ ok: false, unitId: 'u', promptId: input.promptId, runDir: '/x', error: new OrchError('agent', 'agent failed'), outcome: 'failed', costUsd: 0, runs: 1 });
     }
     return Promise.resolve({
       ok: true,

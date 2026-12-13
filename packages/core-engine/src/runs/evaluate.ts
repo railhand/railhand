@@ -1,19 +1,10 @@
 import { OrchError } from '@railhand/core-api';
-import type { AgentRunOutcome } from '@railhand/core-api';
 import type { Executed } from './launch.ts';
 import type { ResultCheck } from './result.ts';
 import type { UnitFailure, UnitFailureOutcome } from './types.ts';
 
-/** The statuses after which the saved session is dropped (AC-602.2). */
-const SESSION_LOST = new Set<string>(['stalled', 'crashed', 'timeout']);
-
 /** What one agent run gave, before the result is read. */
 export type Verdict = { kind: 'failed'; outcome: UnitFailureOutcome; message: string; error?: OrchError } | { kind: 'completed' };
-
-/** True when the outcome loses the saved session. */
-export function losesSession(outcome: UnitFailureOutcome | AgentRunOutcome['status']): boolean {
-  return SESSION_LOST.has(outcome);
-}
 
 /** Decides if a run failed before its `result.json` is read: a change of the git settings, a guard violation or a status other than `completed`. */
 export function judge(executed: Executed): Verdict {
@@ -47,7 +38,7 @@ export function failure(base: Pick<UnitFailure, 'unitId' | 'promptId' | 'runDir'
     source === undefined
       ? new OrchError('agent', message, { system: 'agent-run', details })
       : new OrchError(source.kind, source.message, { system: source.system, details: { ...source.details, ...details }, ...(status === undefined ? {} : { httpStatus: status }), ...(source.retryAfterMs === undefined ? {} : { retryAfterMs: source.retryAfterMs }) });
-  return { ok: false, ...base, error, outcome, dropSession: losesSession(outcome) };
+  return { ok: false, ...base, error, outcome };
 }
 
 /** The text for the `validationErrors` variable of the repair run. */

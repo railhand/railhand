@@ -100,7 +100,7 @@ The user pages of this module are in `docs/`. Read them in this order.
 
 The module starts `copilot` as a subprocess (no SDK) and follows the run contract and the sandbox of the engine.
 
-Capabilities: `model`, `effortLevels` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: "skills" }` (the engine puts the skills into `<runDir>/skills`, the module sets `COPILOT_SKILLS_DIRS`, D-13). `costReport` (D-12, the cost comes from the usage file of the CLI), no `sessionResume`, no `webSearch`. Mode: `local` only.
+Capabilities: `model`, `effortLevels` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: "skills" }` (the engine puts the skills into `<runDir>/skills`, the module sets `COPILOT_SKILLS_DIRS`, D-13). `costReport` (D-12, the cost comes from the usage file of the CLI), no `webSearch`. Mode: `local` only.
 
 The CLI refuses an unknown option with exit code 1. The flags of all three profiles were checked against `copilot` 1.0.122 (see [Recording the fixtures](#recording-the-fixtures-human-gate)).
 
@@ -163,7 +163,7 @@ It does not call the network, so it cannot tell whether the developer is logged 
 - **Cost report (AC-1304.6, D-12).** The module passes `--usage-output-file <runDir>/copilot-usage.json`. The CLI writes this file at the end of a run, also when the run ends with an error. The module reads `totalNanoAiu` and sets `costUsd = totalNanoAiu / 1e11` (1 credit is 0.01 USD, so 1 USD is 1e11 nano credits). An error that the module throws has the same number in `details.costUsd`. The file has `aiCreditsStatus` (`complete` in all recordings with a model call). A run without a model call has the value 0 and no status. A status other than `complete`, a missing file or a file with no number gives one warning line in `agent.log`, and the module still reports the number when there is one. The cost of a killed run is usually missing, because the CLI writes the file only at a normal end. Plans on the old billing (premium requests) may give no credits, and then the cost stays unknown.
 - The CLI has no reliable read-only flag. `read-only` and `web-research` runs deny `shell`, but the `write` tool is allowed so the agent can write `result.json`. The read-only guard of the engine (D-31) reverts any other change.
 - An `edit-build` run uses `--allow-all-tools`. The agent can call the real `git` (D-29), and the engine guards against this.
-- No session resume. A session ID in the output is not given back to the engine.
+- A session ID in the output goes to the outcome, for the log only. No run continues a session.
 
 ## Troubleshooting
 

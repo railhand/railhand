@@ -28,7 +28,7 @@ export class ScriptedAgent implements AgentRunner {
 
   constructor(behaviors: Behavior[], capabilities: Partial<AgentCapabilities> = {}) {
     this.#behaviors = behaviors;
-    this.capabilities = { webSearch: false, sessionResume: true, model: true, skills: false, costReport: true, ...capabilities };
+    this.capabilities = { webSearch: false, model: true, skills: false, costReport: true, ...capabilities };
   }
 
   version(): Promise<string> {

@@ -40,7 +40,6 @@ export const PartRecordSchema = z.strictObject({
   /** Numbers of the parts that block this one. */
   dependsOn: z.array(z.number().int().min(1)),
   counters: PartCountersSchema,
-  sessionId: z.string().optional(),
   findingFingerprints: z.array(z.string()),
   handledThreadIds: z.array(z.string()),
   /** Added by T-01: the status that the tracker showed for the sub-task after the last write. */

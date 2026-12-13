@@ -47,7 +47,6 @@ export interface RunSpec {
   runDir: string;
   checkout?: string;
   untrustedCheckout?: true;
-  resumeSessionId?: string;
   profileEnv?: Record<string, string>;
   limits: RunLimits;
   extraSkills?: string[];
@@ -61,6 +60,4 @@ export interface RunServices {
   deps: UnitRunnerDeps;
   /** The folder with the `git` and `gh` wrappers. It is made once. */
   wrapperDir(): Promise<string>;
-  /** Sessions of stalled or crashed runs. They are never resumed (AC-602.2). */
-  dropped: Set<string>;
 }

@@ -41,11 +41,11 @@ test('TC-1308 a web-research run denies shell and also allows url', () => {
   assert.deepEqual(allowed, ['write', 'url']);
 });
 
-test('TC-1308 the model is passed when set, the resume ID and the cost limits are not, extraArgs go last', () => {
-  const args = buildArgs(input({ toolProfile: 'edit-build', model: 'gpt-5.4', resumeSessionId: 'old', maxCostUsd: 3, maxTurns: 9 }), { extraArgs: ['--log-level', 'debug'] });
+test('TC-1308 the model is passed when set, no run has --resume or a turn limit, extraArgs go last', () => {
+  const args = buildArgs(input({ toolProfile: 'edit-build', model: 'gpt-5.4', maxCostUsd: 3, maxTurns: 9 }), { extraArgs: ['--log-level', 'debug'] });
   assert.equal(args[args.indexOf('--model') + 1], 'gpt-5.4');
   assert.deepEqual(args.slice(-2), ['--log-level', 'debug']);
-  for (const forbidden of ['--resume', 'old', '--max-turns', '--max-budget-usd', '--bare', '-s', '--silent']) assert.ok(!args.includes(forbidden), forbidden);
+  for (const forbidden of ['--resume', '--max-turns', '--max-budget-usd', '--bare', '-s', '--silent']) assert.ok(!args.includes(forbidden), forbidden);
   assert.ok(!buildArgs(input({ model: '' }), {}).includes('--model'));
 });
 

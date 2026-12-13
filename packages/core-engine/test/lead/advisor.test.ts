@@ -55,7 +55,7 @@ function fakeUnits(result: () => Promise<UnitResult>, seen: UnitInput[] = []): U
 test('TC-717 advisor none blocks, and an agent advisor that fails rejects', async () => {
   const incident = buildIncident(failureOf(), { counters, story: storyOf(), cfg: cfgOf(), mask: (t) => t });
   assert.equal((await new NoneAdvisor().advise(incident)).action, 'block');
-  const failed: UnitResult = { ok: false, unitId: 'u', promptId: 'lead-triage', runDir: '/x', error: new OrchError('agent', 'timed out'), outcome: 'timeout', dropSession: true, costUsd: 0, runs: 1 };
+  const failed: UnitResult = { ok: false, unitId: 'u', promptId: 'lead-triage', runDir: '/x', error: new OrchError('agent', 'timed out'), outcome: 'timeout', costUsd: 0, runs: 1 };
   const advisor = new AgentAdvisor(fakeUnits(() => Promise.resolve(failed)), { maxLogLines: 200, baseDirOf: () => '/x' });
   await assert.rejects(advisor.advise(incident, new AbortController().signal), /timed out/);
   const invalid: UnitResult = { ok: true, unitId: 'u', promptId: 'lead-triage', outputSchema: 'lead-decision', runDir: '/x', result: { nonsense: true }, costUsd: 0, repaired: false, runs: 1 };
@@ -80,7 +80,6 @@ test('TC-718 the incident has at most 200 log lines and the token is masked', as
   assert.ok(!text.includes(token));
   assert.ok(text.split('\n').length < 230);
   assert.equal(seen[0]?.promptId, 'lead-triage');
-  assert.equal(seen[0].resumeSessionId, undefined);
   assert.ok(renderIncident(raw, { maxLogLines: 5, mask }).split('\n').length < 30);
 });
 
@@ -88,6 +87,7 @@ test('the incident lists the allowed actions and the last decisions of the unit'
   const story = storyOf({ decisions: [{ time: NOW.toISOString(), unit: 'TASK-0001:fix-spec:1', rule: 'ai', action: 'retry', reason: 'first try' }] });
   const incident = buildIncident(failureOf({ unitId: 'TASK-0001:fix-spec:2', planProblem: { reason: 'p', missing: ['a'] } }), { counters, story, cfg: cfgOf(), mask: (t) => t });
   assert.ok(incident.allowedActions.includes('replan'));
+  assert.deepEqual(incident.allowedActions, ['retry', 'retry-with-hint', 'replan', 'wait', 'block']);
   assert.equal(incident.lastDecisions.length, 1);
   assert.deepEqual(buildIncident(failureOf(), { counters: { ...counters, fixRounds: 3 }, story, cfg: cfgOf(), mask: (t) => t }).allowedActions, ['block']);
 });

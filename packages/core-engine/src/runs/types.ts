@@ -26,8 +26,6 @@ export interface UnitInput {
   checkout?: string;
   /** Set for a review request: the checkout holds the pull request of another person. The agent module then loads no settings from it. */
   untrustedCheckout?: true;
-  /** A saved session. The runner drops it for a review, for an agent without `sessionResume` and after a stalled or crashed run. */
-  resumeSessionId?: string;
   /** The `env` of the repository profile. The sandbox drops secret looking names. */
   profileEnv?: Record<string, string>;
   limits?: LimitsOverride;
@@ -53,7 +51,7 @@ export interface UnitSuccess {
   runDir: string;
   /** The parsed `result.json`. Use `resultAs` to get the type. */
   result: unknown;
-  /** The session to save for the next round. Not set when the agent has no `sessionResume`. */
+  /** The session ID of the agent, for the log only. No run continues a session. */
   sessionId?: string;
   costUsd: number;
   turns?: number;
@@ -71,8 +69,6 @@ export interface UnitFailure {
   runDir: string;
   error: OrchError;
   outcome: UnitFailureOutcome;
-  /** True when the caller must forget the saved session (AC-602.2). */
-  dropSession: boolean;
   costUsd: number;
   runs: number;
 }

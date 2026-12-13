@@ -147,7 +147,7 @@ interface RepoLocator {
   readFile(located: LocatedRepo, path: string): Promise<string>; // safe by contract
 }
 interface AgentRunner {
-  readonly capabilities: AgentCapabilities; // webSearch, sessionResume, model, effortLevels?: string[], skills: { dir: string } | false, costReport
+  readonly capabilities: AgentCapabilities; // webSearch, model, effortLevels?: string[], skills: { dir: string } | false, costReport
   version(): Promise<string>;
   run(input: AgentRunInput, signal: AbortSignal): Promise<AgentRunOutcome>;
 }
@@ -172,7 +172,7 @@ interface LeadAdvisor { readonly id: string; advise(incident: Incident, signal: 
 
 `LocatedRepo` has the optional field `readFromRemote?: boolean` (true when the folder is the checkout of the user and must not be read from disk). `readFile` reads one text file of a located repository. A link or a special file is refused, and the file must be inside the repository. It rejects when the file does not exist.
 
-`AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `resumeSessionId?`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`.
+`AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`.
 `AgentRunOutcome`: `status` (`completed`, `failed`, `stalled`, `timeout`, `waiting-for-input`, `crashed`), `sessionId?`, `costUsd?`, `turns?`, `logFile`, `message?`. The engine reads `result.json` itself.
 `Notification`: `kind` (`questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing`, `reminder`, `breaker`, `process-crash`), `storyKey?`, `projectKey?`, `title`, `action` (what to do), `where` (path or URL), `report?`, `recipients: TrackerUser[]`.
 
@@ -225,7 +225,7 @@ A module never needs a runtime import of `core-api`. It imports `core-api` with 
 | `agent-result` | `summary`, `changedFiles[]`, `notes[]`, `planProblem?` (`reason`, `missing[]`) |
 | `pr-description` | `title`, `body` |
 | `pr-comment` | `action` (`fix`, `reply`), `reply` |
-| `lead-decision` | `action` (`retry`, `retry-with-hint`, `fresh-session`, `replan`, `wait`, `block`), `reason`, `hint?` (at most 2000 characters), `waitUntil?`, `report` |
+| `lead-decision` | `action` (`retry`, `retry-with-hint`, `replan`, `wait`, `block`), `reason`, `hint?` (at most 2000 characters), `waitUntil?`, `report` |
 | `repo-knowledge` | `profile`, `standards`, `limitations`, `glossary` (full Markdown of each file), `differences[]` |
 | `knowledge-refresh` | `changed`, `content?`, `changeLogLine?` |
 | `best-practices-update` | `changed`, `files[]` (`path`, `content`), `changeLogLine?` |
@@ -258,7 +258,7 @@ All text in answers of the control API is already masked (FR-804). The `web-ui` 
 ### 3.8 Persisted records
 
 `StoryRecord`: `schemaVersion`, `revision`, `key`, `kind`, `state`, `stateBefore?`, `owner`, `priority` (1 to 5), `repository?`, `pullRequestUrl?`, `counters` (`refinementRounds`, `specFixRounds`, `adviceCalls`, `restarts` per unit, `transientRetries` per unit family: the unit ID without the round, default `{}`, see D-45), `costUsd?`, `expected` (status and own labels, principle 10), `knowledgeVersions` (file to `updated`), `handled` (comment IDs, file hashes), `due[]` (unit, time), `lastFailure?`, `decisions[]` (last 20), `history[]` (time, from, to, reason), `parts[]`.
-`PartRecord`: `number`, `title`, `slug`, `subTaskKey?`, `state`, `stateBefore?`, `specHash`, `planVersion`, `branch?`, `pr?` (`number`, `url`), `dependsOn[]`, `counters` (`gateRounds`, `ciRounds`, `botRounds`, `rebaseRounds`, `replans`), `sessionId?`, `findingFingerprints[]`, `handledThreadIds[]`.
+`PartRecord`: `number`, `title`, `slug`, `subTaskKey?`, `state`, `stateBefore?`, `specHash`, `planVersion`, `branch?`, `pr?` (`number`, `url`), `dependsOn[]`, `counters` (`gateRounds`, `ciRounds`, `botRounds`, `rebaseRounds`, `replans`), `findingFingerprints[]`, `handledThreadIds[]`.
 
 ### 3.9 File layout
 

@@ -51,7 +51,7 @@ The provider checks the mode at start. In `github-actions` and `service` mode, a
 claude -p --output-format stream-json --verbose --setting-sources project --strict-mcp-config
   --max-turns <n> --max-budget-usd <usd> --permission-mode dontAsk --allowedTools <list>
   --add-dir <runDir> --settings <runDir>/claude-settings.json
-  [--model <m>] [--effort <level>] [--resume <session>] [claudeCode.extraArgs]
+  [--model <m>] [--effort <level>] [claudeCode.extraArgs]
 ```
 
 | Part | Where the value comes from |
@@ -66,7 +66,6 @@ claude -p --output-format stream-json --verbose --setting-sources project --stri
 | `--settings` | The file `claude-settings.json` of the run directory. It holds `{"disableAllHooks": true}` (D-29). |
 | `--model` | The model of the role. The module leaves it out when it is empty. |
 | `--effort` | The effort of the role (D-63). The module leaves it out when it is empty. |
-| `--resume` | The session ID that the engine gives for a continued session. |
 
 The module never passes `--bare` (D-11). The config refuses it in `claudeCode.extraArgs`.
 

@@ -94,7 +94,6 @@ export function buildArgs(input: AgentRunInput, config: ArgsConfig): string[] {
     '--settings', `${runDir}/${SETTINGS_FILE}`,
     ...(input.model === undefined || input.model === '' ? [] : ['--model', input.model]),
     ...(input.effort === undefined || input.effort === '' ? [] : ['--effort', input.effort]),
-    ...(input.resumeSessionId === undefined ? [] : ['--resume', input.resumeSessionId]),
     ...(config.extraArgs ?? []),
   ];
 }

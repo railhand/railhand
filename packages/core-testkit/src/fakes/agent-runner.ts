@@ -24,7 +24,7 @@ interface Chosen {
   step: ScenarioStep;
 }
 
-const DEFAULT_CAPABILITIES: AgentCapabilities = { webSearch: false, sessionResume: true, model: false, skills: false, costReport: true };
+const DEFAULT_CAPABILITIES: AgentCapabilities = { webSearch: false, model: false, skills: false, costReport: true };
 
 /**
  * An `AgentRunner` that replays a scenario file (AC-902.2).
@@ -124,7 +124,7 @@ function toOutcome(step: ScenarioStep, input: AgentRunInput, logFile: string): A
   const status: AgentRunStatus = step.outcome ?? 'completed';
   return {
     status,
-    sessionId: input.resumeSessionId ?? `fake-session-${input.unit.id}`,
+    sessionId: `fake-session-${input.unit.id}`,
     logFile,
     ...(step.costUsd === undefined ? {} : { costUsd: step.costUsd }),
     ...(step.turns === undefined ? {} : { turns: step.turns }),

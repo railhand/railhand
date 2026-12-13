@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** The actions that the Team Lead advisor can choose (FR-704). */
-export const LEAD_DECISION_ACTIONS = ['retry', 'retry-with-hint', 'fresh-session', 'replan', 'wait', 'block'] as const;
+export const LEAD_DECISION_ACTIONS = ['retry', 'retry-with-hint', 'replan', 'wait', 'block'] as const;
 export type LeadDecisionAction = (typeof LEAD_DECISION_ACTIONS)[number];
 export const LeadDecisionActionSchema = z.enum(LEAD_DECISION_ACTIONS);
 

@@ -146,7 +146,6 @@ test('TC-1308 version() reads the number from copilot --version and capabilities
   assert.equal(await setup.runner.version(), '1.1.3');
   assert.deepEqual(setup.runner.capabilities, {
     webSearch: false,
-    sessionResume: false,
     model: true,
     effortLevels: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
     skills: { dir: 'skills' },

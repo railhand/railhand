@@ -10,7 +10,7 @@ import type { Counters, Failure, LeadConfig, LeadRule, LeadStory } from './types
  */
 export function allowedActions(failure: Failure, counters: Counters, cfg: Pick<LeadConfig, 'maxFixRounds'>): LeadDecisionAction[] {
   if (counters.fixRounds >= cfg.maxFixRounds) return ['block'];
-  const actions: LeadDecisionAction[] = ['retry', 'retry-with-hint', 'fresh-session'];
+  const actions: LeadDecisionAction[] = ['retry', 'retry-with-hint'];
   if (failure.planProblem !== undefined && counters.replans < cfg.maxFixRounds) actions.push('replan');
   actions.push('wait', 'block');
   return actions;

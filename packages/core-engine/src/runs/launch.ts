@@ -8,7 +8,7 @@ import { checkGitState, snapshotGitState } from './git-state.ts';
 import { checkReadOnly, snapshotRun } from './guard.ts';
 import type { RunSnapshot } from './guard.ts';
 import type { PreparedRun } from './prepare.ts';
-import { isGuarded, isReviewPrompt } from './profiles.ts';
+import { isGuarded } from './profiles.ts';
 import type { RunServices, RunSpec } from './run-types.ts';
 import { buildAgentEnv, prependPath } from './sandbox.ts';
 import { startWatchdog } from './watchdog.ts';
@@ -16,12 +16,6 @@ import type { TripReason } from './watchdog.ts';
 
 const DEFAULT_GRACE_MS = 10_000;
 const MAX_MASK_BYTES = 20_000_000;
-
-/** True when a saved session may be continued (AC-602.2, AC-602.3). */
-export function canResume(services: RunServices, spec: RunSpec): boolean {
-  const id = spec.resumeSessionId;
-  return id !== undefined && services.agent.capabilities.sessionResume && !isReviewPrompt(spec.prompt.id) && !services.dropped.has(id);
-}
 
 /** The model of a run: the model of its role, only for an agent with the `model` capability (AC-604.4). */
 export function modelOf(services: RunServices, spec: RunSpec): string | undefined {
@@ -63,7 +57,6 @@ function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun,
     maxCostUsd: spec.limits.maxCostUsd,
     timeoutMs: spec.limits.timeoutMs,
     stallMs: spec.limits.stallMs,
-    ...(canResume(services, spec) && spec.resumeSessionId !== undefined ? { resumeSessionId: spec.resumeSessionId } : {}),
     env,
     onOutput,
   };

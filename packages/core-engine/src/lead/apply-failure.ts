@@ -43,8 +43,7 @@ async function applyChoice(ctx: ExecContext, storyKey: string, failure: Failure,
       return;
     case 'retry':
     case 'retry-with-hint':
-    case 'fresh-session':
-      await consumeFailure(ctx, storyKey, failure, { freshSession: choice.action === 'fresh-session' });
+      await consumeFailure(ctx, storyKey, failure);
       break;
     default:
       return assertNever(choice.action);

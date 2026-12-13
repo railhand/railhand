@@ -29,7 +29,6 @@ export interface CursorCliRunnerOptions {
 /** No `skills` (D-13) and no `costReport` (D-12). The module has no web search tool of its own. */
 export const CAPABILITIES: AgentCapabilities = {
   webSearch: false,
-  sessionResume: true,
   model: true,
   skills: false,
   costReport: false,

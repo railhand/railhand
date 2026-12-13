@@ -4,7 +4,7 @@ The module `claude-code` lets `railhand` run its coding tasks with Claude Code. 
 
 ## What it does
 
-The module `claude-code` is the default agent of `railhand`. It starts the Claude Code program `claude` as a subprocess for each unit of work and uses no SDK. It gives the agent only the tools that the task needs, with fixed permissions that never ask a person. It reads the event stream of the program and tells the engine how the run ended, what it cost and which session it used. It never merges, never pushes and never answers a question of the agent.
+The module `claude-code` is the default agent of `railhand`. It starts the Claude Code program `claude` as a subprocess for each unit of work and uses no SDK. It gives the agent only the tools that the task needs, with fixed permissions that never ask a person. It reads the event stream of the program and tells the engine how the run ended, what it cost and which session it used (for the log only). It never merges, never pushes and never answers a question of the agent.
 
 ## Ports and modes
 
@@ -30,7 +30,6 @@ The module reports these capabilities to the engine:
 | Capability | Value | Meaning |
 |---|---|---|
 | `webSearch` | yes | A run with the profile `web-research` can search and fetch web pages. |
-| `sessionResume` | yes | The engine can continue an earlier session of the agent. |
 | `model` | yes | A role or the key `agent.model` can choose a model. |
 | `effortLevels` | `low`, `medium`, `high`, `xhigh`, `max` | A role or the key `agent.effort` can choose one of these levels. |
 | `skills` | folder `.claude/skills` | The engine puts the skills of a run into this folder of the run directory. |

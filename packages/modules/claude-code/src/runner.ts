@@ -32,7 +32,6 @@ const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 
 const CAPABILITIES: AgentCapabilities = {
   webSearch: true,
-  sessionResume: true,
   model: true,
   effortLevels: EFFORT_LEVELS,
   skills: { dir: SKILLS_DIR },
