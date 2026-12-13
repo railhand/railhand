@@ -2,6 +2,7 @@ import type { AgentRunner, AgentUnit, Clock, ModuleLogger, OutputSchemaId, Promp
 import type { ZodType } from 'zod';
 import type { CoreConfig } from '../config/core-schema.ts';
 import type { Masker } from '../log/mask.ts';
+import type { LocalModelProbe } from '../local-model/probe.ts';
 import type { RunLog } from '../log/run-log.ts';
 import type { ResolvedRole } from '../prompts/roles.ts';
 import type { LimitsConfig, RunLimits } from './profiles.ts';
@@ -9,7 +10,15 @@ import type { EnvAllow } from './sandbox.ts';
 import type { ContextFile } from './types.ts';
 
 /** The part of the config that unit runs read. */
-export type RunConfig = LimitsConfig & Pick<CoreConfig, 'roles' | 'extraContext'>;
+export type RunConfig = LimitsConfig & Pick<CoreConfig, 'roles' | 'extraContext' | 'localModel'>;
+
+/** What a run needs while the config has `localModel` (FR-608). */
+export interface LocalRunDeps {
+  /** The target and the served models, from the probe at the start. */
+  probe: LocalModelProbe;
+  /** The names of the cloud credentials that no run env may hold (AC-608.2). */
+  drop: readonly string[];
+}
 
 /** What the unit runner needs from outside. */
 export interface UnitRunnerDeps {
@@ -30,6 +39,8 @@ export interface UnitRunnerDeps {
   realGit?: string;
   /** How long a run may take to end after its tree was stopped. Default 10 s. */
   graceMs?: number;
+  /** Set while the config has `localModel` (FR-608). */
+  local?: LocalRunDeps;
 }
 
 /** Everything about one agent run, as the unit runner decided it. */

@@ -9,7 +9,8 @@ import { checkReadOnly, snapshotRun } from './guard.ts';
 import type { RunSnapshot } from './guard.ts';
 import type { PreparedRun } from './prepare.ts';
 import { isGuarded } from './profiles.ts';
-import type { RunServices, RunSpec } from './run-types.ts';
+import type { LocalRunDeps, RunServices, RunSpec } from './run-types.ts';
+import { dropCredentials, withLocalNoProxy } from './local-env.ts';
 import { buildAgentEnv, prependPath } from './sandbox.ts';
 import { startWatchdog } from './watchdog.ts';
 import type { TripReason } from './watchdog.ts';
@@ -29,16 +30,21 @@ export function effortOf(services: RunServices, spec: RunSpec): string | undefin
   return levels !== undefined && levels.length > 0 && effort !== '' ? effort : undefined;
 }
 
+/** The env of a run with a local model: no cloud credential, and the server is not reached through a proxy (AC-608.2, AC-608.3). */
+function localEnv(env: Record<string, string>, local: LocalRunDeps, platform: NodeJS.Platform): Record<string, string> {
+  return withLocalNoProxy(dropCredentials(env, local.drop, platform, local.probe.target.apiKeyEnv), local.probe.target.baseUrl);
+}
+
 /** The sandbox env of a run: the allowlist, then the folder of the `git` and `gh` wrappers first on `PATH` (FR-606). */
 export async function sandboxEnv(services: RunServices, spec: RunSpec): Promise<Record<string, string>> {
   const { deps } = services;
   const platform = deps.platform ?? process.platform;
-  const env = buildAgentEnv(deps.baseEnv, {
+  const built = buildAgentEnv(deps.baseEnv, {
     ...deps.envAllow,
     platform,
     ...(spec.profileEnv === undefined ? {} : { profileEnv: spec.profileEnv }),
   });
-  return prependPath(env, await services.wrapperDir(), platform);
+  return prependPath(deps.local === undefined ? built : localEnv(built, deps.local, platform), await services.wrapperDir(), platform);
 }
 
 function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun, env: Record<string, string>, onOutput: () => void): AgentRunInput {
@@ -53,6 +59,7 @@ function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun,
     toolProfile: spec.profile,
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
+    ...(services.deps.local === undefined ? {} : { localModel: services.deps.local.probe.target }),
     maxTurns: spec.limits.maxTurns,
     maxCostUsd: spec.limits.maxCostUsd,
     timeoutMs: spec.limits.timeoutMs,

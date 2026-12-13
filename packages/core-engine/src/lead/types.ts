@@ -34,6 +34,8 @@ export interface LeadConfig {
   killSwitch: boolean;
   /** True when the agent module reports the cost of a run (`costReport`, D-12). */
   costReport: boolean;
+  /** True while the config has `localModel`: no run costs anything, so the cost check is always `ok` (AC-608.4). */
+  localModel?: boolean;
   advisor: 'agent' | 'none';
   maxTransientRetries: number;
   maxAdviceCalls: number;

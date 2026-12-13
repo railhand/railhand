@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { OrchError } from '@railhand/core-api';
 import { safeGit } from '../platform/safe-git.ts';
 
-/** The files that a read-only run may add to its run directory: the result, logs and the settings file of an agent module. */
-export const DEFAULT_ALLOWED_NEW_FILES = /^(result\.json|claude-settings\.json|[^/]+\.(log|jsonl))$/;
+/** The files that a read-only run may add to its run directory: the result, logs, the settings file of an agent module and the folder `pi-agent/` (AC-608.7). */
+export const DEFAULT_ALLOWED_NEW_FILES = /^(result\.json|claude-settings\.json|pi-agent(\/.*)?|[^/]+\.(log|jsonl))$/;
 
 /** The state of a run before the agent starts. */
 export interface RunSnapshot {

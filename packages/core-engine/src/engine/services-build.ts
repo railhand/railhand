@@ -70,6 +70,9 @@ export function modelCredentials(config: Record<string, unknown>, configKeys: re
   return names;
 }
 
+/** The names of the cloud credentials that no run with a local model may see (AC-608.2). The `authEnv` variable of the agent module is added to them. */
+const CLOUD_CREDENTIALS = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'];
+
 /** The block key of a module ID by the naming rule of the modules: `claude-code` has the block `claudeCode`. */
 function blockKeyOf(moduleId: string): string {
   return moduleId.replace(/-([a-z0-9])/g, (_match, char: string) => char.toUpperCase());
@@ -90,6 +93,9 @@ async function baseUnits(input: ServiceInput): Promise<UnitService> {
   const { agent } = input.adapters;
   if (agent === undefined) throw new OrchError('permanent', `The agent module "${input.core.modules.agent}" gave no AgentRunner`, { system: 'engine' });
   const store = input.options.promptStore ?? (await input.boot(input.options.registry, input.core, input.core.workDir, input.baseEnv, agent.capabilities.effortLevels));
+  const keys = input.options.registry.find(input.core.modules.agent)?.manifest.configKeys;
+  const allow = agentEnvAllow(input.options.config, input.core, keys);
+  const probe = input.options.localModel;
   return new UnitRunner(agent, store, {
     clock: input.options.clock,
     logger: input.logger,
@@ -97,7 +103,8 @@ async function baseUnits(input: ServiceInput): Promise<UnitService> {
     config: input.core,
     workDir: input.core.workDir,
     baseEnv: input.baseEnv,
-    envAllow: agentEnvAllow(input.options.config, input.core, input.options.registry.find(input.core.modules.agent)?.manifest.configKeys),
+    envAllow: probe === undefined ? allow : { buildCredentials: allow.buildCredentials, modelCredentials: probe.target.apiKeyEnv === undefined ? [] : [probe.target.apiKeyEnv] },
+    ...(probe === undefined ? {} : { local: { probe, drop: [...allow.modelCredentials, ...CLOUD_CREDENTIALS] } }),
     runLog: input.runLog,
   });
 }

@@ -28,6 +28,8 @@ export interface BestPracticesCommandDeps {
   provider?: (Pick<BestPracticesProvider, 'id' | 'list' | 'read' | 'write'> & { readonly writable?: boolean }) | undefined;
   /** True when the agent module has `capabilities.webSearch`. */
   webSearch: boolean;
+  /** True while the config has `localModel`. A local model has no web search (AC-608.5). */
+  localModel?: boolean;
   units?: Pick<KnowledgeUnits, 'updateBestPractices'>;
   scan: SkillScan;
   /** The folder of the library, for `git diff` after an update. */
@@ -210,22 +212,21 @@ async function updateOne(deps: BestPracticesCommandDeps, provider: Provider, tec
   return 0;
 }
 
+/** The reason why `update` cannot run (exit code 2), or `undefined`. */
+function updateRefusal(deps: BestPracticesCommandDeps): string | undefined {
+  if (deps.mode !== 'local') return 'best-practices update works only in local mode';
+  if (deps.localModel === true) return 'best-practices update needs web search. A local model has no web search. Run it with a config without localModel';
+  if (!deps.webSearch) return 'best-practices update needs an agent module with web search. The agent module that is set has none';
+  if (deps.provider === undefined) return 'There is no best-practices provider (adapter none), so there is nothing to update';
+  if (deps.provider.writable === false) return 'The best-practices source is read only, so it cannot be updated. Set bestPracticesLibrary.dir to a folder that can be written';
+  return undefined;
+}
+
 async function update(deps: BestPracticesCommandDeps, args: string[], io: CommandIo): Promise<number> {
   const parsed = parseUpdateArgs(args);
-  if (deps.mode !== 'local') {
-    io.err('best-practices update works only in local mode');
-    return 2;
-  }
-  if (!deps.webSearch) {
-    io.err('best-practices update needs an agent module with web search. The agent module that is set has none');
-    return 2;
-  }
-  if (deps.provider === undefined) {
-    io.err('There is no best-practices provider (adapter none), so there is nothing to update');
-    return 2;
-  }
-  if (deps.provider.writable === false) {
-    io.err('The best-practices source is read only, so it cannot be updated. Set bestPracticesLibrary.dir to a folder that can be written');
+  const refusal = updateRefusal(deps);
+  if (refusal !== undefined || deps.provider === undefined) {
+    io.err(refusal ?? 'There is no best-practices provider (adapter none), so there is nothing to update');
     return 2;
   }
   if (!parsed.all && parsed.technology === undefined) {

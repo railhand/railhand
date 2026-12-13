@@ -43,7 +43,7 @@ The test runs the scenario `jvm-feature` on [`fixtures/repos/kotlin-maven`](../f
 
 | Folder or file | Content |
 |---|---|
-| `fast/` | The `e2e-fast` tests: TC-2201 to TC-2205 and TC-2216, and one test of the poll and recovery of `run-once` |
+| `fast/` | The `e2e-fast` tests: TC-2201 to TC-2205, TC-2216 and TC-2222 (a local model with a fake Splash server), and one test of the poll and recovery of `run-once` |
 | `jvm/` | The `e2e-jvm` test: TC-2206 on `kotlin-maven` and `java-gradle` with real Maven and Gradle builds |
 | `harness/` | Helpers: the environment of one test, the start of `railhand`, the person, the fake code host, the snapshot |
 | `plugins/fake-agent/` | Test-only agent module. It wraps `FakeAgentRunner` of `core-testkit` |

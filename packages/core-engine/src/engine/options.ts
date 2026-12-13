@@ -1,5 +1,6 @@
 import type { AdapterInstance, Clock, LeadAdvisor, PromptStore, RepoLocator, RunMode } from '@railhand/core-api';
 import type { Config } from '../config/types.ts';
+import type { LocalModelProbe } from '../local-model/probe.ts';
 import type { Logger } from '../log/logger.ts';
 import type { Masker } from '../log/mask.ts';
 import type { OutputStream } from '../notify/console.ts';
@@ -33,4 +34,6 @@ export interface OrchestratorOptions {
   locator?: RepoLocator;
   gitUser?: { name: string; email: string };
   maxAttachmentBytes?: number;
+  /** What the probe of the local server found. Set while the config has `localModel` (FR-608). */
+  localModel?: LocalModelProbe;
 }

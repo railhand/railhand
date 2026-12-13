@@ -129,7 +129,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   const notifier = makeNotifier(options, core, logger, masker, adapters.notifiers);
   const built = await createServices({ options, core, adapters, paths, logger, masker, baseEnv, names, sources, running, mutex, notifier, runLog, hosts, boot: bootPrompts });
   const sink = new LeadFailureSink(onFailure);
-  const leadCfg = leadConfig(core, { costReport: adapters.agent?.capabilities.costReport ?? false });
+  const leadCfg = leadConfig(core, { costReport: adapters.agent?.capabilities.costReport ?? false, localModel: options.localModel !== undefined });
   const breakers = new BreakerBook();
   const lead: LeadRuntime = { cfg: leadCfg, advisor: makeAdvisor(options, core, adapters, built.tracked, paths, masker), processLog, mask: (text) => masker.mask(text), stopRun: (id) => void running.stop(id), beginAdvice: (key) => beginAdvice(running, key, core.modules.agent, options.clock.now().toISOString()), breakers, saveBreakers: () => writeBreakers(core.workDir, breakers.states()), recipients: recipients(core), place: { mode: core.mode, tracker: core.modules.tracker } };
   const services: ExecutorServices = { units: built.units, gates: built.gates, knowledge: built.knowledge, failures: sink, profiles: built.profiles };

@@ -1,11 +1,13 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { OrchError } from '@railhand/core-api';
 import type { Prompt } from '@railhand/core-api';
 import { sha256Text } from '../prompts/front-matter.ts';
 import { renderPromptDocument } from '../prompts/render.ts';
 import type { PromptSkill } from '../prompts/render.ts';
 import { copyRunSkills } from '../prompts/run-skills.ts';
-import { resolveRole, runSkillNames } from '../prompts/roles.ts';
+import { resolveRoleModel } from '../local-model/resolve.ts';
+import { resolveRole, roleModelChain, runSkillNames } from '../prompts/roles.ts';
 import type { ResolvedRole } from '../prompts/roles.ts';
 import { makeRunDir, PROMPT_FILE, writeContextFiles, writeOutputSchema } from './run-dir.ts';
 import type { RunServices, RunSpec } from './run-types.ts';
@@ -18,8 +20,15 @@ export interface PreparedRun {
 
 /** The role of a prompt with the config applied (AC-604.1). */
 export function roleOf(services: Pick<RunServices, 'store' | 'deps'>, prompt: Prompt): ResolvedRole {
-  const { config } = services.deps;
-  return resolveRole(services.store.role(prompt.role), config.roles[prompt.role], { model: config.agent.model, effort: config.agent.effort });
+  const { config, local } = services.deps;
+  const file = services.store.role(prompt.role);
+  const defaults = { model: config.agent.model, effort: config.agent.effort };
+  const role = resolveRole(file, config.roles[prompt.role], defaults);
+  if (local === undefined || config.localModel === undefined) return role;
+  // With a local model the role always has a served model. The word `default` does not stop the search (AC-219.2).
+  const found = resolveRoleModel(roleModelChain(file, config.roles[prompt.role], defaults), config.localModel, local.probe);
+  if ('error' in found) throw new OrchError('permanent', found.error.message, { system: 'engine' });
+  return { ...role, model: found.model };
 }
 
 /** The text of `extraContext`: the config value and the value of the unit. */
@@ -80,6 +89,7 @@ export async function logRunStart(services: RunServices, spec: RunSpec, prepared
     toolProfile: spec.profile,
     ...(used.model === undefined ? {} : { model: used.model }),
     ...(used.effort === undefined ? {} : { effort: used.effort }),
+    ...(deps.local === undefined ? {} : { localModel: { provider: deps.local.probe.target.provider, baseUrl: deps.local.probe.target.baseUrl } }),
     configHash: sha256Text(JSON.stringify(config)),
   });
 }
