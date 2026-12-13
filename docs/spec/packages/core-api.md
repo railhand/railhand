@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-06
+updated: 2026-12-13
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -10,7 +10,7 @@ tags: [railhand, spec, package]
 | Field | Value |
 |---|---|
 | Package | `@railhand/core-api`, folder `packages/core-api` |
-| Milestone | M1 (task T-01), module settings M5.1 (task T-46) |
+| Milestone | M1 (task T-01), module settings M5.1 (task T-46), local models M7 (task T-53) |
 | Depends on | `zod` only |
 | Index | [README](../README.md) |
 
@@ -64,6 +64,11 @@ The stable contract between the engine, the modules and the packs: domain types,
 - AC-110.1 THE package SHALL export the types of section 3.11 and the constant `SETTINGS_FORMAT = 1`. The new fields `ModuleInstance.settings`, `ControlApi.settings` and `ProcessStatus.setupMode` SHALL be optional, so code that was written for the current contract still compiles and the major version stays 1 (D-46, D-64).
 - AC-110.2 THE package SHALL export `parseSettingsView(value: unknown, actionIds: readonly string[])`, which checks a view with a strict `zod` schema of format 1. It SHALL accept each of the ten element types of section 3.11, also inside a `group`. It SHALL reject: a `format` other than 1, an unknown key, an unknown element type, two elements with the same `id` in one view, a `refresh` or an `action` element that names an ID that is not in `actionIds`, a key of a `mapping` value that is not the `key` of one of its rows, and a value over a limit of section 3.11. The result is `{ ok: true, view }` or `{ ok: false, issues }` with the path of each problem. The schema has no field for HTML, a script, an expression, a style or a URL (D-77).
 - AC-110.3 THE package SHALL export `SettingsDraftSchema` and `ConfigChangeSchema`. A draft value SHALL be a string, a number, a boolean, a list of strings, a map from string to string, or a list of rows (a map from a column ID to a string, a number or a boolean). A path of a `ConfigChange` SHALL have 1 to 8 segments, and each segment SHALL match `^[A-Za-z0-9_-]{1,100}$`.
+
+#### FR-111 Local model contract (M7)
+- AC-111.1 THE package SHALL export the types `LocalModelProvider`, `LocalModelApi`, `LocalModelRef` and `LocalModelTarget` of section 3.12, and the constant `LOCAL_MODEL_APIS` with `splash: ['anthropic-messages', 'openai-completions']`, `'openai-compatible': ['openai-completions']` and `'anthropic-compatible': ['anthropic-messages']` (D-89).
+- AC-111.2 THE new fields `AgentCapabilities.localModelApis`, `AgentRunInput.localModel` and `ModuleContext.localModel` SHALL be optional, so code that was written for the current contract still compiles and the major version stays 1 (D-46).
+- AC-111.3 A module whose capabilities have no `localModelApis`, or an empty list, SHALL count as a module that cannot use a local model (AC-219.1 of [config-and-plugins](core-engine/config-and-plugins.md)).
 
 ## 3. Design
 
@@ -147,7 +152,7 @@ interface RepoLocator {
   readFile(located: LocatedRepo, path: string): Promise<string>; // safe by contract
 }
 interface AgentRunner {
-  readonly capabilities: AgentCapabilities; // webSearch, model, effortLevels?: string[], skills: { dir: string } | false, costReport
+  readonly capabilities: AgentCapabilities; // webSearch, model, effortLevels?: string[], skills: { dir: string } | false, costReport, localModelApis? (section 3.12)
   version(): Promise<string>;
   run(input: AgentRunInput, signal: AbortSignal): Promise<AgentRunOutcome>;
 }
@@ -172,7 +177,7 @@ interface LeadAdvisor { readonly id: string; advise(incident: Incident, signal: 
 
 `LocatedRepo` has the optional field `readFromRemote?: boolean` (true when the folder is the checkout of the user and must not be read from disk). `readFile` reads one text file of a located repository. A link or a special file is refused, and the file must be inside the repository. It rejects when the file does not exist.
 
-`AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`.
+`AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`, `localModel?` (the local server of the run, section 3.12, D-93).
 `AgentRunOutcome`: `status` (`completed`, `failed`, `stalled`, `timeout`, `waiting-for-input`, `crashed`), `sessionId?`, `costUsd?`, `turns?`, `logFile`, `message?`. The engine reads `result.json` itself.
 `Notification`: `kind` (`questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing`, `reminder`, `breaker`, `process-crash`), `storyKey?`, `projectKey?`, `title`, `action` (what to do), `where` (path or URL), `report?`, `recipients: TrackerUser[]`.
 
@@ -208,7 +213,7 @@ interface ModuleProvider<C> {
 
 ### 3.4 Module context
 
-`ModuleContext`: `mode`, `logger` (JSON logger with masking), `http.json(url, init)`, `http.text(url, init)` and `http.request(url, init): Promise<Response>` for binary uploads and downloads (all three: fetch with timeout 30 s, retry of `transient` errors 3 times with backoff and `Retry-After` (`init.retries` replaces the 3, `0` means no retry, for a POST that is not idempotent), throws `OrchError`), `secrets.get(name)` (environment variable or keychain entry), `clock.now()` and `clock.sleep(ms, signal)`, `error(kind, message, details)` (creates an `OrchError`), `records.parseStoryRecord(json)` (FR-109), `isOrchError(value)` (type guard, the same as the export of core-api), `fs.writeFileAtomic(path, data, { mode? })` (the atomic write of FR-806 for text or bytes), `exec(command, args, options)` (FR-805), `paths` (`home`, `tmp`, `expand(path)` for `~`), `dataDir` (private folder `<workDir>/modules/<id>/`).
+`ModuleContext`: `mode`, `logger` (JSON logger with masking), `http.json(url, init)`, `http.text(url, init)` and `http.request(url, init): Promise<Response>` for binary uploads and downloads (all three: fetch with timeout 30 s, retry of `transient` errors 3 times with backoff and `Retry-After` (`init.retries` replaces the 3, `0` means no retry, for a POST that is not idempotent), throws `OrchError`), `secrets.get(name)` (environment variable or keychain entry), `clock.now()` and `clock.sleep(ms, signal)`, `error(kind, message, details)` (creates an `OrchError`), `records.parseStoryRecord(json)` (FR-109), `isOrchError(value)` (type guard, the same as the export of core-api), `fs.writeFileAtomic(path, data, { mode? })` (the atomic write of FR-806 for text or bytes), `exec(command, args, options)` (FR-805), `paths` (`home`, `tmp`, `expand(path)` for `~`), `dataDir` (private folder `<workDir>/modules/<id>/`), `localModel?` (the `LocalModelRef` of the config block `localModel`, set only for the module that `modules.agent` names, section 3.12).
 
 The `options` of `exec` have `cwd`, `env`, `input`, `timeoutMs`, `stallMs` (stop the program after that many milliseconds without output), `signal` and `onLine`. The result has `exitCode`, `stdout`, `stderr`, `timedOut` and `stalled`. WHEN a module gives no `env`, the context gives the program a short allowlist (AC-812.4), never the whole environment of the orchestrator.
 
@@ -271,13 +276,14 @@ All text in answers of the control API is already masked (FR-804). The `web-ui` 
 | `src/schemas/*.ts` | new | One file per output schema, `index.ts` with `outputSchemas` |
 | `src/errors.ts`, `src/coverage.ts`, `src/control.ts`, `src/records.ts` | new | Sections 3.6 to 3.8, FR-105 |
 | `src/settings.ts` | new (T-46) | Section 3.11, FR-110. `src/module.ts`, `src/control.ts` and `src/index.ts` get added lines only |
+| `src/local-model.ts` | new (T-53) | Section 3.12, FR-111. `src/ports/agent.ts`, `src/context.ts` and `src/index.ts` get added lines only |
 | `scripts/write-schemas.ts` | new | Writes `schemas/*.schema.json` |
 | `schemas/*.schema.json` | new, generated, committed | FR-104 |
 | `test/*.test.ts` | new | Section 4 |
 
 ### 3.10 Test seams
 
-`ManifestSchema.safeParse`, `ModuleProviderSchema.safeParse`, `outputSchemas[id].safeParse`, `errorFromHttp(status, headers, now)`, `errorMessage(error)`, `errorCode(error)`, `parseStoryRecord(json)`, `parseSettingsView(value, actionIds)`, `SettingsDraftSchema.safeParse`, `ConfigChangeSchema.safeParse`. No test doubles needed.
+`ManifestSchema.safeParse`, `ModuleProviderSchema.safeParse`, `outputSchemas[id].safeParse`, `errorFromHttp(status, headers, now)`, `errorMessage(error)`, `errorCode(error)`, `parseStoryRecord(json)`, `parseSettingsView(value, actionIds)`, `SettingsDraftSchema.safeParse`, `ConfigChangeSchema.safeParse`, `LOCAL_MODEL_APIS`. No test doubles needed.
 
 ### 3.11 Module settings (M5.1)
 
@@ -367,6 +373,33 @@ Rules of the format:
 - Limits: at most 500 elements in a view, 2000 options in one element, 200 rows in a `rows` element, 2000 characters in one text, 100 characters in an ID. The core also limits the JSON of a view to 256 KB and of a draft to 64 KB (FR-214).
 - IDs of elements and actions match `^[A-Za-z0-9@:_.-]{1,100}$`. An option value has 1 to 100 characters and no control character, so it can hold a space, for example `@text:Code Review` (T-50, decided by the owner). Option values that start with `@` are special values of the provider, for example `@inherit`. The editor does not know them.
 
+### 3.12 Local models (M7)
+
+The core resolves a local inference server from the config block `localModel` ([config-and-plugins](core-engine/config-and-plugins.md) FR-217 to FR-219) and gives the result to the agent module in each run (D-89, D-93).
+
+```ts
+export type LocalModelProvider = 'splash' | 'openai-compatible' | 'anthropic-compatible';
+export type LocalModelApi = 'anthropic-messages' | 'openai-completions';
+export const LOCAL_MODEL_APIS: Readonly<Record<LocalModelProvider, readonly LocalModelApi[]>> = {
+  splash: ['anthropic-messages', 'openai-completions'],
+  'openai-compatible': ['openai-completions'],
+  'anthropic-compatible': ['anthropic-messages'],
+};
+export interface LocalModelRef { provider: LocalModelProvider; baseUrl: string } // no trailing slash and no /v1, for example http://127.0.0.1:8000
+export interface LocalModelTarget extends LocalModelRef {
+  contextWindow: number;
+  maxOutputTokens: number;
+  inputModalities: readonly ('text' | 'image')[];
+  laterSystem: boolean;                                // the server keeps a later system message in place
+  apiKeyEnv?: string;                                  // the name of the variable with the key of the server, never a value
+}
+// AgentCapabilities: localModelApis?: readonly LocalModelApi[];  the API that the module can use with a local server
+// AgentRunInput:     localModel?: LocalModelTarget;              set for every run WHILE localModel is set. AgentRunInput.model is then always set
+// ModuleContext:     localModel?: LocalModelRef;                 only in the context of the module that `modules.agent` names
+```
+
+The model of a run is `AgentRunInput.model`. `LocalModelTarget` has no model, because each role can have its own served model (D-95).
+
 ## 4. Test cases
 
 | ID | Covers | Given | When | Then |
@@ -384,6 +417,7 @@ Rules of the format:
 | TC-111 | AC-110.2 | the view of TC-110 changed once for each case: `format: 2`, an extra key `html`, type `script`, two elements with the ID `a`, `refresh: other`, a `mapping` value for the key `NOPE`, 2001 options, a text of 2001 characters | `parseSettingsView` | `ok: false` for each case, and the issue names the path, for example `elements.0.html` |
 | TC-112 | AC-110.3 | drafts with each allowed value type, a draft with a nested map `{ a: { b: { c: 1 } } }`, changes with the paths `[jira, workflow]`, `[]`, 9 segments and `[jira, "a.b"]` | `SettingsDraftSchema.safeParse`, `ConfigChangeSchema.safeParse` | the allowed drafts and `[jira, workflow]` pass, the other cases fail |
 | TC-113 | AC-110.1 | `test/types.test.ts`: a `ModuleInstance` without `settings`, a `ControlApi` object without `settings`, and a `SettingsProvider` object with all members | `tsc --noEmit` | compiles, and a provider without `changes` fails to compile (checked with a `// @ts-expect-error` line) |
+| TC-114 | AC-111.1 to AC-111.3 | `test/types.test.ts`: an `AgentRunner` and a `ModuleContext` without the new fields, capabilities with `localModelApis: ['openai-completions']`, an input with `localModel`, and `test/local-model.test.ts` | `tsc --noEmit` and `node --test` | compiles, `LOCAL_MODEL_APIS.splash` equals `['anthropic-messages', 'openai-completions']`, `LOCAL_MODEL_APIS['openai-compatible']` equals `['openai-completions']`, and a `LocalModelTarget` without `baseUrl` fails to compile (checked with a `// @ts-expect-error` line) |
 
 ## 5. Traceability
 
@@ -399,3 +433,4 @@ Rules of the format:
 | FR-108 | AC-108.1 | TC-109 | T-01 |
 | FR-109 | AC-109.1, AC-109.2, AC-109.3 | TC-108 | T-01 |
 | FR-110 | AC-110.1 to AC-110.3 | TC-110 to TC-113 | T-46 |
+| FR-111 | AC-111.1 to AC-111.3 | TC-114 (T-53), TC-260 | T-53 |

@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-10-31
+updated: 2026-12-13
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -10,7 +10,7 @@ tags: [railhand, spec, package]
 | Field | Value |
 |---|---|
 | Package | `@railhand/cli`, folder `packages/cli` |
-| Milestone | M1 (task T-19), GitHub Actions and service M5 (tasks T-32, T-33) |
+| Milestone | M1 (task T-19), GitHub Actions and service M5 (tasks T-32, T-33), `pi` and local models M7 (task T-57) |
 | Depends on | `core-engine` and all open source modules and packs |
 | Index | [README](../README.md) |
 
@@ -24,6 +24,8 @@ The installable product: the `railhand` binary with all open source modules and 
 - AC-1001.1 THE package SHALL have `"bin": { "railhand": "./dist/bin.js" }`, and `bin.js` SHALL only call `main(process.argv.slice(2), { distributionDir })` of `core-engine`, where `distributionDir` is the package folder (from `import.meta.url`). Tests pass their own folder.
 - AC-1001.2 `npm install --global @railhand/cli` followed by `railhand doctor` SHALL list the bundled modules (every open source module except `auth-oidc` and `auth-ldap`, which are plugins installed with `plugin add`) and both packs as loaded. Each module task adds its package to the `dependencies` of `packages/cli/package.json`.
 - AC-1001.3 THE package SHALL ship `examples/config/local-markdown.yaml`, `local-atlassian.yaml`, `github-actions.yaml` and `service.yaml` with placeholder values only, and each SHALL pass `railhand config show --config <file>` with the needed environment variables set to dummy values.
+- AC-1001.4 (M7) `packages/cli/package.json` SHALL have `@railhand/pi` in `dependencies`, so `doctor` lists it (AC-1001.2).
+- AC-1001.5 (M7) THE package SHALL ship `examples/config/local-model.yaml` with `modules.agent: pi` and `localModel: { provider: splash }`, using only placeholder values. The file SHALL pass `railhand config show --config <file>` without any environment variable. `config show` makes no probe.
 
 #### FR-1002 GitHub Actions example (M5)
 - AC-1002.1 `examples/github-actions/railhand.yml` SHALL have the triggers `schedule` (every 10 minutes), `workflow_dispatch` with the input `issue` and the input `action` (`run`, `resume` or `cancel`, default `run`), and optional `issue_comment` and `pull_request_review`. WHEN the action is `resume` or `cancel` THE workflow SHALL run `railhand resume <key>` or `railhand cancel <key>` for the input `issue`, because there is no running process that could read a request. THE workflow SHALL install `gitleaks` in both jobs, because every start scans the skills of the prompt pack, and SHALL run the `install.cjs` of `@anthropic-ai/claude-code` after the install with `--ignore-scripts`, because the native binary of the agent is installed by it.
@@ -49,6 +51,7 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 |---|---|
 | `packages/cli/src/bin.ts` | FR-1001 |
 | `packages/cli/examples/config/*.yaml` | AC-1001.3 |
+| `packages/cli/examples/config/local-model.yaml` | AC-1001.5 (T-57) |
 | `packages/cli/examples/github-actions/railhand.yml` | FR-1002 |
 | `packages/cli/Dockerfile`, `packages/cli/.dockerignore` | FR-1003 |
 | `.github/workflows/release.yml` | FR-1004 |
@@ -65,12 +68,13 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 | TC-1004 | AC-1003.1, AC-1003.2 | `docker build` in the CI job `docker` (Linux) | `docker run --rm image doctor` and `id -u` | doctor lists modules, UID 10001 |
 | TC-1005 | AC-1002.5, AC-1003.3, AC-1003.4, AC-1004.1 | docs and workflow files | `package-docs` check and a YAML test | the sections exist, release job needs the CI jobs and runs only on `v*` tags |
 | TC-1006 | AC-1002.1, AC-1002.3 | the example workflow | a test parses the YAML | the input `action` has the options `run`, `resume`, `cancel`, the run step calls `railhand resume` and `railhand cancel`, both jobs install gitleaks, the agent install runs `install.cjs`, and the knowledge cache has the key with the run and the story key, the restore keys, the path with `repository.md`, and a cache of the story folder for each story |
+| TC-1007 | AC-1001.4, AC-1001.5 | `examples/config/local-model.yaml`, no environment variable of the config, and `packages/cli/package.json` | `config show --config <file>`, and read the package file | exit 0 and 0 HTTP requests, and `@railhand/pi` is in `dependencies` |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
-| FR-1001 | TC-1001, TC-1002 | T-19 |
+| FR-1001 | TC-1001, TC-1002 (T-19), TC-1007 (T-57) | T-19, T-57 |
 | FR-1002 | TC-1003, TC-1005, TC-1006 | T-32 |
 | FR-1003 | TC-1004, TC-1005 | T-33 |
 | FR-1004 | TC-1005 | T-33 |

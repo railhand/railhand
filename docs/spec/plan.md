@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-06
+updated: 2026-12-13
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -11,7 +11,7 @@ tags: [railhand, spec]
 |---|---|
 | Status | Approved |
 | Index | [README](README.md) |
-| Last updated | 2026-11-29 |
+| Last updated | 2026-12-13 |
 
 ## 1. Prerequisites (done by a person)
 
@@ -23,6 +23,7 @@ tags: [railhand, spec]
 | P-04 | A test Jira project and Confluence space with the statuses of the default map | T-28 |
 | P-05 | A GitHub App with the rights contents, pull requests, checks (read) and actions (read), and an Atlassian service account | T-32, T-36 |
 | P-06 | A test OIDC provider and a test LDAPS server, and the npm scope `@railhand` | T-36, T-37 |
+| P-07 | `splash` 1.8.0 (`brew install incoai/tap/splash`) and `pi` 1.10.0 (`curl -fsSL https://pi.dev/install.sh \| sh`), checked with `splash --version` and `pi --version` | the fixture recording of T-57, T-58 |
 
 When a prerequisite is missing, the implementing agent finishes the parts of the task that do not need it, then stops and asks.
 
@@ -37,7 +38,8 @@ When a prerequisite is missing, the implementing agent finishes the parts of the
 | M5 GitHub Actions and service | `run-once` in jobs, GitHub App, `oauth2-client-credentials`, Docker image, login plugins                                                                                                     | T-32 to T-36 done, TC-2215 passes                                                  |
 | M5.1 Module settings | The page "Settings" in `web-ui` with sections that modules give, the first section for the Jira workflow of `atlassian`, Generate of YAML, `serve --setup`, and Save in local mode (D-64 to D-80) | T-46 to T-52 done, TC-2220 passes |
 | M6 Documentation              | Module pages in every package, the integration guide (step-by-step local setup: config YAML, GitHub and Claude Code tokens including OAuth, answers, spec approval, story monitoring on macOS, Linux and Windows), colorful diagrams, and the `docs` check ([documentation](packages/documentation.md)) | T-39 to T-45 done, TC-2301 to TC-2310 pass, TC-2312 to TC-2314 checked by a person |
-| Release 1.0                   | Four public repositories and npm packages                                                                                                                                                    | T-45 and T-37 done                                                                 |
+| M7 Pi agent and local models | The core block `localModel` for local inference servers, `claude-code` with a local model, and the new agent module `@railhand/pi` (D-88 to D-95) | T-53 to T-58 done, TC-2221 and TC-2222 pass |
+| Release 1.0                   | Four public repositories and npm packages                                                                                                                                                    | T-45, T-58 and T-37 done                                                           |
 
 ```mermaid
 flowchart LR
@@ -59,6 +61,10 @@ flowchart LR
   T48 & T50 & T51 --> T52[T-52 M5.1 smoke] --> T39[T-39 docs base, guide]
   T39 --> T40[T-40 engine docs] & T41[T-41 core, packs, cli docs] & T42[T-42 tracker, host docs] & T43[T-43 agent docs] & T44[T-44 other module docs]
   T40 & T41 & T42 & T43 & T44 --> T45[T-45 docs review] --> T37[T-37 release]
+  T45 --> T53[T-53 local model contract]
+  T53 --> T54[T-54 config, probe, checks] & T56[T-56 claude-code local] & T57[T-57 pi module]
+  T54 --> T55[T-55 run routing, e2e]
+  T55 & T56 & T57 --> T58[T-58 M7 smoke] --> T37
 ```
 
 ## 3. Tasks
@@ -121,7 +127,13 @@ Every task is test-first: write the test cases of the task as failing tests, run
 | T-43 | Module docs: `claude-code`, `cursor-cli`, `copilot-cli`, `best-practices-library`, `coverage-jacoco` | `packages/modules/<id>/docs/**` for the five modules, the README of each (added lines) | FR-2301, FR-2302, FR-2304, TC-2310 | T-39 | LOW | G-04 passes with the `docs` check for these modules | [P] |
 | T-44 | Module docs: `desktop`, `slack-webhook`, `web-ui`, `auth-oidc`, `auth-ldap` | `packages/modules/<id>/docs/**` for the five modules, the README of each (added lines) | FR-2301, FR-2302, FR-2304, TC-2310 | T-39 | LOW | G-04 passes with the `docs` check for these modules | [P] |
 | T-45 | Docs review: run the full `docs` check with all packages, fix links and diagrams, check the node count and the colors of each diagram, write the results of the three manual cases to `e2e/SMOKE.md` | the pages of any package (text fixes only), `e2e/SMOKE.md` | TC-2310, TC-2312 to TC-2314 | T-40, T-41, T-42, T-43, T-44 | MEDIUM | G-01 to G-05 and G-10 pass. TC-2312 to TC-2314 are done by a person (the agent lists them as skipped steps) | |
-| T-37 | Split into four repositories with `git filter-repo` (mapping in architecture section 2), switch cross-repository dependencies to published versions, publish 1.0 | new repositories, release tags, `scripts/rewrite-doc-links.ts` with its test | FR-1004, FR-2310, TC-2311 | T-36, T-45 | HIGH (public publish) | packages install from npm, `railhand doctor` passes after a fresh global install, links of the docs that leave a repository are absolute URLs | |
+| T-53 | Local model contract in core-api: the types and the constant of core-api section 3.12, and the optional fields `AgentCapabilities.localModelApis`, `AgentRunInput.localModel` and `ModuleContext.localModel` | `packages/core-api/src/local-model.ts`, added lines in `src/ports/agent.ts`, `src/context.ts` and `src/index.ts`, `packages/core-api/test/local-model.test.ts`, `test/types.test.ts`, the docs of core-api (added lines) | FR-111 | T-45 | MEDIUM | G-01 to G-04 for core-api, and G-01 for every workspace, which still compiles without a change | |
+| T-54 | Config block `localModel`, probe, model discovery, start checks and `doctor` lines | `core-engine/src/local-model/{config,probe,resolve,checks}.ts`, added lines in `src/config/core-schema.ts`, `src/plugins/start-checks.ts`, `src/commands/doctor.ts`, `src/serve/run-once.ts`, `src/serve/loop.ts`, `src/cli/runtime.ts`, `src/cli/run-commands.ts` and `src/prompts/roles.ts`, `packages/core-engine/docs/guide/configuration.md` (added lines, AC-2303.3), tests in `core-engine/test/local-model/` | FR-217 to FR-219 | T-53 | MEDIUM | G-01 to G-04 | [P] |
+| T-55 | Runs with a local model: target and model in every run, sandbox credential and `NO_PROXY`, cost, web search, run log, read-only guard, and the `e2e-fast` case | added lines in `core-engine/src/runs/prepare.ts`, `src/runs/launch.ts`, `src/runs/sandbox.ts`, `src/runs/guard.ts`, `src/engine/services-build.ts`, `src/lead/health.ts`, `src/lead/config.ts`, `src/commands/best-practices.ts`, `src/cli/runtime.ts` and `src/platform/module-context.ts`, tests in `core-engine/test/runs/`, `e2e/harness/fake-local-model-server.ts`, `e2e/fast/local-model.test.ts`, added lines in `e2e/plugins/fake-agent/src/index.ts` | FR-608, TC-2222 | T-54 | HIGH (sandbox credentials) | G-01 to G-04, G-06 | |
+| T-56 | `claude-code` with a local model | `packages/modules/claude-code/src/local-model.ts`, added lines in `src/args.ts`, `src/runner.ts`, `src/index.ts` and `src/check.ts`, tests in `packages/modules/claude-code/test/`, the README and the docs of the module (added lines) | FR-1309 | T-53 | HIGH (credential removal) | G-01 to G-04, and the tests of the module that existed before still pass | [P] |
+| T-57 | `@railhand/pi` module, the `cli` dependency and the example config | `packages/modules/pi/**` with the hand-written fixtures of AC-1307.3, root `package.json` (one workspace line after `packages/modules/copilot-cli`), `package-lock.json` (only the new workspace, written with `npm install --package-lock-only --ignore-scripts` under the human gate, 0 new external runtime dependencies), `packages/cli/package.json` (one line), `packages/cli/examples/config/local-model.yaml`, one test in `packages/cli/test/` | FR-1310 to FR-1315, AC-1001.4, AC-1001.5 | T-53 | HIGH (lock file change, recording real runs) | G-01 to G-05 and G-10 pass with the hand-written fixtures. The agent runs no real `pi` and lists the fixture recording as a skipped step for Kiryl. Kiryl records and scrubs the fixtures under the human gate | [P] |
+| T-58 | M7 manual smoke | `e2e/SMOKE.md` | TC-2221 | T-55, T-56, T-57 | HIGH (real local and cloud runs, real PRs) | the agent writes the M7 section of `e2e/SMOKE.md` and lists TC-2221 as a skipped step for Kiryl. TC-2221 passes when Kiryl has run it | |
+| T-37 | Split into four repositories with `git filter-repo` (mapping in architecture section 2), switch cross-repository dependencies to published versions, publish 1.0 | new repositories, release tags, `scripts/rewrite-doc-links.ts` with its test | FR-1004, FR-2310, TC-2311 | T-36, T-45, T-58 | HIGH (public publish) | packages install from npm, `railhand doctor` passes after a fresh global install, links of the docs that leave a repository are absolute URLs | |
 
 ## 4. Human gates
 
@@ -140,9 +152,17 @@ For each HIGH task, the implementing agent stops before the risky step and write
 | T-32 | use a real GitHub App key and Atlassian client secret | credentials with write rights |
 | T-49, T-51 | merge the settings routes, and merge the Save code | a role bug can show the settings to a user who is not `admin`, and a Save bug can damage the config file of the user |
 | T-52 | start the manual smoke run with the test Jira | reads a real Jira project with real credentials, and Save writes a real config file |
+| T-55 | merge the sandbox change for local runs (model credential, `NO_PROXY`, read-only guard) | every local run depends on it to keep cloud credentials away from the agent |
+| T-56 | merge the credential removal of `claude-code` for local runs, after a security review of the diff | a bug can send a cloud key or token to the local server or to the agent |
+| T-57 | run `npm install --package-lock-only --ignore-scripts` to add the workspace `packages/modules/pi` to `package-lock.json` (0 new external runtime dependencies) | changes the committed lock file of all packages |
+| T-57 | record the `pi` 1.10.0 fixtures of AC-1307.3: two local runs against Splash and one cloud run (P-07) | real agent runs, the cloud run costs at most 1 USD |
+| T-57 | merge the `pi` module, after a security review of the isolation flags, the `models.json` file and the credential handling | a bug can load extensions or settings of the user, or give a cloud credential to a local run |
+| T-58 | start the manual smoke run (P-07) | real local model runs, one cloud run of at most 10 USD, real PRs on the test repository |
 | T-37 | publish packages and make repositories public | public and permanent |
 
 T-45 has three manual checks (TC-2312 to TC-2314) that a person does. The agent does not do them and lists them as skipped steps in its report.
+
+In M7 the implementing agent writes the code and the hand-written fixtures and never runs a real `splash`, `pi` or `claude`. It lists two steps as skipped steps for Kiryl: the fixture recording of T-57 and the manual smoke TC-2221 of T-58.
 
 ## 5. Quality gates
 
@@ -170,12 +190,14 @@ T-45 has three manual checks (TC-2312 to TC-2314) that a person does. The agent 
 - [ ] The package `README.md` starts with the six overview sections of AC-N09.2 (why, what, install, configure, make changes, check and build) and follows NFR-16. After them come the reference parts (config block with defaults, credentials, `doctor`, limits per system, troubleshooting, a minimal example, and the types or details that the implementing agent chose) and `AGENTS.md` (purpose, boundaries, layout, check commands, rules) are updated.
 - [ ] Every file, comment and doc uses only placeholder company values.
 - [ ] From T-39 on: the pages of the part that the task changes (config keys, commands, modules, prompts, roles, skills) are updated, and the `docs` check passes (FR-2309).
+- [ ] From T-53 on: no test starts a real `splash`, `pi` or `claude`, and no test sends a request to a host other than `127.0.0.1`. Without `localModel`, the tests of FR-1301 to FR-1308 and TC-601 to TC-628 pass without a change. The README of `core-engine`, `claude-code` and `pi` says what was checked with the real programs (Splash 1.8.0, pi 1.10.0) and what was not.
 
 ## 7. Agent boundaries
 
 - **Always**: write the failing tests first. Run G-01 to G-04 after each task. Use `spawn` with an argument list. Use only placeholders such as `yourcompany`. Keep each package importable alone. Write plain English docs.
 - **Ask first**: add or update a runtime library (NFR-11). Change a port, a schema of `core-api`, a prompt output schema or a config key in a way that is not an optional addition. Change an expected value in a test. Change anything in `docs/spec/`. Change a CI workflow beyond T-00 and T-33. Any step in the human gate table.
 - **Never**: weaken, skip or delete a failing test to make it pass. Lower a coverage threshold or turn off a lint rule. Change files outside the task. Commit secrets, tokens or recorded data that is not scrubbed. Put prompt text in TypeScript code. Use `child_process.exec`, a shell, or a library on the not-allowed list. Add a company name, URL or internal product. Run a real model or write to a real external system outside a human gate.
+- **Local models and `pi` (M7)**. Always: write `models.json` only inside the run directory, and give a run either the local key or the cloud credential, never both. Ask first: change the isolation flags of `pi`, add a local model provider, add `pi` to the nightly flag workflow, change `package-lock.json`. Never: start `splash`, `splash claude` or `splash pi`, write to `~/.pi/agent/`, write a key value into a file, write an `apiKey` that starts with `!`, run a local model in `github-actions`.
 
 ## 8. Risks
 
@@ -192,6 +214,9 @@ T-45 has three manual checks (TC-2312 to TC-2314) that a person does. The agent 
 | R-09 | Documentation falls behind the code | Medium | Medium | The `docs` check compares pages with config keys, commands and example configs, the example module has tests, and the Definition of Done has a docs bullet (FR-2308, FR-2309) |
 | R-10 | Save damages the config file of the user or writes a wrong block | Low | High | Save only in local mode, the hash check for a conflict, the full config check before the write, the atomic write, a separate task with a human gate (FR-216) |
 | R-11 | A settings section of a plugin sends a view that the page cannot show, or that tries to run code | Low | Medium | The strict schema of format 1 in the core, no field for HTML, a script or a URL, `textContent` only, one failed section does not stop the others (FR-214, FR-1706) |
+| R-12 | A local model often gives output that does not match the schemas | High | Medium | One repair run (FR-601), the turn, time and fix round limits, TC-2221 |
+| R-13 | The HTTP answers of Splash or the JSONL events of `pi` change | Medium | High | Probe texts that name the request, fixtures per CLI version, A-06 and A-07 |
+| R-14 | Claude Code acts differently with a model name that it does not know (cost, model checks) | Medium | Medium | The cost is set to 0, no `--max-budget-usd`, `--disallowedTools WebSearch`, TC-2221 |
 
 ## 9. Recommended orchestration
 

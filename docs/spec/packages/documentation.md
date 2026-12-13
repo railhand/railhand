@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-14
+updated: 2026-12-13
 approved: 2026-11-08
 tags: [railhand, spec, package]
 ---
@@ -155,6 +155,7 @@ The task column is the group of AC-2301.1. All pages end with `## Next steps`. A
 | T-42 | `markdown`, `github`, `atlassian` | the four pages of section 3.4 | 3.4 |
 | T-43 | `claude-code`, `cursor-cli`, `copilot-cli`, `best-practices-library`, `coverage-jacoco` | the four pages of section 3.4 | 3.4 |
 | T-44 | `desktop`, `slack-webhook`, `web-ui`, `auth-oidc`, `auth-ldap` | the four pages of section 3.4 | 3.4 |
+| T-57 (M7) | `pi` | the four pages of section 3.4 | 3.4 |
 
 ### 3.4 Pages of each module
 
@@ -236,7 +237,7 @@ State diagrams use the same `classDef` lines and `class A,B core`. `STYLE.md` ha
 | FR | TC | Task |
 |---|---|---|
 | FR-2301 to FR-2309 (the check script) | TC-2301 to TC-2309 | T-39 |
-| FR-2301, FR-2302, FR-2304, FR-2305 (the pages in the real repository) | TC-2310 | T-39, T-40, T-41, T-42, T-43, T-44, T-45 |
+| FR-2301, FR-2302, FR-2304, FR-2305 (the pages in the real repository) | TC-2310 | T-39, T-40, T-41, T-42, T-43, T-44, T-45, T-57 |
 | FR-2310 | TC-2311 | T-37 |
 | FR-2303, FR-2306, FR-2307 (read by a person) | TC-2312 (T-45), TC-2313 (T-45), TC-2314 (T-45) | T-45 |
 

@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-28
+updated: 2026-12-13
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -9,7 +9,7 @@ tags: [railhand, spec, package]
 
 | Field | Value |
 |---|---|
-| Packages | `@railhand/claude-code` (M1, task T-14), `@railhand/cursor-cli` and `@railhand/copilot-cli` (M4, tasks T-29, T-30) |
+| Packages | `@railhand/claude-code` (M1, task T-14, local models M7, task T-56), `@railhand/cursor-cli` and `@railhand/copilot-cli` (M4, tasks T-29, T-30), `@railhand/pi` (M7, task T-57) |
 | Port | `AgentRunner` |
 | Index | [README](../README.md) |
 
@@ -19,9 +19,10 @@ Each module starts one coding agent CLI as a subprocess (no SDK), follows the ru
 
 | Module | Capabilities | Modes | Auth |
 |---|---|---|---|
-| `claude-code` | `webSearch`, `model`, `effortLevels` (`low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: ".claude/skills" }`, `costReport` | local, github-actions, service | The CLI's own login, or the variable named in `claudeCode.authEnv` (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`) |
+| `claude-code` | `webSearch`, `model`, `effortLevels` (`low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: ".claude/skills" }`, `costReport`, `localModelApis: [anthropic-messages]` | local, github-actions, service | The CLI's own login, or the variable named in `claudeCode.authEnv` (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`), or `localModel` (FR-1309) |
 | `cursor-cli` | `model` | local | The developer's own Cursor login |
 | `copilot-cli` | `model`, `effortLevels` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: "skills", env: "COPILOT_SKILLS_DIRS" }` | local | The developer's own Copilot license |
+| `pi` (M7) | `model`, `effortLevels` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: "skills" }`, `costReport`, `localModelApis: [openai-completions]` | local, github-actions, service | The user's own pi login (local mode), or the variable named in `pi.authEnv`, or `localModel` |
 
 ## 2. Requirements
 
@@ -60,11 +61,11 @@ Each module starts one coding agent CLI as a subprocess (no SDK), follows the ru
 
 #### FR-1307 Common
 - AC-1307.1 EACH module SHALL spawn only with the `env` given in `AgentRunInput` and the `exec` helper rules (FR-805), and SHALL NOT read `process.env` itself.
-- AC-1307.3 Recorded fixtures SHALL be made under the human gate of T-14 or T-29 (two runs, at most 1 USD, D-26), and `scripts/scrub-fixture.ts` SHALL replace tokens, email addresses and home folder paths with placeholders before the commit. Until then, hand-written fixtures from the public docs are used.
+- AC-1307.3 Recorded fixtures SHALL be made under the human gate of T-14, T-29 or T-57 (two runs for T-14 and T-29, three runs for T-57, at most 1 USD of cloud cost, D-26), and `scripts/scrub-fixture.ts` SHALL replace tokens, email addresses and home folder paths with placeholders before the commit. Until then, hand-written fixtures from the public docs are used. The implementing agent writes the code and the hand-written fixtures, never runs a real agent, and lists the recording as a skipped step for Kiryl. FOR `pi` 1.10.0 there SHALL be three fixtures in `packages/modules/pi/test/fixtures/1.10.0/`: `success-local.jsonl` (a local run against Splash that completes), `error-local.jsonl` (a local run that ends with an error) and `success-cloud.jsonl` (a cloud run that completes), each scrubbed with `npm run scrub-fixture -- <file>`.
 - AC-1307.2 EACH module SHALL have contract tests with recorded output of each recorded CLI version, run through a fake binary (a Node.js script on `PATH` that prints the recorded lines and writes `result.json`).
 - AC-1307.4 EACH module SHALL find a stall with the option `stallMs` of `ctx.exec` (AC-805.5, the value of `AgentRunInput.stallMs`) and SHALL report the outcome `stalled` WHEN `result.stalled` is true. It SHALL need no timer of its own.
 - AC-1307.5 EACH module SHALL create `agent.log` empty at the start of the run and append each output line at once, so a person can read the log while the process runs and after it was stopped. A write error of the log SHALL be logged as a warning and SHALL NOT stop the run.
-- AC-1307.6 `check()` of EACH module SHALL ask the installed CLI about each flag that `buildArgs` can write (also the flags of `extraArgs`) and SHALL put the flags that the CLI does not know into `warnings`, with the result still `ok`. The question SHALL start no model run and SHALL need no login: `claude -p <flag>` with an empty input gives "unknown option" for an unknown flag, `copilot <flag> --help` gives "unexpected argument", and for `agent` the module reads the list of flags in `agent --help`, because `agent --resume` opens a full-screen session. It SHALL NOT use the version number (AC-1302.2). A question that cannot run SHALL give no warning. Recorded with the CLIs of 2026-12-13: `claude` 2.1.x, `agent` 2026.12.10 and `copilot` 1.0.x.
+- AC-1307.6 `check()` of EACH module SHALL ask the installed CLI about each flag that `buildArgs` can write (also the flags of `extraArgs`) and SHALL put the flags that the CLI does not know into `warnings`, with the result still `ok`. The question SHALL start no model run and SHALL need no login: `claude -p <flag>` with an empty input gives "unknown option" for an unknown flag, `copilot <flag> --help` gives "unexpected argument", and for `agent` the module reads the list of flags in `agent --help`, because `agent --resume` opens a full-screen session. It SHALL NOT use the version number (AC-1302.2). A question that cannot run SHALL give no warning. Recorded with the CLIs of 2026-12-13: `claude` 2.1.x, `agent` 2026.12.10 and `copilot` 1.0.x. For `pi` (M7) the module reads the list of flags in `pi --help`, as for `agent` (checked with `pi` 1.10.0).
 
 #### FR-1308 Settings that follow changes of the CLI
 The agent CLIs change often. These config keys let a user follow a change without a new version of the module (D-86). Each key is optional and has no value until the config sets it.
@@ -72,9 +73,171 @@ The agent CLIs change often. These config keys let a user follow a change withou
 - AC-1308.2 EACH block SHALL have `authPatterns` and `transientPatterns`, lists of regular expressions as text (each at most 200 characters and checked at the start of the program, matched without regard to case). A text of an error that matches `authPatterns` gives an `OrchError` of kind `permanent`, and one that matches `transientPatterns` gives kind `transient`. The patterns are added to the built-in rules and never remove one. The built-in rules stay in the code.
 - AC-1308.3 `claudeCode.extraArgs` SHALL NOT hold `--bare` (D-11). The start stops with a config error.
 
-Config blocks: `claudeCode` (`command` default `claude`, `authEnv` optional, `extraArgs[]`), `cursorCli` (`command` default `agent`), `copilotCli` (`command` default `copilot`). Files per module: `src/index.ts`, `src/runner.ts`, `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `test/fixtures/<cli version>/*.jsonl`.
+#### FR-1309 `claude-code` with a local model (M7, task T-56)
+- AC-1309.1 WHEN `input.localModel` is set, THE module SHALL start `claude` with the environment of the input, without `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` (also WHEN they are listed in `agent.buildCredentials`, and matched without regard to case on `win32`, as in AC-608.2), and with these variables:
+  - `ANTHROPIC_BASE_URL=<baseUrl>`
+  - `ANTHROPIC_AUTH_TOKEN`: the value of `input.env[apiKeyEnv]` WHEN it is set and not empty, else `local`
+  - `ANTHROPIC_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL` and `ANTHROPIC_SMALL_FAST_MODEL`: each set to `input.model`
+  - `CLAUDE_CODE_MAX_CONTEXT_TOKENS` and `CLAUDE_CODE_AUTO_COMPACT_WINDOW`: each set to `String(contextWindow)`
+  - `CLAUDE_CODE_USE_BEDROCK=0`, `CLAUDE_CODE_USE_VERTEX=0`, `CLAUDE_CODE_USE_FOUNDRY=0` and `CLAUDE_CODE_AUTO_MODE_SERVER=0`
+- AC-1309.2 THE arguments SHALL be the arguments of AC-1301.1 with these changes:
+  - no `--max-budget-usd <usd>`
+  - `--disallowedTools WebSearch` directly after `--allowedTools <list>`
+  - no `WebSearch` in the allowed tools of any profile, also in a list from `claudeCode.allowedTools`
+  - `--model <input.model>`
 
-Test seams: `buildArgs(input: AgentRunInput, cfg): string[]`, `parseStream(lines: string[]): StreamSummary`, and the runner with a fake binary.
+  `--permission-mode dontAsk` SHALL stay.
+- AC-1309.3 THE outcome SHALL have `costUsd: 0`, and a thrown error SHALL have `details.costUsd: 0`, also when the stream reports `total_cost_usd` over 0.
+- AC-1309.4 WHEN `ctx.localModel` is set and the input has no `localModel` or no `model`, THE module SHALL throw an `OrchError` of kind `permanent` with "claude-code has a local model in its context, but the run has no local model target. The run is not started", and SHALL start no process.
+- AC-1309.5 WHILE `ctx.localModel` is set, `create` and `check()` SHALL NOT require `claudeCode.authEnv` in mode `service` (this replaces AC-1302.1 for this case).
+- AC-1309.6 THE module SHALL NOT start the program `splash`.
+
+#### FR-1310 `pi` call (M7, task T-57)
+- AC-1310.1 THE module SHALL call these arguments in this order:
+  1. `pi --mode json -p --no-session --no-extensions --no-mcp --no-skills --no-prompt-templates --no-themes --no-context-files --no-approve --tools <list>`
+  2. `--skill <runDir>/skills` WHEN the folder has at least one skill
+  3. The part of AC-1311.2
+  4. `--model <m>` WHEN the input has a model
+  5. `--thinking <level>` WHEN the input has an effort
+  6. `pi.extraArgs`
+
+  The prompt SHALL be the content of `prompt.md` on stdin. The cwd SHALL be `input.cwd`, also for `untrustedCheckout`, because `--no-context-files` and `--no-approve` load nothing from the checkout.
+- AC-1310.2 THE tools SHALL be:
+  - `read-only`: `read,grep,find,ls,write`
+  - `edit-build`: `read,grep,find,ls,edit,write,bash`, and `read,grep,find,ls,edit,write,bash,powershell` on `win32`
+  - `web-research`: THE module SHALL throw an `OrchError` of kind `permanent` with "pi has no web search tool" and start no process
+- AC-1310.3 `pi.extraArgs` SHALL NOT hold a flag that changes the isolation, the tools, the provider, the mode or the session of a run. The refused flags are `--approve`, `-a`, `--no-approve`, `-na`, `--extension`, `-e`, `--no-extensions`, `-ne`, `--no-mcp`, `--agent-dir`, `--api-key`, `--provider`, `--mode`, `--print`, `-p`, `--tools`, `-t`, `--exclude-tools`, `-xt`, `--no-tools`, `-nt`, `--no-builtin-tools`, `-nbt`, `--skill`, `--no-skills`, `-ns`, `--no-context-files`, `-nc`, `--continue`, `-c`, `--resume`, `-r`, `--session`, `--session-id`, `--session-dir`, `--no-session`, `--fork` and `--offline`. An entry SHALL be refused in each of these forms:
+  - the flag itself, for example `--provider`
+  - a long flag followed by `=` and a value, for example `--provider=openai`
+  - one of the short flags `-a`, `-e`, `-t`, `-p`, `-c` or `-r` followed by more characters, for example `-efoo`
+
+  The start SHALL stop with a config error that names the flag.
+- AC-1310.4 THE module SHALL read stdout only through `onLine` of `ctx.exec`, which splits at `\n` only, and SHALL NOT use `readline`, because a JSON text can hold U+2028 or U+2029. A line that is not JSON SHALL go to `agent.log` and SHALL be ignored.
+- AC-1310.5 THE module SHALL NOT read or write `~/.pi/agent/models.json`, SHALL NOT write a file outside `<runDir>`, and SHALL NOT start `splash`.
+
+#### FR-1311 `pi` modes, credentials and agent folder (M7, task T-57)
+- AC-1311.1 WHEN `pi.authEnv` is set, `create` SHALL refuse a block without `pi.provider` in every mode, also in `local`, with a text that names `pi.provider`. WHILE the mode is `github-actions` or `service` and `ctx.localModel` is not set, `create` SHALL refuse a block without `pi.authEnv` or without `pi.provider`, with a text that names the key. `check()` SHALL fail WHEN the variable of `authEnv` is empty.
+- AC-1311.2 THE agent folder part of the arguments SHALL be:
+  - with a local model: `--agent-dir <runDir>/pi-agent --offline --provider railhand-local`
+  - with `authEnv` and no local model: `--agent-dir <runDir>/pi-agent --provider <pi.provider>`
+  - with neither (local mode only): no `--agent-dir`, and `--provider <pi.provider>` WHEN it is set
+
+  THE module SHALL create `<runDir>/pi-agent/` with mode `0o700` before the process starts, and on POSIX it SHALL then call `chmod(0o700)` on the folder, so the mode is 700 also WHEN the folder exists already. On `win32` the mode is ignored.
+- AC-1311.3 WHEN `authEnv` is set, there is no local model and `input.model` is empty, THE module SHALL throw an `OrchError` of kind `permanent` with "pi needs a model when pi.authEnv is set. Set agent.model or the model of the role", and start no process.
+- AC-1311.4 `check()` SHALL run `pi --version` and report the version without a version warning (as AC-1302.2). It SHALL check the flags with the list of `pi --help` (AC-1307.6).
+
+#### FR-1312 `pi` with a local model (M7, task T-57)
+- AC-1312.1 WHEN `input.localModel` is set, THE module SHALL write `<runDir>/pi-agent/models.json` with `ctx.fs.writeFileAtomic` before the process starts, with the content of the `models.json` example in the section "Design of `pi`" below.
+- AC-1312.2 `apiKey` SHALL be `$<apiKeyEnv>` WHEN `apiKeyEnv` is set, else `local`. THE file SHALL NOT hold a key value, and SHALL NOT hold an `apiKey` that starts with `!`.
+- AC-1312.3 `input` SHALL be `["text", "image"]` WHEN `inputModalities` has `image`, else `["text"]`. `compat` SHALL be present only WHEN `laterSystem` is true. `id` SHALL be `input.model`, `contextWindow` SHALL be `contextWindow`, and `maxTokens` SHALL be `maxOutputTokens`.
+- AC-1312.4 WHEN `ctx.localModel` is set and the input has no `localModel` or no `model`, THE module SHALL fail closed as in AC-1309.4, with the module name `pi`.
+- AC-1312.5 THE outcome of a local run SHALL have `costUsd: 0`, and a thrown error of a local run SHALL have `details.costUsd: 0`.
+
+#### FR-1313 `pi` stream and outcome (M7, task T-57)
+- AC-1313.1 THE parser SHALL take:
+  - `sessionId` from `session.id`
+  - `turns`: the number of `turn_end` events
+  - `costUsd`: the sum of the numbers `message.usage.cost.total` of `message_end` events with `message.role` `assistant`
+  - the last `stopReason` and `errorMessage` of such a message
+  - `finalError` of an `auto_retry_end` event with `success: false`
+  - whether `agent_end` arrived
+  - `agent_settled.aborted`
+- AC-1313.2 THE module SHALL map in this order, and the first rule that matches SHALL win:
+  1. `timedOut` gives `timeout`.
+  2. `stalled` gives `stalled` (AC-1307.4).
+  3. An abort by the turn limit (AC-1314.1) gives `crashed` with the text of AC-1314.1.
+  4. An abort by the cloud cost limit (AC-1314.2) gives `crashed` with the text of AC-1314.2.
+  5. An abort from outside (the `signal` of `run`), or `agent_settled.aborted` with the value `true`, gives `crashed`.
+  6. Exit code 0 with `agent_end` and at least one assistant `message_end`, where the last `stopReason` is neither `error` nor `aborted`, gives `completed`.
+  7. Otherwise THE module takes the error text: `errorMessage`, else `finalError`, else the last 3 stderr lines.
+     - A text that matches `\b(429|5\d\d)\b` or `pi.transientPatterns` gives an `OrchError` of kind `transient`.
+     - A text that matches `\b(401|403)\b` or `pi.authPatterns` gives kind `permanent`.
+     - Any other text gives `failed` when `agent_end` arrived, else `crashed`.
+
+  THE module SHALL never report `waiting-for-input`.
+- AC-1313.3 THE outcome SHALL have `sessionId`, `turns` and `costUsd`, and a thrown error SHALL have `details.costUsd`, as for `claude-code`.
+
+#### FR-1314 `pi` limits (M7, task T-57)
+- AC-1314.1 WHEN a `turn_start` event arrives after `maxTurns` `turn_end` events, THE module SHALL abort the process tree and report `crashed` with "Reached maximum number of turns (<maxTurns>)". A run whose `agent_end` arrives after exactly `maxTurns` turns SHALL be `completed`.
+- AC-1314.2 WHEN there is no local model and the cost sum is over `maxCostUsd`, THE module SHALL abort the process tree and report `crashed` with "Reached the cost limit of <maxCostUsd> USD". A local run SHALL have no cost limit.
+
+#### FR-1315 `pi` config block (M7, task T-57)
+- AC-1315.1 THE block `pi` SHALL have these keys:
+  - `command` (default `pi`)
+  - `provider` and `authEnv` (optional, but `provider` is required WHEN `authEnv` is set, AC-1311.1)
+  - `extraArgs` (a list)
+  - `tools` (optional): an object with the optional keys `read-only` and `edit-build`, each a list that replaces the built-in list of that profile. A missing key keeps the built-in list. A replaced `read-only` list without `write` gets `write`. The key `web-research` is refused.
+  - `authPatterns` and `transientPatterns`, with the rules of AC-1308.2
+
+Config blocks: `claudeCode` (`command` default `claude`, `authEnv` optional, `extraArgs[]`), `cursorCli` (`command` default `agent`), `copilotCli` (`command` default `copilot`), `pi` (FR-1315, M7). Files per module: `src/index.ts`, `src/runner.ts`, `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `test/fixtures/<cli version>/*.jsonl`.
+
+Test seams: `buildArgs(input: AgentRunInput, cfg): string[]`, `parseStream(lines: string[]): StreamSummary`, and the runner with a fake binary. For `claude-code` with a local model (M7) also `localModelEnv(input: AgentRunInput): Record<string, string>`. For `pi` (M7): `buildArgs(input: AgentRunInput, cfg: PiArgsConfig, platform: NodeJS.Platform): string[]`, `piModelsJson(target: LocalModelTarget, model: string): PiModelsFile`, `parseStream(lines: string[]): PiStreamSummary`, `decideOutcome(facts, rules)` and `createPiRunner(options: { ctx: RunnerContext; command?: string; ... }): AgentRunner`, with a fake `pi` (a Node.js script on `PATH`, `.cmd` on Windows).
+
+### Changes of `claude-code` for local models (M7, task T-56)
+
+| File | New | Content |
+|---|---|---|
+| `src/local-model.ts` | new | `localModelEnv(input)` builds the environment of AC-1309.1 |
+| `src/args.ts` | added lines | `buildArgs` follows AC-1309.2 WHEN `input.localModel` is set |
+| `src/runner.ts` | added lines | the cost 0 of AC-1309.3 and the check of AC-1309.4 |
+| `src/index.ts` | added lines | `localModelApis` and the `authEnv` rule of AC-1309.5 |
+| `src/check.ts` | added lines | no `authEnv` warning WHILE `ctx.localModel` is set |
+
+### Design of `pi` (M7, task T-57)
+
+New package `packages/modules/pi/`. The root `package.json` gets one workspace line after `packages/modules/copilot-cli` (this changes `package-lock.json`, a human gate of T-57). Manifest:
+
+```json
+"railhand": { "kind": "module", "id": "pi", "coreApi": 1, "modes": ["local", "github-actions", "service"],
+  "configKeys": ["pi"], "provides": { "adapters": [{ "port": "AgentRunner", "id": "pi" }] } }
+```
+
+Content of `<runDir>/pi-agent/models.json` for a `splash` target with `apiKeyEnv: SPLASH_API_KEY`, `image` input and `laterSystem` true (AC-1312.1 to AC-1312.3):
+
+```json
+{ "providers": { "railhand-local": {
+  "baseUrl": "http://127.0.0.1:8000/v1", "api": "openai-completions", "apiKey": "$SPLASH_API_KEY",
+  "models": [ { "id": "local-model-1", "reasoning": true, "thinkingLevelMap": { "off": "none" },
+    "input": ["text", "image"], "contextWindow": 40960, "maxTokens": 32768,
+    "compat": { "supportsMidConvoSystemMessages": true } } ] } } }
+```
+
+Example call (read-only, local model):
+
+```bash
+pi --mode json -p --no-session --no-extensions --no-mcp --no-skills --no-prompt-templates --no-themes \
+  --no-context-files --no-approve --tools read,grep,find,ls,write --skill /r/skills \
+  --agent-dir /r/pi-agent --offline --provider railhand-local --model local-model-1 --thinking medium
+```
+
+Example config:
+
+```yaml
+pi:
+  command: pi
+  provider: anthropic           # cloud only
+  authEnv: ANTHROPIC_API_KEY    # cloud only, required in github-actions and service without localModel
+  extraArgs: []
+  tools: { read-only: [read, grep, find, ls, write] }
+  authPatterns: []
+  transientPatterns: []
+```
+
+| File | Content |
+|---|---|
+| `src/index.ts` | the module provider |
+| `src/config.ts` | the block of FR-1315 |
+| `src/args.ts` | pure argument builder, FR-1310, AC-1311.2 |
+| `src/models-json.ts` | pure, FR-1312 |
+| `src/stream.ts` | pure line parser, AC-1313.1 |
+| `src/outcome.ts` | pure, AC-1313.2, FR-1314 |
+| `src/runner.ts` | the run |
+| `src/check.ts` | AC-1311.1, AC-1311.4 |
+| `src/flags.ts` | the flag check with `pi --help` (AC-1307.6) |
+| `test/helpers/fake-pi.mjs` | the fake `pi` |
+| `test/fixtures/1.10.0/success-local.jsonl`, `error-local.jsonl`, `success-cloud.jsonl` | the three fixtures of AC-1307.3: hand-written first, recorded by Kiryl later (A-07) |
+| `docs/` | the four pages of [documentation](documentation.md) section 3.4 |
+| `README.md`, `AGENTS.md`, `LICENSE`, `package.json`, `tsconfig.json`, `tsconfig.build.json` | as in every package |
 
 ## 4. Test cases
 
@@ -98,6 +261,22 @@ Test seams: `buildArgs(input: AgentRunInput, cfg): string[]`, `parseStream(lines
 | TC-1317 | AC-1304.7 | inputs with `maxCostUsd` 10, 1, 0.2 and 0.304 | `buildArgs` | `--max-ai-credits` 1000, 100, 30 and 31, and `--usage-output-file <runDir>/copilot-usage.json` |
 | TC-1318 | AC-1304.6 | usage files: the recorded complete one (103068000 nano), the recorded error run (0 nano, no status), a `partial` one, a file with no number and no file | run with fake `copilot` | `costUsd` 0.00103068 and no warning, `costUsd` 0 and no warning, the sum and one warning, no `costUsd` and one warning, no `costUsd` and one warning. A thrown error has `details.costUsd`. `costReport` is true |
 | TC-1311 | AC-1307.2, AC-1305.1 | each module | `describeAgentRunnerContract` with recorded fixtures | pass |
+| TC-1319 | AC-1309.1 | a `splash` target with `contextWindow` 40960, `model: local-model-1`, and an input env with `PATH`, `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN`. Then the same with `apiKeyEnv: SPLASH_API_KEY` and `SPLASH_API_KEY=k-123`. Then platform `win32` with the names `anthropic_api_key` and `Claude_Code_OAuth_Token` | `localModelEnv` | the exact variables of AC-1309.1 with `ANTHROPIC_AUTH_TOKEN=local`, `PATH` kept, and no `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. Then `ANTHROPIC_AUTH_TOKEN=k-123`. On `win32` both names in other case are dropped |
+| TC-1320 | AC-1309.2, AC-1309.6 | local inputs with `read-only` and `web-research`, and `claudeCode.allowedTools.web-research: [Read, WebSearch]` | `buildArgs`, and a run with fake `claude` | no `--max-budget-usd`, `--disallowedTools WebSearch` directly after `--allowedTools <list>`, no `WebSearch` in any list, and `--permission-mode dontAsk` and `--model local-model-1` present. The fake sees the command `claude` and no `splash` |
+| TC-1321 | AC-1309.3 | fake `claude` reports `total_cost_usd` 0.42 in a local run, and a local run that throws | run | `costUsd` 0 on the outcome and `details.costUsd` 0 on the error. The capabilities have `localModelApis: [anthropic-messages]` |
+| TC-1322 | AC-1309.4, AC-1309.5 | `ctx.localModel` set and an input without a target. Mode `service` without `claudeCode.authEnv` and with `ctx.localModel` | run, `create`, `check()` | a `permanent` error with the text of AC-1309.4, and the fake is not started. `create` passes, and `check()` reports no `authEnv` problem |
+| TC-1323 | AC-1310.1, AC-1310.2, AC-1311.2 | a `read-only` input with `runDir` `/r`, no model, no effort, no skills, local mode and no auth. Then the same with a skills folder with one skill | `buildArgs` | the exact list of AC-1310.1 part 1 with `--tools read,grep,find,ls,write`, and nothing else. Then `--skill /r/skills` directly after it |
+| TC-1324 | AC-1310.2, AC-1315.1 | `edit-build` on `linux` and on `win32`, `pi.tools.read-only: [read, ls]`, a `web-research` input, `pi.tools.web-research` in the config, and then a block without `tools` and a block with `tools: { read-only: [read] }` for an `edit-build` input | `buildArgs`, run, config parse | `read,grep,find,ls,edit,write,bash`, then the same with `,powershell`, then `read,ls,write`, then a `permanent` error with "pi has no web search tool" and no process, then a config error. Both last blocks pass the parse and give the built-in `edit-build` list |
+| TC-1325 | AC-1310.3, AC-1315.1 | `pi.extraArgs` with each refused flag of AC-1310.3, with `--provider=openai`, `--session-dir=/tmp/x`, `-efoo`, `-tread` and `-pX`, then `pi.extraArgs: [--verbose]`, and `pi.authPatterns` with the pattern `(` | config parse | an error that names the flag for each refused entry, then no error, then an error for the pattern |
+| TC-1326 | AC-1310.5, AC-1312.1 to AC-1312.3 | a `splash` target with `image`, `laterSystem` true and `apiKeyEnv: SPLASH_API_KEY`. Then an `openai-compatible` target with `[text]`, no key and `laterSystem` false. `HOME` is a temp folder | run with fake `pi` | `<runDir>/pi-agent/models.json` equals the example of the section "Design of `pi`". Then `apiKey` `local`, `input` `["text"]` and no `compat`. Nothing exists below `<HOME>/.pi`. No `apiKey` starts with `!` |
+| TC-1327 | AC-1311.2, AC-1311.3 | a local target. `pi.authEnv` with `pi.provider: anthropic` and model `m`. No auth. `pi.authEnv` and an empty model. Then, on POSIX, a `<runDir>/pi-agent/` that exists already with mode 755 | `buildArgs`, run | `--agent-dir /r/pi-agent --offline --provider railhand-local`. Then `--agent-dir /r/pi-agent --provider anthropic`, the folder exists and is empty, and there is no `--offline`. Then no `--agent-dir`. Then a `permanent` error with the text of AC-1311.3 and no process. Then the folder has mode 700 before the fake starts |
+| TC-1328 | AC-1311.1, AC-1311.4 | mode `service` without `pi.authEnv`, mode `service` with `ctx.localModel`, mode `local` with `pi.authEnv` and without `pi.provider`, an empty `authEnv` variable, and a new `pi` version | `create`, `check()` | refused with a text that names `pi.authEnv`, then passes, then refused with a text that names `pi.provider`, then `check()` fails, then no version warning |
+| TC-1329 | AC-1313.1, AC-1310.4 | the hand-written fixture `success-cloud.jsonl` (session `s-1`, 3 `turn_end` events, assistant costs 0.01 and 0.02), one line whose JSON text holds U+2028, and one line `not json` | `parseStream`, run with fake `pi` | `sessionId` `s-1`, 3 turns and `costUsd` 0.03. The U+2028 line is one event. The bad line is in `agent.log` and is ignored |
+| TC-1330 | AC-1313.2, AC-1313.3 | `errorMessage` "HTTP 429 rate limit", "401 Unauthorized", "tool failed" with `agent_end`, exit code 1 without `agent_end`, a stall, a timeout, a stall with `agent_settled.aborted: true`, exit code 0 with `agent_end` and `agent_settled.aborted: true`, an abort of the `signal` of `run`, and exit code 0 with `agent_end` but no assistant `message_end` | run with fake `pi` | `transient`, `permanent`, `failed`, `crashed`, `stalled`, `timeout`, `stalled`, `crashed`, `crashed` and `failed`. Each thrown error has `details.costUsd` |
+| TC-1331 | AC-1314.1 | `maxTurns: 2` and a fake that sends a third `turn_start`. A fake with 2 turns and `agent_end` | run | the process tree is stopped at the third `turn_start`, and the outcome is `crashed` with "Reached maximum number of turns (2)". Then `completed` with 2 turns |
+| TC-1332 | AC-1314.2, AC-1312.5, AC-1313.2 | cloud costs 0.03 and 0.03 with `maxCostUsd: 0.05`. The same events with a local target. A local run whose `errorMessage` is "HTTP 429 rate limit" after a cost of 0.02 | run | `crashed` with "Reached the cost limit of 0.05 USD" and `costUsd` 0.06. Then `completed` with `costUsd` 0. Then a `transient` error with `details.costUsd` 0 |
+| TC-1333 | AC-1312.4 | `ctx.localModel` set and an input without a target | run | a `permanent` error with the text of AC-1309.4 for the module name `pi`, and the fake is not started |
+| TC-1334 | AC-1307.2, AC-1307.3, AC-1311.4 | the three `pi` 1.10.0 fixtures of AC-1307.3 (hand-written, later the recorded ones), and a fake `pi --help` without `--offline` | `describeAgentRunnerContract`, `check()` | pass. One warning that names `--offline`, and `ok` true |
 
 ## 5. Traceability
 
@@ -111,3 +290,10 @@ Test seams: `buildArgs(input: AgentRunInput, cfg): string[]`, `parseStream(lines
 | FR-1306 | TC-1309 | T-14 |
 | FR-1308 | TC-1315 | T-14, T-30 |
 | FR-1307 | TC-1310, TC-1311 (T-14, T-30), TC-1316 (T-14, T-30), TC-1312 (T-00, `scripts/scrub-fixture.ts`, which module tasks run with `npm run scrub-fixture -- <file>`) | T-00, T-14, T-29, T-30 |
+| FR-1309 | TC-1319 to TC-1322 (T-56), TC-2221 (T-58) | T-56 |
+| FR-1310 | TC-1323 to TC-1326, TC-1329 | T-57 |
+| FR-1311 | TC-1323, TC-1327, TC-1328, TC-1334 | T-57 |
+| FR-1312 | TC-1326, TC-1332, TC-1333 (T-57), TC-2221 (T-58) | T-57 |
+| FR-1313 | TC-1329, TC-1330 | T-57 |
+| FR-1314 | TC-1331, TC-1332 | T-57 |
+| FR-1315 | TC-1324, TC-1325 | T-57 |

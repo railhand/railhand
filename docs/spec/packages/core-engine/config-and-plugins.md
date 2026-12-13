@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-29
+updated: 2026-12-13
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -10,7 +10,7 @@ tags: [railhand, spec, package]
 | Field | Value |
 |---|---|
 | Package | `@railhand/core-engine`, folders `src/config/`, `src/plugins/` |
-| Milestone | M1 (task T-03), module settings M5.1 (tasks T-47, T-51) |
+| Milestone | M1 (task T-03), module settings M5.1 (tasks T-47, T-51), local models M7 (task T-54) |
 | Index | [README](../../README.md) |
 
 ## 1. Purpose
@@ -118,6 +118,80 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
 - AC-216.4 THE write SHALL use `writeFileAtomic` (FR-806) with the file mode of the old file. WHEN the write fails THE result SHALL be `write-failed`, and the old file SHALL stay unchanged.
 - AC-216.5 A good result SHALL have `note` "Saved to <file>. Restart railhand to use it.". No text of the result SHALL say that the change is applied or active.
 
+#### FR-217 Config block `localModel` (M7, task T-54)
+- AC-217.1 THE core schema SHALL have the optional strict block `localModel` of section 3.1. WHEN the block is missing, THE orchestrator SHALL make no probe, print no new `doctor` line, and run as before.
+- AC-217.2 THE schema SHALL refuse each of these:
+  - a `provider` other than the three
+  - a `baseUrl` that is not `http` or `https`, or that has a user name, a password, a query or a fragment
+  - a missing `baseUrl` WHEN `provider` is not `splash`
+  - an `apiKeyEnv` that does not match `^[A-Z][A-Z0-9_]*$`
+  - a `contextWindow` or `maxOutputTokens` that is not a positive integer
+  - an `inputModalities` list that is empty, has no `text`, or has a value other than `text` and `image`
+
+  The error SHALL name the key and its source (`file` with the path of the config file, `env:<NAME>`, or `default`), and SHALL NOT print the value (FR-203).
+- AC-217.3 WHILE the mode is `github-actions`, THE start SHALL stop at step 4 (AC-202.4) with exit code 2 and the text "localModel is not allowed in mode github-actions. A GitHub runner has no local model server. Remove the block or use mode local or service".
+- AC-217.4 EVERY key SHALL be settable with `RAILHAND__LOCAL_MODEL__<KEY>` (FR-204), for example `RAILHAND__LOCAL_MODEL__BASE_URL`.
+- AC-217.5 THE loader SHALL remove a trailing `/` from `baseUrl`. `baseUrl` MAY have a path prefix, for example `http://127.0.0.1:8000/proxy`. A `baseUrl` whose path ends with `/v1` SHALL give the error "Write localModel.baseUrl without /v1". THE probe SHALL add `/health`, `/v1/models` and `/status` directly to this normalized `baseUrl`, for example `http://127.0.0.1:8000/proxy/v1/models`. The agent modules add `/v1` in the same way (AC-1309.1, AC-1312.1).
+
+#### FR-218 Probe and model discovery (M7, task T-54)
+- AC-218.1 WHEN `localModel` is set, THE engine SHALL probe the server at most once per process:
+  - `serve`, `run-once` and `doctor`: in step 4 of the start order below
+  - `knowledge` and `best-practices update`: before their first agent run
+  - `serve --setup`, `config`, `plugin`, `run-once --list-due` and `run-once --dry-run`: never, because they start no agent run (`--dry-run` only prints the planned actions, AC-301.3)
+
+  THE start of `serve`, `run-once` and `doctor` SHALL follow this order:
+  1. The core schema check (step 4 of AC-202.4, with AC-217.3).
+  2. The module load and `create`.
+  3. The module `check()` (`serve` and `doctor` only).
+  4. The HTTP probe of the local server (this FR).
+  5. The `localModelApis` check (AC-219.1) and the model of each role (AC-219.2).
+  6. Build the orchestrator.
+  7. The first tick.
+
+  `doctor` stops after step 5. `run-once --list-due` and `run-once --dry-run` skip steps 4 and 5.
+- AC-218.2 THE probe SHALL send only `GET` requests: `<baseUrl>/health`, then `<baseUrl>/v1/models`, then `<baseUrl>/status` for `splash` only.
+  - Each request has a time limit of 5000 ms and no retry. At most 3 requests per probe.
+  - WHEN `apiKeyEnv` is set, each request has the headers `Authorization: Bearer <key>` and `x-api-key: <key>`. Otherwise it has no auth header.
+  - THE probe SHALL NOT send a model request.
+- AC-218.3 EACH failure of `GET /health` or `GET /v1/models` in section 3.6 SHALL give an `OrchError` of kind `permanent` with system `local-model` and the text of that table. `serve` and `run-once` SHALL print it, exit with code 2 and run no tick. A failure of `GET /status` is never an error (AC-218.4).
+- AC-218.4 FOR `splash`, the probe SHALL check that `data[0].owned_by` is `splash` and that `data[0].context_length` is an integer over 0. It SHALL set:
+  - `servedModels` by AC-218.8, and `defaultModel` to `data[0].id`
+  - `contextWindow` to the config value, else `data[0].context_length`
+  - `inputModalities` to the config value, else `data[0].input_modalities` with only `text` and `image` kept (default `[text]`)
+  - `laterSystem` to the config value, else true only WHEN `/status` `chat_template.later_system` is a non-empty text, or a map with at least one entry, and every value is `native` or `patched`. An empty map gives false.
+
+  `GET /status` SHALL be best effort. ANY failure of it (no answer in 5000 ms, a refused connection, a 4xx or 5xx status, an answer that is not JSON, or no `chat_template.later_system`) SHALL give `laterSystem: false` and no error, because `GET /health` and `GET /v1/models` have already checked that the server answers and accepts the key.
+- AC-218.5 FOR `openai-compatible` and `anthropic-compatible`, a 404 on `/health` SHALL let the probe continue. THE probe SHALL set:
+  - `servedModels` by AC-218.8
+  - `defaultModel` to `localModel.model` WHEN it is set, else the only ID WHEN the server serves exactly one model. WHEN the server serves more than one model and `localModel.model` is not set, THE start SHALL stop with "Set localModel.model. The server at <baseUrl> serves <n> models: <IDs>". So the probe always gives a `defaultModel` for `contextWindow` and `doctor`.
+  - `contextWindow` to the config value, else the `context_length` of the entry of `defaultModel` when it is an integer over 0. Otherwise THE start SHALL stop with "Set localModel.contextWindow. The server at <baseUrl> does not report the context size of <model>"
+  - `inputModalities` to `[text]` and `laterSystem` to false, unless the config sets them
+- AC-218.6 WHEN `apiKeyEnv` is set and the variable is missing or empty, THE probe SHALL stop with "The variable <NAME> of localModel.apiKeyEnv is empty" and send no request.
+- AC-218.7 NO message, log line or `doctor` line SHALL hold the value of the key.
+- AC-218.8 THE probe SHALL read the answer of `GET /v1/models` this way:
+  - EVERY item of `data` SHALL be an object with a non-empty text `id`. Otherwise the probe SHALL stop with the text "cannot read" of section 3.6.
+  - `servedModels` SHALL be the IDs in the order of `data`, each ID once. A repeated ID is dropped.
+  - WHEN `localModel.model` is set and is not in `servedModels`, THE probe SHALL stop with the text of AC-219.2 for the key `localModel.model`, for every provider.
+
+#### FR-219 Start checks and `doctor` with a local model (M7, task T-54)
+- AC-219.1 THE start SHALL stop with exit code 2 WHEN no entry of `localModelApis` of the agent module is in `LOCAL_MODEL_APIS[provider]`. The text SHALL be "The agent module <id> cannot use a local model of provider <provider>. Use claude-code (splash, anthropic-compatible) or pi (splash, openai-compatible), or remove localModel".
+- AC-219.2 FOR each role of the registry, THE model SHALL be the first value in this list that is not empty and is not the word `default`:
+  1. `roles.<id>.model` of the config
+  2. `model` of the role file `roles/<id>.md`
+  3. `agent.model`
+  4. `localModel.model`
+  5. `defaultModel` of the probe
+
+  Items 1 to 3 are the order of AC-604.4. Unlike AC-604.4, the word `default` does not stop the search, because a run with a local model always needs a model name. The list always gives a model, because the probe always gives a `defaultModel` (AC-218.4, AC-218.5). A model that is not in `servedModels` SHALL stop the start with exit code 2 and "The model <m> of <key> is not served at <baseUrl>. Served: <IDs>". `<key>` is the source of the value: `roles.<id>.model`, `roles/<id>.md`, `agent.model` or `localModel.model`.
+- AC-219.3 `doctor` SHALL print one of these lines:
+  - `Local model: <provider> at <baseUrl>, model <default model>, <contextWindow> context tokens, input <modalities>` WHEN the probe passes
+  - `error: local model: <text>`, with exit code 1, WHEN the probe fails
+
+  WHEN the scheme is `http` and the host is not `127.0.0.1`, `localhost` or `::1`, it SHALL also print `warning: localModel.baseUrl uses http to another computer. The key and the code go over the network without TLS` and keep the exit code. Without the block it SHALL print none of these lines.
+- AC-219.4 THE texts of FR-218 and FR-219 SHALL use these formats:
+  - `<IDs>`: the served model IDs in the order of `servedModels`, separated by `, `. WHEN there are more than 20 IDs, the list SHALL show the first 20 and end with ` (+<n> more)`, where `<n>` is the number of IDs that are not shown. For example, 25 IDs give 20 IDs and ` (+5 more)`.
+  - `<modalities>`: the values separated by `, `, for example `text, image`.
+
 ## 3. Design
 
 ### 3.1 Core config keys
@@ -154,6 +228,15 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
 | `teamLead.*` | see [team-lead](../../packages/core-engine/team-lead.md) |
 | `logs.retentionDays` | 90 |
 | `extraContext` | string, `""`, added to every prompt |
+| `localModel` | optional block (M7, FR-217). Without it, no local model is used |
+| `localModel.provider` | `splash` \| `openai-compatible` \| `anthropic-compatible`, required in the block |
+| `localModel.baseUrl` | URL, with an optional path prefix, that does not end with `/v1` (AC-217.5). Default `http://127.0.0.1:8000` for `splash`, required for the others |
+| `localModel.model` | optional text. The model of every role that has none of its own (AC-219.2). Required for `openai-compatible` and `anthropic-compatible` WHEN the server serves more than one model (AC-218.5) |
+| `localModel.apiKeyEnv` | optional variable name. The variable holds the key of the server |
+| `localModel.contextWindow` | optional positive integer. Without it, the probe reads the value from the server |
+| `localModel.maxOutputTokens` | positive integer, 32768 |
+| `localModel.inputModalities` | optional list of `text` and `image` |
+| `localModel.laterSystem` | optional boolean. Without it, the probe reads the value from `/status` (`splash`) or uses false |
 
 Durations are strings `<integer>m`, `<integer>h` or `<integer>d`.
 
@@ -189,6 +272,14 @@ repositories: { roots: [~/projects/] }
 | `src/plugins/start-checks.ts` | FR-209 |
 | `src/plugins/add.ts` | FR-211 |
 | `src/commands/doctor.ts`, `src/commands/plugin-list.ts`, `src/commands/config.ts` | FR-206, FR-212 |
+| `src/local-model/config.ts` | new (T-54). The zod block of FR-217 |
+| `src/local-model/probe.ts` | new (T-54). FR-218 and section 3.6 |
+| `src/local-model/resolve.ts` | new (T-54). AC-219.2 |
+| `src/local-model/checks.ts` | new (T-54). AC-219.1 and the `doctor` lines of AC-219.3 |
+| `src/config/core-schema.ts`, `src/plugins/start-checks.ts`, `src/commands/doctor.ts`, `src/serve/run-once.ts`, `src/serve/loop.ts` | added lines (T-54). The block, the checks, `doctor` and the probe at the start |
+| `src/cli/runtime.ts`, `src/cli/run-commands.ts` | added lines (T-54). The start order of AC-218.1, and no probe for `run-once --list-due` and `run-once --dry-run` |
+| `src/prompts/roles.ts` | added lines (T-54). `roleModelChain(role, override, defaults)` gives the values of items 1 to 3 of AC-219.2 with their source keys, in the order of `resolveRole`. `resolveRole` stays as it is and is not written again |
+| `docs/guide/configuration.md` | added lines (T-54). The `localModel` keys (AC-2303.3) |
 
 ### 3.4 Test seams
 
@@ -198,6 +289,9 @@ repositories: { roots: [~/projects/] }
 | Env mapper | `mapEnvEntries(env, schema, platform, options): { entries: { envName, path, value }[]; deferred: Record<string, string>; errors: ConfigError[] }` | none |
 | Registry builder | `buildRegistry(plugins: LoadedPlugin[], config): Result<Registry, StartError[]>` | Fake plugin folders in `test/fixtures/plugins/` |
 | Start checks | `startChecks(config, registry, mode): StartError[]` | none |
+| Local model probe | `probeLocalModel(config: LocalModelConfig, deps: { apiKey?: string; timeoutMs?: number; signal: AbortSignal }): Promise<LocalModelProbe>`. `LocalModelProbe` is `{ target: LocalModelTarget; servedModels: string[]; defaultModel?: string }` | Fake HTTP server of core-testkit on `127.0.0.1` |
+| Role model | `resolveRoleModel(chain: readonly { value: string; key: string }[], config: LocalModelConfig, probe: LocalModelProbe): { model: string; key: string } \| { error: StartError }`. It extends the existing `resolveRole` of `src/prompts/roles.ts` and does not replace it: `chain` comes from `roleModelChain`, so the source key of the value is kept for the texts of AC-219.2 | none |
+| Local model start errors | `localModelStartErrors(input: { config; probe; agentId: string; capabilities: AgentCapabilities; roles: RoleModelChain[] }): StartError[]` | none |
 
 ### 3.5 Module settings host (M5.1)
 
@@ -237,6 +331,49 @@ Instruction texts (AC-215.6):
 | `new-file` | "Create <file> with the YAML below." |
 
 Reasons when Save is not available (AC-216.1): "Save works only in local mode. Copy the YAML into the config of your deployment", "The config file <file> does not exist yet", "The config file <file> is a link", "The process may not write <file>", "The variable <NAME> sets a value in this block".
+
+### 3.6 Local model probe (M7)
+
+```mermaid
+flowchart LR
+  CFG[config: localModel] --> PROBE[local-model/probe.ts]
+  PROBE -->|GET /health, /v1/models, /status| SRV[(local server, started by the person)]
+  PROBE --> RES[local-model/resolve.ts: target, model per role]
+  RES --> CHK[start checks and doctor]
+  RES --> UR[UnitRunner: AgentRunInput.localModel and model]
+```
+
+The probe makes the requests in the order of AC-218.2 and stops at the first failure of `GET /health` or `GET /v1/models`. `GET /status` is best effort and never stops the probe (AC-218.4). The texts of the failures:
+
+| Request | Answer | Result |
+|---|---|---|
+| `GET /health` or `GET /v1/models` | no answer in 5000 ms, refused connection | "No local model server answers at <baseUrl>. Start it first." For `splash` this text follows: " For example: splash serve --model <Hugging Face repo ID>" |
+| `GET /health` or `GET /v1/models` | 401 or 403 | "The local model server at <baseUrl> refused the key (HTTP <status>). Check the variable of localModel.apiKeyEnv" |
+| `GET /health` | 200 | continue |
+| `GET /health` | 404 | continue for `openai-compatible` and `anthropic-compatible`. Error for `splash` (row "other status") |
+| `GET /health` | 503 | "The local model server at <baseUrl> is not ready (HTTP 503). Wait until it has loaded the model, then start railhand again" |
+| `GET /health` or `GET /v1/models` | other status | "The local model server at <baseUrl> answered HTTP <status> for GET <path>" |
+| `GET /v1/models` | not JSON, no `data` list, or an item of `data` that is not an object with a non-empty text `id` (AC-218.8) | "The local model server at <baseUrl> gave an answer to GET /v1/models that railhand cannot read" |
+| `GET /v1/models` | empty `data` | "The local model server at <baseUrl> serves no model" |
+| `GET /v1/models` (`splash`) | `owned_by` is not `splash`, or `context_length` is not an integer over 0 | "The server at <baseUrl> is not a Splash server. Set localModel.provider to openai-compatible or anthropic-compatible" |
+| `GET /status` (`splash`) | any failure: no answer in 5000 ms, refused connection, 4xx, 5xx, not JSON, or no `chat_template.later_system` | `laterSystem: false`, no error |
+
+Example answers of `GET /v1/models` and `GET /status` for the tests (from Splash 1.8.0, A-06):
+
+```json
+{ "data": [ { "id": "local-model-1", "owned_by": "splash", "context_length": 40960, "input_modalities": ["text", "image", "pdf"] } ] }
+{ "capabilities": { "max_context_tokens": 40960 }, "input_modalities": ["text"], "chat_template": { "later_system": "native" } }
+```
+
+Example config (local mode, placeholders):
+
+```yaml
+modules: { agent: pi }
+localModel:
+  provider: splash               # baseUrl defaults to http://127.0.0.1:8000
+  model: local-model-1           # optional, without it the first served model
+  apiKeyEnv: SPLASH_API_KEY      # optional, only when the server needs a key
+```
 
 ## 4. Test cases
 
@@ -292,6 +429,18 @@ Reasons when Save is not available (AC-216.1): "Save works only in local mode. C
 | TC-248 | AC-216.4 | a file with mode 600 (on POSIX), and a `files` dependency whose `writeFileAtomic` throws | `save`, then `save` with the throwing writer | the first keeps mode 600, the second gives `write-failed` and the file has the old bytes |
 | TC-249 | AC-214.9 | a config file with `example.max: 5` at the start, a provider that keeps its inputs, and the file changed to `example.max: 7` after the start | `open`, `run`, `generate` and `save` after the change, and `open` after the file was removed | the provider sees 7 in all four calls and `sourceOf` names the main file, the loaded config of the start still has 5, a removed file gives the config of the start |
 | TC-250 | AC-214.9 | the file changed after the start to `example: { nope: 1 }` | `open`, `run`, `generate` and `save` | each gives `config-invalid` with a message that names `example`, and the provider has 0 calls |
+| TC-251 | AC-217.1 | `localModel: { provider: splash }`, and a config without the block | `loadConfig` | `baseUrl` is `http://127.0.0.1:8000` and `maxOutputTokens` is 32768. Without the block, `localModel` is `undefined` |
+| TC-252 | AC-217.2, AC-217.5 | provider `ollama`, `ftp://x`, `http://u:p@127.0.0.1:8000`, `http://127.0.0.1:8000/v1`, `http://127.0.0.1:8000?x=1`, `openai-compatible` without `baseUrl`, `apiKeyEnv: sk-abc`, `contextWindow: 0`, `maxOutputTokens: 1.5`, `inputModalities` `[]`, `[image]` and `[text, audio]`, `RAILHAND__LOCAL_MODEL__API_KEY_ENV=sk-abc`, `http://127.0.0.1:8000/proxy/v1`, and the valid values `http://127.0.0.1:8000/` and `http://127.0.0.1:8000/proxy/` | `loadConfig` | an error for each invalid case, which names the key and its source (`file` with the path, or `env:RAILHAND__LOCAL_MODEL__API_KEY_ENV`) and holds no value. Both `/v1` cases give "Write localModel.baseUrl without /v1". The valid values give `http://127.0.0.1:8000` and `http://127.0.0.1:8000/proxy` |
+| TC-253 | AC-217.3 | the block in the modes `github-actions`, `service` and `local` | start | exit code 2 with the text of AC-217.3, then pass, then pass |
+| TC-254 | AC-217.4 | `RAILHAND__LOCAL_MODEL__PROVIDER=splash` and `RAILHAND__LOCAL_MODEL__BASE_URL=http://127.0.0.1:9000` | `loadConfig` | both values are set, and `config show` gives the source `env:` for both |
+| TC-255 | AC-217.5, AC-218.2, AC-218.4, AC-218.7, AC-218.8 | a fake server with the answers of section 3.6 below the path `/proxy`, `baseUrl` `http://127.0.0.1:<port>/proxy`, a second item `local-model-1` in `data`, `apiKeyEnv: SPLASH_API_KEY` and `SPLASH_API_KEY=test-key-1` | `probeLocalModel` | `contextWindow` 40960, `inputModalities` `[text, image]`, `laterSystem` true, `defaultModel` `local-model-1`, `servedModels` `[local-model-1]`. The server got 3 `GET` requests in the order `/proxy/health`, `/proxy/v1/models`, `/proxy/status`, each with both auth headers. No log line holds `test-key-1` |
+| TC-256 | AC-218.3, AC-218.8 | a closed port, `/health` 503, `/health` 401, `/v1/models` with `{"data":[]}`, a `data` item without `id`, a `data` item with `id: ""`, `owned_by: other`, and a server that answers after 300 ms with `timeoutMs: 200` | `probeLocalModel` | the text of section 3.6 for each case, in an `OrchError` of kind `permanent` with system `local-model` |
+| TC-257 | AC-218.4 | `later_system` `"native"`, `{"a":"native","b":"patched"}`, `{"a":"native","b":"unsupported"}`, `{}`, and `/status` with 500, 404, 401, an answer after 300 ms with `timeoutMs: 200`, and a body that is not JSON | `probeLocalModel` | `laterSystem` true, true, false and false, then false without an error for each `/status` failure, and the probe passes |
+| TC-258 | AC-218.5, AC-218.8, AC-219.4 | `openai-compatible` with `/health` 404 and one model, two models `m1` and `m2` and no `localModel.model`, the same two models and `localModel.model: m3`, no `context_length` and no `contextWindow` in the config, and the config `contextWindow: 8192` | `probeLocalModel` and start | passes with that model, then "Set localModel.model. The server at <baseUrl> serves 2 models: m1, m2", then the text of AC-219.2 for the key `localModel.model`, then the `contextWindow` text of AC-218.5, then `contextWindow` 8192 |
+| TC-259 | AC-218.6 | `apiKeyEnv: SPLASH_API_KEY` and the variable is empty | `probeLocalModel` | the text of AC-218.6, and the server got 0 requests |
+| TC-260 | AC-219.1, AC-111.3 | `cursor-cli` with `splash`, `claude-code` with `openai-compatible`, `pi` with `anthropic-compatible`, `claude-code` with `splash`, `pi` with `splash` | `localModelStartErrors` | the text of AC-219.1 for the first three cases, and no error for the last two |
+| TC-261 | AC-219.2, AC-219.4 | served models `[local-model-1, m2]` and `localModel.model: local-model-1`. The roles have `roles.developer.model: m2`, `roles.reviewer.model: default`, `roles.tester.model: default` with `model: m2` in `roles/tester.md`, no model, and `roles.architect.model: opus`. Then 25 served models `m01` to `m25`, no `localModel.model`, `defaultModel` `m01`, and `agent.model: opus` | `roleModelChain` and `resolveRoleModel` | `m2` with key `roles.developer.model`, `local-model-1`, `m2` with key `roles/tester.md`, `local-model-1`, and an error that names `roles.architect.model` and lists `local-model-1, m2`. Then an error that names `agent.model` and lists `m01` to `m20` followed by ` (+5 more)` |
+| TC-262 | AC-219.3, AC-219.4, AC-218.1, AC-218.3 | `doctor` with a good server, with a closed port, with `http://10.0.0.5:8000`, and without the block. `serve` with a closed port. `serve --setup`, `config show`, `run-once --list-due` and `run-once --dry-run` with a fake server | run the commands | `Local model: splash at http://127.0.0.1:<port>, model local-model-1, 40960 context tokens, input text, image`, then `error: local model:` and exit code 1, then the warning line, then none of these lines. `serve` exits with code 2 and runs no tick. The fake server counts 0 requests for `serve --setup`, `config show`, `run-once --list-due` and `run-once --dry-run` |
 
 ## 5. Traceability
 
@@ -313,3 +462,6 @@ Reasons when Save is not available (AC-216.1): "Save works only in local mode. C
 | FR-214 | TC-232 to TC-238, TC-249, TC-250 | T-47 |
 | FR-215 | TC-239 to TC-244 | T-47 |
 | FR-216 | TC-245 to TC-248 | T-51 |
+| FR-217 | TC-251 to TC-254 | T-54 |
+| FR-218 | TC-255 to TC-259, TC-262 (T-54), TC-2222 (T-55) | T-54 |
+| FR-219 | TC-260 to TC-262 | T-54 |
