@@ -88,7 +88,7 @@ export class KnowledgeService {
   private async openContext(repo: RepoRef, story: StoryRef, force: boolean, signal: AbortSignal | undefined): Promise<KnowledgeContext> {
     const dir = knowledgeDirOf(this.options.workDir, repo.name);
     const sourceDir = sourceDirOf(this.options.workDir, repo.name);
-    const commit = await this.git.sync(repo, sourceDir);
+    const commit = await this.git.sync(repo, sourceDir, signal);
     const files = await this.git.listFiles(sourceDir, repo.defaultBranch);
     const inventory = await buildInventory(files, (path) => this.git.readFile(sourceDir, path), await this.knownFiles(), commit);
     return this.makeContext(repo, story, { files, inventory, previous: await readInventory(dir), commit, force, ...(signal === undefined ? {} : { signal }) });

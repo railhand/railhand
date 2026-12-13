@@ -68,7 +68,7 @@ Lower severity, or they need a decision or a real system:
 - `review-plan` and `review-code-spec` now read `requirements.md` and `decisions.md` (done on 2026-11-22). `review-spec` stays a cold read on purpose. Related repositories are still given only to `write-spec` and `analyze-requirements`.
 - The padding of the review queues in the `feature-two-parts` scenario (2, 4, 5, 5 extra steps) is declared in `expected.yaml` but not measured.
 - The direction of the Jira "Blocks" link was wrong. It was checked in a real Jira in TC-2213 and fixed (OD-06 is closed, AC-1807.2, TC-1812).
-- The knowledge step stops on `SIGTERM`, the kill switch and `cancel` (agent runs and profile commands, fixed on 2026-11-29). The `git` calls of the source clone (`createSourceGit`) are not stopped yet. A long `git fetch` delays a stop, up to the limit of 20 seconds.
+- The knowledge step stops on `SIGTERM`, the kill switch and `cancel` (agent runs and profile commands, fixed on 2026-11-29). The `git` calls of the source clone (`createSourceGit`) stop too (fixed on 2026-12-13).
 - Windows code paths (`.cmd` wrappers, `taskkill`, rename retry, toast) now run in the CI on `windows-latest` (green on 2026-12-06). The toast and a real user machine are still not checked by a person.
 - The web page has an optional role seam (`web.roles`, AC-1705.3, TC-1712): without it any logged-in user can set the kill switch or cancel a story (spec assumption A-04). The page does not show or use the role yet.
 - The best-practices content was checked again against official sources on 2026-11-28 (third fact check, all 9 technologies). The owner accepted it on the same day (TC-2104). The owner will improve the rules later.

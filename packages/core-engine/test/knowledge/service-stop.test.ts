@@ -60,6 +60,13 @@ test('TC-501 prepare gives its signal to the analysis agent run', async (t) => {
   assert.equal(rig.units.calls.find((entry) => entry.unit === 'analyze')?.call.signal, controller.signal);
 });
 
+test('TC-526 prepare gives its signal to the git sync of the source clone', async (t) => {
+  const rig = await makeRig(t);
+  const controller = new AbortController();
+  await rig.service.prepare(REPO, STORY, { signal: controller.signal });
+  assert.deepEqual(rig.git.signals, [controller.signal]);
+});
+
 test('TC-507 a stop during the tool check ends the gate with a stop and without a fix round', async (t) => {
   const entered = Promise.withResolvers<undefined>();
   const rig = await makeRig(t, { runCommand: waitingRunner('java', entered) });

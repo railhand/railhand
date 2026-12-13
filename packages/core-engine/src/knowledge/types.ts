@@ -76,8 +76,8 @@ export interface InputHistory {
 
 /** The `git` calls of the knowledge step (AC-501.3). The real one is `createSourceGit`. */
 export interface KnowledgeGit {
-  /** Makes or updates the full clone in `dir`. Returns the commit of `origin/<default>`. */
-  sync(repo: RepoRef, dir: string): Promise<string>;
+  /** Makes or updates the full clone in `dir`. Returns the commit of `origin/<default>`. The `signal` ends a running `git` call. */
+  sync(repo: RepoRef, dir: string, signal?: AbortSignal): Promise<string>;
   /** The files of `origin/<branch>` (`git ls-tree -r --name-only`). */
   listFiles(dir: string, branch: string): Promise<string[]>;
   readFile(dir: string, path: string): Promise<Buffer>;
