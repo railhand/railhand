@@ -30,6 +30,9 @@ function main(stdin) {
   if (config.resultJson !== undefined && addDir) {
     fs.writeFileSync(path.join(addDir, 'result.json'), JSON.stringify(config.resultJson));
   }
+  const usagePath = args[args.indexOf('--usage-output-file') + 1];
+  if (usagePath && config.usageFile) fs.copyFileSync(config.usageFile, usagePath);
+  if (usagePath && config.usageText !== undefined) fs.writeFileSync(usagePath, config.usageText);
   if (config.fixture) process.stdout.write(fs.readFileSync(config.fixture, 'utf8'));
   if (config.stderr) process.stderr.write(config.stderr + '\n');
   if (config.hang) {

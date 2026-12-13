@@ -35,7 +35,7 @@ copilot --version
 
 ## Common problems
 
-The `agent.log` file of a run holds the full output of the program. It is in the run folder `<story or part folder>/logs/agents/<unit id>/`. Read it first for any run problem. It does not hold a cost, because the module reports none.
+The `agent.log` file of a run holds the full output of the program. It is in the run folder `<story or part folder>/logs/agents/<unit id>/`. Read it first for any run problem. The cost is in the file `copilot-usage.json` of the same folder. When the cost is missing or partial, the log has one line with the text "AI credits".
 
 | Problem | Message or sign | Cause | Fix |
 |---|---|---|---|
@@ -66,8 +66,8 @@ The `agent.log` file of a run holds the full output of the program. It is in the
 | Empty final answer | `completed` with `the model gave an empty final answer, the engine checks result.json` | The model gave no final text and the CLI exits with 1. The module treats the run as done. | None, if `result.json` is valid. Otherwise the engine fails the run by itself. |
 | No output | `stalled`, `no output for too long` | The program printed nothing for `agent.stallMinutes` minutes. | Raise `agent.stallMinutes`, or read `agent.log` for a hung tool. |
 | Run too long | `timeout`, `time limit reached` | The run was longer than `agent.timeoutMinutes`. | Raise `agent.timeoutMinutes`, or split the task. |
-| The cost of a run is large | No message | The module cannot enforce `agent.maxTurns` or `agent.maxCostUsd`. | Use the time limits. Check the usage of your Copilot license in GitHub. |
-| `limits.maxStoryCostUsd` is `NOT_VERIFIED` | A note in the Team Lead log | The module reports no cost. This is by design (decision D-12). | None. |
+| The cost of a run is large | No message | The module cannot enforce `agent.maxTurns`. The cost limit is at least 30 credits (0.30 USD), and the behavior of the CLI at the limit was not checked. | Lower `agent.timeoutMinutes`. Check the usage of your Copilot license in GitHub. |
+| The log has a line "AI credits are not reported" or "AI credits are partial" | A line in `agent.log` | The usage file is missing (for example after a stop), has no number, or has a status other than `complete`. A plan on the old billing may give no credits. | None. The cost of this run counts too low in `limits.maxStoryCostUsd`. |
 | A skill is not used | The agent ignores a skill of the run | The module cannot check that the CLI loaded the skills. This page did not check `COPILOT_SKILLS_DIRS` with the real CLI. | Read `agent.log` for the skill names. Check the skill load by hand with the real CLI. |
 | A review request loads rules of the checkout | The agent follows instruction files of the pull request | The module ignores `untrustedCheckout` (decision D-56). This is a known residual risk. | Review only pull requests that you trust, or use `claude-code` for reviews. |
 | The log has a warning | `agent.log cannot be written` | The disk is full, or the run folder is not writable. | Free disk space or fix the rights. The run goes on without the log. |

@@ -26,7 +26,8 @@ test('TC-1315 the block refuses a pattern that is not a regular expression and a
 test('TC-1315 the flags of a tool profile can be replaced by the config', () => {
   const input = buildAgentRunInput({ runDir: '/work/run', cwd: '/work/checkout', toolProfile: 'read-only' });
   const replaced = buildArgs(input, { toolFlags: { 'read-only': ['--deny-tool', 'shell', '--deny-tool', 'write'] } });
-  assert.deepEqual(replaced.slice(7, 11), ['--deny-tool', 'shell', '--deny-tool', 'write']);
+  const first = replaced.indexOf('--deny-tool');
+  assert.deepEqual(replaced.slice(first, first + 4), ['--deny-tool', 'shell', '--deny-tool', 'write']);
   assert.ok(!replaced.includes('--allow-tool'));
   const kept = buildArgs({ ...input, toolProfile: 'edit-build' }, { toolFlags: { 'read-only': ['--x'] } });
   assert.ok(kept.includes('--allow-all-tools'));

@@ -14,7 +14,7 @@ Agent module for `railhand` that runs tasks with the GitHub Copilot command line
 - Reads the event stream and reports an outcome to the engine: completed, failed, crashed, timeout, stalled or waiting for input.
 - Supports a model choice.
 - Checks the setup with `railhand doctor`: it starts `copilot --version`. It never warns about a version.
-- Works in `local` mode only. It cannot enforce a turn limit or a cost limit, because the CLI has no flag for them.
+- Works in `local` mode only. It cannot enforce a turn limit, because the CLI has no flag for it. It limits the cost with `--max-ai-credits` and reports the cost of each run in USD.
 
 ## Install
 
@@ -53,7 +53,7 @@ Code is in `src/`. The main files:
 
 - `index.ts` (provider and exports), `config.ts` (config schema), `runner.ts` (`createCopilotRunner`)
 - `args.ts` (builds the argument list, pure), `stream.ts` (reads the event lines, pure), `outcome.ts` (outcome rules, pure)
-- `check.ts` (`doctor`), `flags.ts` (the free flag check of `doctor`)
+- `check.ts` (`doctor`), `flags.ts` (the free flag check of `doctor`), `usage.ts` (the cost from the usage file of the CLI)
 - `test/helpers/` (a fake `copilot` program), `test/fixtures/<cli version>/` (event streams)
 
 Write the test first. Start the test name with its test case ID, see the root [AGENTS.md](../../../AGENTS.md). Tests never start the real `copilot`. The rules for this package are in [AGENTS.md](AGENTS.md). This module does not import another module, so its runner code is a copy of the pattern of `claude-code` on purpose.
@@ -100,7 +100,7 @@ The user pages of this module are in `docs/`. Read them in this order.
 
 The module starts `copilot` as a subprocess (no SDK) and follows the run contract and the sandbox of the engine.
 
-Capabilities: `model`, `effortLevels` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: "skills" }` (the engine puts the skills into `<runDir>/skills`, the module sets `COPILOT_SKILLS_DIRS`, D-13). No `costReport` (D-12), no `sessionResume`, no `webSearch`. Mode: `local` only.
+Capabilities: `model`, `effortLevels` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), `skills: { dir: "skills" }` (the engine puts the skills into `<runDir>/skills`, the module sets `COPILOT_SKILLS_DIRS`, D-13). `costReport` (D-12, the cost comes from the usage file of the CLI), no `sessionResume`, no `webSearch`. Mode: `local` only.
 
 The CLI refuses an unknown option with exit code 1. The flags of all three profiles were checked against `copilot` 1.0.122 (see [Recording the fixtures](#recording-the-fixtures-human-gate)).
 
@@ -128,7 +128,7 @@ copilotCli:
   # transientPatterns: ["service is busy"] # error texts that give a transient error
 ```
 
-All keys are optional. The block is strict, an unknown key stops the start. The core keys `agent.timeoutMinutes` and `agent.stallMinutes` apply. `agent.maxTurns` and `agent.maxCostUsd` do not (see limits). The CLI has the flags `--max-ai-credits` (at least 30) and `--log-level`. The module does not use them.
+All keys are optional. The block is strict, an unknown key stops the start. The core keys `agent.timeoutMinutes` and `agent.stallMinutes` apply. `agent.maxTurns` does not apply. `agent.maxCostUsd` becomes `--max-ai-credits` (see limits). The CLI also has the flag `--log-level`, which the module does not use.
 
 ### Settings that follow the CLI
 
@@ -158,8 +158,9 @@ It does not call the network, so it cannot tell whether the developer is logged 
 ## Limits per system
 
 - Needs the `copilot` CLI on `PATH` (or `copilotCli.command`) and a Copilot license.
-- The CLI has no flag for a turn limit or a cost limit. `AgentRunInput.maxTurns` and `maxCostUsd` are not enforced. `timeoutMs` and `stallMs` are. The module passes both to `ctx.exec`, which stops the process.
-- The CLI reports no cost in USD. The outcome has no `costUsd`, so `limits.maxStoryCostUsd` is `NOT_VERIFIED` (D-12).
+- The CLI has no flag for a turn limit, so `AgentRunInput.maxTurns` is not enforced. `timeoutMs` and `stallMs` are. The module passes both to `ctx.exec`, which stops the process.
+- **Cost limit (AC-1304.7).** The module passes `--max-ai-credits <n>` with `n = max(30, ceil(maxCostUsd * 100))`, because the CLI accepts at least 30 credits (0.30 USD) and 1 credit is 0.01 USD. A lower `agent.maxCostUsd` still gives 30. The CLI refuses a value below 30 with "Use at least 30 AI credits" (checked with 1.0.125). What the CLI does when a run reaches the limit was not checked. Any non-zero exit code gives `crashed` or an error by the usual rules.
+- **Cost report (AC-1304.6, D-12).** The module passes `--usage-output-file <runDir>/copilot-usage.json`. The CLI writes this file at the end of a run, also when the run ends with an error. The module reads `totalNanoAiu` and sets `costUsd = totalNanoAiu / 1e11` (1 credit is 0.01 USD, so 1 USD is 1e11 nano credits). An error that the module throws has the same number in `details.costUsd`. The file has `aiCreditsStatus` (`complete` in all recordings with a model call). A run without a model call has the value 0 and no status. A status other than `complete`, a missing file or a file with no number gives one warning line in `agent.log`, and the module still reports the number when there is one. The cost of a killed run is usually missing, because the CLI writes the file only at a normal end. Plans on the old billing (premium requests) may give no credits, and then the cost stays unknown.
 - The CLI has no reliable read-only flag. `read-only` and `web-research` runs deny `shell`, but the `write` tool is allowed so the agent can write `result.json`. The read-only guard of the engine (D-31) reverts any other change.
 - An `edit-build` run uses `--allow-all-tools`. The agent can call the real `git` (D-29), and the engine guards against this.
 - No session resume. A session ID in the output is not given back to the engine.
@@ -186,7 +187,7 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 - **`agent.log`** is opened in the run directory when the run starts. The module appends each stdout and stderr line at once, so a run that is killed keeps its log.
 - **Skills are not checked.** The CLI output has no list of loaded skills, so the module cannot check them as `claude-code` does.
 - **`version()` and `check()`** pass no `env` to `exec`. The text `GitHub Copilot CLI 1.1.3.` gives the version `1.1.3`.
-- **Fixture folders.** `test/fixtures/1.0.115/` and `1.0.122/` are real recordings. `1.0.122` was recorded on 2026-12-12. `test/fixtures/1.1.3/` is hand written from the public docs. `1.1.3` is the version that the docs name, and it is an assumption. The folder stays for the error cases that were not recorded (D-26).
+- **Fixture folders.** `test/fixtures/1.0.115/`, `1.0.122/` and `1.0.125/` are real recordings. `1.0.122` was recorded on 2026-12-12 and `1.0.125` on 2026-12-13 (a good run and a run with an unknown model, each with its usage file `*.usage.json`). `test/fixtures/1.1.3/` is hand written from the public docs. `1.1.3` is the version that the docs name, and it is an assumption. The folder stays for the error cases that were not recorded (D-26).
 - **Review requests.** `AgentRunInput.untrustedCheckout` is not used, because the module knows no documented option of the Copilot CLI that ignores the instructions or settings of the workspace. A review request with this module still loads rules from the checkout of the pull request.
 - **Fake CLI for tests.** `test/helpers/fake-cli.mjs` prints fixture lines. The helper installs it as `copilot` (POSIX) or `copilot.cmd` (Windows). The tests use the `exec` of `testModuleContext` from `core-testkit`, which supports `signal`, `onLine` and `stallMs`.
 
@@ -203,6 +204,8 @@ These facts were checked with the real CLI:
 - A run with `--deny-tool shell` ends with exit code 0. The shell tool is refused and shows up as `tool.execution_complete` with `success: false`. There are no permission events in this mode.
 - A model that is not available (`gpt-5-mini` on the account of the recording) gives `session.error` and exit code 1. The value `--model auto` lets the CLI choose a model.
 - The program starts with an empty environment, so `check()` works without `env`.
+- `--usage-output-file` is accepted in `-p` mode (CLI 1.0.125). The file has `totalNanoAiu` and `aiCreditsStatus`. A good run of 19k tokens cost 103068000 nano credits (0.001 USD). A run that wrote 400 small files in 9 model calls cost 2.05 credits (0.02 USD) with `--max-ai-credits 30` and ended normally. A run with an unknown model wrote the file with `totalNanoAiu` 0 and no `aiCreditsStatus`.
+- `--max-ai-credits 5` is refused: "Use at least 30 AI credits".
 
 These facts are not checked: a login by a token variable alone (a wrong `COPILOT_GITHUB_TOKEN` did not fail, because the CLI kept its stored login), a real 429 or 5xx answer, and an edit run with real tools in 1.0.122. The program updates itself often, so the versions change.
 

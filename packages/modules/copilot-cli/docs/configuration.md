@@ -35,7 +35,7 @@ The block is `copilotCli`. All keys are optional, and no key is required. The bl
 
 The module does not check `extraArgs`. A wrong flag shows only when a run fails. The CLI refuses an unknown option with exit code 1. The arguments of the module come first, so your arguments come last. Use them for a permission rule, for example `--allow-tool` with a rule that the CLI knows. The kinds of rule are `shell`, `write`, `read`, `url`, `memory` and the names of MCP servers. You can read them with `copilot help permissions`.
 
-The CLI has two more flags that the module does not use. They are `--max-ai-credits` (at least 30) and `--log-level`. You can pass them with `extraArgs`.
+The CLI has one more flag that the module does not use. It is `--log-level`. You can pass it with `extraArgs`. The flags `--max-ai-credits` and `--usage-output-file` are set by the module.
 
 ### Settings that follow the CLI
 
@@ -76,7 +76,7 @@ The module also uses these keys of the core. They are not keys of the module, an
 | `roles.<role id>.effort` | yes | The effort of one role. It wins over `agent.effort`. |
 | `agent.buildCredentials` | indirectly | Names of variables that the agent process may see. See the next section. |
 | `agent.maxTurns` | no | The CLI has no turn limit, so the module cannot enforce it. |
-| `agent.maxCostUsd` | no | The CLI has no cost limit, so the module cannot enforce it. |
+| `agent.maxCostUsd` | yes | The module passes it as `--max-ai-credits` (`max(30, ceil(USD * 100))`). The CLI accepts at least 30 credits. |
 
 The model name goes to the CLI as it is. The value `auto` lets the CLI choose a model. The effort must be one of these levels: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max`. The start stops for another level with a message such as `agent.effort has the effort "x", which the agent module does not know`. The CLI 1.0.122 also refuses a level that is not in this list, with exit code 1. A code comment says that the CLI refuses levels that the chosen model does not accept. This page did not check it. A model that your account cannot use gives the text `Model "<name>" is not available.` and a `permanent` error.
 

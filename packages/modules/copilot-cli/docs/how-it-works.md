@@ -45,7 +45,7 @@ The port reports what the agent can do. This list is fixed.
 | `model` | yes |
 | `effortLevels` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
 | `skills` | the folder `skills` of the run folder |
-| `costReport` | no |
+| `costReport` | yes |
 | `webSearch` | no |
 | `sessionResume` | no |
 
@@ -71,7 +71,7 @@ The prompt is short because the command line of Windows has a length limit. The 
 
 The CLI refuses an unknown option with exit code 1. The flags of all three profiles were checked against `copilot` 1.0.122, including `--allow-tool write` and `--allow-tool url`. The rule kinds of the CLI are `shell`, `write`, `read`, `url`, `memory` and the names of MCP servers. The effort levels were checked too, and the CLI refuses another value with exit code 1. The value `--model auto` lets the CLI choose a model.
 
-The engine gives the tool profile from the prompt, never from a role file. The model and the effort come from the role or from `agent.model` and `agent.effort`. The input values `maxTurns`, `maxCostUsd` and the session ID are not used, because the CLI has no flag for them.
+The engine gives the tool profile from the prompt, never from a role file. The model and the effort come from the role or from `agent.model` and `agent.effort`. The input values `maxTurns` and the session ID are not used, because the CLI has no flag for them. The input value `maxCostUsd` becomes `--max-ai-credits`.
 
 The environment of the process is the safe list of the engine, plus `COPILOT_SKILLS_DIRS=<runDir>/skills`. The working folder is the checkout for code work, and the run folder when the task has no checkout.
 
@@ -118,7 +118,7 @@ The module checks these rules in order. The first rule that fits wins.
 
 The model rule was recorded with the CLI 1.0.122. The event `session.error` had the text `Execution failed: Model "gpt-5-mini" is not available.` and the exit code was 1. Only a change of the config helps, so the error is `permanent`. A pattern in `copilotCli.transientPatterns` that matches the same text turns it into a `transient` error, because the module checks the transient rules first.
 
-Every outcome has the log file and, when the CLI gave them, the session ID and the number of turns. No outcome has a cost.
+Every outcome has the log file and, when the CLI gave them, the session ID and the number of turns. The outcome has the cost in USD when the usage file of the CLI has it. A thrown error has the cost in `details.costUsd`.
 
 ### Version and check
 
@@ -143,8 +143,8 @@ The module keeps nothing in memory between runs. It reads no environment variabl
 ### Time, retries and cost
 
 - `agent.timeoutMinutes` and `agent.stallMinutes` are passed to the process helper of the engine. It stops the process tree on a limit or on a stop of the engine.
-- The CLI has no turn limit and no cost limit. `agent.maxTurns` and `agent.maxCostUsd` do nothing for this module.
-- The module reports no cost, so the cost of a story is unknown. The check `limits.maxStoryCostUsd` is `NOT_VERIFIED`.
+- The CLI has no turn limit, so `agent.maxTurns` does nothing for this module. `agent.maxCostUsd` becomes `--max-ai-credits` (at least 30).
+- The module reports the cost of a run from the usage file of the CLI, so `limits.maxStoryCostUsd` counts it. When the file is missing or partial, one warning line is in `agent.log` and the cost of that run may be too low.
 - The module never retries. The Team Lead retries an error of kind `transient` after a wait, up to `teamLead.maxTransientRetries` times. It blocks the story at once for an error of kind `permanent`.
 - The module has no session resume. A new run always starts a new session.
 
