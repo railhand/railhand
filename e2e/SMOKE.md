@@ -24,6 +24,7 @@ This file is the checklist and the result log of the tests that no CI job can ru
 | M4 Cursor and Copilot | T-31 | One-time setup (Cursor and Copilot), TC-2214 | P-03 (licenses) |
 | M5 GitHub Actions and service | T-36 | TC-2215 | P-05, P-06 |
 | M5.1 Module settings | T-52 | TC-2220, TC-1725 | P-04 |
+| M7 Pi agent and local models | T-58 | TC-2221, and the cloud fixture of `pi` (T-57) | P-07, M1 done |
 
 TC-2104 has no milestone. A person does it in the pull request of T-18.
 
@@ -50,6 +51,7 @@ All checkboxes of the sections below are checked. The result tables have the det
 | TC-2215 GitHub Actions and Docker | pass with findings | 2026-11-28 | the login with a GitHub App, the schedule trigger of GitHub Actions and the stop of a container in Kubernetes are not checked |
 | TC-2220 settings page with the real Jira | pass (after 7 fixes) | 2026-12-09 | none |
 | TC-1725 settings page on the demo | pass (after 1 fix) | 2026-12-10 | none |
+| TC-2221 local models with `claude-code` and `pi` (M7, T-58) | not done | none | a person must do the three runs, see the section TC-2221 |
 | TC-2312 to TC-2314 documentation read by a person (T-45) | not done | none | a person must do all three, see the last section |
 
 The automated end-to-end tests were run on 2026-11-28 and 2026-11-29 (macOS, Node.js 26): `e2e:fast` 6 passed and TC-2216 was skipped (Linux only), `e2e:jvm` 2 passed, `docker:smoke` passed.
@@ -63,6 +65,7 @@ The automated end-to-end tests were run on 2026-11-28 and 2026-11-29 (macOS, Nod
 | P-04 | A test Jira project and Confluence space with the statuses of the default map | TC-2213, TC-2220 |
 | P-05 | A GitHub App (contents, pull requests, checks read, actions read) and an Atlassian service account | TC-2215 |
 | P-06 | A test OIDC provider and a test LDAPS server | TC-2215 (only for the login plugins) |
+| P-07 | `splash` 1.8.0 and `pi` 1.10.0 on the computer of the person, and a key of a cloud provider of `pi` for run 3 | TC-2221, the fixtures of `pi` |
 
 When a prerequisite is missing, do not start the section. Write the reason in the notes.
 
@@ -596,6 +599,50 @@ Check each item (the full text is in `packages/modules/web-ui/README.md`, sectio
 | date | CLI versions | cost USD | pass/fail | notes | person |
 |---|---|---|---|---|---|
 | 2026-12-10 | browser (person), Node.js 26.13.1, `npm run demo` of `main` (`daa6e26`) | 0 (no agent run) | pass (after 1 fix) | All the items above were seen. Finding: a message of a field that has rows (the warning "No status is chosen for the step "Story done".") showed below the table, and the lines between the rows hid that it belongs to the field Workflow, so the person did not see it at first. Fixed: a field with a message has a bar on its left side from the label to the last message. The color follows the level (warning is warm, error is red). The message cannot name the row, because `SettingsMessage` has only `fieldId`, and Kiryl chose to keep the contract. A `rowKey` for messages can be added later. | Kiryl |
+
+## TC-2221 Local models with claude-code and pi (M7, T-58)
+
+Prerequisites: P-07, P-03 (the program `claude` is installed), and a public GitHub test repository made from the fixture `node-mini` (made as the repositories of P-02). This case is an exception to the rule of 2 of 2. Each of the three setups runs one time and passes with 1 of 1, so the cloud cost stays at most 10 USD.
+
+Gate text: "I am about to start the manual smoke run TC-2221 with a local model and with a cloud provider. This affects real runs of `claude` and `pi`, real pull requests in the test repository, and for run 3 a cloud key with a cost of at most 10 USD. Type 'proceed' to continue or describe any changes."
+
+Setup:
+
+1. Start Splash in a second terminal and wait until it is ready: `splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M`. Note `splash --version` and `pi --version`.
+2. Write down the hash of the settings file of `pi`, to prove later that the module did not change it: `shasum -a 256 ~/.pi/agent/models.json`.
+3. Make the config of runs 1 and 2 from `~/.railhand/smoke.yaml` (see "Shared setup") with the test repository of `node-mini`. Add the block `localModel: { provider: splash }`. Set `modules.agent` to `claude-code` for run 1 and to `pi` for run 2. Keep `agent.maxCostUsd: 5` and `limits.maxStoryCostUsd: 10`.
+4. Start the runs of 1 and 2 without any cloud credential: `env -u ANTHROPIC_API_KEY -u CLAUDE_CODE_OAUTH_TOKEN railhand serve`. Run `railhand doctor` first. It must print the line `Local model: splash at http://127.0.0.1:8000, model ...`.
+5. For run 3 remove the block `localModel`. Set `modules.agent: pi` and `pi: { provider: <provider>, authEnv: <NAME OF THE KEY VARIABLE> }`, set `agent.model` to a model of that provider, and export the key variable. Use `limits.maxStoryCostUsd: 10`.
+
+Steps:
+
+1. Run 1: `claude-code` with `localModel`. Put one feature story into the inbox and play the person (see "Shared setup", point 5) until the story reaches `HUMAN_REVIEW`.
+2. Run 2: `pi` with `localModel`. The same, with a new feature story.
+3. Run 3: `pi` with `pi.provider` and `pi.authEnv`, with a new bug story. Stop by hand when the cost is above 10 USD.
+4. After all runs, compute the hash of `~/.pi/agent/models.json` again and compare it with step 2 of the setup.
+
+Expected:
+- [ ] `HUMAN_REVIEW` in all three runs, and all gates are `PASSED` or `NOT_VERIFIED`.
+- [ ] The story cost is 0 in runs 1 and 2 (the sum of `costUsd` of the `agent-run-end` lines).
+- [ ] Each `agent-run` line of runs 1 and 2 has `localModel` with `provider` `splash` and the `baseUrl`, and the model name. No line holds a key.
+- [ ] The hash of `~/.pi/agent/models.json` is the same before and after.
+- [ ] Splash did not get a request while `railhand config show`, `plugin list` and `serve --setup` ran.
+- [ ] The results are in the table below, with the versions of Splash, `claude` and `pi`.
+
+| date | CLI versions | cost USD | pass/fail | notes | person |
+|---|---|---|---|---|---|
+| not done | | | | The code and the automated tests (TC-2222 and the tests of `claude-code`, `pi` and the engine) were written without a real `claude`. A real local run of the `pi` runner against Splash 1.8.0 completed on 2026-12-13, see the README of `@railhand/pi`. | |
+
+## Recording the cloud fixture of pi (T-57, D-26)
+
+The fixtures `success-local.jsonl` and `error-local.jsonl` in `packages/modules/pi/test/fixtures/1.10.0/` are scrubbed recordings of `pi` 1.10.0 against Splash 1.8.0 from 2026-12-13. The fixture `success-cloud.jsonl` is still hand written. A person must record it under the human gate:
+
+Gate text: "I am about to record one cloud run of `pi` for the fixture of the module `@railhand/pi`. This affects one cloud provider account, with a cost of at most 1 USD. Type 'proceed' to continue or describe any changes."
+
+1. Export the key of the provider. Make a temporary folder with a small task and a run directory.
+2. Run `pi --mode json -p --no-session --no-extensions --no-mcp --no-skills --no-prompt-templates --no-themes --no-context-files --no-approve --tools read,grep,find,ls,write --provider <provider> --model <model>` with a short prompt on stdin, and save the lines of stdout to `success-cloud.jsonl`.
+3. Run `npm run scrub-fixture -- packages/modules/pi/test/fixtures/1.10.0/success-cloud.jsonl`, then `npm test -w @railhand/pi`.
+4. If a test fails, compare the event names of the file with `src/stream.ts` and report the difference. Do not change the spec.
 
 ## TC-2312 to TC-2314 Documentation read by a person (T-45)
 
