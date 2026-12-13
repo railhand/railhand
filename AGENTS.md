@@ -63,7 +63,7 @@ e2e/          end-to-end tests (fast/, jvm/), test-only plugins (plugins/) and t
 fixtures/     repos/ (fixture repositories) and scenarios/ (stories, fake agent steps, patches)
 docs/spec/    copy of the spec, tc-index.json (generated)
 docs/tasks-done.json
-.github/workflows/  ci.yml, e2e-jvm.yml, release.yml
+.github/workflows/  ci.yml, e2e-jvm.yml, agent-cli-flags.yml, release.yml
 ```
 
 Each package has `package.json`, `tsconfig.json` (type check of `src/` and `test/`), `tsconfig.build.json` (writes `dist/` from `src/`), `src/`, `test/`, `README.md`, `AGENTS.md` and `LICENSE`.
