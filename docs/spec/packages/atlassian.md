@@ -31,7 +31,7 @@ The second tracker setup, for Jira Cloud and Confluence Cloud of any site. Site 
 - AC-1802.1 `StateStore.save` SHALL write the issue property `railhand` with the record and only the last 20 history entries, and the full history SHALL be the attachment `state-history.json` (D-22).
 - AC-1802.2 IF the property JSON is over 32768 bytes after the cut THEN THE save SHALL fail with kind `permanent` and the size.
 - AC-1802.3 EACH sub-task SHALL have its own property with the part state, the story key, the part number and the spec hash, and `upsertSubTask` SHALL find an existing sub-task by these values before it creates one. THE lookup SHALL read the field `subtasks` of the story (`fields=subtasks`) and then the property of each sub-task, and SHALL NOT use the search index, which can miss a sub-task that was created a moment ago (D-47).
-- AC-1802.4 WHEN the property `railhand` or `railhand-links` of an issue has a `schemaVersion` above 1, or a shape that the module does not know, THE module SHALL fail with kind `permanent` that names the issue and the property (D-20). It SHALL NOT treat the issue as a new start and SHALL NOT overwrite the property. Such an error stops `findStarts` and the poll until a person fixes the property by hand (OD-09).
+- AC-1802.4 WHEN the property `railhand` or `railhand-links` of an issue has a `schemaVersion` above 1, or a shape that the module does not know, THE module SHALL fail with kind `permanent` that names the issue and the property (D-20). It SHALL NOT treat the issue as a new start and SHALL NOT overwrite the property. `findStarts` and `listChanged` SHALL skip such an issue, write a `warn` log line that names the issue and the property, and go on with the other issues (OD-09). `load` of that story still fails until a person fixes the property by hand.
 
 #### FR-1803 Status map and transitions
 - AC-1803.1 THE adapter SHALL use the default status map of section 3.1, changed by `jira.workflow` (all projects) and `jira.projects.<KEY>.workflow` (one project, only its own keys). A value is a status name (without case) or a status ID. A state not in the map SHALL not change the status.
@@ -233,13 +233,14 @@ The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Cl
 | TC-1828 | AC-1811.12 | drafts of the scope `PAY`: all `@inherit`, one `@none`, one status by name, a status that the config names by its ID `10001`, `@raw:Old`, `@text:Code Review` before a load, two statuses named `Review` with other IDs, `answered` and `final` inherited and set | `changes` | no value for the all `@inherit` draft, `""`, the name, `10001`, `Old`, `Code Review`, the ID for `Review`, and `answered` and `final` only when set |
 | TC-1829 | AC-1811.13 | `transitionFields` rows `Done/resolution/text/Done`, `Done/storyPoints/number/3`, `Done/flag/boolean/true`, a row `x/number/abc`, a row `yes/boolean`, an empty field, two rows `Done/resolution`, and a config value `{ Done: { labels: [a, b] } }` | `validate` and `changes` | the values `Done`, `3` and `true` with their types, five errors with `fieldId: transitionFields`, and `labels: [a, b]` in the block unchanged |
 | TC-1830 | AC-1811.14 | a fake HTTP server that records the methods, the variable `RAILHAND_ATLASSIAN_TOKEN=secret-token-123`, and a status request that waits 30 s | `open`, `load-from-jira`, `validate`, `changes`, and an abort of the signal during the slow request | only `GET` requests, no JSON of a result holds `secret-token-123`, and the abort ends the call at once |
+| TC-1831 | AC-1802.4 | a bad property (a `schemaVersion` of 2, or a wrong shape) on one issue, a good start or story on another, and a part of the bad story | `findStarts` and `listChanged`, and `findStarts` with a Jira error that is not about the property | the bad issues are skipped with a `warn` line that has the issue and the property, the other issues are returned, no write is made, and the other error is still thrown |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-1801 | TC-1801 to TC-1803 | T-25 |
-| FR-1802 | TC-1804, TC-1805 | T-25 |
+| FR-1802 | TC-1804, TC-1805, TC-1831 | T-25 |
 | FR-1803 | TC-1806 to TC-1808 | T-25 |
 | FR-1804 | TC-1809 | T-25 |
 | FR-1805 | TC-1810 (T-25), TC-1817 (T-26), TC-1819, TC-1820 | T-25, T-26 |
