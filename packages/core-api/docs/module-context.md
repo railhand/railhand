@@ -46,6 +46,7 @@ Legend: green is your module, blue is a service of the core, gray is an outside 
 | `exec` | function | `exec(command, args, options?)` runs a program. |
 | `paths` | `ModulePaths` | `home`, `tmp` and `expand(path)`. |
 | `dataDir` | `string` | The private folder `<workDir>/modules/<id>/`. It exists. |
+| `localModel?` | `LocalModelRef` | The local server of the config block `localModel` (`provider` and `baseUrl`). Set only for the module that `modules.agent` names. |
 
 ## HTTP
 

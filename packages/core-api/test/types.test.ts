@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import {
   assertNever,
   SETTINGS_FORMAT,
+  type AgentCapabilities,
+  type AgentRunInput,
   type AgentRunner,
   type AuthProvider,
   type BestPracticesProvider,
@@ -12,6 +14,7 @@ import {
   type DocsStore,
   type IssueTracker,
   type LeadAdvisor,
+  type LocalModelTarget,
   type ModuleContext,
   type ModuleInstance,
   type ModuleProvider,
@@ -107,6 +110,7 @@ export const moduleContext: Record<keyof ModuleContext, true> = {
   exec: true,
   paths: true,
   dataDir: true,
+  localModel: true,
 };
 export const moduleProvider: Record<keyof ModuleProvider<unknown>, true> = { id: true, configSchema: true, create: true, check: true };
 
@@ -208,4 +212,42 @@ test('TC-113 the settings types compile, the new fields are optional and the for
   assert.equal(plainControl.settings, undefined);
   assert.equal(plainStatus.setupMode, undefined);
   assert.equal(fullProvider.id, 'demo.section');
+});
+
+/** Capabilities, a run input and a context in the form of the contract before M7 still compile. */
+export const plainCapabilities: AgentCapabilities = { webSearch: false, model: true, skills: false, costReport: true };
+export const localCapabilities: AgentCapabilities = { ...plainCapabilities, localModelApis: ['openai-completions'] };
+export const plainInput: Omit<AgentRunInput, 'localModel'> = {
+  unit: { id: 'TASK-1:implement:1', promptId: 'implement', round: 1 },
+  runDir: '/tmp/run',
+  cwd: '/tmp/run',
+  promptFile: '/tmp/run/prompt.md',
+  toolProfile: 'read-only',
+  maxTurns: 1,
+  maxCostUsd: 1,
+  timeoutMs: 1000,
+  stallMs: 1000,
+  env: {},
+  onOutput: () => undefined,
+};
+export const inputWithoutTarget: AgentRunInput = plainInput;
+export const target: LocalModelTarget = {
+  provider: 'splash',
+  baseUrl: 'http://127.0.0.1:8000',
+  contextWindow: 32768,
+  maxOutputTokens: 4096,
+  inputModalities: ['text'],
+  laterSystem: true,
+};
+export const inputWithTarget: AgentRunInput = { ...plainInput, model: 'demo', localModel: target };
+export const contextWithoutLocalModel = (ctx: Omit<ModuleContext, 'localModel'>): ModuleContext => ctx;
+// @ts-expect-error a target without baseUrl does not compile
+export const targetWithoutUrl: LocalModelTarget = { provider: 'splash', contextWindow: 1, maxOutputTokens: 1, inputModalities: [], laterSystem: false };
+
+test('TC-114 the local model fields are optional and a target keeps its fields', () => {
+  assert.equal(inputWithoutTarget.localModel, undefined);
+  assert.equal(plainCapabilities.localModelApis, undefined);
+  assert.deepEqual(localCapabilities.localModelApis, ['openai-completions']);
+  assert.equal(inputWithTarget.localModel?.baseUrl, 'http://127.0.0.1:8000');
+  assert.equal(typeof contextWithoutLocalModel, 'function');
 });

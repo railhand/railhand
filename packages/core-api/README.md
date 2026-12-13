@@ -45,7 +45,7 @@ Layout of `packages/core-api`:
 - `src/index.ts` re-exports only
 - `src/domain.ts`, `src/ports/*.ts`, `src/manifest.ts`, `src/module.ts`, `src/context.ts`, `src/strict.ts`
 - `src/schemas/*.ts` one file per output schema, `src/schemas/index.ts` has the map `outputSchemas`
-- `src/errors.ts`, `src/coverage.ts`, `src/control.ts`, `src/records.ts`
+- `src/errors.ts`, `src/coverage.ts`, `src/control.ts`, `src/records.ts`, `src/local-model.ts`
 - `scripts/write-schemas.ts` writes `schemas/*.schema.json` (generated and committed)
 - `test/*.test.ts` and the helpers `test/builders.ts` and `test/temp.ts`
 
@@ -109,6 +109,7 @@ It depends only on `zod`. The engine, the modules and the packs depend on it.
 | Coverage (FR-106) | `CoverageModelSchema`, `CoverageModel`, `CoverageReader` |
 | Control API (FR-107) | `ControlApi` and its types |
 | Module context (FR-108) | `ModuleContext` and its parts (`ModuleHttp`, `Clock`, `ExecOptions` and others) |
+| Local models (FR-111) | `LOCAL_MODEL_APIS`, `LocalModelProvider`, `LocalModelApi`, `LocalModelRef`, `LocalModelTarget` |
 | Module settings (FR-110) | `SETTINGS_FORMAT`, `parseSettingsView`, `SettingsDraftSchema`, `ConfigChangeSchema`, `SettingsProvider`, `SettingsView`, `SettingsElement` (ten element types), `SettingsControl` and the other types of section 3.11 |
 | Records (FR-109) | `StoryRecordSchema`, `PartRecordSchema`, `parseStoryRecord`, `RECORD_SCHEMA_VERSION` |
 
