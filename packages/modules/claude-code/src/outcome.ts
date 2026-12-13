@@ -12,6 +12,7 @@ export interface Finished {
   /** True when `exec` stopped the process because it wrote nothing for too long. */
   stalled?: boolean;
   expectedSkills: string[];
+  /** The last lines that the process wrote to stderr, joined with a space. */
   lastErrorLine?: string;
 }
 

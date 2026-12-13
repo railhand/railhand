@@ -46,6 +46,17 @@ export function parseVersion(output: string): string {
   return /\d+\.\d+\.\d+\S*/.exec(text)?.[0] ?? text;
 }
 
+/** The number of last lines of stderr that a failed run reports. A CLI can write its message over more than one line. */
+const KEPT_ERROR_LINES = 3;
+
+/** Remembers the trimmed line and forgets the oldest line when the list is full. */
+function keepRecent(lines: string[], line: string): void {
+  const clean = line.trim();
+  if (clean === '') return;
+  lines.push(clean);
+  if (lines.length > KEPT_ERROR_LINES) lines.shift();
+}
+
 /** Opens `agent.log` and appends each line at once, so a run that is killed keeps its log. */
 async function openLog(ctx: RunnerContext, path: string): Promise<{ add(line: string): void; close(): Promise<void> }> {
   await writeFile(path, '');
@@ -89,13 +100,13 @@ async function runOnce(options: ClaudeCodeRunnerOptions, command: string, input:
   const args = buildArgs(input, { ...(options.allowedTools === undefined ? {} : { allowedTools: options.allowedTools }), ...(options.extraArgs === undefined ? {} : { extraArgs: options.extraArgs }) });
   const parser = new StreamParser();
   const log = await openLog(ctx, logFile);
-  let lastError: string | undefined;
+  const recentErrors: string[] = [];
   const stopEarly = new AbortController();
   const onLine = (line: string, stream: 'stdout' | 'stderr'): void => {
     log.add(line);
     input.onOutput(line);
     if (stream === 'stderr') {
-      lastError = line;
+      keepRecent(recentErrors, line);
       return;
     }
     parser.push(line);
@@ -119,7 +130,7 @@ async function runOnce(options: ClaudeCodeRunnerOptions, command: string, input:
       stalled: result.stalled === true,
       aborted: signal.aborted,
       expectedSkills,
-      ...(lastError === undefined ? {} : { lastErrorLine: lastError }),
+      ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
     }, { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] } satisfies OutcomeRules);
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, decision.error.details);
     return { ...decision.outcome, logFile };

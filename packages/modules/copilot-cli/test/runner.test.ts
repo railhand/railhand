@@ -174,6 +174,17 @@ test('agent.log keeps the lines of a run while the process still runs and after 
   assert.ok((await readFile(logFile, 'utf8')).startsWith(text), 'the lines are kept after the stop');
 });
 
+test('TC-1308 a login text on an earlier stderr line is permanent, and a crashed run reports the last stderr lines', async (t) => {
+  const login = await setupRun(t);
+  await login.fake.configure({ exitCode: 1, stderr: 'Error: No authentication information found.\nSee the documentation for help.' });
+  assert.equal((await expectOrchError(() => login.runner.run(login.input, NEVER))).kind, 'permanent');
+  const crash = await setupRun(t);
+  await crash.fake.configure({ exitCode: 1, stderr: 'first line\n\n  second line  \nthird line\nfourth line' });
+  const outcome = await crash.runner.run(crash.input, NEVER);
+  assert.equal(outcome.status, 'crashed');
+  assert.match(outcome.message ?? '', /exit code 1: second line third line fourth line$/);
+});
+
 test('TC-1305 an empty final answer of the model (exit code 1, result.json written) is completed, other exit codes stay crashed', async (t) => {
   const stderr = 'Error: The model returned an empty response, so the run produced no answer.';
   const recorded = join(import.meta.dirname, 'fixtures', '1.0.115', 'empty-response.jsonl');

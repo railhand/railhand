@@ -47,6 +47,17 @@ export function parseVersion(output: string): string {
   return /\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/.exec(text)?.[0] ?? text;
 }
 
+/** The number of last lines of stderr that a failed run reports. A CLI can write its message over more than one line. */
+const KEPT_ERROR_LINES = 3;
+
+/** Remembers the trimmed line and forgets the oldest line when the list is full. */
+function keepRecent(lines: string[], line: string): void {
+  const clean = line.trim();
+  if (clean === '') return;
+  lines.push(clean);
+  if (lines.length > KEPT_ERROR_LINES) lines.shift();
+}
+
 /** Opens `agent.log` and appends each line at once, so a run that is killed keeps its log. */
 async function openLog(ctx: RunnerContext, path: string): Promise<{ add(line: string): void; close(): Promise<void> }> {
   await writeFile(path, '');
@@ -87,13 +98,13 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
   const args = buildArgs(input, { ...(options.extraArgs === undefined ? {} : { extraArgs: options.extraArgs }), ...(options.toolFlags === undefined ? {} : { toolFlags: options.toolFlags }) });
   const parser = new StreamParser();
   const log = await openLog(ctx, logFile);
-  let lastError: string | undefined;
+  const recentErrors: string[] = [];
   const stopEarly = new AbortController();
   const onLine = (line: string, stream: 'stdout' | 'stderr'): void => {
     log.add(line);
     input.onOutput(line);
     if (stream === 'stderr') {
-      lastError = line;
+      keepRecent(recentErrors, line);
       return;
     }
     parser.push(line);
@@ -117,7 +128,7 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
       timedOut: result.timedOut,
       stalled: result.stalled === true,
       aborted: signal.aborted,
-      ...(lastError === undefined ? {} : { lastErrorLine: lastError }),
+      ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
     }, { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, { ...decision.error.details, ...cost });
     return { ...decision.outcome, ...cost, logFile };
