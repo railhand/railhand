@@ -207,7 +207,7 @@ General rules: any state can go to `BLOCKED` (limit or error) or `CANCELLED` (pe
 
 `Observation`: tracker signals and answers, spec review, issue changes, the outcome of the last work unit (agent result or gate results), PR state (state, merged, mergeable, behind, head SHA), checks, bot reviews and threads, and `now`.
 
-`Action` kinds: `accept-start`, `set-state`, `run-unit` (prompt ID, part number, role), `run-gates`, `post-questions`, `post-message`, `publish-spec`, `start-new-review`, `upsert-subtasks`, `close-subtask`, `set-dependencies`, `attach`, `create-checkout`, `remove-checkout`, `commit-push`, `open-or-update-pr`, `mark-ready`, `request-reviewers`, `request-bot-review`, `reply-thread`, `resolve-thread`, `create-review`, `rebase`, `notify`, `report-failure`, `schedule` (due time). Each write action has an `idempotencyKey`.
+`Action` kinds: `accept-start`, `set-state`, `run-unit` (prompt ID, part number, role), `run-gates`, `post-questions`, `post-message`, `publish-spec`, `start-new-review`, `upsert-subtasks`, `close-subtask`, `set-dependencies`, `attach`, `create-checkout`, `remove-checkout`, `commit-push`, `open-or-update-pr`, `request-reviewers`, `request-bot-review`, `reply-thread`, `resolve-thread`, `create-review`, `rebase`, `notify`, `report-failure`, `schedule` (due time). Each write action has an `idempotencyKey`.
 
 ### 4.2 Idempotency keys
 

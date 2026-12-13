@@ -146,13 +146,6 @@ export interface OpenOrUpdatePrAction {
   idempotencyKey: string;
 }
 
-/** Marks the pull request as ready (AC-314.1). */
-export interface MarkReadyAction {
-  kind: 'mark-ready';
-  storyKey: string;
-  part: number;
-}
-
 /** Requests the human reviewers (AC-314.1). */
 export interface RequestReviewersAction {
   kind: 'request-reviewers';
@@ -218,7 +211,6 @@ export type PartAction =
 export type DeliveryAction =
   | CommitPushAction
   | OpenOrUpdatePrAction
-  | MarkReadyAction
   | RequestReviewersAction
   | RequestBotReviewAction
   | ReplyThreadAction
