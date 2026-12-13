@@ -7,6 +7,8 @@ import { prepareEngineConfig } from '../engine/config-defaults.ts';
 import { createLogger } from '../log/logger.ts';
 import type { Logger } from '../log/logger.ts';
 import type { Masker } from '../log/mask.ts';
+import { startLocalModel } from '../local-model/start.ts';
+import type { LocalModelProbe } from '../local-model/probe.ts';
 import { createModuleContext } from '../platform/module-context.ts';
 import type { PreparedStart } from '../plugins/start.ts';
 import { startChecks } from '../plugins/start-checks.ts';
@@ -24,6 +26,8 @@ export interface Runtime {
   started: StartedModules;
   logger: Logger;
   masker: Masker;
+  /** What the probe of the local server found. Set only when the config has `localModel` and the command probed (FR-218). */
+  localModel?: LocalModelProbe;
 }
 
 /** The exit code of an error: `details.exitCode` of an `OrchError` (usage errors are 2), else 1. */
@@ -82,6 +86,28 @@ export function contextFactory(ctx: CliContext, config: Config, logger: Logger, 
   };
 }
 
+/** Steps 4 and 5 of AC-218.1. A failed probe or a start error is printed and gives the exit code 2. */
+async function probeLocalModelOf(ctx: CliContext, prepared: PreparedStart, config: Config, started: StartedModules): Promise<{ probe: LocalModelProbe } | { code: number } | undefined> {
+  const seam = ctx.orchestrator ?? {};
+  const result = await startLocalModel({
+    config,
+    registry: prepared.registry,
+    adapters: seam.adapters ?? started.live.flatMap((module) => module.instance.adapters),
+    env: ctx.env,
+    ...(seam.promptStore === undefined ? {} : { promptStore: seam.promptStore }),
+  });
+  if (result === undefined) return undefined;
+  const problems = 'error' in result.outcome ? [result.outcome.error] : result.errors.map((error) => error.message);
+  for (const problem of problems) ctx.io.err(`Start problem: ${problem}`);
+  return 'error' in result.outcome || problems.length > 0 ? { code: 2 } : { probe: result.outcome.probe };
+}
+
+/** The probe of the local server, when the command asks for it. A dry run and the setup mode never probe (AC-218.1). */
+function probeStep(ctx: CliContext, prepared: PreparedStart, config: Config, started: StartedModules, options: BootOptions): Promise<{ probe: LocalModelProbe } | { code: number } | undefined> {
+  const wanted = options.localModel === true && options.dryRun !== true && options.setup !== true;
+  return wanted ? probeLocalModelOf(ctx, prepared, config, started) : Promise.resolve(undefined);
+}
+
 /** Options of `bootRuntime`. */
 export interface BootOptions {
   /** `serve` runs the `check()` of each module, `run-once` does not (AC-209.2). */
@@ -93,6 +119,8 @@ export interface BootOptions {
   setup?: boolean;
   /** The lock of a process that crashed, taken over by this command. The crash is recorded after the start (AC-802.2). */
   staleFrom?: LockInfo;
+  /** Probe the local server and check the models of the roles when the config has `localModel` (steps 4 and 5 of AC-218.1). */
+  localModel?: boolean;
 }
 
 /**
@@ -124,6 +152,8 @@ export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, conf
   for (const error of started.errors) ctx.io.err(`Start problem: ${error.message}`);
   if (started.errors.length > 0) return { code: 2 };
   const seam = ctx.orchestrator ?? {};
+  const local = await probeStep(ctx, prepared, config, started, options);
+  if (local !== undefined && 'code' in local) return local;
   const orch = await createOrchestrator({
     config,
     registry: prepared.registry,
@@ -138,7 +168,7 @@ export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, conf
     ...(options.dryRun === true ? { dryRun: true, out: (line: string) => { ctx.io.out(line); } } : {}),
     ...seam,
   });
-  return { config, orch, started, logger, masker };
+  return { config, orch, started, logger, masker, ...(local === undefined ? {} : { localModel: local.probe }) };
 }
 
 /** Checks the start, boots the orchestrator, runs `work` and stops all units at the end. SIGINT and SIGTERM stop the units (AC-801.2). */

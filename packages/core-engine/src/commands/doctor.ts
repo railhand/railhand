@@ -1,6 +1,8 @@
 import type { CommandIo } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import { notifierIds } from '../engine/ports.ts';
+import { localModelDoctorLines } from '../local-model/checks.ts';
+import type { LocalModelStart } from '../local-model/start.ts';
 import { snapshotEnv } from '../runs/sandbox.ts';
 import type { ExecFn } from '../plugins/add.ts';
 import type { StartedModules } from '../plugins/start-modules.ts';
@@ -20,6 +22,8 @@ export interface DoctorOptions {
   /** The result of `startModules` with the command `doctor`. */
   modules: StartedModules;
   env: Record<string, string | undefined>;
+  /** The probe of the local server. Not set when the config has no `localModel` (FR-219). */
+  localModel?: LocalModelStart;
   /** Stops the tool calls. The default is no signal. */
   signal?: AbortSignal;
 }
@@ -83,6 +87,24 @@ function printNotifiers(options: DoctorOptions, io: CommandIo): void {
   if (ids.length === 0) io.out('warning: No notifier except console is on. Nobody is told about a question, a spec to review or a blocked story. Name one in modules.notifiers.');
 }
 
+/** Prints the result of each module check with its warnings. */
+function printModuleChecks(options: DoctorOptions, io: CommandIo): void {
+  io.out('Module checks:');
+  for (const check of options.modules.checks) {
+    io.out(`  ${check.moduleId}: ${check.ok ? 'ok' : 'FAILED'} (${check.message})`);
+    for (const warning of check.warnings) io.out(`    warning: ${warning}`);
+  }
+  if (options.modules.checks.length === 0) io.out('  none');
+}
+
+/** Prints the lines of the local model (AC-219.3). Returns true when the probe failed. */
+function printLocalModel(options: DoctorOptions, io: CommandIo): boolean {
+  if (options.localModel === undefined) return false;
+  const { lines, failed } = localModelDoctorLines(options.localModel.block, options.localModel.outcome);
+  for (const line of lines) io.out(line);
+  return failed;
+}
+
 /** True when `git config <key>` gives a value. A failed call counts as no value. */
 async function hasGitValue(options: DoctorOptions, key: string): Promise<boolean> {
   try {
@@ -120,17 +142,13 @@ export async function doctorCommand(options: DoctorOptions, io: CommandIo): Prom
     io.out(`  zod: ${plugin.zodVersion ?? 'not used'}`);
   }
   for (const line of describeOverrides(registry)) io.out(line);
-  io.out('Module checks:');
-  for (const check of options.modules.checks) {
-    io.out(`  ${check.moduleId}: ${check.ok ? 'ok' : 'FAILED'} (${check.message})`);
-    for (const warning of check.warnings) io.out(`    warning: ${warning}`);
-  }
-  if (options.modules.checks.length === 0) io.out('  none');
+  printModuleChecks(options, io);
+  const localFailed = printLocalModel(options, io);
   printNotifiers(options, io);
   await printGitAuthor(options, io);
-  const problems = [...options.startErrors, ...options.modules.errors.filter((error) => !options.modules.checks.some((check) => check.packageName === error.package))];
+  const problems = [...options.startErrors, ...(options.localModel?.errors ?? []), ...options.modules.errors.filter((error) => !options.modules.checks.some((check) => check.packageName === error.package))];
   for (const problem of problems) io.out(`Start problem: ${problem.message}`);
   const toolsOk = await printTools(options, io);
   const checksOk = options.modules.checks.every((check) => check.ok);
-  return toolsOk && checksOk && problems.length === 0 ? 0 : 1;
+  return toolsOk && checksOk && problems.length === 0 && !localFailed ? 0 : 1;
 }

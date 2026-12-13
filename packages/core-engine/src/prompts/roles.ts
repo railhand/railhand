@@ -52,3 +52,21 @@ export function resolveRole(role: Role, override: RoleOverride | undefined, defa
 export function runSkillNames(role: Pick<Role, 'skills'>, promptSkills: readonly string[]): string[] {
   return [...new Set([...role.skills, ...promptSkills])];
 }
+
+/** One value of the model of a role and the config key or file that it comes from (AC-219.2). */
+export interface RoleModelSource {
+  value: string;
+  key: string;
+}
+
+/**
+ * The values of items 1 to 3 of AC-219.2 in the order of `resolveRole`, each with its source key:
+ * `roles.<id>.model`, `roles/<id>.md` and `agent.model`. An empty value stays in the list, so the caller sees every source.
+ */
+export function roleModelChain(role: Role, override: RoleOverride | undefined, defaults?: RoleDefaults): RoleModelSource[] {
+  return [
+    { value: override?.model ?? '', key: `roles.${role.id}.model` },
+    { value: role.model, key: `roles/${role.id}.md` },
+    { value: defaults?.model ?? '', key: 'agent.model' },
+  ];
+}

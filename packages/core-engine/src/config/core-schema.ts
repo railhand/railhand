@@ -1,5 +1,6 @@
 import { RunModeSchema, SeveritySchema } from '@railhand/core-api';
 import { z } from 'zod';
+import { LocalModelSchema } from '../local-model/config.ts';
 
 /** A duration: `<integer>m`, `<integer>h` or `<integer>d`. */
 const Duration = z.string().regex(/^\d+[mhd]$/, 'Expected <integer>m, <integer>h or <integer>d');
@@ -171,6 +172,8 @@ export const CoreConfigSchema = z.strictObject({
   teamLead: TeamLeadSchema.prefault({}),
   logs: z.strictObject({ retentionDays: Positive.default(90) }).prefault({}),
   extraContext: z.string().default(''),
+  /** A local inference server that the person starts (M7, FR-217). Without the block no local model is used. */
+  localModel: LocalModelSchema.optional(),
 });
 
 /**
