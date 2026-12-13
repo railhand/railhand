@@ -8,7 +8,7 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 
 ## Boundaries
 
-- Skills come from `COPILOT_SKILLS_DIRS` (D-13). The module has no `costReport` capability (D-12).
+- Skills come from `COPILOT_SKILLS_DIRS` (D-13). The module has the `costReport` capability (D-12): the cost comes from the usage file of the CLI (`--usage-output-file`, `src/usage.ts`).
 - Read-only runs rely on `--deny-tool shell` and on the read-only guard of the engine (D-31). Never remove the guard assumption. The config key `copilotCli.toolFlags` can replace the flags of a profile (D-86), and the guard still applies.
 - The keys `copilotCli.authPatterns` and `copilotCli.transientPatterns` only add error texts. The built-in rules stay in the code.
 - A new fact about the CLI needs a recorded run or a `--help` check first. Say in the docs what is checked and what is not. Not checked: a login by token variable alone, a real 429 or 5xx, and an edit run with real tools in 1.0.122.
@@ -20,7 +20,7 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 
 ## Layout
 
-- `src/index.ts` (provider and exports), `src/config.ts` (zod config block), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/runner.ts` (`createCopilotRunner`), `src/check.ts` (`doctor`), `src/flags.ts` (free flag check of `doctor`)
+- `src/index.ts` (provider and exports), `src/config.ts` (zod config block), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/runner.ts` (`createCopilotRunner`), `src/check.ts` (`doctor`), `src/flags.ts` (free flag check of `doctor`), `src/usage.ts` (cost from the usage file)
 - `test/fixtures/<cli version>/` (`1.0.115` and `1.0.122` are real recordings, `1.0.122` of 2026-12-12, `1.1.3` is hand written and stays for error cases, D-26), `test/helpers/` (fake `copilot` binary, real `exec`, setup), `test/real-runs.test.ts`
 
 ## Check commands

@@ -18,6 +18,10 @@ export interface FakeCopilotOptions {
   /** The fake writes its arguments, stdin, cwd and environment as JSON to this file. */
   dumpTo?: string;
   stderr?: string;
+  /** The fake copies this file to the path after `--usage-output-file`, as the real CLI writes its usage file. An absolute path. */
+  usageFile?: string;
+  /** The fake writes this text to the path after `--usage-output-file`. */
+  usageText?: string;
   /** Flags that the fake does not know. A probe `<flag> --help` of `check()` for one of them prints "unexpected argument". */
   unknownFlags?: string[];
   /** The fake appends the flag of each probe `<flag> --help` to this file. */

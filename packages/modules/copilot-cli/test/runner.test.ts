@@ -150,7 +150,7 @@ test('TC-1308 version() reads the number from copilot --version and capabilities
     model: true,
     effortLevels: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
     skills: { dir: 'skills' },
-    costReport: false,
+    costReport: true,
   });
   await setup.fake.configure({ version: 'weird output' });
   assert.equal(await setup.runner.version(), 'weird output');

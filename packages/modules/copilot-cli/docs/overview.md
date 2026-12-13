@@ -4,7 +4,7 @@ The module `copilot-cli` lets `railhand` run its AI agent tasks with the GitHub 
 
 ## What it does
 
-The module `copilot-cli` is an agent module. It starts the program `copilot` once for each task and gives it a short prompt that points to `prompt.md` in the run folder. It limits the tools of the agent by the kind of task, reads the JSON lines that the program prints and tells the engine how the run ended. It works in `local` mode only. It cannot limit the turns or the cost of a run, and it reports no cost.
+The module `copilot-cli` is an agent module. It starts the program `copilot` once for each task and gives it a short prompt that points to `prompt.md` in the run folder. It limits the tools of the agent by the kind of task, reads the JSON lines that the program prints and tells the engine how the run ended. It works in `local` mode only. It cannot limit the turns of a run. It limits the cost with `--max-ai-credits` and reports the cost of each run in USD.
 
 ## Ports and modes
 
@@ -32,7 +32,7 @@ The agent can do these things:
 | Model choice | yes, the flag `--model` |
 | Effort levels | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, the flag `--reasoning-effort` |
 | Skills | yes, in the folder `skills` of the run folder, found through the variable `COPILOT_SKILLS_DIRS` |
-| Cost report | no, so `limits.maxStoryCostUsd` is `NOT_VERIFIED` |
+| Cost report | yes, in USD from the usage file of the CLI, so `limits.maxStoryCostUsd` counts it |
 | Web search | no |
 | Session resume | no |
 
@@ -77,7 +77,7 @@ Before you start, you need these things:
 - Node.js 24.12 or newer for the `railhand` command.
 - The `local` run mode. Run `railhand` on your own computer.
 
-Warning: each real agent run uses your Copilot license and may use premium requests, which can cost money. The module cannot stop a run by cost or by turns. It stops a run only by the time limits `agent.timeoutMinutes` and `agent.stallMinutes`.
+Warning: each real agent run uses your Copilot license and may use premium requests, which can cost money. The module cannot stop a run by turns. It passes `agent.maxCostUsd` to the CLI as `--max-ai-credits` (at least 30 credits, which is 0.30 USD), and it stops a run by the time limits `agent.timeoutMinutes` and `agent.stallMinutes`.
 
 ## What was checked
 

@@ -1,4 +1,5 @@
 import type { AgentRunInput, ToolProfile } from '@railhand/core-api';
+import { creditLimit, usagePath } from './usage.ts';
 
 /** The folder of the skills inside the run directory (`capabilities.skills.dir`). */
 export const SKILLS_DIR = 'skills';
@@ -40,7 +41,8 @@ function defaultToolFlags(input: AgentRunInput): string[] {
 
 /**
  * Builds the argument list of one `copilot` call (AC-1304.1).
- * The CLI has no flag for turns, cost or resume, so those inputs are not used.
+ * The CLI has no flag for turns or resume, so those inputs are not used. The cost limit becomes `--max-ai-credits` (AC-1304.7),
+ * and the CLI writes its usage file to the run folder (AC-1304.6).
  */
 export function buildArgs(input: AgentRunInput, config: ArgsConfig): string[] {
   return [
@@ -48,6 +50,8 @@ export function buildArgs(input: AgentRunInput, config: ArgsConfig): string[] {
     '--add-dir', input.runDir,
     '--output-format', 'json',
     '--no-ask-user',
+    '--max-ai-credits', String(creditLimit(input.maxCostUsd)),
+    '--usage-output-file', usagePath(input.runDir),
     ...(config.toolFlags?.[input.toolProfile] ?? defaultToolFlags(input)),
     ...(input.model === undefined || input.model === '' ? [] : ['--model', input.model]),
     ...(input.effort === undefined || input.effort === '' ? [] : ['--reasoning-effort', input.effort]),

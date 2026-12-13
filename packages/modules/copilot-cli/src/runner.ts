@@ -5,6 +5,7 @@ import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, Mo
 import { buildArgs, SKILLS_DIR, skillsEnv } from './args.ts';
 import { decideOutcome } from './outcome.ts';
 import { StreamParser } from './stream.ts';
+import { readUsage } from './usage.ts';
 
 /** What the runner uses of the module context. */
 export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger'>;
@@ -29,14 +30,14 @@ export interface CopilotRunnerOptions {
 /** The values of `copilot --reasoning-effort` (CLI 1.0.115). Which of them a model accepts depends on the model, and the CLI refuses the others. */
 const EFFORT_LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 
-/** No cost report (D-12), no session resume and no web search. Skills come from `COPILOT_SKILLS_DIRS` (D-13). */
+/** Cost report from the usage file (D-12, AC-1304.6), no session resume and no web search. Skills come from `COPILOT_SKILLS_DIRS` (D-13). */
 const CAPABILITIES: AgentCapabilities = {
   webSearch: false,
   sessionResume: false,
   model: true,
   effortLevels: EFFORT_LEVELS,
   skills: { dir: SKILLS_DIR },
-  costReport: false,
+  costReport: true,
 };
 
 export const VERSION_TIMEOUT_MS = 20_000;
@@ -108,6 +109,9 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
       signal: AbortSignal.any([signal, stopEarly.signal]),
       onLine,
     });
+    const usage = await readUsage(input.runDir);
+    if (usage.warning !== undefined) log.add(usage.warning);
+    const cost = usage.costUsd === undefined ? {} : { costUsd: usage.costUsd };
     const decision = decideOutcome({
       summary: parser.summary(),
       exitCode: result.exitCode,
@@ -116,8 +120,8 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
       aborted: signal.aborted,
       ...(lastError === undefined ? {} : { lastErrorLine: lastError }),
     }, { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
-    if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, decision.error.details);
-    return { ...decision.outcome, logFile };
+    if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, { ...decision.error.details, ...cost });
+    return { ...decision.outcome, ...cost, logFile };
   } finally {
     await log.close();
   }

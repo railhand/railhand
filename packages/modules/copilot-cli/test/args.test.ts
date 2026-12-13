@@ -17,6 +17,8 @@ test('TC-1308 an edit-build run has the short prompt, add-dir, json output, no-a
     '--add-dir', RUN_DIR,
     '--output-format', 'json',
     '--no-ask-user',
+    '--max-ai-credits', '100',
+    '--usage-output-file', `${RUN_DIR}/copilot-usage.json`,
     '--allow-all-tools',
   ]);
 });
@@ -59,4 +61,17 @@ test('TC-1314 the effort goes to --reasoning-effort after the model, and it is l
   assert.deepEqual(args.slice(at, at + 4), ['--model', 'gpt-5', '--reasoning-effort', 'xhigh']);
   assert.ok(!buildArgs(input({ model: 'm' }), {}).includes('--reasoning-effort'));
   assert.deepEqual(buildArgs(input({ effort: 'none' }), { extraArgs: ['--foo'] }).slice(-3), ['--reasoning-effort', 'none', '--foo']);
+});
+
+test('TC-1317 the credit limit is the cost limit in credits, at least 30, and the usage file is in the run folder', () => {
+  const limitOf = (maxCostUsd: number): string | undefined => {
+    const args = buildArgs(input({ maxCostUsd }), {});
+    return args[args.indexOf('--max-ai-credits') + 1];
+  };
+  assert.equal(limitOf(10), '1000');
+  assert.equal(limitOf(1), '100');
+  assert.equal(limitOf(0.2), '30');
+  assert.equal(limitOf(0.304), '31');
+  const args = buildArgs(input(), {});
+  assert.equal(args[args.indexOf('--usage-output-file') + 1], `${RUN_DIR}/copilot-usage.json`);
 });
