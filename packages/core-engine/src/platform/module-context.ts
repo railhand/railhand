@@ -4,8 +4,10 @@ import { isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
 import type { Clock, ModuleContext, RunMode } from '@railhand/core-api';
 import type { Logger } from '../log/logger.ts';
 import type { Masker } from '../log/mask.ts';
+import { FIXED_ENV_NAMES } from '../runs/sandbox.ts';
 import { safeSegment, workPaths } from '../work/layout.ts';
 import { exec } from './exec.ts';
+import { envValue } from './exec-resolve.ts';
 import { atomicWrite } from './files.ts';
 import { createHttp } from './http.ts';
 import { expandPath } from './paths.ts';
@@ -38,6 +40,19 @@ function defaultRunCommand(): RunCommand {
 }
 
 /**
+ * The `exec` of a module (AC-812.4). WHEN the module gives no `env`, the program gets only the names of the sandbox allowlist
+ * (`PATH`, `HOME` and so on) from `source`. A program that starts with `#!/usr/bin/env node` needs `PATH`, and no secret reaches it.
+ */
+function moduleExec(source: Record<string, string | undefined>, platform: NodeJS.Platform): ModuleContext['exec'] {
+  const base: Record<string, string> = {};
+  for (const name of FIXED_ENV_NAMES) {
+    const value = envValue(source, name, platform);
+    if (value !== undefined) base[name] = value;
+  }
+  return (command, args, options) => exec(command, args, options?.env === undefined ? { ...options, env: base } : options);
+}
+
+/**
  * Makes the `ModuleContext` of one module (AC-812.1): a masking logger, HTTP with retries, secrets,
  * the clock, `error()` with the module ID as system, `isOrchError`, `fs.writeFileAtomic`, `records.parseStoryRecord`, `exec`, paths
  * and the private data folder `<workDir>/modules/<id>/`, which is made here.
@@ -63,7 +78,7 @@ export async function createModuleContext(moduleId: string, deps: ModuleContextD
     isOrchError,
     fs: { writeFileAtomic: (path, data, options) => atomicWrite(path, data, options ?? {}) },
     records: { parseStoryRecord },
-    exec,
+    exec: moduleExec(deps.env ?? process.env, platform),
     paths: { home, tmp: tmpdir(), expand: (path) => expandPath(path, { platform, home }) },
     dataDir,
   };

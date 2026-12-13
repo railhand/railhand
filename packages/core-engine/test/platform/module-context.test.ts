@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readFile, stat, writeFile } from 'node:fs/promises';
+import { delimiter, dirname, join } from 'node:path';
 import { OrchError } from '@railhand/core-api';
 import type { Clock } from '@railhand/core-api';
 import { blockExternalFetch, fixedClock, startFakeHttp, tempDir } from '@railhand/core-testkit';
@@ -235,4 +235,36 @@ test('ctx.fs.writeFileAtomic writes a string or bytes, makes the folder and sets
   await ctx.fs.writeFileAtomic(bytes, new Uint8Array([1, 13, 10, 2]), { mode: 0o600 });
   assert.deepEqual([...(await readFile(bytes))], [1, 13, 10, 2]);
   if (process.platform !== 'win32') assert.equal((await stat(bytes)).mode & 0o777, 0o600);
+});
+
+const PRINT_ENV = ['-e', 'console.log(JSON.stringify(Object.keys(process.env)))'];
+
+/** The names of the variables that a program started by `ctx.exec` can see. */
+async function visibleEnv(r: Rig, options?: { env?: Record<string, string> }): Promise<string[]> {
+  const ctx = await createModuleContext('claude-code', r.deps);
+  const result = await ctx.exec(process.execPath, PRINT_ENV, options);
+  assert.equal(result.exitCode, 0);
+  return JSON.parse(result.stdout) as string[];
+}
+
+test('TC-846 exec without env gives the program a short allowlist and no secret', async (t) => {
+  const env = { PATH: '/usr/bin', HOME: '/home/jdoe', LANG: 'C', GITHUB_TOKEN: 'secret', ANTHROPIC_API_KEY: 'key', RAILHAND_GITHUB_TOKEN: 'x', OTHER: '1' };
+  const names = await visibleEnv(await rig(t, { env }));
+  assert.ok(names.includes('PATH') && names.includes('HOME') && names.includes('LANG'));
+  for (const hidden of ['GITHUB_TOKEN', 'ANTHROPIC_API_KEY', 'RAILHAND_GITHUB_TOKEN', 'OTHER']) assert.ok(!names.includes(hidden), `${hidden} must not reach the program`);
+});
+
+test('TC-846 exec with an env of the module uses that env and adds nothing', async (t) => {
+  const names = await visibleEnv(await rig(t, { env: { PATH: '/usr/bin', HOME: '/home/jdoe' } }), { env: { ONLY_THIS: '1' } });
+  assert.ok(names.includes('ONLY_THIS'));
+  assert.ok(!names.includes('HOME'));
+});
+
+test('TC-846 a program that starts with env node can run without an env of the module', { skip: process.platform === 'win32' ? 'a script with a shebang line does not run on Windows' : false }, async (t) => {
+  const r = await rig(t, { env: { PATH: `${dirname(process.execPath)}${delimiter}/usr/bin${delimiter}/bin` } });
+  const script = join(r.deps.workDir, 'shim-cli');
+  await writeFile(script, '#!/usr/bin/env node\nconsole.log("shim 1.0");\n', { mode: 0o755 });
+  const result = await (await createModuleContext('copilot-cli', r.deps)).exec(script, ['--version']);
+  assert.equal(result.exitCode, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'shim 1.0');
 });
