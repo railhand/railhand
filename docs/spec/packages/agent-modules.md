@@ -62,6 +62,7 @@ Each module starts one coding agent CLI as a subprocess (no SDK), follows the ru
 - AC-1307.2 EACH module SHALL have contract tests with recorded output of each recorded CLI version, run through a fake binary (a Node.js script on `PATH` that prints the recorded lines and writes `result.json`).
 - AC-1307.4 EACH module SHALL find a stall with the option `stallMs` of `ctx.exec` (AC-805.5, the value of `AgentRunInput.stallMs`) and SHALL report the outcome `stalled` WHEN `result.stalled` is true. It SHALL need no timer of its own.
 - AC-1307.5 EACH module SHALL create `agent.log` empty at the start of the run and append each output line at once, so a person can read the log while the process runs and after it was stopped. A write error of the log SHALL be logged as a warning and SHALL NOT stop the run.
+- AC-1307.6 `check()` of EACH module SHALL ask the installed CLI about each flag that `buildArgs` can write (also the flags of `extraArgs`) and SHALL put the flags that the CLI does not know into `warnings`, with the result still `ok`. The question SHALL start no model run and SHALL need no login: `claude -p <flag>` with an empty input gives "unknown option" for an unknown flag, `copilot <flag> --help` gives "unexpected argument", and for `agent` the module reads the list of flags in `agent --help`, because `agent --resume` opens a full-screen session. It SHALL NOT use the version number (AC-1302.2). A question that cannot run SHALL give no warning. Recorded with the CLIs of 2026-12-13: `claude` 2.1.x, `agent` 2026.12.10 and `copilot` 1.0.x.
 
 #### FR-1308 Settings that follow changes of the CLI
 The agent CLIs change often. These config keys let a user follow a change without a new version of the module (D-86). Each key is optional and has no value until the config sets it.
@@ -91,6 +92,7 @@ Test seams: `buildArgs(input: AgentRunInput, cfg): string[]`, `parseStream(lines
 | TC-1313 | AC-1301.1, AC-604.5 | an input with model `sonnet[1m]` and effort `high`, one with an effort and no model, and one without effort | `buildArgs` | `--model sonnet[1m] --effort high` in this order, `--effort` without a model, and no `--effort` when the input has none. The capabilities list `low`, `medium`, `high`, `xhigh` and `max` |
 | TC-1314 | AC-1304.1, AC-604.5 | an input with model `gpt-5` and effort `xhigh`, and one without effort | `buildArgs` | `--model gpt-5 --reasoning-effort xhigh`, and no `--reasoning-effort` without an effort. The capabilities list the seven levels of the CLI. `cursor-cli` has no `effortLevels` |
 | TC-1315 | AC-1308.1 to AC-1308.3 | a config with `extraArgs`, `allowedTools` or `toolFlags`, `authPatterns` and `transientPatterns`, one with `--bare` in `claudeCode.extraArgs`, and one with a pattern that is no regular expression | config parse, `buildArgs`, run with fake binary | the keys reach the call and the outcome rules. `--bare` and a bad pattern stop the start |
+| TC-1316 | AC-1307.6 | a fake CLI that does not know `--max-turns`, and one that knows all flags | `check()` | one warning that names `--max-turns` and `ok` true, and no warning for the second. The fake sees the calls `-p <flag>` (for `copilot` `<flag> --help`) and no call with a prompt |
 | TC-1311 | AC-1307.2, AC-1305.1 | each module | `describeAgentRunnerContract` with recorded fixtures | pass |
 
 ## 5. Traceability
@@ -104,4 +106,4 @@ Test seams: `buildArgs(input: AgentRunInput, cfg): string[]`, `parseStream(lines
 | FR-1305 | TC-1311 | T-29 |
 | FR-1306 | TC-1309 | T-14 |
 | FR-1308 | TC-1315 | T-14, T-30 |
-| FR-1307 | TC-1310, TC-1311 (T-14, T-30), TC-1312 (T-00, `scripts/scrub-fixture.ts`, which module tasks run with `npm run scrub-fixture -- <file>`) | T-00, T-14, T-29, T-30 |
+| FR-1307 | TC-1310, TC-1311 (T-14, T-30), TC-1316 (T-14, T-30), TC-1312 (T-00, `scripts/scrub-fixture.ts`, which module tasks run with `npm run scrub-fixture -- <file>`) | T-00, T-14, T-29, T-30 |

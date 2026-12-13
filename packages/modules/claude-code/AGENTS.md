@@ -18,7 +18,7 @@ Milestone: M1. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 
 ## Layout
 
-- `src/index.ts` (provider and public exports), `src/runner.ts` (`createClaudeCodeRunner`), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome mapping), `src/check.ts` (`doctor`), `src/config.ts`, `src/skills.ts`
+- `src/index.ts` (provider and public exports), `src/runner.ts` (`createClaudeCodeRunner`), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome mapping), `src/check.ts` (`doctor`), `src/flags.ts` (free flag check of `doctor`), `src/config.ts`, `src/skills.ts`
 - `test/helpers/` fake CLI (`fake-cli.mjs`), an `exec` with abort support and run setup
 - `test/fixtures/<cli version>/` CLI streams. `2.1.322` and `2.1.331` are real recordings (`2.1.331` of 2026-12-12), `2.1.0` is hand written and stays for error cases (D-26)
 

@@ -53,7 +53,7 @@ Code is in `src/`. The main files:
 
 - `index.ts` (provider and exports), `config.ts` (config schema), `runner.ts` (`createCopilotRunner`)
 - `args.ts` (builds the argument list, pure), `stream.ts` (reads the event lines, pure), `outcome.ts` (outcome rules, pure)
-- `check.ts` (`doctor`)
+- `check.ts` (`doctor`), `flags.ts` (the free flag check of `doctor`)
 - `test/helpers/` (a fake `copilot` program), `test/fixtures/<cli version>/` (event streams)
 
 Write the test first. Start the test name with its test case ID, see the root [AGENTS.md](../../../AGENTS.md). Tests never start the real `copilot`. The rules for this package are in [AGENTS.md](AGENTS.md). This module does not import another module, so its runner code is a copy of the pattern of `claude-code` on purpose.
@@ -150,7 +150,8 @@ The CLI can also read a token from an environment variable. The order of precede
 `check()` runs `copilot --version` and:
 
 - fails when the program cannot start,
-- reports the version and never warns about it.
+- reports the version and never warns about it,
+- warns for each flag that this CLI does not know (AC-1307.6). For each flag of `buildArgs`, `copilotCli.extraArgs` and `copilotCli.toolFlags` it runs `copilot <flag> --help`. A known flag gives the help text or an error about its value, an unknown flag gives "unexpected argument". The call starts no model run and costs nothing. The result stays `ok`.
 
 It does not call the network, so it cannot tell whether the developer is logged in. A missing login shows at the first run as an error of kind `permanent`.
 

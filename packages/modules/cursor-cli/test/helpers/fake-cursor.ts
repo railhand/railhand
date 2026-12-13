@@ -23,6 +23,8 @@ export interface FakeCursorOptions {
   /** The fake writes its arguments, stdin, cwd and environment as JSON to this file. */
   dumpTo?: string;
   stderr?: string;
+  /** Flags that `--help` of the fake does not list. */
+  helpWithout?: string[];
   /** Keep the process alive after the output, so a test can stop it. */
   hang?: boolean;
 }

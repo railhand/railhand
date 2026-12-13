@@ -1,10 +1,20 @@
 import type { CheckResult, ModuleContext, RunMode } from '@railhand/core-api';
 import type { ClaudeCodeBlock } from './config.ts';
+import { findUnknownFlags } from './flags.ts';
 import { parseVersion, VERSION_TIMEOUT_MS } from './runner.ts';
 
 /** Modes in which the CLI cannot use a login of a person, so `authEnv` is required (AC-1302.1). */
 export function needsAuthEnv(mode: RunMode): boolean {
   return mode === 'github-actions' || mode === 'service';
+}
+
+/** The flags that this CLI does not know. A probe that cannot run gives no answer, and the version check has already reported a broken command. */
+async function unknownFlags(ctx: ModuleContext, block: ClaudeCodeBlock): Promise<string[]> {
+  try {
+    return await findUnknownFlags(ctx, block.command, { extraArgs: block.extraArgs });
+  } catch {
+    return [];
+  }
 }
 
 /** The checks of `doctor` (AC-1302.1, AC-1302.2). It writes nothing. */
@@ -24,5 +34,7 @@ export async function checkClaudeCode(ctx: ModuleContext, block: ClaudeCodeBlock
     problems.push(`cannot start the claude command "${block.command}": ${reason}. Install Claude Code or set claudeCode.command`);
   }
   const ok = problems.length === 0;
-  return { ok, message: ok ? `Claude Code ${version} is ready` : problems.join('. ') };
+  const message = ok ? `Claude Code ${version} is ready` : problems.join('. ');
+  const unknown = ok ? await unknownFlags(ctx, block) : [];
+  return { ok, message, ...(unknown.length === 0 ? {} : { warnings: [`This Claude Code does not know the flag ${unknown.join(', ')}. A run will fail. Update railhand, or remove the flag from claudeCode.extraArgs`] }) };
 }

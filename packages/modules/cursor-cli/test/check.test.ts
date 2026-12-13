@@ -59,3 +59,23 @@ test('TC-1311 an instance of another module has no check', async () => {
   const result = await provider.check({ adapters: [] });
   assert.equal(result.ok, false);
 });
+
+test('TC-1316 a flag that the help of the CLI does not list is a warning', async (t) => {
+  const result = await check(t, { extraArgs: ['--brand-new'] }, { fake: { helpWithout: ['--resume'], version: '2030.01.01-abc' } });
+  assert.equal(result.ok, true);
+  assert.equal(result.warnings?.length, 1);
+  assert.match(result.warnings[0] ?? '', /--resume, --brand-new/);
+});
+
+test('TC-1316 a CLI that lists every flag gives no warning', async (t) => {
+  const result = await check(t, {});
+  assert.equal(result.warnings, undefined);
+});
+
+test('TC-1316 a missing program gives the problem and no flag warning', async () => {
+  const ctx = await makeContext();
+  const config = provider.configSchema.parse({ cursorCli: { command: join(FIXTURES, 'no-such-agent') } });
+  const result = await provider.check(await provider.create(config, ctx));
+  assert.equal(result.ok, false);
+  assert.equal(result.warnings, undefined);
+});

@@ -20,7 +20,7 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 
 ## Layout
 
-- `src/index.ts` (provider and exports), `src/config.ts` (zod config block), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/runner.ts` (`createCopilotRunner`), `src/check.ts` (`doctor`)
+- `src/index.ts` (provider and exports), `src/config.ts` (zod config block), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/runner.ts` (`createCopilotRunner`), `src/check.ts` (`doctor`), `src/flags.ts` (free flag check of `doctor`)
 - `test/fixtures/<cli version>/` (`1.0.115` and `1.0.122` are real recordings, `1.0.122` of 2026-12-12, `1.1.3` is hand written and stays for error cases, D-26), `test/helpers/` (fake `copilot` binary, real `exec`, setup), `test/real-runs.test.ts`
 
 ## Check commands

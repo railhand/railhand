@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expectOrchError } from '@railhand/core-testkit';
+import { expectOrchError, tempDir } from '@railhand/core-testkit';
 import provider from '../src/index.ts';
 import { FIXTURES } from './helpers/fake-claude.ts';
 import { makeContext, setupRun } from './helpers/setup.ts';
@@ -66,3 +67,33 @@ test('TC-1306 the config block is strict and has defaults', () => {
 function FIXTURES_ROOT(): Promise<string> {
   return Promise.resolve(join(FIXTURES, '..'));
 }
+
+test('TC-1316 a flag that the CLI does not know is a warning, and a version number is not', async (t) => {
+  const { check } = await createInstance(t, { extraArgs: ['--brand-new'] }, { fake: { unknownFlags: ['--max-turns', '--brand-new'], version: '9.9.9 (Claude Code)' } });
+  const result = await check();
+  assert.equal(result.ok, true);
+  assert.equal(result.warnings?.length, 1);
+  assert.match(result.warnings[0] ?? '', /--max-turns, --brand-new|--brand-new, --max-turns/);
+});
+
+test('TC-1316 a CLI that knows every flag gives no warning, and the probes use no prompt', async (t) => {
+  const probesTo = join(await tempDir(t), 'probes.txt');
+  const { check } = await createInstance(t, {}, { fake: { probesTo } });
+  const result = await check();
+  assert.equal(result.ok, true);
+  assert.equal(result.warnings, undefined);
+  const flags = (await readFile(probesTo, 'utf8')).trim().split('\n');
+  for (const flag of ['--max-turns', '--max-budget-usd', '--permission-mode', '--allowedTools', '--setting-sources', '--strict-mcp-config', '--add-dir', '--settings', '--model', '--effort', '--resume', '--output-format', '--verbose']) {
+    assert.ok(flags.includes(flag), `the flag ${flag} is probed`);
+  }
+  assert.ok(!flags.includes('-p'), 'the flag -p is not probed, because the probe uses it');
+  assert.ok(flags.every((flag) => flag.startsWith('-')), 'a probe never has a prompt');
+});
+
+test('TC-1316 a missing binary gives the problem and no flag warning', async () => {
+  const ctx = await makeContext();
+  const config = provider.configSchema.parse({ claudeCode: { command: join(await FIXTURES_ROOT(), 'no-such-claude') } });
+  const result = await provider.check(await provider.create(config, ctx));
+  assert.equal(result.ok, false);
+  assert.equal(result.warnings, undefined);
+});
