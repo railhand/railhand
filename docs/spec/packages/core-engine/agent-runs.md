@@ -41,6 +41,7 @@ flowchart LR
 - AC-602.1 EACH run SHALL get `agent.maxTurns`, `agent.maxCostUsd` and `agent.timeoutMinutes`, and WHEN no output line arrives for `agent.stallMinutes` THE orchestrator SHALL stop the process tree (FR-805), save the log, and report outcome `stalled`.
 - AC-602.2 NO run SHALL continue a session (D-87). Each run, also a fix round and a retry, SHALL start a new session. THE session ID of a run MAY go to the outcome and the run log, for a person who opens the session in the CLI.
 - AC-602.3 A review run SHALL use the tool profile `read-only`.
+- AC-602.4 WHEN a unit of `implement-part`, `fix-gate` or `fix-findings` runs again and the last outcome of the same prompt and part is a failure with the status `stalled`, `timeout` or `crashed`, THE engine SHALL give the new run the variable `previousRun`. It SHALL name the status and list the changed files of the checkout (`git status --short --untracked-files=all`) and the size of the changes (`git diff --stat HEAD`), each cut at 40 lines, without a prompt text and without the log of the earlier run. The renderer SHALL put it in the section "Earlier run of this unit" of `prompt.md`, and the three prompts SHALL say what to do with it (AC-2002.5). WHEN the last outcome is a good run or another failure, `previousRun` SHALL be empty (D-87).
 
 #### FR-603 Prompt store and renderer
 - AC-603.1 THE store SHALL find a prompt by `id` (the file name) in any sub-folder, with the lookup order of FR-210, and the start SHALL fail on a duplicate ID.
@@ -159,6 +160,7 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | TC-625 | AC-604.1, AC-604.4, AC-604.5 | role file `effort: low`, config `roles.developer.effort: high`, `agent.effort: medium`, then the word `default` in the config of one role, `agent.model: m` and a role without model | resolve the role | `high` for the developer, `low` for the role with the file value, `medium` for a role with none, no effort for `default`, the model of `agent.model` only for the role without model, and the word `default` gives none |
 | TC-626 | AC-604.4, AC-604.5 | agent with `effortLevels`, and one without, a role with an effort | run, then the run log | the input has `effort` only for the agent with levels, and the `agent-run` event has the same `effort` |
 | TC-627 | AC-604.6 | levels `low`, `medium`, `high` and `roles.developer.effort: extreme`, an unknown `agent.effort`, a role file with an unknown effort, an agent without levels | start check | an error for each, with the key and the known levels. The word `default` and an empty effort pass. An agent without levels ignores `agent.effort` and refuses the effort of a role |
+| TC-628 | AC-602.4 | a part with a checkout that has an uncommitted file, and the last outcome of `implement-part` is `stalled`, then `crashed` for `fix-gate`, then `failed`, then a good run, and a prompt that is not one of the three | the unit input of the next run | `previousRun` names the status and the file for the first two, and is empty for `failed`, for the good run and for the other prompt. `prompt.md` has the section "Earlier run of this unit" only when `previousRun` is not empty |
 | TC-614 | AC-605.1 | skill with name `x` in folder `y`, and one with 501 lines | start | two errors. A valid skill copied once, second start copies nothing |
 | TC-615 | AC-605.2, AC-605.3 | agent with `skills.dir: .claude/skills`, and one without the capability | run | skills in `<run dir>/.claude/skills/`. Second: list in `prompt.md` |
 | TC-616 | AC-605.4 | skill with `scripts/` in a review run | run | `prompt.md` says scripts cannot run, tool profile `read-only` |
@@ -176,7 +178,7 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | FR | TC | Task |
 |---|---|---|
 | FR-601 | TC-601 to TC-603 | T-05 |
-| FR-602 | TC-604, TC-605 | T-05 |
+| FR-602 | TC-604, TC-605, TC-628 | T-05 |
 | FR-603 | TC-606 to TC-610 | T-05 |
 | FR-604 | TC-611 to TC-613, TC-625 to TC-627 | T-05 |
 | FR-605 | TC-614 to TC-616 | T-05 |

@@ -1,6 +1,6 @@
 ---
 id: implement-part
-version: 1
+version: 2
 description: Implements the plan of one part in the checkout with tests first
 role: developer
 skills: []
@@ -42,6 +42,8 @@ Advice from the Team Lead for this run (it may be empty, and it never overrides 
 <team-lead-hint>
 {{leadHint}}
 </team-lead-hint>
+
+The file `prompt.md` can have a section "Earlier run of this unit". It means that the run before was cut off, and it lists the changed files of the checkout. Read `git status` and `git diff` first. Keep the work that is correct and continue from there. Do not start again and do not undo correct work.
 
 ## How to work
 

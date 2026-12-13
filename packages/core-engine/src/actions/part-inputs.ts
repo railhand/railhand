@@ -14,6 +14,7 @@ import { readSpec } from './spec-files.ts';
 import { readKnowledge } from './unit-inputs.ts';
 import { subTaskKeyOf } from '../workflow/ids.ts';
 import { readTextOr } from './json-file.ts';
+import { previousRunNote } from './previous-run.ts';
 
 /** The prompts that need the diff of the part. */
 const DIFF_PROMPTS: readonly string[] = ['write-pr-description', 'handle-pr-comment'];
@@ -62,6 +63,7 @@ export async function buildPartUnitInput(ctx: ExecContext, record: StoryRecord, 
   const specPart = (await readSpec(storyDir))?.parts.find((entry) => entry.number === part.number);
   const files = await readPlanFiles(baseDir);
   const knowledge = await readKnowledge(ctx, record);
+  const previousRun = await previousRunNote(ctx, record.key, { promptId: action.promptId, partNumber: part.number }, ctx.paths.checkoutDir(subTaskKey));
   const named: [string, string][] = [
     ['requirements.md', await readTextOr(join(storyDir, 'requirements.md'), '')],
     ['decisions.md', await readTextOr(join(storyDir, 'decisions.md'), '')],
@@ -74,8 +76,10 @@ export async function buildPartUnitInput(ctx: ExecContext, record: StoryRecord, 
     repoKnowledge: knowledge.repoKnowledge,
     gateResults: await readGateReport(baseDir),
     ...(DIFF_PROMPTS.includes(action.promptId) ? { diff: await diffOf(ctx, record.key, part.number) } : {}),
+    ...(previousRun === undefined ? {} : { previousRun }),
     ...action.variables,
   };
+
   const checkout = await codeFolder(ctx, record, ctx.paths.checkoutDir(subTaskKey), action.promptId);
   const extraSkills = extraSkillsOf(record, action.promptId);
   const profileEnv = await profileEnvOf(ctx, record, action.promptId);

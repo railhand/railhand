@@ -254,3 +254,13 @@ test('TC-609 the extraContext of the config and the leadHint reach prompt.md, an
   assert.ok(second.ok);
   assert.doesNotMatch(await readFile(join(second.runDir, 'prompt.md'), 'utf8'), /Hint from the Team Lead/);
 });
+
+test('TC-628 the variable previousRun reaches prompt.md as the section "Earlier run of this unit", and a run without it has no section', async (t) => {
+  const kit = await makeRunner(t);
+  const first = await kit.runner.run(kit.input({ promptId: 'implement-part', variables: { specPart: 'P', previousRun: 'The run before ended with the status: stalled.' } }));
+  assert.ok(first.ok);
+  assert.match(await readFile(join(first.runDir, 'prompt.md'), 'utf8'), /# Earlier run of this unit\n\nThe run before ended with the status: stalled\./);
+  const second = await kit.runner.run(kit.input({ round: 2 }));
+  assert.ok(second.ok);
+  assert.doesNotMatch(await readFile(join(second.runDir, 'prompt.md'), 'utf8'), /Earlier run of this unit/);
+});

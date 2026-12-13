@@ -40,6 +40,8 @@ export interface PromptDocument {
   vars: Readonly<Record<string, string>>;
   extraContext: string;
   leadHint: string;
+  /** The facts about a run before that was cut off (AC-602.4). Empty or not set for a first run. */
+  previousRun?: string;
   toolProfile: ToolProfile;
   runDir: string;
   resultFile: string;
@@ -87,7 +89,7 @@ function closingTagsOff(body: string, vars: Readonly<Record<string, string>>): R
 
 /**
  * Makes the text of `prompt.md` in the order of AC-603.4: the role charter, the prompt body, the untrusted-input notice,
- * `extraContext`, `leadHint` and the list of context files. A skill list or script notes come last.
+ * `extraContext`, the earlier run of the unit (AC-602.4), `leadHint` and the list of context files. A skill list or script notes come last.
  * `extraContext` and `leadHint` get their own section only when the body does not use them as variables.
  */
 export function renderPromptDocument(doc: PromptDocument): string {
@@ -95,6 +97,7 @@ export function renderPromptDocument(doc: PromptDocument): string {
   const parts = [section(`Role: ${doc.role.title}`, doc.role.charter), section('Task', render(doc.prompt.body, closingTagsOff(doc.prompt.body, doc.vars)))];
   parts.push(section('Untrusted input', UNTRUSTED_NOTICE));
   if (doc.extraContext.trim() !== '' && !used.has('extraContext')) parts.push(section('Extra context', doc.extraContext));
+  if ((doc.previousRun ?? '').trim() !== '') parts.push(section('Earlier run of this unit', doc.previousRun ?? ''));
   if (doc.leadHint.trim() !== '' && !used.has('leadHint')) parts.push(section('Hint from the Team Lead', doc.leadHint));
   parts.push(section('Files of this run', fileLines(doc)));
   const skills = skillLines(doc);
