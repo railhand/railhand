@@ -81,11 +81,13 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-809.2 WHILE the mode is `github-actions` THE orchestrator SHALL use the `atlassian` tracker only, write `console` messages as `::notice::` annotations, and use clones instead of local checkouts.
 - AC-809.4 `run-once --list-due --json` SHALL print as a JSON array the keys of new starts (from the read-only `findStarts`) and of tracked stories with a due unit, in Team Lead order, and SHALL make no write. Code: `src/serve/list-due.ts`.
 - AC-809.3 WHEN `--fresh-work-dir` is set (local debug of this mode) THE orchestrator SHALL use a new empty folder under `os.tmpdir()` as `workDir` and delete it after the run.
+- AC-809.5 WHEN `findStarts` fails in the tick of `run-once` (AC-811.4) THE command SHALL still run the due units of the active stories, print `run-once: the poll of the tracker failed: <message>` to the error output after the `run-once done` line, and exit with code 1 (130 after `SIGINT` stays 130).
 
 #### FR-811 Composition root and tick
 - AC-811.1 `createOrchestrator(options: { config; registry; clock; mode })` SHALL build every service with constructor injection from the config and the registry, with no global state.
 - AC-811.2 EACH tick SHALL: drain the requests, call `observe` for each active story, call `decide` for each story, pass the ready units and new failures to `decideLead`, and run the actions of both through the executor.
 - AC-811.3 `observe(record, ports, now): Promise<Observation>` SHALL be the only code that reads ports for a tick, and it SHALL read the code host only for parts with an open PR, and the bot review only WHERE the code host asks the bot (`botReviewer: copilot`).
+- AC-811.4 WHEN `findStarts` fails in a tick THE orchestrator SHALL log a warning, SHALL still handle the start requests of the request files (`start <key>`), SHALL run the rest of the tick for the active stories, SHALL put the message in `TickReport.pollError`, and SHALL set the last poll of the control API to `ok: false`. The next tick calls `findStarts` again.
 
 #### FR-812 Module context
 - AC-812.1 `createModuleContext(moduleId, deps)` SHALL give each module its `ModuleContext` (FR-108) with a logger that masks (FR-804), a `dataDir` that it creates at `<workDir>/modules/<id>/`, `records.parseStoryRecord`, `isOrchError` and `fs.writeFileAtomic`.
@@ -211,6 +213,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-831 | AC-809.4 | two tracked stories with due units, `TASK-0002` of priority 1 | `run-once --list-due --json` | prints `["TASK-0002","TASK-0001"]`, no file changed |
 | TC-827 | AC-809.2, AC-809.3 | mode `github-actions`, `--fresh-work-dir` | `run-once` | `::notice::` lines, temp folder deleted at the end |
 | TC-829 | AC-811.1 to AC-811.3 | `createOrchestrator` with core-testkit fakes, a story with an open PR and one without, one request file | one tick | request handled, `observe` called once per story, code host read only for the open PR, actions of `decide` and `decideLead` executed in one pass |
+| TC-845 | AC-811.4, AC-809.5 | `findStarts` rejects, a story with a due unit, a start request of `start <key>`, then a second tick with a good `findStarts`, and `run-once` | tick and `run-once` | the story is observed, the start request is handled, `TickReport.pollError` has the message and the last poll is `ok: false`, the next tick has no error and `ok: true`, `run-once` runs the unit, prints the error and exits with 1 |
 | TC-832 | AC-812.1, AC-812.2 | fake HTTP server answers 503, 503, 200, a second route answers 429 with `Retry-After: 2` four times, and a third route answers 403 with `x-ratelimit-remaining: 0` and `Retry-After: 600` | `ctx.http.json` | first call succeeds after 2 retries (waits 1 s and 2 s on the fixed clock), second throws `transient` after 3 retries of 2 s, third throws `transient` after one request without a wait, with `retryAfterMs` 600000. `dataDir` exists |
 | TC-833 | AC-812.3 | `tokenEnv: X` with `X=abc`, and a `*Keychain` key on `win32` | `secrets.get`, start | `abc`. Start fails with the message of AC-812.3 |
 | TC-834 | AC-813.1, AC-813.2 | `serve` with a fake `WebUi`, then `act('TASK-0001', 'cancel', user)` | control API | `start` called once with the control API, the cancel handled at the next tick, audit event with the user |
@@ -238,9 +241,9 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | FR-806 | TC-817, TC-818 | T-04 |
 | FR-807 | TC-819 to TC-821 | T-11 |
 | FR-808 | TC-822 to TC-825 | T-11 |
-| FR-809 | TC-826 (T-11), TC-827, TC-831 (T-32) | T-11, T-32 |
+| FR-809 | TC-826 (T-11), TC-827, TC-831 (T-32), TC-845 | T-11, T-32 |
 | FR-810 | TC-828 | T-11 |
-| FR-811 | TC-829 | T-11 |
+| FR-811 | TC-829, TC-845 | T-11 |
 | FR-812 | TC-832, TC-833 | T-04 |
 | FR-813 | TC-834, TC-840 | T-38 |
 | FR-814 | TC-835 | T-11 |

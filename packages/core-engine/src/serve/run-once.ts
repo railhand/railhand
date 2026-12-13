@@ -8,7 +8,7 @@ import type { SignalSource, StopSignal } from './loop.ts';
 
 /** The part of the orchestrator that `run-once` uses. */
 export interface RunOnceOrchestrator extends ListDueOrchestrator {
-  tick(options?: { poll?: boolean; only?: string }): Promise<{ stories: string[]; starts: number; failedStories: string[] }>;
+  tick(options?: { poll?: boolean; only?: string }): Promise<{ stories: string[]; starts: number; failedStories: string[]; pollError?: string }>;
   settled(): Promise<void>;
   /** `settled` and the follow-up ticks. The `Orchestrator` has it. */
   finish?(): Promise<void>;
@@ -60,6 +60,7 @@ export async function runOnce(deps: RunOnceDeps): Promise<number> {
     handlers.set(name, handler);
     deps.signals.on(name, handler);
   }
+  let pollFailed = false;
   try {
     deps.orch.limitTo(deps.issue);
     const report = await deps.orch.tick({ poll: true });
@@ -67,6 +68,10 @@ export async function runOnce(deps: RunOnceDeps): Promise<number> {
     if (deps.retention !== undefined && deps.dryRun !== true && interrupted === undefined) await deps.retention();
     const failed = report.failedStories.length === 0 ? '' : ` Stories with a failed action: ${report.failedStories.join(', ')}.`;
     deps.io.out(`run-once done after ${String(deps.orch.tickCount)} tick(s). Stories: ${report.stories.length === 0 ? 'none' : report.stories.join(', ')}. New starts: ${String(report.starts)}.${failed}`);
+    if (report.pollError !== undefined) {
+      pollFailed = true;
+      deps.io.err(`run-once: the poll of the tracker failed: ${report.pollError}`);
+    }
   } catch (error) {
     deps.logger.error('run-once failed', { error: errorMessage(error) });
     deps.io.err(`run-once failed: ${errorMessage(error)}`);
@@ -74,6 +79,6 @@ export async function runOnce(deps: RunOnceDeps): Promise<number> {
   } finally {
     for (const [name, handler] of handlers) deps.signals.off(name, handler);
   }
-  if (interrupted === undefined) return 0;
+  if (interrupted === undefined) return pollFailed ? 1 : 0;
   return interrupted === 'SIGINT' ? EXIT_SIGINT : 1;
 }
