@@ -12,6 +12,7 @@ import { formatConfigErrors } from '../config/types.ts';
 import { createLogger } from '../log/logger.ts';
 import { addPlugin } from '../plugins/add.ts';
 import { startChecks } from '../plugins/start-checks.ts';
+import { startLocalModel } from '../local-model/start.ts';
 import { startModules } from '../plugins/start-modules.ts';
 import { healthCommand, pollSecondsOf } from '../serve/health.ts';
 import { bestPracticesDeps, withTempBase } from './best-practices-deps.ts';
@@ -64,7 +65,8 @@ export const doctorHandler: Handler = async (ctx) => {
       createContext: contextFactory(ctx, config, logger, masker, signal),
     });
     if (signal.aborted) return 1;
-    return doctorCommand({ prepared: start, exec: ctx.exec, startErrors: startChecks(config, start.registry, config.mode), modules, env: ctx.env, signal }, ctx.io);
+    const localModel = await startLocalModel({ config, registry: start.registry, adapters: modules.live.flatMap((module) => module.instance.adapters), env: ctx.env, signal });
+    return doctorCommand({ prepared: start, exec: ctx.exec, startErrors: startChecks(config, start.registry, config.mode), modules, env: ctx.env, signal, ...(localModel === undefined ? {} : { localModel }) }, ctx.io);
   });
 };
 
@@ -101,7 +103,7 @@ export const leadHandler: Handler = (ctx) =>
 export function bestPracticesHandler(sub: 'status' | 'update'): Handler {
   return (ctx, args) => {
     const flags = [...(ctx.flags.version === undefined ? [] : ['--version', ctx.flags.version]), ...(ctx.flags.all ? ['--all'] : [])];
-    return withRuntime(ctx, { command: 'run-once', logToOutput: false }, (runtime) => withTempBase(ctx.tmpDir, (baseDir) => bestPracticesCommand([sub, ...args, ...flags], bestPracticesDeps(ctx, runtime, baseDir), ctx.io)));
+    return withRuntime(ctx, { command: 'run-once', logToOutput: false, localModel: sub === 'update' }, (runtime) => withTempBase(ctx.tmpDir, (baseDir) => bestPracticesCommand([sub, ...args, ...flags], bestPracticesDeps(ctx, runtime, baseDir), ctx.io)));
   };
 }
 

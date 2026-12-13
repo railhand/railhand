@@ -132,7 +132,7 @@ export const serveHandler: Handler = async (ctx) => {
   const { lock } = stage;
   if (lock === undefined) return 2;
   try {
-    const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'serve', logToOutput: true });
+    const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'serve', logToOutput: true, localModel: true });
     if ('code' in runtime) return runtime.code;
     await startRecorded(runtime, ctx, lock);
     if (runtime.orch.killSwitch) runtime.logger.warn('The kill switch is on. No unit starts and running units are stopped.');
@@ -176,7 +176,7 @@ export const runOnceHandler: Handler = async (ctx) => {
   if (typeof stage === 'number') return stage;
   const { lock } = stage;
   try {
-    const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'run-once', logToOutput: !listing, dryRun: dry });
+    const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'run-once', logToOutput: !listing, dryRun: dry, localModel: true });
     if ('code' in runtime) return runtime.code;
     if (!dry) await startRecorded(runtime, ctx, lock);
     return await runOnce({

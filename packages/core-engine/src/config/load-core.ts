@@ -7,6 +7,7 @@ import { applyEnvEntries, mapEnvEntries } from './env-map.ts';
 import { issuesToErrors } from './issues.ts';
 import type { Sources, Tree } from './merge.ts';
 import { mergeLayer } from './merge.ts';
+import { LOCAL_MODEL_IN_ACTIONS } from '../local-model/config.ts';
 import { readChain } from './presets.ts';
 import type { ConfigError, LoadConfigInput, Result } from './types.ts';
 import { fail, ok } from './types.ts';
@@ -45,6 +46,23 @@ function coreOnly(merged: Tree): Tree {
   return Object.fromEntries(Object.entries(merged).filter(([key]) => core.has(key)));
 }
 
+/** A missing key has no source of its own. The error of a `localModel` key then names the source of `localModel.provider` (AC-217.2). */
+function withBlockSource(errors: ConfigError[], sources: Sources): ConfigError[] {
+  const block = sources.get('localModel.provider');
+  if (block === undefined) return errors;
+  return errors.map((error) => (error.source === undefined && error.path.startsWith('localModel.') ? { ...error, source: block } : error));
+}
+
+/** Step 4 of AC-202.4: the check of the core keys, and the rule that `localModel` is not allowed in the mode `github-actions` (AC-217.3). */
+function checkCoreKeys(tree: Tree, sources: Sources): Result<CoreConfig, ConfigError[]> {
+  const checked = CoreConfigSchema.safeParse(tree);
+  if (!checked.success) return fail(withBlockSource(issuesToErrors(checked.error.issues, 4, sources), sources));
+  if (checked.data.mode === 'github-actions' && checked.data.localModel !== undefined) {
+    return fail([{ step: 4, path: 'localModel', message: LOCAL_MODEL_IN_ACTIONS, source: sources.get('localModel.provider') ?? 'default' }]);
+  }
+  return ok(checked.data);
+}
+
 /** Steps 1 to 4 of AC-202.4: arguments, file with path presets, environment of core keys, check of core keys. */
 export function loadCoreStage(input: LoadConfigInput): Result<CoreStage, ConfigError[]> {
   const args = configArgs(input.args);
@@ -73,7 +91,7 @@ export function loadCoreStage(input: LoadConfigInput): Result<CoreStage, ConfigE
   if (args.mode !== undefined) {
     mergeLayer(stage.merged, { mode: args.mode }, 'argument', stage.sources);
   }
-  const checked = CoreConfigSchema.safeParse(coreOnly(stage.merged));
-  if (!checked.success) return fail(issuesToErrors(checked.error.issues, 4, stage.sources));
-  return ok({ ...stage, core: checked.data });
+  const checked = checkCoreKeys(coreOnly(stage.merged), stage.sources);
+  if (!checked.ok) return fail(checked.error);
+  return ok({ ...stage, core: checked.value });
 }

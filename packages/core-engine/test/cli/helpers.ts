@@ -31,6 +31,12 @@ export interface CliHarness {
   docs: FakeDocsStore;
   units: FakeUnits;
   knowledge: FakeKnowledge;
+  /** The adapters that `run` gives to the orchestrator: tracker, state and docs. */
+  adapters: AdapterInstance[];
+  /** The fake services that `run` gives to the orchestrator. */
+  services: NonNullable<NonNullable<CliOptions['orchestrator']>['services']>;
+  /** The fake advisor that `run` gives to the orchestrator. */
+  advisor: FakeAdvisor;
   /** Tools that `exec` was asked to run. */
   execCalls: string[];
   /** Results of the fake `exec` by command name. Default: exit code 0 with a version text. */
@@ -92,11 +98,13 @@ export async function makeCli(t: TestContext, setup: CliSetup = {}): Promise<Cli
     { port: 'StateStore', id: 'markdown', adapter: state },
     { port: 'DocsStore', id: 'markdown', adapter: docs },
   ];
+  const services = { units, gates: new FakeGates(), knowledge, profiles: new FakeProfiles() };
+  const advisor = new FakeAdvisor();
   const proc = new FakeProcess();
   const execCalls: string[] = [];
   const execResults: Record<string, Partial<ExecResult>> = {};
   const harness: CliHarness = {
-    root, workDir, paths: workPaths(workDir), clock, proc, tracker, state, docs, units, knowledge, execCalls, execResults,
+    root, workDir, paths: workPaths(workDir), clock, proc, tracker, state, docs, units, knowledge, adapters: live, services, advisor, execCalls, execResults,
     async run(args, extra = {}) {
       const io = output();
       const options: CliOptions = {
@@ -113,7 +121,7 @@ export async function makeCli(t: TestContext, setup: CliSetup = {}): Promise<Cli
           const given = execResults[command] ?? {};
           return Promise.resolve({ stdout: `${command} version 9.9.9`, stderr: '', exitCode: 0, timedOut: false, ...given });
         },
-        orchestrator: { adapters: live, services: { units, gates: new FakeGates(), knowledge, profiles: new FakeProfiles() }, advisor: new FakeAdvisor() },
+        orchestrator: { adapters: live, services, advisor },
         ...extra,
       };
       const code = await main(['--config', `${root}/config.yaml`, ...args], options);
