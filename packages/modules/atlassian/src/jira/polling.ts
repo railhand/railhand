@@ -31,6 +31,17 @@ async function labelAdder(session: JiraSession, issue: JiraIssue): Promise<strin
   return adder ?? issue.fields.reporter?.accountId ?? 'unknown';
 }
 
+/**
+ * Skips an issue whose property `railhand` has a newer `schemaVersion` or a shape that the module does not know (AC-1802.4, OD-09).
+ * The poll writes a warning that names the issue and goes on, so one bad property does not stop the other stories.
+ * Another error is thrown again.
+ */
+function skipBadProperty(session: JiraSession, error: unknown): void {
+  if (!session.ctx.isOrchError(error) || error.kind !== 'permanent' || typeof error.details?.property !== 'string') throw error;
+  const { property } = error.details;
+  session.ctx.logger.warn('The issue is skipped because its property cannot be read. Fix or remove the property by hand', { key: error.details.key, property, reason: error.message });
+}
+
 /** True for a sub-task and for a story with a record. A story with a property but no record is still a start. */
 async function isStarted(session: JiraSession, key: string): Promise<boolean> {
   const seen = session.tracked.get(key);
@@ -50,7 +61,12 @@ export async function findStarts(session: JiraSession): Promise<StartRequest[]> 
   const me = local ? await session.configuredAccountId() : undefined;
   const starts: StartRequest[] = [];
   for (const issue of issues) {
-    if (await isStarted(session, issue.key)) continue;
+    try {
+      if (await isStarted(session, issue.key)) continue;
+    } catch (error) {
+      skipBadProperty(session, error);
+      continue;
+    }
     const owner = await labelAdder(session, issue);
     if (me !== undefined && owner !== me) continue;
     starts.push({
@@ -85,11 +101,15 @@ export async function listChanged(session: JiraSession, sinceIso: string | undef
   const me = session.ctx.mode === 'local' ? await session.configuredAccountId() : undefined;
   const keys = new Set<string>();
   for (const issue of issues) {
-    const property = await readTracked(session, issue.key);
-    if (property === undefined) continue;
-    const storyKey = property.kind === 'part' ? property.storyKey : issue.key;
-    if (me !== undefined && (await ownerOfStory(session, storyKey)) !== me) continue;
-    keys.add(storyKey);
+    try {
+      const property = await readTracked(session, issue.key);
+      if (property === undefined) continue;
+      const storyKey = property.kind === 'part' ? property.storyKey : issue.key;
+      if (me !== undefined && (await ownerOfStory(session, storyKey)) !== me) continue;
+      keys.add(storyKey);
+    } catch (error) {
+      skipBadProperty(session, error);
+    }
   }
   return [...keys];
 }
