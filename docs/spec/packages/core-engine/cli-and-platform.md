@@ -93,6 +93,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-812.1 `createModuleContext(moduleId, deps)` SHALL give each module its `ModuleContext` (FR-108) with a logger that masks (FR-804), a `dataDir` that it creates at `<workDir>/modules/<id>/`, `records.parseStoryRecord`, `isOrchError` and `fs.writeFileAtomic`.
 - AC-812.2 `ctx.http.json`, `ctx.http.text` and `ctx.http.request` SHALL use `fetch` with a 30 s timeout, map errors with `errorFromHttp`, retry `transient` errors at most 3 times with waits of `retryAfterMs` or 1 s, 2 s, 4 s, and then throw the `OrchError`. WHEN `retryAfterMs` is more than 60 s THE call SHALL NOT wait and retry, it SHALL throw the `OrchError` at once with the full `retryAfterMs`, so a rate limit does not hold a tick and the Team Lead waits (AC-702.1). WHERE `init.retries` is set THE number of retries SHALL be `init.retries`, and `0` SHALL send the request once.
 - AC-812.3 `ctx.secrets.get(name)` SHALL read the environment variable for `*Env` keys, and for `*Keychain` keys SHALL run `security find-generic-password -w -s <name>` on macOS and `secret-tool lookup service <name>` on Linux. On Windows a `*Keychain` key SHALL fail the start with "keychain not supported on Windows, use an environment variable".
+- AC-812.4 WHEN a module calls `ctx.exec` without `options.env`, THE context SHALL give the program only the variables of the sandbox allowlist (AC-606.1, for example `PATH` and `HOME`) that the orchestrator has, so a program that starts with `#!/usr/bin/env node` can run and no secret reaches it. WHEN the module gives `options.env`, THE context SHALL use it as it is and add nothing.
 
 #### FR-813 Control API (M2)
 - AC-813.1 core-engine SHALL implement `ControlApi` in `src/engine/control.ts` on top of the state store, the Team Lead records and the request queue. Its actions (`act`, `setKillSwitch`, `addIssue`) SHALL go through the same path as request files and SHALL be written to the audit log with the user. The owner rule and the kill switch persistence are in D-40.
@@ -216,6 +217,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-845 | AC-811.4, AC-809.5 | `findStarts` rejects, a story with a due unit, a start request of `start <key>`, then a second tick with a good `findStarts`, and `run-once` | tick and `run-once` | the story is observed, the start request is handled, `TickReport.pollError` has the message and the last poll is `ok: false`, the next tick has no error and `ok: true`, `run-once` runs the unit, prints the error and exits with 1 |
 | TC-832 | AC-812.1, AC-812.2 | fake HTTP server answers 503, 503, 200, a second route answers 429 with `Retry-After: 2` four times, and a third route answers 403 with `x-ratelimit-remaining: 0` and `Retry-After: 600` | `ctx.http.json` | first call succeeds after 2 retries (waits 1 s and 2 s on the fixed clock), second throws `transient` after 3 retries of 2 s, third throws `transient` after one request without a wait, with `retryAfterMs` 600000. `dataDir` exists |
 | TC-833 | AC-812.3 | `tokenEnv: X` with `X=abc`, and a `*Keychain` key on `win32` | `secrets.get`, start | `abc`. Start fails with the message of AC-812.3 |
+| TC-846 | AC-812.4 | a context with `PATH`, `HOME`, `GITHUB_TOKEN`, `ANTHROPIC_API_KEY` and `OTHER` in its environment, a program that prints its variable names, and a script with the first line `#!/usr/bin/env node` | `ctx.exec` without `env`, and with `env: { ONLY_THIS }` | without `env` the program sees `PATH` and `HOME` and none of the secret or other names, and the script runs. With `env` it sees `ONLY_THIS` and no `HOME` |
 | TC-834 | AC-813.1, AC-813.2 | `serve` with a fake `WebUi`, then `act('TASK-0001', 'cancel', user)` | control API | `start` called once with the control API, the cancel handled at the next tick, audit event with the user |
 | TC-840 | AC-813.3 | three stories with a record `blocked` each: one `BLOCKED`, one with a `BLOCKED` part, one `IMPLEMENTING` | `listFailures` with `open: true`, `listStories` | the first two records are open and count in `openFailures`, the third is not open |
 | TC-841 | AC-815.1 | a test module whose `check()` returns `ok: false` with "status Code Review not found", then a test module whose block fails its `configSchema`, then one whose `create` throws | `serve --setup` with a fake `WebUi` | the first starts, prints `warning: Module <id>: status Code Review not found`, and `status()` has the failed check. The second and the third exit with code 2 |
@@ -244,7 +246,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | FR-809 | TC-826 (T-11), TC-827, TC-831 (T-32), TC-845 | T-11, T-32 |
 | FR-810 | TC-828 | T-11 |
 | FR-811 | TC-829, TC-845 | T-11 |
-| FR-812 | TC-832, TC-833 | T-04 |
+| FR-812 | TC-832, TC-833, TC-846 | T-04 |
 | FR-813 | TC-834, TC-840 | T-38 |
 | FR-814 | TC-835 | T-11 |
 | FR-815 | TC-841 to TC-844 | T-48 |
