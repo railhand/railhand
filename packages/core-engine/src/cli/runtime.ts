@@ -77,11 +77,22 @@ function stoppable(ctx: ModuleContext, signal: AbortSignal): ModuleContext {
 
 /**
  * Makes the function that gives each module its `ModuleContext` (AC-812.1). One logger and one masker are shared.
+ * Only the module named in `modules.agent` gets `localModel`, when the config has it (AC-608.1).
  * With a `signal`, the `exec` and `http` calls of the modules stop when it aborts (AC-801.2).
  */
-export function contextFactory(ctx: CliContext, config: Config, logger: Logger, masker: Masker, signal?: AbortSignal): (moduleId: string) => Promise<ModuleContext> {
+export function contextFactory(ctx: Pick<CliContext, 'clock' | 'env' | 'platform'>, config: Config, logger: Logger, masker: Masker, signal?: AbortSignal): (moduleId: string) => Promise<ModuleContext> {
   return async (moduleId) => {
-    const module = await createModuleContext(moduleId, { mode: config.mode, workDir: config.workDir, clock: ctx.clock, logger, masker, env: ctx.env, platform: ctx.platform });
+    const model = moduleId === config.modules.agent ? config.localModel : undefined;
+    const module = await createModuleContext(moduleId, {
+      mode: config.mode,
+      workDir: config.workDir,
+      clock: ctx.clock,
+      logger,
+      masker,
+      env: ctx.env,
+      platform: ctx.platform,
+      ...(model === undefined ? {} : { localModel: { provider: model.provider, baseUrl: model.baseUrl } }),
+    });
     return signal === undefined ? module : stoppable(module, signal);
   };
 }
@@ -165,6 +176,7 @@ export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, conf
     env: ctx.env,
     platform: ctx.platform,
     ...(ctx.stdout === undefined ? {} : { stdout: ctx.stdout }),
+    ...(local === undefined ? {} : { localModel: local.probe }),
     ...(options.dryRun === true ? { dryRun: true, out: (line: string) => { ctx.io.out(line); } } : {}),
     ...seam,
   });

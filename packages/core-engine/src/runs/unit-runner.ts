@@ -125,7 +125,7 @@ export class UnitRunner {
       unitId: first.spec.unitId,
       promptId: first.spec.prompt.id,
       runDir: last.spec.runDir,
-      costUsd: sumCost(first, repair),
+      costUsd: this.#services.deps.local === undefined ? sumCost(first, repair) : 0,
       runs: repair === undefined ? 1 : 2,
     };
     const verdict = judge(last.executed);

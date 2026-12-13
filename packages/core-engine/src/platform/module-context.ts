@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
-import type { Clock, ModuleContext, RunMode } from '@railhand/core-api';
+import type { Clock, LocalModelRef, ModuleContext, RunMode } from '@railhand/core-api';
 import type { Logger } from '../log/logger.ts';
 import type { Masker } from '../log/mask.ts';
 import { FIXED_ENV_NAMES } from '../runs/sandbox.ts';
@@ -28,6 +28,8 @@ export interface ModuleContextDeps {
   platform?: NodeJS.Platform;
   /** Runs the keychain program. Default: `exec` with an allowlist environment. */
   runCommand?: RunCommand;
+  /** The local model server, for the context of the agent module only (FR-608). */
+  localModel?: LocalModelRef;
 }
 
 function defaultRunCommand(): RunCommand {
@@ -81,5 +83,6 @@ export async function createModuleContext(moduleId: string, deps: ModuleContextD
     exec: moduleExec(deps.env ?? process.env, platform),
     paths: { home, tmp: tmpdir(), expand: (path) => expandPath(path, { platform, home }) },
     dataDir,
+    ...(deps.localModel === undefined ? {} : { localModel: deps.localModel }),
   };
 }

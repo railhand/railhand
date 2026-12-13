@@ -23,8 +23,8 @@ export function noProgressReason(loop: FixLoop): string | undefined {
 export type BudgetCheck = { status: 'ok' } | { status: 'over'; reason: string } | { status: 'not-verified' };
 
 /** Checks that the story cost plus the cost limit of one agent unit stays under `limits.maxStoryCostUsd`. */
-export function budgetCheck(story: Pick<LeadStory, 'costUsd'>, unit: Pick<ReadyUnit, 'agent'>, cfg: Pick<LeadConfig, 'costReport' | 'agentMaxCostUsd' | 'maxStoryCostUsd'>): BudgetCheck {
-  if (!unit.agent) return { status: 'ok' };
+export function budgetCheck(story: Pick<LeadStory, 'costUsd'>, unit: Pick<ReadyUnit, 'agent'>, cfg: Pick<LeadConfig, 'costReport' | 'agentMaxCostUsd' | 'maxStoryCostUsd' | 'localModel'>): BudgetCheck {
+  if (!unit.agent || cfg.localModel === true) return { status: 'ok' };
   if (!cfg.costReport) return { status: 'not-verified' };
   const worst = story.costUsd + cfg.agentMaxCostUsd;
   if (worst <= cfg.maxStoryCostUsd) return { status: 'ok' };

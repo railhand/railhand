@@ -28,6 +28,7 @@ export function bestPracticesDeps(ctx: CliContext, runtime: Runtime, baseDir: st
     clock: ctx.clock,
     provider: engine.adapters.bestPractices,
     webSearch: engine.adapters.agent?.capabilities.webSearch === true,
+    ...(engine.core.localModel === undefined ? {} : { localModel: true }),
     units: createKnowledgeUnits(engine.services.units, { baseDirOf: (key) => join(baseDir, key) }),
     scan: gitleaksScan(engine.baseEnv),
     ...(libraryDir === undefined ? {} : { libraryDir }),
