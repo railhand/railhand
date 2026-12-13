@@ -67,6 +67,47 @@ Run `npm run build` first for all three.
 | `install-gitleaks.ts` | `npm run install-gitleaks` | Installs the pinned gitleaks release and checks its SHA-256 (see [gitleaks pin](#gitleaks-pin)) |
 | `build-tc-index.ts` | `npm run tc-index` | Writes `docs/spec/tc-index.json` from the spec. With `--check` it only compares (see [How the index is made](#how-the-index-is-made)) |
 
+## Record fixtures of the agent CLIs
+
+The agent modules `claude-code`, `cursor-cli` and `copilot-cli` keep recordings of the real CLIs in `packages/modules/<module>/test/fixtures/<cli version>/`. The three CLIs update often, so a person records them again from time to time. There is no script for this. The steps need a login and cost money, so a person runs each command by hand. The README of each module lists what was checked for which version (section "Recording the fixtures").
+
+**Rules.** Paid runs need the permission of Kiryl. Keep the total under 1 USD (D-26). Use the cheapest model of the account. Use an empty scratch folder with one small file, for example `/tmp/rec/<cli>/work`, never the repository. Never run these commands in CI.
+
+**Free checks.** They start no model. Run them first, and stop when a flag is unknown:
+
+```bash
+claude -p --max-turns 1 --max-budget-usd 0.0001 </dev/null    # "Input must be provided" means all flags are known
+claude -p --bogus-flag </dev/null                              # "error: unknown option", exit code 1
+copilot -p x --max-ai-credits 30 --usage-output-file /tmp/u.json --bogus-flag   # "unexpected argument", exit code 1
+agent --help | grep -E -- '--api-key|--force|--model|--output-format'
+```
+
+**Paid runs.** Each command writes the stdout lines to the named file. Write down the exit code (`echo $?`) next to it, because the tests check it. `<cheap>` is the cheapest model of your account.
+
+| CLI | File | Command (prompt on stdin for `claude` and `agent`) |
+|---|---|---|
+| `claude` | `success.jsonl` | `echo 'Reply with the word OK.' \| claude -p --output-format stream-json --verbose --model <cheap> --permission-mode dontAsk` |
+| `claude` | `max-turns.jsonl` | The same command with `--max-turns 1` and the prompt `Use the Glob tool on this folder, then read one file.`. Exit code 1, subtype `error_max_turns` |
+| `claude` | `max-budget.jsonl` | The same command with `--max-budget-usd 0.0001` and the same prompt. Exit code 1, subtype `error_max_budget_usd` |
+| `claude` | `auth-error.jsonl` | The first command with `ANTHROPIC_API_KEY=wrong-key` in the environment. Exit code 1, text `Invalid API key` |
+| `agent` | `success.jsonl` | `echo 'Reply with the word OK.' \| agent -p --output-format stream-json --force --model <cheap>` |
+| `agent` | stderr text | The same command with `--api-key wrong-key`, and with `--model no-such-model-xyz`. Stdout is empty and the exit code is 1. Copy the stderr text into `test/real-runs.test.ts`, not into a file |
+| `copilot` | `success.jsonl`, `success.usage.json` | `copilot -p 'Reply OK' --output-format json --no-ask-user --allow-all-tools --usage-output-file success.usage.json --model <cheap>` |
+| `copilot` | `permission-denied.jsonl` | `copilot -p 'Run the command ls in the shell.' --output-format json --no-ask-user --deny-tool shell --allow-tool write` |
+| `copilot` | `model-unavailable.jsonl`, `model-unavailable.usage.json` | The first command with a model that the account does not have. Exit code 1, event `session.error` |
+
+Save the output of `claude --version`, `agent --version` and `copilot --version` as `version.txt` in the same folder.
+
+**After the recording.**
+
+1. Cut the personal data by hand. Remove or shorten the `init` events, the hook events, the plugin list and the MCP list, because they hold folders, names and settings of the person.
+2. Run `npm run scrub-fixture -- <folder>`, then `npm run scrub-fixture -- --check <folder>`.
+3. Read the files once. A file must have no token, no e-mail address and no real company name.
+4. Compare the flags and the event names with `buildArgs` and `stream.ts` of the module. When a flag or an event differs, update the spec note and stop to ask (AC-1305.1).
+5. Run `npm test -w @railhand/<module>` and write in the README of the module what is checked and what is not.
+
+These commands come from `buildArgs` of the modules and from the runs of 2026-12-12 and 2026-12-13. The free checks were run again with `claude` 2.1.331, `agent` 2026.12.10 and `copilot` 1.0.125. The paid commands were not run again for this guide.
+
 ## `docs/tasks-done.json`
 
 A JSON array of task IDs, one per line. Each task adds its own ID at the end when it is done:
