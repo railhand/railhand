@@ -14,3 +14,4 @@ export * from './ports/platform.ts';
 export type * from './context.ts';
 export * from './control.ts';
 export * from './settings.ts';
+export * from './local-model.ts';

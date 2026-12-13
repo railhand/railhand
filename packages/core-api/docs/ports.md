@@ -130,7 +130,7 @@ An `AgentRunner` runs one AI coding agent CLI. The engine gives it an `AgentRunI
 
 | `AgentRunner` member | What it does |
 |---|---|
-| `capabilities` | Says what the agent can do: `webSearch`, `model`, `effortLevels?`, `skills` (a folder or `false`) and `costReport`. |
+| `capabilities` | Says what the agent can do: `webSearch`, `model`, `effortLevels?`, `skills` (a folder or `false`), `costReport` and `localModelApis?` (the APIs that the module can use with a local server, without it the module cannot use a local model). |
 | `version()` | Gives the version of the agent CLI. |
 | `run(input, signal)` | Runs the unit and returns the outcome. The engine reads the file `result.json` itself. |
 
@@ -145,6 +145,7 @@ An `AgentRunner` runs one AI coding agent CLI. The engine gives it an `AgentRunI
 | `env` | The full allowed environment. The module never uses `process.env`. |
 | `untrustedCheckout?` | `true` when the checkout holds code of another person. The module must not load settings, rules or skills from it. |
 | `onOutput(line)` | Called for each output line, so the engine sees that the run is alive. |
+| `localModel?` | The local server of the run (`LocalModelTarget`). It is set for every run while the config block `localModel` is set, and then `model` is set too. |
 
 The `status` of the outcome is `completed`, `failed`, `stalled`, `timeout`, `waiting-for-input` or `crashed`.
 

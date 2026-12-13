@@ -1,5 +1,6 @@
 import type { ErrorKind, RunMode } from './domain.ts';
 import type { OrchError } from './errors.ts';
+import type { LocalModelRef } from './local-model.ts';
 import type { StoryRecord } from './records.ts';
 
 /** The JSON logger of a module. It masks secrets (FR-804). */
@@ -113,4 +114,6 @@ export interface ModuleContext {
   paths: ModulePaths;
   /** The private folder `<workDir>/modules/<id>/`. It exists. */
   dataDir: string;
+  /** The local server of the config block `localModel`. Set only for the module that `modules.agent` names. */
+  localModel?: LocalModelRef;
 }

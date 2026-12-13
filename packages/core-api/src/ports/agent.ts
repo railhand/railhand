@@ -1,4 +1,5 @@
 import type { ErrorKind, TrackerUser } from '../domain.ts';
+import type { LocalModelApi, LocalModelTarget } from '../local-model.ts';
 import type { LeadDecision, LeadDecisionAction } from '../schemas/lead-decision.ts';
 
 /** What an agent module can do. */
@@ -15,6 +16,8 @@ export interface AgentCapabilities {
   skills: { dir: string } | false;
   /** True when the module reports the cost of a run (D-12). */
   costReport: boolean;
+  /** The API that the module can use with a local server. Without it (or empty) the module cannot use a local model. */
+  localModelApis?: readonly LocalModelApi[];
 }
 
 /** The tool profiles of a run (agent-runs section 3.2). */
@@ -54,6 +57,8 @@ export interface AgentRunInput {
   env: Record<string, string>;
   /** Called for each output line, so the engine can see that the run is alive. */
   onOutput(line: string): void;
+  /** The local server of the run. Set for every run while the config block `localModel` is set, and then `model` is set too. */
+  localModel?: LocalModelTarget;
 }
 
 export type AgentRunStatus = 'completed' | 'failed' | 'stalled' | 'timeout' | 'waiting-for-input' | 'crashed';
