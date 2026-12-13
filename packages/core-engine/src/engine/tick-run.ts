@@ -40,6 +40,19 @@ export interface TickReport {
   unreadable: string[];
   /** The start requests that were handled. */
   starts: number;
+  /** The message of the error when `findStarts` failed in this tick. The rest of the tick ran anyway (AC-811.4). */
+  pollError?: string;
+}
+
+/** What `handleStarts` did: the number of start requests that it handled, and the message when `findStarts` failed. */
+export interface StartsResult {
+  handled: number;
+  pollError?: string;
+}
+
+/** The field `pollError` of the tick report, only when the poll failed. */
+export function pollErrorOf(result: StartsResult): { pollError?: string } {
+  return result.pollError === undefined ? {} : { pollError: result.pollError };
 }
 
 /** What the tick shares with the orchestrator. */
@@ -81,13 +94,26 @@ export class TickRunner {
     };
   }
 
-  /** Handles the new start requests of the tracker and of the request files (AC-302.1). Returns the number handled. */
-  async handleStarts(poll: boolean, only?: string): Promise<number> {
-    const { adapters, workflow, executor } = this.#engine;
+  /**
+   * Handles the new start requests of the tracker and of the request files (AC-302.1). A failing `findStarts` is logged and
+   * returned, and the requests of the request files are still handled (AC-811.4).
+   */
+  async handleStarts(poll: boolean, only?: string): Promise<StartsResult> {
+    const { adapters, workflow, executor, logger } = this.#engine;
     const wanted = (request: StartRequest): boolean => only === undefined || request.key === only;
     const extras = this.#shared.extraStarts.filter(wanted);
     for (const request of extras) this.#shared.extraStarts.splice(this.#shared.extraStarts.indexOf(request), 1);
-    const requests = [...(poll ? (await adapters.tracker.findStarts()).filter(wanted) : []), ...extras];
+    let found: StartRequest[] = [];
+    let pollError: string | undefined;
+    if (poll) {
+      try {
+        found = (await adapters.tracker.findStarts()).filter(wanted);
+      } catch (error) {
+        pollError = errorMessage(error);
+        logger.warn('The tracker poll findStarts failed', { error: pollError });
+      }
+    }
+    const requests = [...found, ...extras];
     if (requests.length > 0) this.#trackerUser ??= await configuredTrackerUser(adapters.tracker);
     const actions: Action[] = [];
     for (const request of requests) {
@@ -96,7 +122,7 @@ export class TickRunner {
       actions.push(...decideStart({ request, ...(existing === undefined ? {} : { existing }), ...(issue === undefined ? {} : { issue }), ...(this.#trackerUser === undefined ? {} : { trackerUser: this.#trackerUser }) }, workflow));
     }
     await executor.execute(actions);
-    return requests.length;
+    return { handled: requests.length, ...(pollError === undefined ? {} : { pollError }) };
   }
 
   /** Reads and decides one story. A story that cannot be read is skipped and logged. */

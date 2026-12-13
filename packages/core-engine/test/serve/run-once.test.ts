@@ -87,3 +87,17 @@ test('run-once reports a failed tick with exit code 1', async (t) => {
   assert.equal(await runOnce(options), 1);
   assert.match(options.io.errors.join('\n'), /the tracker is down/);
 });
+
+test('TC-845 run-once runs the due units when findStarts fails, then prints the error and ends with code 1', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(readyRecord('ANALYZING', { key: 'TASK-0001' }));
+  prepareUnits(h, 1);
+  h.tracker.findStarts = () => Promise.reject(new Error('The tracker is down'));
+  const options = deps(h);
+  const code = await runOnce(options);
+  assert.equal(code, 1);
+  assert.equal((await h.state.load('TASK-0001'))?.state, 'NEEDS_REFINEMENT');
+  assert.equal(h.units.calls.of('run').length, 1);
+  assert.match(options.io.errors.join('\n'), /run-once: the poll of the tracker failed: The tracker is down/);
+  assert.match(options.io.lines.join('\n'), /run-once done/);
+});

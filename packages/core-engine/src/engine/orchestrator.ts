@@ -20,8 +20,8 @@ import { discardFailedOutcome } from './discard.ts';
 import { checkStartKey, handleRequest, reviewCommand, SignalBox, signalCommand, startCommand } from './requests.ts';
 import type { RequestDeps } from './requests.ts';
 import { leadStatusData } from './status.ts';
-import { TickRunner } from './tick-run.ts';
-import type { Prepared, TickReport, TickShared } from './tick-run.ts';
+import { pollErrorOf, TickRunner } from './tick-run.ts';
+import type { Prepared, StartsResult, TickReport, TickShared } from './tick-run.ts';
 
 /** The most follow-up ticks in a row after a tick that ran actions (`Orchestrator.followUp`). */
 const MAX_FOLLOW_UPS = 30;
@@ -324,7 +324,8 @@ export class Orchestrator {
     if (!dry) await this.loadKillSwitch();
     if (!dry) await drainRequests(engine.core.workDir, (request) => handleRequest(this.#requestDeps, request), engine.options.clock, engine.masker);
     const polled = poll || this.#pollRequested;
-    const handled = await this.#polled(polled, () => this.#runner.handleStarts(polled, only));
+    const startsResult = await this.#polled(polled, () => this.#runner.handleStarts(polled, only));
+    const { handled } = startsResult;
     const recovered = polled && !dry ? await this.#changes.run(only) : 0;
     const starts = handled + recovered;
     this.#pollRequested = false;
@@ -358,15 +359,15 @@ export class Orchestrator {
       this.#waiting = snapshot.ready.filter((unit) => !started.includes(unit.id));
     }
     this.#lastActed = ran.executed + leadRan;
-    return { stories: items.map((item) => item.record.key), executed: ran.executed, started, failedStories: ran.failedStories, unreadable, starts };
+    return { stories: items.map((item) => item.record.key), executed: ran.executed, started, failedStories: ran.failedStories, unreadable, starts, ...pollErrorOf(startsResult) };
   }
 
   /** Runs the poll of a tick and keeps its time and result for the control API. */
-  async #polled<T>(polled: boolean, run: () => Promise<T>): Promise<T> {
+  async #polled(polled: boolean, run: () => Promise<StartsResult>): Promise<StartsResult> {
     const time = this.engine.options.clock.now().toISOString();
     try {
       const result = await run();
-      if (polled) this.#lastPoll = { time, ok: true };
+      if (polled) this.#lastPoll = { time, ok: result.pollError === undefined };
       return result;
     } catch (error) {
       if (polled) this.#lastPoll = { time, ok: false };
