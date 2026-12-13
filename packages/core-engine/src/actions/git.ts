@@ -151,3 +151,16 @@ export async function changedNames(git: GitContext, base: string): Promise<strin
   const text = await run(git, ['diff', '--name-only', `${base}...HEAD`]);
   return text.split('\n').filter((line) => line !== '');
 }
+
+/** Keeps the first `max` lines of a text and says how many were cut. */
+function firstLines(text: string, max: number): string {
+  const lines = text.split('\n').filter((line) => line !== '');
+  return lines.length <= max ? lines.join('\n') : `${lines.slice(0, max).join('\n')}\n... (${String(lines.length - max)} more lines)`;
+}
+
+/** What is in the working tree now: `git status --short --untracked-files=all` and `git diff --stat HEAD`, each cut at `maxLines` lines. */
+export async function workingState(git: GitContext, maxLines: number): Promise<{ status: string; stat: string }> {
+  const status = await run(git, ['status', '--short', '--untracked-files=all']);
+  const stat = await run(git, ['diff', '--stat', 'HEAD']);
+  return { status: firstLines(status, maxLines), stat: firstLines(stat, maxLines) };
+}

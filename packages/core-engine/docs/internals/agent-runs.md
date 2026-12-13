@@ -100,6 +100,7 @@ Some risk stays. An agent keeps the real `HOME`, and it can call the real `git` 
 - `limitsFor` gives each run `agent.maxTurns`, `agent.maxCostUsd`, `agent.timeoutMinutes` and `agent.stallMinutes`. The prompt `lead-triage` uses the `teamLead` values.
 - The watchdog (`runs/watchdog.ts`) uses the injected clock. Each output line restarts the stall time. On a limit it aborts the signal, and the agent module stops the process tree. The status is `stalled` or `timeout`, whatever the module says.
 - No run continues a session. Each run starts a new session. The session ID is only written to the run log.
+- A unit of `implement-part`, `fix-gate` or `fix-findings` can run again after a `stalled`, `timeout` or `crashed` run. Then it gets the variable `previousRun` (`actions/previous-run.ts`). It has the status and the state of the checkout (`git status --short --untracked-files=all` and `git diff --stat HEAD`). `prompt.md` shows it as the section "Earlier run of this unit".
 - Each run writes an `agent-run` event with the prompt hash, the role, the skills, the tool profile and the model, and an `agent-run-end` event with the status, the cost and the duration.
 
 ## Where to change

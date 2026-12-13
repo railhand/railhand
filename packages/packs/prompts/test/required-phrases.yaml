@@ -56,6 +56,16 @@
 - { prompt: implement-part, ac: AC-2002.5, phrase: 'only features and libraries that the repository already uses' }
 - { prompt: implement-part, ac: AC-2002.5, phrase: '`planProblem`' }
 - { prompt: implement-part, ac: AC-2002.5, phrase: '`notes` is a list of short texts' }
+# AC-2002.5 and AC-602.4: the three developer prompts say what to do with the section "Earlier run of this unit" (listed under AC-2002.5 because the test accepts AC-2002.2 to AC-2002.9)
+- { prompt: implement-part, ac: AC-2002.5, phrase: 'Earlier run of this unit' }
+- { prompt: implement-part, ac: AC-2002.5, phrase: 'the run before was cut off' }
+- { prompt: implement-part, ac: AC-2002.5, phrase: 'Keep the work that is correct' }
+- { prompt: fix-gate, ac: AC-2002.5, phrase: 'Earlier run of this unit' }
+- { prompt: fix-gate, ac: AC-2002.5, phrase: 'the run before was cut off' }
+- { prompt: fix-gate, ac: AC-2002.5, phrase: 'Keep the work that is correct' }
+- { prompt: fix-findings, ac: AC-2002.5, phrase: 'Earlier run of this unit' }
+- { prompt: fix-findings, ac: AC-2002.5, phrase: 'the run before was cut off' }
+- { prompt: fix-findings, ac: AC-2002.5, phrase: 'Keep the work that is correct' }
 
 # AC-2002.6 review prompts
 - { prompt: review-spec, ac: AC-2002.6, phrase: 'Every finding has a `ruleId` and a `quote`' }

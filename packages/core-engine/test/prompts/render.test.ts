@@ -30,6 +30,14 @@ test('TC-609 the parts appear in the order: role charter, body, untrusted notice
   assert.match(text, /Run directory: \/run\nResult file: \/run\/result\.json\nOutput schema: \/run\/output-schema\.json/);
 });
 
+test('TC-628 previousRun has its own section before the hint of the Team Lead, and an empty one has none', () => {
+  const text = renderPromptDocument(doc({ previousRun: 'PREVIOUS FACTS', leadHint: 'HINT TEXT' }));
+  assert.match(text, /# Earlier run of this unit\n\nPREVIOUS FACTS/);
+  assert.ok(text.indexOf('PREVIOUS FACTS') < text.indexOf('HINT TEXT'));
+  assert.doesNotMatch(renderPromptDocument(doc({ previousRun: '  ' })), /Earlier run of this unit/);
+  assert.doesNotMatch(renderPromptDocument(doc()), /Earlier run of this unit/);
+});
+
 test('TC-609 empty extraContext and leadHint have no section, and the notice is always there', () => {
   const text = renderPromptDocument(doc());
   assert.doesNotMatch(text, /Extra context|Hint from the Team Lead|Context files/);

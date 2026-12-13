@@ -48,6 +48,7 @@ export async function prepareRun(services: RunServices, spec: RunSpec): Promise<
     vars: { ...spec.vars, extraContext },
     extraContext,
     leadHint: spec.vars.leadHint ?? '',
+    previousRun: spec.vars.previousRun ?? '',
     toolProfile: spec.profile,
     runDir: spec.runDir,
     resultFile: join(spec.runDir, 'result.json'),
