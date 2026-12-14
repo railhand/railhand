@@ -51,6 +51,12 @@ function allowedToolsFor(input: AgentRunInput, config: ArgsConfig): string[] {
   return input.toolProfile === 'edit-build' || replaced.includes(resultRule) ? replaced : [...replaced, resultRule];
 }
 
+/** A local model has no web search, so no list holds `WebSearch` and the CLI is told to deny it (AC-1309.2). */
+function localToolArgs(input: AgentRunInput, config: ArgsConfig): string[] {
+  const tools = allowedToolsFor(input, config).filter((tool) => tool !== 'WebSearch');
+  return ['--allowedTools', tools.join(','), '--disallowedTools', 'WebSearch'];
+}
+
 /**
  * Working directory of the `claude` process (D-56).
  * A review request uses `runDir` so project settings and `CLAUDE.md` of the checkout are not loaded.
@@ -87,9 +93,9 @@ export function buildArgs(input: AgentRunInput, config: ArgsConfig): string[] {
     '--setting-sources', 'project',
     '--strict-mcp-config',
     '--max-turns', String(input.maxTurns),
-    '--max-budget-usd', String(input.maxCostUsd),
+    ...(input.localModel === undefined ? ['--max-budget-usd', String(input.maxCostUsd)] : []),
     '--permission-mode', 'dontAsk',
-    '--allowedTools', allowedToolsFor(input, config).join(','),
+    ...(input.localModel === undefined ? ['--allowedTools', allowedToolsFor(input, config).join(',')] : localToolArgs(input, config)),
     ...addDirArgs(input, runDir),
     '--settings', `${runDir}/${SETTINGS_FILE}`,
     ...(input.model === undefined || input.model === '' ? [] : ['--model', input.model]),

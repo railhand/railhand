@@ -20,7 +20,7 @@ async function unknownFlags(ctx: ModuleContext, block: ClaudeCodeBlock): Promise
 /** The checks of `doctor` (AC-1302.1, AC-1302.2). It writes nothing. */
 export async function checkClaudeCode(ctx: ModuleContext, block: ClaudeCodeBlock): Promise<CheckResult> {
   const problems: string[] = [];
-  if (needsAuthEnv(ctx.mode)) {
+  if (needsAuthEnv(ctx.mode) && ctx.localModel === undefined) {
     if (block.authEnv === undefined) problems.push(`claudeCode.authEnv is required in mode ${ctx.mode}`);
     else if ((await ctx.secrets.get(block.authEnv)) === undefined) problems.push(`the environment variable ${block.authEnv} is empty or not set`);
   }

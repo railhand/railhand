@@ -5,6 +5,7 @@ import { createClaudeCodeRunner } from './runner.ts';
 
 export { buildArgs, processCwd, toolPathRule, type ArgsConfig } from './args.ts';
 export { ClaudeCodeBlockSchema, ClaudeCodeConfigSchema, type ClaudeCodeBlock, type ClaudeCodeConfig } from './config.ts';
+export { localModelEnv } from './local-model.ts';
 export { createClaudeCodeRunner, type ClaudeCodeRunnerOptions, type RunnerContext } from './runner.ts';
 export { parseStream, StreamParser, type StreamSummary } from './stream.ts';
 
@@ -30,7 +31,7 @@ const provider: ModuleProvider<ClaudeCodeConfig> = {
   configSchema: ClaudeCodeConfigSchema,
   create(config, ctx) {
     const block: ClaudeCodeBlock = config.claudeCode;
-    if (needsAuthEnv(ctx.mode) && block.authEnv === undefined) {
+    if (needsAuthEnv(ctx.mode) && block.authEnv === undefined && ctx.localModel === undefined) {
       return Promise.reject(ctx.error('permanent', `claudeCode.authEnv is required in mode ${ctx.mode}. Name the variable that holds ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN`));
     }
     const runner = createClaudeCodeRunner({
