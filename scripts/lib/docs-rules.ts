@@ -156,6 +156,7 @@ const MODULE_TASKS: Readonly<Record<string, string>> = {
   'claude-code': 'T-43',
   'cursor-cli': 'T-43',
   'copilot-cli': 'T-43',
+  pi: 'T-57',
   'best-practices-library': 'T-43',
   'coverage-jacoco': 'T-43',
   desktop: 'T-44',

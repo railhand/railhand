@@ -46,6 +46,7 @@ A module is a package with code that gives adapters for one or more ports. A pac
 | Agent | `claude-code` | Runs tasks with the Claude Code program | [overview](../../../modules/claude-code/docs/overview.md) |
 | Agent | `cursor-cli` | Runs tasks with the Cursor program | [overview](../../../modules/cursor-cli/docs/overview.md) |
 | Agent | `copilot-cli` | Runs tasks with the GitHub Copilot program | [overview](../../../modules/copilot-cli/docs/overview.md) |
+| Agent | `pi` | Runs tasks with the `pi` agent, with a cloud provider or a local model | [overview](../../../modules/pi/docs/overview.md) |
 | Code host | `github` | Clones, branches, draft pull requests, checks and reviews on GitHub | [overview](../../../modules/github/docs/overview.md) |
 | Notifier | `desktop` | A pop-up on your computer when you must act | [overview](../../../modules/desktop/docs/overview.md) |
 | Notifier | `slack-webhook` | A message in a Slack channel | [overview](../../../modules/slack-webhook/docs/overview.md) |
