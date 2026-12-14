@@ -35,7 +35,7 @@ flowchart LR
 #### FR-601 Run directory and result
 - AC-601.1 BEFORE a run THE orchestrator SHALL create `<story dir>/logs/agents/<unit id>/` (or under the sub-task directory) outside the checkout, with `prompt.md`, `context/` (issue text, comments, attachments, published spec, files of related repositories read through `locator.readFile` (AC-808.6), all already downloaded), `output-schema.json`, and the skills of the run.
 - AC-601.2 THE run SHALL be successful only WHEN `result.json` in the run directory exists and passes the `zod` schema of the prompt's `outputSchema`. Stdout and stderr SHALL only be saved as `agent.log`. THE orchestrator SHALL read `result.json` only WHEN it is a regular file inside the run directory (the agent can write there). A link or a special file counts as missing. A file over 5 MB is invalid and is not read (D-37).
-- AC-601.3 WHEN `result.json` is invalid THE orchestrator SHALL make one `repair-result` run with the validation errors, and only a second failure SHALL count as a failed round (failure kind `agent`).
+- AC-601.3 WHEN `result.json` is invalid, OR WHEN a valid result has problems that the extra check of the caller lists (`UnitInput.checkResult`, for example the checks of a knowledge file in AC-503.3), THE orchestrator SHALL make one `repair-result` run with the validation errors or the listed problems, and only a second failure SHALL count as a failed round (failure kind `agent`). THE extra check SHALL run only on a result that passed the schema, and it SHALL run again on the result of the repair run.
 
 #### FR-602 Run limits and no session reuse
 - AC-602.1 EACH run SHALL get `agent.maxTurns`, `agent.maxCostUsd` and `agent.timeoutMinutes`, and WHEN no output line arrives for `agent.stallMinutes` THE orchestrator SHALL stop the process tree (FR-805), save the log, and report outcome `stalled`.
@@ -199,12 +199,13 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | TC-633 | AC-608.5 | `claude-code` with `localModel` | `railhand best-practices update java` | exit code 2 with the text of AC-608.5 |
 | TC-634 | AC-608.6 | a run with a local model and `apiKeyEnv: SPLASH_API_KEY` | read the run log | the `agent-run` event has `model`, and `localModel` with `provider` `splash` and `baseUrl`, and holds no key |
 | TC-635 | AC-608.7 | a fake read-only run that leaves `pi-agent/models.json` and `notes.txt` in the run directory | the read-only guard | `pi-agent/models.json` is accepted, and the run fails for `notes.txt` with kind `agent` |
+| TC-636 | AC-601.3 | an extra check that lists a problem for the first valid result and none for the repaired one. Second case: a problem after the repair too. Third case: a first result with an error of the schema | run | first: success after one repair run, and the problem is in the repair prompt. Second: failure after exactly 2 runs with kind `agent` and the problem in the message. Third: the extra check is not called for the invalid result |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
-| FR-601 | TC-601 to TC-603 | T-05 |
+| FR-601 | TC-601 to TC-603, TC-636 | T-05, T-59 |
 | FR-602 | TC-604, TC-605, TC-628 | T-05 |
 | FR-603 | TC-606 to TC-610 | T-05 |
 | FR-604 | TC-611 to TC-613, TC-625 to TC-627 | T-05 |

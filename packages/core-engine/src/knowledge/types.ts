@@ -102,9 +102,14 @@ export interface UnitCall {
   signal?: AbortSignal;
 }
 
+/** The call of `analyze-repository`. `checkResult` lists the problems of a valid result, and the runner gives them to the one repair run (AC-601.3, AC-503.3). */
+export interface AnalyzeCall extends UnitCall {
+  checkResult?: (result: RepoKnowledge) => readonly string[];
+}
+
 /** The four agent runs of the knowledge step. The real one is `createKnowledgeUnits`. */
 export interface KnowledgeUnits {
-  analyze(call: UnitCall): Promise<UnitOutcome<RepoKnowledge>>;
+  analyze(call: AnalyzeCall): Promise<UnitOutcome<RepoKnowledge>>;
   refresh(call: UnitCall): Promise<UnitOutcome<KnowledgeRefresh>>;
   fixProfile(call: UnitCall): Promise<UnitOutcome<KnowledgeRefresh>>;
   updateBestPractices(call: UnitCall): Promise<UnitOutcome<BestPracticesUpdate>>;

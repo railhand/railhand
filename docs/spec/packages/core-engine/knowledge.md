@@ -45,6 +45,7 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 #### FR-503 Analysis
 - AC-503.1 WHEN the knowledge is missing THE orchestrator SHALL run `analyze-repository` (read-only) with the inventory, the build files, the tool settings, all Markdown and AI instruction files, and a sample of at most 30 source files (spread over modules), and SHALL write the four files of the result. A file goes to the run directory only WHEN it is a regular file inside the clone of at most 200 KB. A link, a special file and a file outside the clone are never read (D-37).
 - AC-503.2 WHEN the result lists differences between build files and Markdown files THE orchestrator SHALL write them to the section `## Differences` of `profile.md`.
+- AC-503.3 THE `analyze-repository` unit SHALL get the checks of AC-505.2 for each kind that is missing, without the secret scan and on the same text that a save writes, as the extra check of its result (AC-601.3). A problem SHALL give one `repair-result` run with the lines `<kind>: <problem>` as errors, before AC-505.3 applies. The secret scan stays at the save.
 
 #### FR-504 Profile check
 - AC-504.1 AFTER the analysis and the approval of FR-512 THE orchestrator SHALL run each `tools[]` check of the profile (`command` and an expected version pattern) and IF a tool is missing THEN the story SHALL become `BLOCKED` with the tool name.
@@ -168,6 +169,7 @@ verified: true
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
 | TC-501 | AC-501.1, AC-503.1 | no knowledge, fake `analyze-repository` result | service run | four files written, then best practices merged |
+| TC-527 | AC-503.3 | an analysis result whose profile has no `## Change log`, one with two such files and a link, and a valid one | the extra check of `analyze-repository` | no problem for the valid one, and the lines `profile: The file has no section "## Change log"`, then `standards: ...` and `glossary: The file has an http or https link` for the others. The knowledge units hand the check of the call to the runner |
 | TC-526 | AC-501.3 | the source of the step is a repository on a feature branch with changes | knowledge step | `source/` is a full clone on the default branch with `origin` = the real remote, the user's checkout unchanged |
 | TC-502 | AC-501.2, AC-508.1 | story started with `profile.md` updated T1, refresh during the story sets T2 | a unit run and Gate 1 of the story | both read T1 (from `history/`) |
 | TC-503 | AC-502.1, AC-502.2 | file list with `pom.xml`, `README.md`, `src/A.kt`, `.editorconfig` | inventory | three inputs with hashes, `kt: 1` count |
@@ -200,7 +202,7 @@ verified: true
 |---|---|---|
 | FR-501 | TC-501, TC-502, TC-526 | T-09 |
 | FR-502 | TC-503, TC-504 | T-09 |
-| FR-503 | TC-501, TC-505 | T-09 |
+| FR-503 | TC-501, TC-505, TC-527 | T-09, T-59 |
 | FR-504 | TC-506, TC-507 | T-09 |
 | FR-505 | TC-508 to TC-510 | T-09 |
 | FR-506 | TC-511, TC-512 | T-09 |

@@ -14,7 +14,7 @@ All code of the open source part is in this folder. It is one npm workspace with
 | Test material | `fixtures/` (3 fixture repositories, scenarios, variants), `e2e/` (harness, test-only plugins `fake-agent` and `fake-github`, fast and JVM tests) |
 | Repository checks | `scripts/` (blocked words, package docs, allowed dependencies, long strings, test case IDs, scrub, gitleaks install, Docker context and smoke) |
 
-About 40 000 lines of source and 27 000 lines of tests. 56 plan tasks are marked done in `docs/tasks-done.json`.
+About 40 000 lines of source and 27 000 lines of tests. 57 plan tasks are marked done in `docs/tasks-done.json`.
 
 ### Plan tasks
 
@@ -34,7 +34,7 @@ Last run on macOS with Node.js 26.13 (see section 6 for the commands).
 |---|---|
 | G-01 type check | 0 errors |
 | G-02 lint | 0 errors, 0 warnings |
-| G-03 tests and coverage | 2999 tests in 20 workspaces, 0 failures, 1 skipped (Windows-only part of TC-815), thresholds 90 % lines and 80 % branches met in every package. Scripts: 120 tests |
+| G-03 tests and coverage | 3005 tests in 20 workspaces, 0 failures, 1 skipped (Windows-only part of TC-815), thresholds 90 % lines and 80 % branches met in every package. Scripts: 120 tests |
 | G-04 repository checks | passed (`blocked-words` is skipped without the secret `BLOCKED_WORDS`) |
 | G-05 build | passed |
 | G-10 pack smoke | passed (all 14 bundled packages, 12 modules and both packs, listed by `railhand doctor`) |
@@ -109,7 +109,7 @@ Human gates of the plan (nothing here was done by an agent):
 - Review the security code: `auth-oidc` (`jwt.ts`, `claims.ts`, `jwks.ts`, `provider.ts`), `auth-ldap` (`provider.ts`, `login-limiter.ts`, `escape.ts`, `input.ts`, `ldapts-client.ts`), `web-ui` (`csrf.ts`, `session.ts`, `server.ts`, `login.ts`, `api.ts`), the control API, and the sandbox (`runs/sandbox.ts`, `wrappers.ts`, `guard.ts`, `git-state.ts`, `platform/safe-git.ts`).
 - Review the hand-written expected files (`convert.adf.json`, `convert.storage.xml`, `required-phrases.yaml`) and the 4-line edit in `src/runs/` made by T-07.
 - `favicon.ico`: DONE on 2026-11-22 (made once and committed as a file, served at `/favicon.ico`, no image tool is needed to build or run). The owner replaced the icon on 2026-11-28 with a robot mascot (source: `packages/modules/web-ui/assets/robot-source.svg`). The file has 3 sizes (16, 32 and 48 px, AC-1704.4). The icon set also has `icon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `manifest.webmanifest`. The owner has not yet looked at the new icons in a browser.
-- M7 (pi and local models): T-53 to T-57 are done and merged (pull requests 67 to 70, merged by the decision of Kiryl). A person must still do two things. First, record the cloud fixture `success-cloud.jsonl` of `pi` (at most 1 USD, see `e2e/SMOKE.md`). Second, run the smoke test TC-2221 (at most 10 USD). After TC-2221 add `T-58` to `docs/tasks-done.json`.
+- M7 (pi and local models): T-53 to T-57 are done and merged (pull requests 67 to 70, merged by the decision of Kiryl). T-59 (repair of knowledge files, D-96) is done too. The runs 1 and 2 of TC-2221 found that a local model can leave out `## Change log`. A person must still do two things. First, record the cloud fixture `success-cloud.jsonl` of `pi` (at most 1 USD, see `e2e/SMOKE.md`). Second, run the smoke test TC-2221 (at most 10 USD). After TC-2221 add `T-58` to `docs/tasks-done.json`.
 - `auth-ldap`: write `npm-shrinkwrap.json` after the core packages are published (steps are in its README).
 - T-37: split into four repositories, publish to npm with provenance, publish the image. Registry names in `release.yml` are placeholders.
 - Clean up on this computer: 3 exited Docker containers (`elated_ride`, `crazy_kilby`, `condescending_goodall`) and 3 `<none>` images from the Docker test builds, some leftover `railhand-test-*` temp folders, and a few old hung `node --test` processes. Maven and Gradle downloads are in `~/.m2` and `~/.gradle`.

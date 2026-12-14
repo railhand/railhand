@@ -20,7 +20,8 @@ export interface KnowledgeUnitsOptions {
  * A failed run or a caller mistake gives `{ ok: false, message }`, so the service can use the old file (FR-511).
  */
 export function createKnowledgeUnits(runner: UnitRunLike, options: KnowledgeUnitsOptions): KnowledgeUnits {
-  async function run<K extends OutputSchemaId>(promptId: string, schema: K, call: UnitCall): Promise<UnitOutcome<OutputOf<K>>> {
+  async function run<K extends OutputSchemaId>(promptId: string, schema: K, call: UnitCall & { checkResult?: (result: OutputOf<K>) => readonly string[] }): Promise<UnitOutcome<OutputOf<K>>> {
+    const check = call.checkResult;
     try {
       const outcome = await runner.run({
         storyKey: call.storyKey,
@@ -32,6 +33,8 @@ export function createKnowledgeUnits(runner: UnitRunLike, options: KnowledgeUnit
         ...(call.contextFiles === undefined ? {} : { contextFiles: call.contextFiles }),
         ...(call.profileEnv === undefined ? {} : { profileEnv: call.profileEnv }),
         ...(call.signal === undefined ? {} : { signal: call.signal }),
+        // The runner calls this only with a result that passed the schema of `schema`.
+        ...(check === undefined ? {} : { checkResult: (value: unknown) => check(value as OutputOf<K>) }),
       });
       if (!outcome.ok) return { ok: false, message: `${promptId} failed (${outcome.outcome}): ${outcome.error.message}` };
       return { ok: true, result: resultAs(outcome, schema) };

@@ -1,5 +1,5 @@
 import { appendChangeLog, parseDocument, renderDocument, setSection, withMeta } from './frontmatter.ts';
-import { checkBeforeSave, describeFindings } from './checks.ts';
+import { checkBeforeSave, checkKnowledgeFile, describeFindings } from './checks.ts';
 import type { KnowledgeFile, KnowledgeStore } from './files.ts';
 import { inputsHashOf } from './inventory.ts';
 import { isoSeconds, KIND_CATEGORIES } from './kinds.ts';
@@ -42,11 +42,8 @@ export function keepOtherKeys(content: string, previousText: string | undefined)
   return missing.length === 0 ? content : renderDocument({ ...doc.data, ...Object.fromEntries(missing) }, doc.body);
 }
 
-/**
- * Saves the new content of a core file (AC-505, AC-507.3): sets the owned front matter, runs the checks,
- * moves the old file to `history/` and writes the new one atomically. When a check fails nothing is written.
- */
-export async function saveCoreFile(ctx: KnowledgeContext, store: KnowledgeStore, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): Promise<SaveResult> {
+/** The text that a save writes: the content of the agent with the front matter of the orchestrator. */
+function coreText(ctx: KnowledgeContext, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): { text: string; now: string } {
   const now = isoSeconds(ctx.clock.now());
   const meta: KnowledgeMeta = {
     type: 'repo-knowledge',
@@ -58,7 +55,24 @@ export async function saveCoreFile(ctx: KnowledgeContext, store: KnowledgeStore,
     sourceCommit: ctx.commit,
     inputsHash: inputsHashFor(ctx, kind),
   };
-  const text = withMeta(keepOtherKeys(content, previous?.text), meta);
+  return { text: withMeta(keepOtherKeys(content, previous?.text), meta), now };
+}
+
+/**
+ * The problems that the checks of a save would find in the content of the agent, without the secret scan (AC-505.2, AC-503.3).
+ * It is the same text and the same checks as `saveCoreFile`, so a save never fails for a reason that this list did not show.
+ */
+export function checkCoreContent(ctx: KnowledgeContext, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): string[] {
+  const { text } = coreText(ctx, kind, content, previous);
+  return checkKnowledgeFile(text, kind, ctx.options.config.knowledge.maxFileKb).map((finding) => finding.message);
+}
+
+/**
+ * Saves the new content of a core file (AC-505, AC-507.3): sets the owned front matter, runs the checks,
+ * moves the old file to `history/` and writes the new one atomically. When a check fails nothing is written.
+ */
+export async function saveCoreFile(ctx: KnowledgeContext, store: KnowledgeStore, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): Promise<SaveResult> {
+  const { text, now } = coreText(ctx, kind, content, previous);
   const name = `${kind}.md`;
   const findings = await checkBeforeSave(text, kind, ctx.options.config.knowledge.maxFileKb, ctx.scan);
   if (findings.length > 0) return { ok: false, message: `${name} was not saved: ${describeFindings(findings)}` };
