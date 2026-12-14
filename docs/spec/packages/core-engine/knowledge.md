@@ -90,6 +90,7 @@ Additional rules (D-42):
 - AC-510.2 `railhand best-practices status` SHALL print the version lines, the age of each file, and the missing and old files for the known repositories.
 - AC-510.3 `railhand best-practices update <technology> [--version <line>] | --all` SHALL run `update-best-practices` with the tool profile `web-research`, only in local mode and only with an agent module that has `webSearch`, and ELSE it SHALL exit with code 2 and a message.
 - AC-510.4 THE update command SHALL check the result like AC-505.2, stop before the agent run when the provider is not writable, write the files through the provider, print `git diff` of the provider folder, and SHALL NOT use `workDir` or its lock.
+- AC-510.5 THE commands `knowledge refresh` and `best-practices update` run their units under the keys `knowledge-<repository>` and `best-practices-<technology>`. These keys name a run and not a story, so no tracker has a record for them and a tracker such as `markdown` refuses them. THE unit service SHALL NOT load a story record for such a key (the Team Lead hint of AC-704.3 needs none). It SHALL still load the record of every other key, and an error of the state store SHALL NOT be hidden.
 
 #### FR-511 Failure
 - AC-511.1 WHEN a refresh fails THE orchestrator SHALL use the old file, log a warning and try again at the next story. Only a missing or failed `profile.md` SHALL block a story.
@@ -195,6 +196,7 @@ verified: true
 | TC-524 | AC-512.2, AC-512.3 | a new profile, then the same commands at the next story, then a changed `fullCheck` | knowledge step | one approval round before any command runs, no round the second time, a new round after the change |
 | TC-525 | AC-512.4, AC-512.5 | the answer "change" with the line `fullCheck: mvn -B verify` | answers | `profile.md` has `fullCheck: mvn -B verify`, `overrides.md` is unchanged, and the new round lists `mvn -B verify` |
 | TC-522 | AC-510.4 | update result with two files, provider writable | command | files written, `git diff` printed, no `workDir/.lock` touched |
+| TC-528 | AC-510.5 | a state store that refuses a key that is not a story key (like the `markdown` tracker), the unit keys `knowledge-node-mini-smoke` and `best-practices-javascript`, then the story key `TASK-0001` and the key `not-a-key` | unit service | the first two run and the store is never asked. `TASK-0001` loads its record. `not-a-key` gives the error of the store |
 
 ## 5. Traceability
 
@@ -209,6 +211,6 @@ verified: true
 | FR-507 | TC-513, TC-514 | T-09 |
 | FR-508 | TC-502, TC-515 | T-09 |
 | FR-509 | TC-516 to TC-519 | T-09 |
-| FR-510 | TC-520 to TC-522 | T-09 |
+| FR-510 | TC-520 to TC-522, TC-528 | T-09, T-60 |
 | FR-511 | TC-509 | T-09 |
 | FR-512 | TC-523 to TC-525 | T-09 |

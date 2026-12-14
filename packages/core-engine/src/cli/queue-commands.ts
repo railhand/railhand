@@ -54,7 +54,7 @@ export function queuedHandler(name: QueuedName): Handler {
       clock: ctx.clock,
       pid: ctx.pid,
       ...(ctx.isAlive === undefined ? {} : { isAlive: ctx.isAlive }),
-      act: ({ staleFrom }) => withRuntime(ctx, { command: 'run-once', logToOutput: false, ...(staleFrom === undefined ? {} : { staleFrom }) }, (runtime) => act(ctx, runtime, name, args)),
+      act: ({ staleFrom }) => withRuntime(ctx, { command: 'run-once', logToOutput: false, localModel: name === 'knowledge refresh', ...(staleFrom === undefined ? {} : { staleFrom }) }, (runtime) => act(ctx, runtime, name, args)),
     });
     if (outcome.outcome === 'queued') {
       ctx.io.out(QUEUED_MESSAGE);

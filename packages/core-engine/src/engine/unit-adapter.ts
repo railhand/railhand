@@ -69,6 +69,13 @@ export class RunningUnits {
 }
 
 /**
+ * The keys of the commands `knowledge refresh` (`knowledge-<repository>`) and `best-practices update` (`best-practices-<technology>`).
+ * They name a run, not a story, so no tracker has a record for them, and a tracker such as `markdown` refuses them (AC-510.5).
+ * A key of a story never starts with a lowercase word and a dash.
+ */
+const COMMAND_KEY = /^(?:knowledge|best-practices)-/;
+
+/**
  * The `UnitService` of the executor. It adds the hint of the Team Lead as the variable `leadHint` (AC-704.3) and the signal
  * of the running unit, so a kill stops the agent run. The base service is `UnitRunner` or a test double.
  */
@@ -76,7 +83,7 @@ export function createUnitService(base: UnitService, state: StateStore, running:
   return {
     async run(input: UnitInput): Promise<UnitResult> {
       const id = formatUnitId(input);
-      const record = await state.load(input.storyKey);
+      const record = COMMAND_KEY.test(input.storyKey) ? undefined : await state.load(input.storyKey);
       const hint = record === undefined ? undefined : leadHintFor(record, id);
       const signal = input.signal ?? running.signalOf(id);
       const variables = hint === undefined || input.variables.leadHint !== undefined ? input.variables : { ...input.variables, leadHint: hint };
