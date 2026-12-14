@@ -3,12 +3,13 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext, ToolProfile } from '@railhand/core-api';
 import { buildArgs, processCwd, SETTINGS_CONTENT, SETTINGS_FILE } from './args.ts';
+import { localModelEnv } from './local-model.ts';
 import { decideOutcome, type OutcomeRules } from './outcome.ts';
 import { listRunSkills, missingSkills, SKILLS_DIR } from './skills.ts';
 import { StreamParser } from './stream.ts';
 
 /** What the runner uses of the module context. */
-export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger'>;
+export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'localModel'>;
 
 /** Options of `createClaudeCodeRunner` (FR-1306). `ctx` is an addition to the spec signature, the runner needs `exec`. */
 export interface ClaudeCodeRunnerOptions {
@@ -36,6 +37,7 @@ const CAPABILITIES: AgentCapabilities = {
   effortLevels: EFFORT_LEVELS,
   skills: { dir: SKILLS_DIR },
   costReport: true,
+  localModelApis: ['anthropic-messages'],
 };
 
 export const VERSION_TIMEOUT_MS = 20_000;
@@ -91,8 +93,22 @@ export function createClaudeCodeRunner(options: ClaudeCodeRunnerOptions): AgentR
   };
 }
 
+const NO_TARGET = 'claude-code has a local model in its context, but the run has no local model target. The run is not started';
+
+/** A module with a local model in its context never starts a run that has no target. It fails closed, so a cloud call cannot happen by mistake (AC-1309.4). */
+function checkTarget(ctx: RunnerContext, input: AgentRunInput): void {
+  if (ctx.localModel !== undefined && (input.localModel === undefined || input.model === undefined || input.model === '')) throw ctx.error('permanent', NO_TARGET);
+}
+
+/** The environment of the run: the input and the extra environment, and for a local run the local server in place of the cloud credentials (AC-1309.1). */
+function envOf(options: ClaudeCodeRunnerOptions, input: AgentRunInput): Record<string, string> {
+  const env = { ...input.env, ...options.extraEnv };
+  return input.localModel === undefined ? env : localModelEnv({ ...input, env });
+}
+
 async function runOnce(options: ClaudeCodeRunnerOptions, command: string, input: AgentRunInput, signal: AbortSignal): Promise<AgentRunOutcome> {
   const { ctx } = options;
+  checkTarget(ctx, input);
   const logFile = join(input.runDir, 'agent.log');
   const expectedSkills = await listRunSkills(input.runDir);
   await writeFile(join(input.runDir, SETTINGS_FILE), SETTINGS_CONTENT);
@@ -116,7 +132,7 @@ async function runOnce(options: ClaudeCodeRunnerOptions, command: string, input:
   try {
     const result = await ctx.exec(command, args, {
       cwd: processCwd(input),
-      env: { ...input.env, ...options.extraEnv },
+      env: envOf(options, input),
       input: prompt,
       timeoutMs: input.timeoutMs,
       stallMs: input.stallMs,
@@ -132,8 +148,9 @@ async function runOnce(options: ClaudeCodeRunnerOptions, command: string, input:
       expectedSkills,
       ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
     }, { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] } satisfies OutcomeRules);
-    if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, decision.error.details);
-    return { ...decision.outcome, logFile };
+    const local = input.localModel !== undefined;
+    if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, local ? { ...decision.error.details, costUsd: 0 } : decision.error.details);
+    return { ...decision.outcome, ...(local ? { costUsd: 0 } : {}), logFile };
   } finally {
     await log.close();
   }

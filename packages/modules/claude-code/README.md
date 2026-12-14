@@ -144,6 +144,18 @@ A config that replaces a tool list can make a run weaker or stronger. The read-o
 - `local`: the login of the Claude Code CLI of the developer. Nothing is stored by this module.
 - `github-actions` and `service`: the environment variable named in `claudeCode.authEnv` (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`). The config holds the name only, never the value. The engine puts the variable into the run environment.
 
+## Local model
+
+When the config has the core block `localModel` (provider `splash` or `anthropic-compatible`), the module runs `claude` against that server. It does not start the program `splash`. The engine puts the target into each run, and the module does these things:
+
+- It removes `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` from the environment, also when `agent.buildCredentials` lists them. Then it sets `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, the model variables and the context variables.
+- It writes no `--max-budget-usd`, and it adds `--disallowedTools WebSearch`. No tool list holds `WebSearch`.
+- It reports `costUsd` 0, also when the stream has a cost.
+- It refuses to start a run that has no target while the context has a local model. This stops a call to the cloud by mistake.
+- In `service` mode it needs no `claudeCode.authEnv` while `localModel` is set.
+
+The tests use a fake `claude` and hand-written inputs. The code was not checked against a real `claude` and a real Splash server yet. The manual smoke test TC-2221 covers the real run.
+
 ## `doctor`
 
 `check()` runs `claude --version` and:
