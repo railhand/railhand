@@ -4,7 +4,7 @@ import { OrchError, errorMessage } from '@railhand/core-api';
 import type { OutputSchemaId } from '@railhand/core-api';
 import type { ZodType } from 'zod';
 import { isRegularFileInside } from '../platform/regular-file.ts';
-import type { OutputOf, UnitSuccess } from './types.ts';
+import type { OutputOf, ResultExtraCheck, UnitSuccess } from './types.ts';
 
 /** The name of the one output file of a run (AC-601.2). */
 export const RESULT_FILE = 'result.json';
@@ -16,7 +16,14 @@ export const MAX_REPAIR_TEXT = 50_000;
 const MAX_RESULT_BYTES = 5_000_000;
 
 /** The check of `result.json`. */
-export type ResultCheck = { ok: true; value: unknown } | { ok: false; reason: 'missing' | 'invalid'; errors: string[]; text: string };
+export type ResultCheck = { ok: true; value: unknown; text: string } | { ok: false; reason: 'missing' | 'invalid'; errors: string[]; text: string };
+
+/** Runs the extra check of the caller on a valid result. A problem makes the result invalid, so the repair run gets the lines as errors (AC-601.3). */
+export function withExtraCheck(check: ResultCheck, extra: ResultExtraCheck | undefined): ResultCheck {
+  if (extra === undefined || !check.ok) return check;
+  const problems = extra(check.value);
+  return problems.length === 0 ? check : { ok: false, reason: 'invalid', errors: [...problems], text: check.text };
+}
 
 /** Reads `result.json` of a run directory and checks it with the schema of the prompt (AC-601.2). A link, a special file or a file over 5 MB is never read, because the agent can write the run directory. */
 export async function readResult(runDir: string, schema: ZodType): Promise<ResultCheck> {
@@ -40,7 +47,7 @@ export async function readResult(runDir: string, schema: ZodType): Promise<Resul
     return { ok: false, reason: 'invalid', errors: [`${RESULT_FILE} is not valid JSON: ${errorMessage(error)}`], text };
   }
   const parsed = schema.safeParse(json);
-  if (parsed.success) return { ok: true, value: parsed.data };
+  if (parsed.success) return { ok: true, value: parsed.data, text };
   const errors = parsed.error.issues.map((issue) => `${issue.path.length === 0 ? '(root)' : issue.path.map(String).join('.')}: ${issue.message}`);
   return { ok: false, reason: 'invalid', errors, text };
 }

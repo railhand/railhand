@@ -9,11 +9,11 @@ import { effortOf, launchRun, modelOf } from './launch.ts';
 import type { Executed } from './launch.ts';
 import { logRunStart, prepareRun, roleOf } from './prepare.ts';
 import { limitsFor, toolProfileOf } from './profiles.ts';
-import { keepInvalidResult, MAX_REPAIR_TEXT, RESULT_FILE, readResult } from './result.ts';
+import { keepInvalidResult, MAX_REPAIR_TEXT, RESULT_FILE, readResult, withExtraCheck } from './result.ts';
 import type { ResultCheck } from './result.ts';
 import type { RunServices, RunSpec, UnitRunnerDeps } from './run-types.ts';
 import { formatUnitId, runDirOf } from './unit-id.ts';
-import type { UnitFailure, UnitInput, UnitResult, UnitSuccess } from './types.ts';
+import type { ResultExtraCheck, UnitFailure, UnitInput, UnitResult, UnitSuccess } from './types.ts';
 import { makeWrapperDir } from './wrapper-dir.ts';
 
 /** What one agent run left behind: how it ended, and the check of its `result.json` when it completed. */
@@ -72,13 +72,13 @@ export class UnitRunner {
       ...(input.extraSkills === undefined ? {} : { extraSkills: input.extraSkills }),
       ...(input.signal === undefined ? {} : { signal: input.signal }),
     };
-    const first = await this.#attempt(spec);
+    const first = await this.#attempt(spec, input.checkResult);
     const check = first.check;
     if (check !== undefined && !check.ok && check.reason === 'invalid') return this.#finish(first, await this.#repair(first, check, input));
     return this.#finish(first, undefined);
   }
 
-  async #attempt(spec: RunSpec): Promise<Attempt> {
+  async #attempt(spec: RunSpec, extra?: ResultExtraCheck): Promise<Attempt> {
     const services = this.#services;
     const prepared = await prepareRun(services, spec);
     await logRunStart(services, spec, prepared, { model: modelOf(services, spec), effort: effortOf(services, spec) });
@@ -86,7 +86,7 @@ export class UnitRunner {
     const executed = await launchRun(services, spec, prepared);
     const durationMs = services.deps.clock.now().getTime() - launchedAt;
     const { outcome } = executed;
-    const check = judge(executed).kind === 'completed' ? await readResult(spec.runDir, spec.schema) : undefined;
+    const check = judge(executed).kind === 'completed' ? withExtraCheck(await readResult(spec.runDir, spec.schema), extra) : undefined;
     await services.deps.runLog?.(spec.storyKey).append({
       kind: 'agent-run-end',
       storyKey: spec.storyKey,
@@ -116,7 +116,7 @@ export class UnitRunner {
       vars: { ...first.spec.vars, result: check.text.slice(0, MAX_REPAIR_TEXT), validationErrors: validationText(check) },
       limits: limitsFor(REPAIR_PROMPT_ID, this.#services.deps.config, input.limits),
     };
-    return this.#attempt(spec);
+    return this.#attempt(spec, input.checkResult);
   }
 
   #finish(first: Attempt, repair: Attempt | undefined): UnitResult {

@@ -65,6 +65,7 @@ flowchart LR
   T53 --> T54[T-54 config, probe, checks] & T56[T-56 claude-code local] & T57[T-57 pi module]
   T54 --> T55[T-55 run routing, e2e]
   T55 & T56 & T57 --> T58[T-58 M7 smoke] --> T37
+  T05 & T09 --> T59[T-59 repair of knowledge files] --> T37
 ```
 
 ## 3. Tasks
@@ -133,6 +134,7 @@ Every task is test-first: write the test cases of the task as failing tests, run
 | T-56 | `claude-code` with a local model | `packages/modules/claude-code/src/local-model.ts`, added lines in `src/args.ts`, `src/runner.ts`, `src/index.ts` and `src/check.ts`, tests in `packages/modules/claude-code/test/`, the README and the docs of the module (added lines) | FR-1309 | T-53 | HIGH (credential removal) | G-01 to G-04, and the tests of the module that existed before still pass | [P] |
 | T-57 | `@railhand/pi` module, the `cli` dependency and the example config | `packages/modules/pi/**` with the hand-written fixtures of AC-1307.3, root `package.json` (one workspace line after `packages/modules/copilot-cli`), `package-lock.json` (only the new workspace, written with `npm install --package-lock-only --ignore-scripts` under the human gate, 0 new external runtime dependencies), `packages/cli/package.json` (one line), `packages/cli/examples/config/local-model.yaml`, one test in `packages/cli/test/` | FR-1310 to FR-1315, AC-1001.4, AC-1001.5 | T-53 | HIGH (lock file change, recording real runs) | G-01 to G-05 and G-10 pass with the hand-written fixtures. The agent runs no real `pi` and lists the fixture recording as a skipped step for Kiryl. Kiryl records and scrubs the fixtures under the human gate | [P] |
 | T-58 | M7 manual smoke | `e2e/SMOKE.md` | TC-2221 | T-55, T-56, T-57 | HIGH (real local and cloud runs, real PRs) | the agent writes the M7 section of `e2e/SMOKE.md` and lists TC-2221 as a skipped step for Kiryl. TC-2221 passes when Kiryl has run it | |
+| T-59 | Repair of knowledge files with feedback (D-96) | `core-engine/src/runs/{types,result,unit-runner}.ts`, `core-engine/src/knowledge/{types,units,save,analysis}.ts`, the prompt `analyze-repository` of `packages/packs/prompts` | AC-601.3, AC-503.3 | T-05, T-09 | MEDIUM | G-01 to G-04 | |
 | T-37 | Split into four repositories with `git filter-repo` (mapping in architecture section 2), switch cross-repository dependencies to published versions, publish 1.0 | new repositories, release tags, `scripts/rewrite-doc-links.ts` with its test | FR-1004, FR-2310, TC-2311 | T-36, T-45, T-58 | HIGH (public publish) | packages install from npm, `railhand doctor` passes after a fresh global install, links of the docs that leave a repository are absolute URLs | |
 
 ## 4. Human gates

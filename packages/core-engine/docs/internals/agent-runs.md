@@ -43,7 +43,7 @@ Legend: blue is the core, pink is an agent run, teal is a good result and red is
 
 Each run has a folder `<base dir>/logs/agents/<unit id>/`. The base dir is the story folder, or the sub-task folder for a part. The unit ID is `<story key>[-<NN>]:<prompt id>:<round>`. The folder has `prompt.md`, `context/`, `output-schema.json`, the skills, `agent.log` and `result.json`. It is outside the checkout.
 
-A run is good only when `result.json` is a regular file inside the run directory, is at most 5 MB, and passes the `zod` schema of the prompt. Only an invalid file starts the `repair-result` run, once. A missing file is a failure at once. A run that did not complete gets no repair.
+A run is good only when `result.json` is a regular file inside the run directory, is at most 5 MB, and passes the `zod` schema of the prompt. Only an invalid file starts the `repair-result` run, once. The caller can add a check for a valid result (`checkResult`). Its problems start the same repair run. A missing file is a failure at once. A run that did not complete gets no repair.
 
 ## Prompts, roles and skills
 

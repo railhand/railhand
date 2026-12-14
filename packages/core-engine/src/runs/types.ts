@@ -10,6 +10,12 @@ export interface ContextFile {
   content?: string;
 }
 
+/**
+ * An extra check of a result that passed the schema. It returns the problems as lines, or an empty list.
+ * The runner never calls it with a result that failed the schema.
+ */
+export type ResultExtraCheck = (result: unknown) => readonly string[];
+
 /** The input of `UnitRunner.run` (agent-runs section 3.1). */
 export interface UnitInput {
   storyKey: string;
@@ -33,6 +39,8 @@ export interface UnitInput {
   extraSkills?: string[];
   /** The caller can stop the run, for example for the kill switch. */
   signal?: AbortSignal;
+  /** Problems that the caller finds in a valid result get the same one repair run as a schema error (AC-601.3). */
+  checkResult?: ResultExtraCheck;
 }
 
 /** How a unit ended when it did not give a result. `status` values of the agent module, and three of the engine. */
