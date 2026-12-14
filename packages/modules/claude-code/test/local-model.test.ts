@@ -48,7 +48,7 @@ test('TC-1320 without a local model the call keeps the budget flag and has no --
   assert.ok(!args.includes('--disallowedTools'));
 });
 
-test('TC-1320 the environment of a local run sets the model server and drops the cloud credentials', () => {
+test('TC-1319 the environment of a local run sets the model server and drops the cloud credentials', () => {
   const env = localModelEnv(local({ env: { ...baseEnv(), ANTHROPIC_API_KEY: 'k1', CLAUDE_CODE_OAUTH_TOKEN: 'k2', anthropic_api_key: 'k3', Claude_Code_OAuth_Token: 'k4', NPM_TOKEN: 'npm', SPLASH_API_KEY: 'srv-key' } }));
   assert.equal(env.ANTHROPIC_BASE_URL, 'http://127.0.0.1:8000');
   assert.equal(env.ANTHROPIC_AUTH_TOKEN, 'srv-key');
@@ -62,7 +62,7 @@ test('TC-1320 the environment of a local run sets the model server and drops the
   assert.equal(env.NPM_TOKEN, 'npm');
 });
 
-test('TC-1320 the token is local when apiKeyEnv is not set or its variable is empty', () => {
+test('TC-1319 the token is local when apiKeyEnv is not set or its variable is empty', () => {
   const without = localModelEnv(local({ localModel: NO_KEY, env: { SPLASH_API_KEY: 'x' } }));
   assert.equal(without.ANTHROPIC_AUTH_TOKEN, 'local');
   assert.equal(localModelEnv(local({ env: { SPLASH_API_KEY: '' } })).ANTHROPIC_AUTH_TOKEN, 'local');
