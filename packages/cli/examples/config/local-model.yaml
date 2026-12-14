@@ -1,0 +1,44 @@
+# Local mode with Markdown stories and a local model server, run by the agent pi.
+# Copy this file to ~/.railhand/config.yaml and change the values.
+# Start the server first, for example: splash serve --model <Hugging Face repo ID>
+# The config needs no key. A key that ends with `Env` names an environment variable.
+#
+#   railhand doctor       # probes the server once and prints the line "Local model: ..."
+#   railhand serve
+
+mode: local
+
+user:
+  name: jdoe                          # your name, used as the owner of your stories and as the git author
+  githubLogin: jdoe
+  email: 12345+jdoe@users.noreply.github.com   # the git author e-mail. Leave it out to use `git config --global`
+
+modules:
+  tracker: markdown
+  agent: pi                           # claude-code works with a local model too (provider splash or anthropic-compatible)
+  notifiers: [desktop]
+
+# The local model server. You start it yourself. The orchestrator never starts it.
+localModel:
+  provider: splash                    # baseUrl defaults to the local address of Splash, port 8000
+  # model: local-model-1              # optional. Without it the first model that the server serves
+  # apiKeyEnv: SPLASH_API_KEY         # only when the server needs a key. The variable holds the key
+
+repositories:
+  roots: [~/projects]
+
+codeHosts:
+  - id: public
+    type: github
+    apiUrl: https://api.github.com    # GitHub Enterprise Server: https://github.yourcompany.example/api/v3
+    orgs: [yourcompany-oss]
+    botReviewer: none                 # copilot | none
+    auth: { tokenEnv: RAILHAND_GITHUB_TOKEN }
+
+markdown:
+  dir: ~/railhand
+  keyPrefix: TASK
+  pollSeconds: 60
+
+# A local run costs nothing, so no cost limit applies. A local model has no web search.
+# The core keys agent.maxTurns and agent.timeoutMinutes still stop a run.

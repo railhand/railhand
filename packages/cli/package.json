@@ -59,6 +59,7 @@
     "@railhand/desktop": "0.1.0",
     "@railhand/github": "0.1.0",
     "@railhand/markdown": "0.1.0",
+    "@railhand/pi": "0.1.0",
     "@railhand/prompts": "0.1.0",
     "@railhand/slack-webhook": "0.1.0",
     "@railhand/web-ui": "0.1.0"

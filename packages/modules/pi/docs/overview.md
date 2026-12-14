@@ -80,6 +80,6 @@ The code was checked with `pi` 1.10.0 and Splash 1.8.0 on 2026-12-13. A real loc
 
 ## Next steps
 
-- [Configuration of the module](configuration.md)
-- [How the module works](how-it-works.md)
 - [Replace modules](../../../core-engine/docs/guide/replace-modules.md)
+- [Write a custom module](../../../core-engine/docs/guide/write-a-custom-module.md)
+- [Configuration of the module](configuration.md)

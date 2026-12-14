@@ -109,7 +109,7 @@ Set the two variables with your Atlassian e-mail and API token. Run `railhand at
 
 ## Replace the agent
 
-The agent module runs the coding agent. The other parts do not change. [`claude-code`](../../../modules/claude-code/docs/overview.md) works in all modes. [`cursor-cli`](../../../modules/cursor-cli/docs/overview.md) and [`copilot-cli`](../../../modules/copilot-cli/docs/overview.md) work in `local` mode only.
+The agent module runs the coding agent. The other parts do not change. [`claude-code`](../../../modules/claude-code/docs/overview.md) works in all modes. [`cursor-cli`](../../../modules/cursor-cli/docs/overview.md) and [`copilot-cli`](../../../modules/copilot-cli/docs/overview.md) work in `local` mode only. [`pi`](../../../modules/pi/docs/overview.md) works in all modes. Only `pi` and `claude-code` can run on a local model.
 
 Before:
 

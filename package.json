@@ -36,6 +36,7 @@
     "packages/modules/slack-webhook",
     "packages/modules/cursor-cli",
     "packages/modules/copilot-cli",
+    "packages/modules/pi",
     "packages/modules/auth-oidc",
     "packages/modules/auth-ldap",
     "packages/packs/prompts",
