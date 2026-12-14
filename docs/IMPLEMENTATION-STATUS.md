@@ -1,27 +1,28 @@
 # Implementation status
 
-Date of this status: 2026-10-31, sections 1, 3 and 5 updated on 2026-11-22, sections 1, 3 and 5 again on 2026-11-28, the name Railhand and the numbers of section 2 on 2026-11-29, sections 1, 2 and 5 again on 2026-12-06 (CI on three systems, T-48, T-50, public repository), the nightly workflow line and the M7 line of section 5 on 2026-12-13. Spec: `docs/spec/` (copy of the Obsidian spec of 2026-10-25). This file lists what is built, how it was checked, what is open and what a person must still do.
+Date of this status: 2026-10-31, sections 1, 3 and 5 updated on 2026-11-22, sections 1, 3 and 5 again on 2026-11-28, the name Railhand and the numbers of section 2 on 2026-11-29, sections 1, 2 and 5 again on 2026-12-06 (CI on three systems, T-48, T-50, public repository), the nightly workflow line and the M7 line of section 5 on 2026-12-13, sections 1, 2, 3 and 5 again on 2026-12-13 (M6 and M7 state, test numbers). Spec: `docs/spec/` (copy of the Obsidian spec of 2026-10-25). This file lists what is built, how it was checked, what is open and what a person must still do.
 
 ## 1. What is built
 
-All code of the open source part is in this folder. It is one npm workspace with 19 packages.
+All code of the open source part is in this folder. It is one npm workspace with 20 packages.
 
 | Area | Packages |
 |---|---|
 | Core | `core-api`, `core-engine`, `core-testkit`, `cli` (the `railhand` command and the Docker image files) |
-| Modules | `markdown`, `github`, `claude-code`, `cursor-cli`, `copilot-cli`, `best-practices-library`, `coverage-jacoco`, `desktop`, `slack-webhook`, `web-ui`, `atlassian`, `auth-oidc`, `auth-ldap` |
+| Modules | `markdown`, `github`, `claude-code`, `cursor-cli`, `copilot-cli`, `best-practices-library`, `coverage-jacoco`, `desktop`, `slack-webhook`, `web-ui`, `atlassian`, `auth-oidc`, `auth-ldap`, `pi` |
 | Packs | `prompts` (21 prompts, 4 roles, 6 skills), `best-practices` (9 technologies) |
 | Test material | `fixtures/` (3 fixture repositories, scenarios, variants), `e2e/` (harness, test-only plugins `fake-agent` and `fake-github`, fast and JVM tests) |
 | Repository checks | `scripts/` (blocked words, package docs, allowed dependencies, long strings, test case IDs, scrub, gitleaks install, Docker context and smoke) |
 
-About 40 000 lines of source and 27 000 lines of tests. 41 plan tasks are marked done in `docs/tasks-done.json`.
+About 40 000 lines of source and 27 000 lines of tests. 56 plan tasks are marked done in `docs/tasks-done.json`.
 
 ### Plan tasks
 
-| Done | T-00 to T-20, T-22, T-23, T-25 to T-27, T-30, T-32 to T-35, T-38, T-46 to T-48, T-50 |
+| Done | T-00 to T-35, T-38 to T-57 (M1 to M7 code, M5.1 settings, the documentation of M6) |
 |---|---|
 | Not done, needs a person (human gates) | T-36 (smoke run TC-2215: parts A and B were run and the open points were checked again on 2026-11-28. Still open: the login with a GitHub App and the schedule trigger, which GitHub never started), T-37 (split into four repositories and publish). The smoke runs of T-21, T-24, T-28, T-29 and T-31 were done on 2026-11-22, see `e2e/SMOKE.md` |
-| Not started (milestone M6, documentation) | T-39 to T-45: `scripts/check-docs.ts`, `docs/STYLE.md`, the integration guide, the `docs/` pages of every package and three manual checks (TC-2312 to TC-2314). They depend on T-36 (see `docs/spec/plan.md`) |
+| Not done, needs a person (M7) | T-58 (smoke test TC-2221 and the cloud fixture of `pi`, see section 5) |
+| Done, with manual checks open | T-39 to T-45 (documentation, M6). Still open: the three manual checks TC-2312 to TC-2314 in `e2e/SMOKE.md` |
 
 Parts of done tasks that need a person are listed in section 5.
 
@@ -33,10 +34,10 @@ Last run on macOS with Node.js 26.13 (see section 6 for the commands).
 |---|---|
 | G-01 type check | 0 errors |
 | G-02 lint | 0 errors, 0 warnings |
-| G-03 tests and coverage | 2700 tests in 19 workspaces, 0 failures, 1 skipped (Windows-only part of TC-815), thresholds 90 % lines and 80 % branches met in every package. Scripts: 120 tests |
+| G-03 tests and coverage | 2999 tests in 20 workspaces, 0 failures, 1 skipped (Windows-only part of TC-815), thresholds 90 % lines and 80 % branches met in every package. Scripts: 120 tests |
 | G-04 repository checks | passed (`blocked-words` is skipped without the secret `BLOCKED_WORDS`) |
 | G-05 build | passed |
-| G-10 pack smoke | passed (all 13 bundled modules and both packs listed by `railhand doctor`) |
+| G-10 pack smoke | passed (all 14 bundled packages, 12 modules and both packs, listed by `railhand doctor`) |
 | G-06 `e2e-fast` | TC-2201 to TC-2205 pass through the real CLI (TC-2203 kills the process after each of the 57 external writes). TC-2216 is skipped on macOS by design (Linux only) and was run once with a force flag (about 1 s) |
 | G-07 `e2e-jvm` | TC-2206 passes for `kotlin-maven` and `java-gradle` with real Maven and Gradle builds and real JaCoCo reports |
 
@@ -69,7 +70,7 @@ Lower severity, or they need a decision or a real system:
 - The padding of the review queues in the `feature-two-parts` scenario (2, 4, 5, 5 extra steps) is declared in `expected.yaml` but not measured.
 - The direction of the Jira "Blocks" link was wrong. It was checked in a real Jira in TC-2213 and fixed (OD-06 is closed, AC-1807.2, TC-1812).
 - The knowledge step stops on `SIGTERM`, the kill switch and `cancel` (agent runs and profile commands, fixed on 2026-11-29). The `git` calls of the source clone (`createSourceGit`) stop too (fixed on 2026-12-13).
-- The nightly workflow `agent-cli-flags.yml` runs `scripts/check-agent-flags.ts` with the newest `claude`, `agent` and `copilot`, and opens an issue when a flag is gone (written on 2026-12-13). The script ran with the CLIs of one machine. The workflow ran by hand three times on 2026-12-13 (issue 64 was opened and closed). The scheduled run at 03:17 UTC has not run yet.
+- The nightly workflow `agent-cli-flags.yml` runs `scripts/check-agent-flags.ts` with the newest `claude`, `agent` and `copilot`, and opens an issue when a flag is gone (written on 2026-12-13). The script ran with the CLIs of one machine. The workflow ran by hand three times on 2026-12-13 (issue 64 was opened and closed). No scheduled run was seen up to 2026-12-14 19:00 UTC, so the run of 03:17 UTC did not start (the same as the schedule of TC-2215).
 - Windows code paths (`.cmd` wrappers, `taskkill`, rename retry, toast) now run in the CI on `windows-latest` (green on 2026-12-06). The toast and a real user machine are still not checked by a person.
 - The web page has an optional role seam (`web.roles`, AC-1705.3, TC-1712): without it any logged-in user can set the kill switch or cancel a story (spec assumption A-04). The page does not show or use the role yet.
 - The best-practices content was checked again against official sources on 2026-11-28 (third fact check, all 9 technologies). The owner accepted it on the same day (TC-2104). The owner will improve the rules later.
@@ -108,7 +109,7 @@ Human gates of the plan (nothing here was done by an agent):
 - Review the security code: `auth-oidc` (`jwt.ts`, `claims.ts`, `jwks.ts`, `provider.ts`), `auth-ldap` (`provider.ts`, `login-limiter.ts`, `escape.ts`, `input.ts`, `ldapts-client.ts`), `web-ui` (`csrf.ts`, `session.ts`, `server.ts`, `login.ts`, `api.ts`), the control API, and the sandbox (`runs/sandbox.ts`, `wrappers.ts`, `guard.ts`, `git-state.ts`, `platform/safe-git.ts`).
 - Review the hand-written expected files (`convert.adf.json`, `convert.storage.xml`, `required-phrases.yaml`) and the 4-line edit in `src/runs/` made by T-07.
 - `favicon.ico`: DONE on 2026-11-22 (made once and committed as a file, served at `/favicon.ico`, no image tool is needed to build or run). The owner replaced the icon on 2026-11-28 with a robot mascot (source: `packages/modules/web-ui/assets/robot-source.svg`). The file has 3 sizes (16, 32 and 48 px, AC-1704.4). The icon set also has `icon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `manifest.webmanifest`. The owner has not yet looked at the new icons in a browser.
-- M7 (pi and local models): T-53 to T-57 are written. A person must still do four things. First, run `npm install --package-lock-only --ignore-scripts` to add the workspace `packages/modules/pi` to `package-lock.json`, add the workspace line to the root `package.json` and `@railhand/pi` to the `dependencies` of `packages/cli/package.json`. Second, review the sandbox change of T-55 and the credential removal of T-56. Third, record the cloud fixture of `pi` (see `e2e/SMOKE.md`). Fourth, run the smoke test TC-2221.
+- M7 (pi and local models): T-53 to T-57 are done and merged (pull requests 67 to 70, merged by the decision of Kiryl). A person must still do two things. First, record the cloud fixture `success-cloud.jsonl` of `pi` (at most 1 USD, see `e2e/SMOKE.md`). Second, run the smoke test TC-2221 (at most 10 USD). After TC-2221 add `T-58` to `docs/tasks-done.json`.
 - `auth-ldap`: write `npm-shrinkwrap.json` after the core packages are published (steps are in its README).
 - T-37: split into four repositories, publish to npm with provenance, publish the image. Registry names in `release.yml` are placeholders.
 - Clean up on this computer: 3 exited Docker containers (`elated_ride`, `crazy_kilby`, `condescending_goodall`) and 3 `<none>` images from the Docker test builds, some leftover `railhand-test-*` temp folders, and a few old hung `node --test` processes. Maven and Gradle downloads are in `~/.m2` and `~/.gradle`.
