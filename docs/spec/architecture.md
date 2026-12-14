@@ -56,7 +56,7 @@ railhand/
     repos/node-mini/  repos/kotlin-maven/  repos/java-gradle/
     scenarios/                 scripted stories and fake agent results (test-strategy)
   e2e/                         fast/, jvm/, plugins/ (test-only modules), harness, SMOKE.md
-  docs/spec/                   copy of this spec, made in T-00
+  docs/spec/                   this spec (the only copy, not kept in Obsidian since 2026-12-13)
 ```
 
 Each package folder has `package.json`, `tsconfig.json` (type check of `src/` and `test/`), `tsconfig.build.json` (emits `dist/` from `src/`), `src/`, `test/`, `docs/` (pages for users, from M6, see [documentation](packages/documentation.md)), `README.md`, `AGENTS.md` and `LICENSE`. The integration guide is in `packages/core-engine/docs/guide/`.

@@ -1,6 +1,6 @@
 # Implementation status
 
-Date of this status: 2026-10-31, sections 1, 3 and 5 updated on 2026-11-22, sections 1, 3 and 5 again on 2026-11-28, the name Railhand and the numbers of section 2 on 2026-11-29, sections 1, 2 and 5 again on 2026-12-06 (CI on three systems, T-48, T-50, public repository), the nightly workflow line and the M7 line of section 5 on 2026-12-13, sections 1, 2, 3 and 5 again on 2026-12-13 (M6 and M7 state, test numbers). Spec: `docs/spec/` (copy of the Obsidian spec of 2026-10-25). This file lists what is built, how it was checked, what is open and what a person must still do.
+Date of this status: 2026-10-31, sections 1, 3 and 5 updated on 2026-11-22, sections 1, 3 and 5 again on 2026-11-28, the name Railhand and the numbers of section 2 on 2026-11-29, sections 1, 2 and 5 again on 2026-12-06 (CI on three systems, T-48, T-50, public repository), the nightly workflow line and the M7 line of section 5 on 2026-12-13, sections 1, 2, 3 and 5 again on 2026-12-13 (M6 and M7 state, test numbers) and the place of the spec on 2026-12-13. Spec: `docs/spec/` (the only place of the spec. It was copied from Obsidian on 2026-10-25 and is no longer kept there). This file lists what is built, how it was checked, what is open and what a person must still do.
 
 ## 1. What is built
 
@@ -77,7 +77,7 @@ Lower severity, or they need a decision or a real system:
 
 ## 4. Decisions for the spec owner
 
-These were chosen by implementing agents where the spec was silent or unclear. Please confirm or change them, and update the master spec in Obsidian.
+These were chosen by implementing agents where the spec was silent or unclear. Please confirm or change them in `docs/spec/`. The spec is no longer kept in Obsidian.
 
 1. `ModuleProvider.create(config, ctx)` receives one object with one key per entry of `configKeys` (for example `{ claudeCode: {...} }`).
 2. `codeHosts` is a shared core key. The `github` module lists it in `configKeys` and the loader allows that (`SHARED_CORE_KEYS`).

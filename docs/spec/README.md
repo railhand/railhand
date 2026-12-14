@@ -17,6 +17,8 @@ tags: [railhand, spec]
 
 Changes after implementation: see decisions D-34 to D-57 and Open decisions OD-01 to OD-10.
 
+Where the spec lives: this folder is the only place of the spec. Since 2026-12-13 the spec is no longer kept or updated in Obsidian, and the Obsidian copy was deleted. Change the spec here, with Kiryl.
+
 Documentation step (milestone M6, tasks T-39 to T-45): see [documentation](packages/documentation.md) and decisions D-54 and D-55.
 
 Module settings (milestone M5.1, tasks T-46 to T-52): see FR-110 of [core-api](packages/core-api.md), FR-214 to FR-216 of [config-and-plugins](packages/core-engine/config-and-plugins.md), FR-815 of [cli-and-platform](packages/core-engine/cli-and-platform.md), FR-1706 of [web-ui](packages/web-ui.md), FR-1811 of [atlassian](packages/atlassian.md), and decisions D-64 to D-80, D-84 and D-85.
