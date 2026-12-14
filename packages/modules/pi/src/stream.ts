@@ -1,0 +1,115 @@
+/** What the parser learned from the JSON lines of `pi --mode json` (AC-1313.1). */
+export interface PiStreamSummary {
+  sessionId?: string;
+  /** The number of `turn_end` events. */
+  turns: number;
+  /** The number of `turn_start` events. */
+  turnStarts: number;
+  /** The sum of `message.usage.cost.total` of the assistant messages. */
+  costUsd: number;
+  /** The number of `message_end` events of an assistant message. */
+  assistantMessages: number;
+  /** The `stopReason` of the last assistant message. */
+  lastStopReason?: string;
+  /** The `errorMessage` of the last assistant message. */
+  errorMessage?: string;
+  /** The `finalError` of an `auto_retry_end` event that did not succeed. */
+  finalError?: string;
+  /** True when `agent_end` arrived. */
+  agentEnd: boolean;
+  /** The `aborted` value of `agent_settled`. */
+  settledAborted?: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/** The cost of one assistant message, or 0 when it has none. */
+function costOf(message: Record<string, unknown>): number {
+  const usage = message.usage;
+  const cost = isRecord(usage) ? usage.cost : undefined;
+  const total = isRecord(cost) ? cost.total : undefined;
+  return typeof total === 'number' && Number.isFinite(total) ? total : 0;
+}
+
+/** Reads the lines of `pi --mode json` one by one. A line that is not a JSON object is ignored. */
+export class PiStreamParser {
+  readonly #summary: PiStreamSummary = { turns: 0, turnStarts: 0, costUsd: 0, assistantMessages: 0, agentEnd: false };
+
+  /** Adds one line. The caller splits at `\n` only, because a JSON text can hold U+2028 (AC-1310.4). */
+  push(line: string): void {
+    if (line.trim() === '') return;
+    let event: unknown;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (isRecord(event)) this.#apply(event);
+  }
+
+  #apply(event: Record<string, unknown>): void {
+    const summary = this.#summary;
+    switch (event.type) {
+      case 'session': {
+        const id = text(event.id);
+        if (id !== undefined) summary.sessionId = id;
+        break;
+      }
+      case 'turn_start':
+        summary.turnStarts += 1;
+        break;
+      case 'turn_end':
+        summary.turns += 1;
+        break;
+      case 'message_end':
+        if (isRecord(event.message) && event.message.role === 'assistant') this.#assistant(event.message);
+        break;
+      case 'auto_retry_end':
+        if (event.success === false) {
+          const reason = text(event.finalError);
+          if (reason !== undefined) summary.finalError = reason;
+        } else if (event.success === true) {
+          delete summary.finalError;
+        }
+        break;
+      case 'agent_end':
+        summary.agentEnd = true;
+        break;
+      case 'agent_settled':
+        if (typeof event.aborted === 'boolean') summary.settledAborted = event.aborted;
+        break;
+      default:
+        break;
+    }
+  }
+
+  #assistant(message: Record<string, unknown>): void {
+    const summary = this.#summary;
+    summary.assistantMessages += 1;
+    summary.costUsd = Math.round((summary.costUsd + costOf(message)) * 1e9) / 1e9;
+    const reason = text(message.stopReason);
+    if (reason === undefined) delete summary.lastStopReason;
+    else summary.lastStopReason = reason;
+    const error = text(message.errorMessage);
+    if (error === undefined) delete summary.errorMessage;
+    else summary.errorMessage = error;
+  }
+
+  /** A copy of what the parser knows so far. */
+  summary(): PiStreamSummary {
+    return { ...this.#summary };
+  }
+}
+
+/** Parses all lines at once. */
+export function parseStream(lines: readonly string[]): PiStreamSummary {
+  const parser = new PiStreamParser();
+  for (const line of lines) parser.push(line);
+  return parser.summary();
+}

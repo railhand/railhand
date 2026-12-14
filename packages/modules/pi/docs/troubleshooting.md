@@ -1,0 +1,60 @@
+# pi: troubleshooting
+
+Use this page to check that the module `pi` finds the `pi` program and to find the cause of a common problem. For problems of the whole system, see the [troubleshooting page of the guide](../../../core-engine/docs/guide/troubleshooting.md).
+
+## Check the module
+
+The module has a check that `railhand doctor` runs. It also runs when `railhand serve` starts. The check writes nothing and starts no model run, so it costs nothing. It runs `pi --version` and reads `pi --help`.
+
+1. Run the doctor:
+
+   ```bash
+   railhand doctor
+   ```
+
+2. Find the line `pi:` under `Module checks:`. A good result looks like this:
+
+   ```text
+   Module checks:
+     pi: ok (pi 1.10.0 is ready)
+   ```
+
+3. A program that cannot start gives a failure and the exit code 1. The text names the program from `pi.command`.
+4. A flag that `pi --help` does not list gives a warning that names the flag. The result stays `ok`. Update `railhand` or remove the flag from `pi.extraArgs`.
+5. When `pi.authEnv` is set and its variable is empty, the check fails and names the variable.
+6. With the block `localModel`, `railhand doctor` also prints the line `Local model: ...` or `error: local model: ...`. The probe of the server is part of the core, not of this module.
+
+## Common problems
+
+A message of a failed run is in the log `agent.log` of the run directory. See [Files and data](how-it-works.md#files-and-data) for the path.
+
+| Problem | Message or sign | Cause | Fix |
+|---|---|---|---|
+| The program is not found | `pi: FAILED (cannot start the pi command ...)` | `pi` is not on the `PATH` of the shell that runs `railhand`. | Install `pi` and open a new terminal. Or set `pi.command` to an absolute path. |
+| The version check fails | `"pi --version" failed with exit code N` | The program starts but is broken. | Run `pi --version` in the same terminal to see why. Repair or update `pi`. |
+| The variable is empty | `the environment variable NAME is empty or not set` | `pi.authEnv` names a variable without a value. | Export the variable in the shell that runs `railhand`. |
+| `pi.provider` is missing | `pi.provider is required when pi.authEnv is set` | A cloud run needs the provider of the key. | Add `pi.provider`, for example `anthropic`. |
+| `pi.authEnv` is missing | `pi.authEnv is required in mode service` | `service` and `github-actions` mode cannot use your login. | Add `pi.authEnv` and `pi.provider`, or use a local model in `service` mode. |
+| A model is missing | `pi needs a model when pi.authEnv is set. Set agent.model or the model of the role` | A cloud run with a key needs a model name. | Set `agent.model` or `roles.<id>.model`. |
+| A refused flag | The start stops with `pi.extraArgs must not hold the flag ...` | The entry changes the isolation, the tools, the provider, the mode or the session. | Remove the entry. |
+| No web search | `pi has no web search tool` | A prompt asked for the profile `web-research`. | Use another agent module for this prompt, for example `claude-code`. |
+| No local target | `pi has a local model in its context, but the run has no local model target. The run is not started` | The block `localModel` is set, but the engine gave a run without a target. This is a fault of the engine or of a wrapper. | Report it with the log. The module stops on purpose, so no cloud call happens. |
+| Login problem | An error of kind `permanent` with `pi login or key problem: ...` | The text of the error has 401 or 403, or a text of `pi.authPatterns`. | Log in with `pi`, or check the key in the variable of `pi.authEnv`. |
+| Service error | An error of kind `transient` with `pi error: ...` | The text has 429 or a 5xx status, or a text of `pi.transientPatterns`. | Wait. The engine retries by its rules. |
+| A model is not served | The outcome is `failed` with `404: ... model ... not found` | The server does not serve the model name of the run. | Use a name from the list of `railhand doctor`. The core also checks this at the start. |
+| The turn limit | Outcome `crashed`, `Reached maximum number of turns (N)` | The agent needed more turns than `agent.maxTurns`. | Split the task, or raise `agent.maxTurns`. |
+| The cost limit | Outcome `crashed`, `Reached the cost limit of N USD` | A cloud run cost more than `agent.maxCostUsd`. | Split the task, or raise `agent.maxCostUsd`. |
+| No output for too long | Outcome `stalled`, message `no output for too long` | `pi` wrote nothing for `agent.stallMinutes` minutes. A local model can need a long time to read a big prompt. | Read `agent.log`. Raise `agent.stallMinutes` when the task is slow and sound. |
+| Time limit reached | Outcome `timeout`, message `time limit reached` | The run took more than `agent.timeoutMinutes` minutes. | Split the task, or raise `agent.timeoutMinutes`. |
+| The run crashed | Outcome `crashed` with an exit code | `pi` ended with a non-zero code and no `agent_end`. | Open `agent.log`. |
+| The run was stopped | Outcome `crashed`, message `the run was stopped` | The engine stopped the run, for example by the kill switch. | Start the story again when you want it. |
+| A read-only run changed files | `A read-only run changed files. They were restored.` | The agent used a tool in a way that changed a file. The engine reverted it. | Read `agent.log`. Change the prompt or the task. |
+
+The texts come from the code and from `pi` 1.10.0. A real 429 or 5xx answer of a cloud provider was not seen with this module, so a text can differ. Use the pattern keys then.
+
+If a problem is not in the table, read the log of the process and the run log. The guide lists their paths in [Where are the logs](../../../core-engine/docs/guide/troubleshooting.md#where-are-the-logs).
+
+## Next steps
+
+- [How the module works](how-it-works.md)
+- [Troubleshooting in the guide](../../../core-engine/docs/guide/troubleshooting.md)
