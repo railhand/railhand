@@ -51,7 +51,7 @@ All checkboxes of the sections below are checked. The result tables have the det
 | TC-2215 GitHub Actions and Docker | pass with findings | 2026-11-28 | the login with a GitHub App, the schedule trigger of GitHub Actions and the stop of a container in Kubernetes are not checked |
 | TC-2220 settings page with the real Jira | pass (after 7 fixes) | 2026-12-09 | none |
 | TC-1725 settings page on the demo | pass (after 1 fix) | 2026-12-10 | none |
-| TC-2221 local models with `claude-code` and `pi` (M7, T-58) | not done | none | a person must do the three runs, see the section TC-2221 |
+| TC-2221 local models with `claude-code` and `pi` (M7, T-58) | runs 1 and 2 pass with findings, run 3 not done | 2026-12-14 | run 3 with a cloud key (at most 10 USD), the hash of `~/.pi/agent/models.json` after it, and `serve --setup` against Splash. See the section TC-2221 |
 | TC-2312 to TC-2314 documentation read by a person (T-45) | not done | none | a person must do all three, see the last section |
 
 The automated end-to-end tests were run on 2026-11-28 and 2026-11-29 (macOS, Node.js 26): `e2e:fast` 6 passed and TC-2216 was skipped (Linux only), `e2e:jvm` 2 passed, `docker:smoke` passed.
@@ -623,15 +623,16 @@ Steps:
 
 Expected:
 - [ ] `HUMAN_REVIEW` in all three runs, and all gates are `PASSED` or `NOT_VERIFIED`.
-- [ ] The story cost is 0 in runs 1 and 2 (the sum of `costUsd` of the `agent-run-end` lines).
-- [ ] Each `agent-run` line of runs 1 and 2 has `localModel` with `provider` `splash` and the `baseUrl`, and the model name. No line holds a key.
+- [x] The story cost is 0 in runs 1 and 2 (the sum of `costUsd` of the `agent-run-end` lines).
+- [x] Each `agent-run` line of runs 1 and 2 has `localModel` with `provider` `splash` and the `baseUrl`, and the model name. No line holds a key.
 - [ ] The hash of `~/.pi/agent/models.json` is the same before and after.
 - [ ] Splash did not get a request while `railhand config show`, `plugin list` and `serve --setup` ran.
 - [ ] The results are in the table below, with the versions of Splash, `claude` and `pi`.
 
 | date | CLI versions | cost USD | pass/fail | notes | person |
 |---|---|---|---|---|---|
-| not done | | | | The code and the automated tests (TC-2222 and the tests of `claude-code`, `pi` and the engine) were written without a real `claude`. A real local run of the `pi` runner against Splash 1.8.0 completed on 2026-12-13, see the README of `@railhand/pi`. | |
+| 2026-12-14 | splash 1.8.0, claude 2.1.346, pi 1.10.0, gitleaks 8.28.0, model `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` | 0 (runs 1 and 2) | pass with findings (runs 1 and 2 only, run 3 is not done) | Test repository `kiryl-vd/node-mini-smoke` (public, made from `node-mini`) and a fine-grained token. Run 1 (`claude-code`, SMOKE-0001, [PR 1](https://github.com/kiryl-vd/node-mini-smoke/pull/1)) and run 2 (`pi`, SMOKE-0002, [PR 2](https://github.com/kiryl-vd/node-mini-smoke/pull/2)) reached `HUMAN_REVIEW` with a draft pull request and gates `PASSED` or `NOT_VERIFIED`. `costUsd` is 0 in all 22 lines `agent-run-end` (12 and 10). Every line `agent-run` has `localModel` with `splash` and the base URL. No key is in the run log. The hash of `~/.pi/agent/models.json` was the same after run 2. `config show` and `plugin list` sent no request to Splash. Not checked: `serve --setup`, the hash after run 3 and run 3. Findings: (1) Run 1 went to `BLOCKED` at the first try, because the local model wrote `profile.md` without the section `## Change log`, and the check of AC-505.2 refused to save it. `railhand resume` repeated the step and it passed. Run 2 did not show it. (2) `claude` prints a `costUSD` of about 0.2 in `agent.log` for the local model. The orchestrator wrote 0, as expected. (3) The model wrote the whole text `Node.js 24.12 or newer` into `technologies[].version` of `profile.md`. The engine used it as a version, so `ATTENTION.md` asked for `railhand best-practices update javascript --version Node.js 24.12 or newer`. The engine does not check that the value looks like a version. | Kiryl |
+| not done | | | | Run 3 (`pi` with a cloud provider) is open. The code and the automated tests (TC-2222 and the tests of `claude-code`, `pi` and the engine) were written without a real `claude`. A real local run of the `pi` runner against Splash 1.8.0 completed on 2026-12-13, see the README of `@railhand/pi`. | |
 
 ## Recording the cloud fixture of pi (T-57, D-26)
 
