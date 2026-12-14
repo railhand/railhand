@@ -10,7 +10,7 @@ The installable `railhand` command with all open source modules and packs, examp
 
 - Gives the `railhand` command. Run `railhand --help` to see all commands.
 - Bundles all open source modules (trackers, code host, agents, notifiers, web page) and the two content packs, so they load without any setup.
-- Ships four example config files for the modes `local`, `github-actions` and `service`.
+- Ships five example config files for the modes `local`, `github-actions` and `service`.
 - Ships a GitHub Actions workflow example and a `Dockerfile` for the mode `service`. The `Dockerfile` is in the repository and not in the npm package (`files` of `package.json` has no `Dockerfile`).
 - Does not bundle the login plugins `auth-oidc` and `auth-ldap`. Add them with `railhand plugin add`.
 
@@ -73,7 +73,7 @@ Layout of `packages/cli`:
 
 - `src/bin.ts` calls `runMain` of `core-engine` with the folder of this package. It has no other logic.
 - `src/dist-dir.ts` finds the package folder, `src/index.ts` exports it
-- `examples/config/*.yaml` the four example configs (placeholders only)
+- `examples/config/*.yaml` the five example configs (placeholders only)
 - `examples/github-actions/railhand.yml` the workflow example
 - `Dockerfile` and `.dockerignore` for the image of the mode `service` (in the repository only, not in the npm package)
 - `test/` tests of the entry, the examples, the Docker files and the workflow example
@@ -167,6 +167,7 @@ This package has no config block. These example configs are shipped in `examples
 |---|---|---|---|---|
 | `local-markdown.yaml` | `local` | `markdown` | `claude-code` | GitHub with a token, desktop notifications |
 | `local-atlassian.yaml` | `local` | `atlassian` (Jira and Confluence) | `claude-code` | API token of Atlassian, GitHub Enterprise Server, a commented `slackWebhook` block and the option `jira-mention` |
+| `local-model.yaml` | `local` | `markdown` | `pi` | A local model server (`localModel` with the provider `splash`), no key and no cost |
 | `github-actions.yaml` | `github-actions` | `atlassian` | `claude-code` | GitHub App, `claudeCode.authEnv` is required |
 | `service.yaml` | `service` | `atlassian` | `claude-code` | GitHub App, Slack webhook, a commented `web` block |
 

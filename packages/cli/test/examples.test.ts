@@ -9,7 +9,7 @@ import { main, prepareStart, startChecks } from '@railhand/core-engine';
 const here = dirname(fileURLToPath(import.meta.url));
 const packageDir = join(here, '..');
 const configDir = join(packageDir, 'examples', 'config');
-const EXPECTED = ['github-actions.yaml', 'local-atlassian.yaml', 'local-markdown.yaml', 'service.yaml'];
+const EXPECTED = ['github-actions.yaml', 'local-atlassian.yaml', 'local-markdown.yaml', 'local-model.yaml', 'service.yaml'];
 const home = mkdtempSync(join(tmpdir(), 'railhand-cli-examples-'));
 
 after(() => {
@@ -41,7 +41,7 @@ async function show(file: string): Promise<{ code: number; output: Output }> {
   return { code, output };
 }
 
-test('TC-1002 the package ships the four example configs', () => {
+test('TC-1002 the package ships the example configs', () => {
   assert.deepEqual(readdirSync(configDir).filter((name) => name.endsWith('.yaml')).sort(), EXPECTED);
 });
 
@@ -86,6 +86,7 @@ test('TC-1002 the modes of the example files', async () => {
     'github-actions.yaml': 'github-actions',
     'local-atlassian.yaml': 'local',
     'local-markdown.yaml': 'local',
+    'local-model.yaml': 'local',
     'service.yaml': 'service',
   });
 });

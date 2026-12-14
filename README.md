@@ -123,6 +123,7 @@ Start with the [guide index](packages/core-engine/docs/guide/README.md). It expl
 | Run the agent with Claude Code | [`claude-code` module](packages/modules/claude-code/docs/overview.md) |
 | Run the agent with the Cursor CLI | [`cursor-cli` module](packages/modules/cursor-cli/docs/overview.md) |
 | Run the agent with the GitHub Copilot CLI | [`copilot-cli` module](packages/modules/copilot-cli/docs/overview.md) |
+| Run the agent with `pi`, with a cloud provider or a local model | [`pi` module](packages/modules/pi/docs/overview.md) |
 | Give the agent best-practices rules | [`best-practices-library` module](packages/modules/best-practices-library/docs/overview.md) |
 | Read JaCoCo coverage reports | [`coverage-jacoco` module](packages/modules/coverage-jacoco/docs/overview.md) |
 | Get desktop notices | [`desktop` module](packages/modules/desktop/docs/overview.md) |

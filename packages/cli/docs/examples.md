@@ -4,12 +4,13 @@ Use this page to pick an example file of the package, copy it and check it with 
 
 ## The example files
 
-The package ships five example files in the folder `examples/`. The four config files are in `examples/config/`. The workflow file is in `examples/github-actions/`.
+The package ships six example files in the folder `examples/`. The five config files are in `examples/config/`. The workflow file is in `examples/github-actions/`.
 
 | File | What it is for | Mode | Tracker | Agent |
 |---|---|---|---|---|
 | `examples/config/local-markdown.yaml` | Stories as Markdown files, GitHub with a token, desktop messages. The simplest start. | `local` | `markdown` | `claude-code` |
 | `examples/config/local-atlassian.yaml` | Jira and Confluence, GitHub Enterprise Server, a commented `slackWebhook` block. | `local` | `atlassian` | `claude-code` |
+| `examples/config/local-model.yaml` | Stories as Markdown files, GitHub with a token, and a local model server that you start yourself (Splash). | `local` | `markdown` | `pi` |
 | `examples/config/github-actions.yaml` | The config of the workflow. It uses a GitHub App and `claudeCode.authEnv`. | `github-actions` | `atlassian` | `claude-code` |
 | `examples/config/service.yaml` | The config of the Docker image. It uses a GitHub App, a Slack webhook and a commented `web` block. | `service` | `atlassian` | `claude-code` |
 | `examples/github-actions/railhand.yml` | A GitHub Actions workflow. It is not a `railhand` config. | `github-actions` | not used | not used |
@@ -118,10 +119,11 @@ claudeCode:
 |---|---|---|
 | `local-markdown.yaml` | `repositories.roots`, `markdown.dir` | `RAILHAND_GITHUB_TOKEN` |
 | `local-atlassian.yaml` | `atlassian.siteUrl`, `atlassian.userEmail`, `jira.projects`, `confluence.basePageId` | `RAILHAND_ATLASSIAN_EMAIL`, `RAILHAND_ATLASSIAN_TOKEN`, `RAILHAND_GITHUB_TOKEN`, and `SLACK_WEBHOOK_URL` only when you turn on `slack-webhook` |
+| `local-model.yaml` | `repositories.roots`, `markdown.dir`, and `localModel.model` when the server has more than one model | `RAILHAND_GITHUB_TOKEN`, and the variable of `localModel.apiKeyEnv` only when the server needs a key |
 | `github-actions.yaml` | `user.email`, `codeHosts[0].auth.installationId`, `atlassian.siteUrl`, `jira.projects`, `confluence.basePageId` | `ANTHROPIC_API_KEY`, `RAILHAND_ATLASSIAN_EMAIL`, `RAILHAND_ATLASSIAN_TOKEN`, `RAILHAND_GITHUB_APP_ID`, `RAILHAND_GITHUB_APP_KEY` |
 | `service.yaml` | The same keys as `github-actions.yaml`, and `limits` | The five variables of `github-actions.yaml` and `SLACK_WEBHOOK_URL` |
 
-The two local files let you leave out `user.email`. Then `railhand` uses `git config --global`. A public repository shows the e-mail of the author, so use a no-reply address there. The files for `github-actions` and `service` need both `user.name` and `user.email`, because the runner and the image have no git identity.
+The three local files let you leave out `user.email`. Then `railhand` uses `git config --global`. A public repository shows the e-mail of the author, so use a no-reply address there. The files for `github-actions` and `service` need both `user.name` and `user.email`, because the runner and the image have no git identity.
 
 The key `limits.maxParallelRuns` of `github-actions.yaml` must equal `max-parallel` of the workflow. See [GitHub Actions](github-actions.md).
 

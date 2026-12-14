@@ -44,11 +44,20 @@ The block is `pi`. It is strict, so an unknown key stops the start.
 
 ### Refused arguments
 
-`pi.extraArgs` must not change the isolation, the tools, the provider, the mode or the session of a run. The start stops with a message that names the flag. The refused flags are `--approve`, `--no-approve`, `--extension`, `--no-extensions`, `--no-mcp`, `--agent-dir`, `--api-key`, `--provider`, `--mode`, `--print`, `--tools`, `--exclude-tools`, `--no-tools`, `--no-builtin-tools`, `--skill`, `--no-skills`, `--no-context-files`, `--continue`, `--resume`, `--session`, `--session-id`, `--session-dir`, `--no-session`, `--fork`, `--offline` and their short forms. An entry such as `--provider=openai` or `-efoo` is refused too.
+`pi.extraArgs` must not change the isolation, the tools, the provider, the mode or the session of a run. The start stops with a message that names the flag. These flags are refused, each with its short form:
+
+```text
+--approve  --no-approve  --extension  --no-extensions  --no-mcp  --agent-dir  --api-key
+--provider  --mode  --print  --tools  --exclude-tools  --no-tools  --no-builtin-tools
+--skill  --no-skills  --no-context-files  --continue  --resume  --session  --session-id
+--session-dir  --no-session  --fork  --offline
+```
+
+An entry such as `--provider=openai` or `-efoo` is refused too.
 
 ### Tools
 
-The built-in tools of the profile `read-only` are `read`, `grep`, `find`, `ls` and `write`. The profile `edit-build` adds `edit` and `bash`, and `powershell` on Windows. The key `pi.tools` replaces the list of one profile. A replaced `read-only` list always keeps `write`, because every run writes `result.json`. The key `web-research` is refused, because `pi` has no web search tool.
+The built-in tools of the profile `read-only` are `read`, `grep`, `find`, `ls` and `write`. The profile `edit-build` adds `edit` and `bash`, and `powershell` on Windows. The keys `pi.tools.read-only` and `pi.tools.edit-build` replace the list of one profile. A replaced `read-only` list always keeps `write`, because every run writes `result.json`. The key `web-research` is refused, because `pi` has no web search tool.
 
 ### Modes and the local model
 
