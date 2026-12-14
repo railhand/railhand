@@ -66,7 +66,8 @@ test('TC-1323 a skills folder with a skill adds --skill to the call', async (t) 
   await setup.fake.configure({ fixture: 'success-cloud.jsonl', dumpTo });
   await setup.runner.run(setup.input, NEVER);
   const dump = await readDump(dumpTo);
-  assert.equal(dump.args[dump.args.indexOf('--skill') + 1], join(setup.runDir, 'skills'));
+  // The module joins the folder with `/` on every system, like the other agent modules.
+  assert.equal(dump.args[dump.args.indexOf('--skill') + 1], `${setup.runDir}/skills`);
 });
 
 test('TC-1326 a local run writes models.json before the process starts, and writes nothing below the home folder', async (t) => {
@@ -82,7 +83,7 @@ test('TC-1326 a local run writes models.json before the process starts, and writ
   assert.deepEqual(JSON.parse(dump.models ?? 'null'), piModelsJson(TARGET, 'local-model-1'));
   assert.ok(!(dump.models ?? '').includes('srv-key'), 'the file holds no key value');
   assert.equal(await exists(join(home, '.pi')), false);
-  assert.deepEqual(dump.args.slice(dump.args.indexOf('--agent-dir')), ['--agent-dir', join(setup.runDir, 'pi-agent'), '--offline', '--provider', 'railhand-local', '--model', 'local-model-1']);
+  assert.deepEqual(dump.args.slice(dump.args.indexOf('--agent-dir')), ['--agent-dir', `${setup.runDir}/pi-agent`, '--offline', '--provider', 'railhand-local', '--model', 'local-model-1']);
   assert.equal(dump.env.SPLASH_API_KEY, 'srv-key');
 });
 
@@ -117,7 +118,7 @@ test('TC-1327 with authEnv and no local model the folder is empty, there is no -
   await setup.fake.configure({ fixture: 'success-cloud.jsonl', dumpTo });
   await setup.runner.run({ ...setup.input, model: 'm', env: { ...baseEnv(), ANTHROPIC_API_KEY: 'sk-test' } }, NEVER);
   const dump = await readDump(dumpTo);
-  assert.deepEqual(dump.args.slice(dump.args.indexOf('--agent-dir')), ['--agent-dir', join(setup.runDir, 'pi-agent'), '--provider', 'anthropic', '--model', 'm']);
+  assert.deepEqual(dump.args.slice(dump.args.indexOf('--agent-dir')), ['--agent-dir', `${setup.runDir}/pi-agent`, '--provider', 'anthropic', '--model', 'm']);
   assert.deepEqual(await readdir(join(setup.runDir, 'pi-agent')), []);
   assert.equal(dump.env.ANTHROPIC_API_KEY, 'sk-test');
 });
