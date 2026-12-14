@@ -187,7 +187,7 @@ Details of the scripts: [scripts/README.md](scripts/README.md).
 
 ## Specification and plan
 
-The approved spec is a copy in [docs/spec](docs/spec/README.md). Start with the [README of the spec](docs/spec/README.md), then [requirements](docs/spec/requirements.md), [architecture](docs/spec/architecture.md), [plan](docs/spec/plan.md) and [test strategy](docs/spec/test-strategy.md). Each package has a note in `docs/spec/packages/`. `docs/tasks-done.json` lists the finished tasks of the plan.
+The approved spec lives only in [docs/spec](docs/spec/README.md). Start with the [README of the spec](docs/spec/README.md), then [requirements](docs/spec/requirements.md), [architecture](docs/spec/architecture.md), [plan](docs/spec/plan.md) and [test strategy](docs/spec/test-strategy.md). Each package has a note in `docs/spec/packages/`. `docs/tasks-done.json` lists the finished tasks of the plan.
 
 ## License
 

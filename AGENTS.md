@@ -4,7 +4,7 @@ Rules for coding agents that work in this repository. Read this file, then the s
 
 ## What this repository is
 
-A monorepo (npm workspaces) of Railhand `railhand`. TypeScript, ES modules only, Node.js 26 (minimum 24.12). Packages are in `packages/`. The checks of the repository are in `scripts/`. The spec is a copy in `docs/spec/` and must not change without the owner (plan section 7).
+A monorepo (npm workspaces) of Railhand `railhand`. TypeScript, ES modules only, Node.js 26 (minimum 24.12). Packages are in `packages/`. The checks of the repository are in `scripts/`. The spec lives only in `docs/spec/` (it is no longer kept in Obsidian) and must not change without Kiryl (plan section 7).
 
 ## Set up
 
@@ -61,7 +61,7 @@ packages/     core-api, core-engine, core-testkit, cli, modules/<id>, packs/prom
 scripts/      repository checks and helpers, with tests in scripts/test (see scripts/README.md)
 e2e/          end-to-end tests (fast/, jvm/), test-only plugins (plugins/) and the harness (harness/), see e2e/README.md
 fixtures/     repos/ (fixture repositories) and scenarios/ (stories, fake agent steps, patches)
-docs/spec/    copy of the spec, tc-index.json (generated)
+docs/spec/    the spec (the only copy, not kept in Obsidian), tc-index.json (generated)
 docs/tasks-done.json
 .github/workflows/  ci.yml, e2e-jvm.yml, agent-cli-flags.yml, release.yml
 ```
