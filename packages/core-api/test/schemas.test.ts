@@ -136,6 +136,13 @@ test('requirement IDs and the other enumerations are checked', () => {
   assert.equal(PrCommentSchema.safeParse({ action: 'reply', reply: '' }).success, true);
 });
 
+test('TC-354 PrCommentSchema accepts optional boolean needsHuman and rejects other types', () => {
+  assert.equal(PrCommentSchema.safeParse({ action: 'reply', reply: 'No.', needsHuman: true }).success, true);
+  assert.equal(PrCommentSchema.safeParse({ action: 'reply', reply: 'Ok.', needsHuman: false }).success, true);
+  assert.equal(PrCommentSchema.safeParse({ action: 'fix', reply: 'Done.' }).success, true);
+  assert.equal(PrCommentSchema.safeParse({ action: 'reply', reply: 'No.', needsHuman: 'yes' }).success, false);
+});
+
 test('the typed schemas accept arrays that are empty and optional fields that are missing', () => {
   assert.equal(AgentResultSchema.safeParse({ summary: 's', changedFiles: [], notes: [], planProblem: { reason: 'r', missing: ['Foo'] } }).success, true);
   assert.equal(AgentResultSchema.safeParse({ summary: 's', changedFiles: [], notes: [], planProblem: { reason: 'r' } }).success, false);

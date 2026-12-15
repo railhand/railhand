@@ -25,6 +25,8 @@ export interface Delivery {
   /** True when the code host has no bot review (`requestBotReview` answered `disabled`). */
   botDisabled?: boolean;
   pendingThread?: PendingThread;
+  /** Pull request threads whose reply needs a human decision (AC-313.2, D-100). */
+  needsHumanThreads?: string[];
   /** Lines for the PR report, for example a check that has not started. */
   warnings?: string[];
 }

@@ -14,11 +14,11 @@ All code of the open source part is in this folder. It is one npm workspace with
 | Test material | `fixtures/` (3 fixture repositories, scenarios, variants), `e2e/` (harness, test-only plugins `fake-agent` and `fake-github`, fast and JVM tests) |
 | Repository checks | `scripts/` (blocked words, package docs, allowed dependencies, long strings, test case IDs, scrub, gitleaks install, Docker context and smoke) |
 
-About 40 000 lines of source and 27 000 lines of tests. 66 plan tasks are marked done in `docs/tasks-done.json`.
+About 40 000 lines of source and 27 000 lines of tests. 67 plan tasks are marked done in `docs/tasks-done.json`.
 
 ### Plan tasks
 
-| Done | T-00 to T-35, T-38 to T-67 (M1 to M7 code and the smoke test TC-2221, M5.1 settings, the documentation of M6, the token counter of agent runs D-98, network errors as transient failures T-64, the `laterSystem` rule T-65, prompt fixes T-66, and the repair and failed run counter D-99) |
+| Done | T-00 to T-35, T-38 to T-67, T-69 (M1 to M7 code and the smoke test TC-2221, M5.1 settings, the documentation of M6, the token counter of agent runs D-98, network errors as transient failures T-64, the `laterSystem` rule T-65, prompt fixes T-66, the repair and failed run counter D-99, and `pr-comment` `needsHuman` D-100) |
 |---|---|
 | Not done, needs a person (human gates) | T-36 (smoke run TC-2215: parts A and B were run and the open points were checked again on 2026-11-28. Still open: the login with a GitHub App and the schedule trigger, which GitHub never started), T-37 (split into four repositories and publish). The smoke runs of T-21, T-24, T-28, T-29 and T-31 were done on 2026-11-22, see `e2e/SMOKE.md` |
 | Done, with a manual check open (M7) | T-58 (the rule `pi.authEnv` is not checked with a real API key, see section 5) |
@@ -34,7 +34,7 @@ Last run on macOS with Node.js 26.13 (see section 6 for the commands).
 |---|---|
 | G-01 type check | 0 errors |
 | G-02 lint | 0 errors, 0 warnings |
-| G-03 tests and coverage | 3088 tests in 20 workspaces, 0 failures, 1 skipped (Windows-only part of TC-815), thresholds 90 % lines and 80 % branches met in every package. Scripts: 120 tests |
+| G-03 tests and coverage | 3092 tests in 20 workspaces, 0 failures, 1 skipped (Windows-only part of TC-815), thresholds 90 % lines and 80 % branches met in every package. Scripts: 120 tests |
 | G-04 repository checks | passed (`blocked-words` is skipped without the secret `BLOCKED_WORDS`) |
 | G-05 build | passed |
 | G-10 pack smoke | passed (all 14 bundled packages, 12 modules and both packs, listed by `railhand doctor`) |

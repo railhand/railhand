@@ -169,7 +169,11 @@ function threadStep(pc: PartContext, pr: PullRequestDetails): BotStep {
   const { part, record } = pc;
   const open = (pc.po.threads ?? []).filter((thread) => isOpenThread(pc, thread));
   const first = open[0];
-  if (first === undefined) return { done: { openComments: [], warnings: [] } };
+  if (first === undefined) {
+    const needsHuman = deliveryOf(pc).needsHumanThreads ?? [];
+    if (needsHuman.length > 0) return { actions: blockPart(pc, `A pull request comment needs a human decision: ${needsHuman.join(' / ')}`) };
+    return { done: { openComments: [], warnings: [] } };
+  }
   const every = pc.policy.answersEveryThread;
   if (!every && loopDecision('bot', part.counters.botRounds, pc.cfg.limits.maxFixRounds).state === 'HUMAN_REVIEW') return { done: { openComments: open.map(openCommentLine), warnings: [] } };
   const variables = { pullRequest: describeThread(pr, first), ...(every ? { specPart: pc.obs.issue?.text ?? '' } : {}) };

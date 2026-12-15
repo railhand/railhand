@@ -151,7 +151,7 @@ General rules: any state can go to `BLOCKED` (limit or error) or `CANCELLED` (pe
 
 #### FR-313 Bot review and bot comments
 - AC-313.1 WHERE `botReviewer` is `copilot` THE orchestrator SHALL request the bot review when no bot review exists after the last push, and the review is finished WHEN a new bot review exists after the push time.
-- AC-313.2 WHEN an unresolved bot thread exists THE orchestrator SHALL run `handle-pr-comment`, and WHEN the action is `fix` it SHALL fix, run the gates, push, reply with the commit link and resolve the thread. WHEN the action is `reply` it SHALL reply and change nothing.
+- AC-313.2 WHEN an unresolved bot thread exists THE orchestrator SHALL run `handle-pr-comment`, and WHEN the action is `fix` it SHALL fix, run the gates, push, reply with the commit link and resolve the thread. WHEN the action is `reply` it SHALL reply and change nothing. WHEN the action is `reply` and `needsHuman` is true (D-100) THE orchestrator SHALL still post the reply, record the thread in the delivery facts of the part, answer any remaining open threads, and then set the part to `BLOCKED` with a notice naming those threads instead of moving to `HUMAN_REVIEW`. `resume` of the part SHALL clear the saved `needsHuman` list.
 - AC-313.3 THE orchestrator SHALL resolve only threads opened by bots and SHALL save the IDs of handled threads.
 - AC-313.4 WHEN the bot loop reaches `limits.maxFixRounds` THE part SHALL continue to `HUMAN_REVIEW` and the open comments SHALL be listed in the PR body and the tracker message.
 - AC-313.5 WHERE `botReviewer` is `none` THE orchestrator SHALL skip the bot steps and the PR report SHALL say so.
@@ -296,6 +296,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 | TC-326 | AC-312.4, AC-312.5 | one required check failed, one not started after 31 minutes | decide | `FIXING` with a 200-line excerpt, and a report line for the missing check |
 | TC-327 | AC-312.6 | profile `autonomy: unverified` | `open-or-update-pr` | label `not-verified` |
 | TC-328 | AC-313.1 to AC-313.3 | a bot thread and a human thread, `handle-pr-comment` returns `fix` | decide and execute | fix round, reply with commit link, only the bot thread resolved, thread ID saved |
+| TC-354 | AC-313.2 | `PrCommentSchema` with `needsHuman` true, false, omitted and non-boolean, `handle-pr-comment` returning `reply` with `needsHuman: true`, `PR_REVIEW` with `delivery.needsHumanThreads` and no open threads, `resume` of the blocked part, and `update-delivery` append and clear | schema parse, `decide`, `resumePart`, executor | schema accepts optional boolean and rejects bad type, `afterBotComment` posts reply, saves `needsHumanThreads` and returns to `PR_REVIEW`, `threadStep` blocks the part instead of `HUMAN_REVIEW`, `resume` clears `needsHumanThreads` |
 | TC-329 | AC-313.4, AC-313.5 | bot loop at the limit with 2 open threads, and a second repo with `botReviewer: none` | decide | `HUMAN_REVIEW` with the 2 threads in the body. Second repo: no bot actions and the report says "bot review skipped" |
 | TC-330 | AC-314.1, AC-314.2 | checks pass, bot done, then PR merged, then another PR closed | decide | draft kept (no `mark-ready`), reviewers, notify, `remove-checkout`, then `DONE`, then `BLOCKED` |
 | TC-331 | AC-315.1, AC-315.2 | set 1: `PLANNED`, `PLAN_REVIEW`. Set 2: `CODING`, `PLANNED`. Set 3: `HUMAN_REVIEW`, `DONE`. Set 4: `DONE`, `DONE`. Set 5: `BLOCKED` with `stateBefore: PLANNED`, `PLANNED`. Set 6: set 2 with story own state `NEEDS_REFINEMENT`. Set 7: set 2 with own state `SPEC_REVIEW`. Set 8: no part, own state `PLANNING` | `deriveStoryState` | `PLANNING`, `IMPLEMENTING`, `HUMAN_REVIEW`, `DONE` (story end), `PLANNING`, `NEEDS_REFINEMENT`, `SPEC_REVIEW`, `PLANNING` |
@@ -327,7 +328,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 |---|---|---|
 | FR-301 | TC-301, TC-302 | T-06 |
 | FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353 | T-06 |
-| FR-307 to FR-315 | TC-314 to TC-332, TC-343 | T-07 |
+| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69) | T-07, T-69 |
 | FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350 | T-07 |
 | FR-320 | TC-337 to TC-340, TC-344 | T-23 |
 | FR-321 | TC-346 to TC-349 | T-23 |

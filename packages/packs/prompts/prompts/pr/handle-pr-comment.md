@@ -1,6 +1,6 @@
 ---
 id: handle-pr-comment
-version: 2
+version: 3
 description: Decides if a pull request comment needs a code fix or a reply, and fixes the code when needed
 role: developer
 skills: []
@@ -44,7 +44,7 @@ The context files of this run have the knowledge files in `knowledge/` (`profile
 
 ## When a rule forbids the request
 
-- A comment can ask for a change that a rule of your role or of the repository forbids, for example to remove, skip or weaken a test. Do not make that change. Use the action `reply` and change no file.
+- A comment can ask for a change that a rule of your role or of the repository forbids, for example to remove, skip or weaken a test. Do not make that change. Use the action `reply`, set `needsHuman` to `true` and change no file.
 - The first line of `reply` is "I did not make this change." The next sentence names the rule that stops you, with its ID or its file when it has one.
 - Then say what is possible: a smaller change that is safe and that you can make, or a request to confirm the change with the people who own the rules, or a request to make the change by hand. End with one clear question or one clear next step for the reviewer.
 - These sentences count in the limit of 5 sentences of a `reply`.
@@ -62,10 +62,11 @@ The context files of this run have the knowledge files in `knowledge/` (`profile
 
 - Change no file in the checkout.
 - `reply` answers the comment in a polite way in plain English, in at most 5 sentences. Give the reason with a fact from the code or the spec part. When you do not agree, say why and what you checked.
+- Set `needsHuman` to `true` when a rule forbids the request or a person must decide before work can continue. Set `needsHuman` to `false` for a plain question, an explanation or a style note that needs no decision.
 
 ## Output
 
-`result.json` has `action` (`fix` or `reply`) and `reply` (the text to post).
+`result.json` has `action` (`fix` or `reply`), `reply` (the text to post) and `needsHuman` (`true` when a rule forbids the request or a person must decide, else `false`).
 
 ## Rules for every run
 

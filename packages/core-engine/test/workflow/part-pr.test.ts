@@ -85,6 +85,48 @@ test('TC-328 the answer fix saves the thread and runs the gates, the answer repl
   assert.equal(must(reply, 'set-part-state').to, 'PR_REVIEW');
 });
 
+test('TC-354 handle-pr-comment with reply and needsHuman true saves needsHumanThreads and threadStep blocks instead of HUMAN_REVIEW', () => {
+  const fixing = storyWith('IMPLEMENTING', [part(1, 'FIXING', { stateBefore: 'PR_REVIEW', pr: { number: 7, url: pullRequest().url } })]);
+  const refused = decide(
+    fixing,
+    obsWith(facts(), { outcomes: [partUnit(1, 'handle-pr-comment', { action: 'reply', reply: 'I did not make this change.\nRule forbids removing tests.', needsHuman: true }, 1, 't-1')] }),
+    cfg,
+    at(20),
+  );
+  assert.equal(must(refused, 'reply-thread').resolve, false);
+  assert.deepEqual(must(refused, 'update-delivery').patch.needsHumanThreads, ['thread t-1: I did not make this change.']);
+  assert.equal(must(refused, 'set-part-state').to, 'PR_REVIEW');
+
+  const review = { id: 'r1', author: 'copilot', submittedAt: '2026-10-28T09:10:00Z', state: 'COMMENTED', body: '' };
+  const blocked = decide(
+    record(),
+    obsWith(facts({ botReview: review, delivery: { pushedAt: PUSHED, headSha: HEAD, botRequestedFor: HEAD, needsHumanThreads: ['thread t-1: I did not make this change.'] } })),
+    cfg,
+    at(20),
+  );
+  assert.equal(must(blocked, 'set-part-state').to, 'BLOCKED');
+  assert.match(must(blocked, 'set-part-state').reason, /I did not make this change\./);
+  assert.equal(must(blocked, 'notify').kind, 'notify');
+  assert.equal(find(blocked, 'open-or-update-pr'), undefined);
+
+  const blockedStory = storyWith('IMPLEMENTING', [part(1, 'BLOCKED', { stateBefore: 'PR_REVIEW', pr: { number: 7, url: pullRequest().url } })]);
+  const resumed = decide(
+    blockedStory,
+    obsWith(facts({ delivery: { pushedAt: PUSHED, headSha: HEAD, needsHumanThreads: ['thread t-1: I did not make this change.'] }, signals: [{ kind: 'resume', at: PUSHED }] })),
+    cfg,
+    at(25),
+  );
+  assert.equal(must(resumed, 'update-delivery').patch.needsHumanThreads, null);
+  assert.equal(must(resumed, 'set-part-state').to, 'PR_REVIEW');
+});
+
+test('TC-354 a pr-fix reply without needsHuman uses a neutral state reason and saves no needsHumanThreads', () => {
+  const fixing = storyWith('IMPLEMENTING', [part(1, 'FIXING', { stateBefore: 'PR_REVIEW', pr: { number: 7, url: pullRequest().url } })], { kind: 'pr-fix' });
+  const reply = decide(fixing, obsWith(facts(), { outcomes: [partUnit(1, 'handle-pr-comment', { action: 'reply', reply: 'Explained.', needsHuman: false }, 1, 'h-1')] }), cfg, at(20));
+  assert.equal(find(reply, 'update-delivery'), undefined);
+  assert.equal(must(reply, 'set-part-state').reason, 'pull request comment answered');
+});
+
 test('TC-328 after the push the reply has the commit link and resolves the thread', () => {
   const fixing = storyWith('IMPLEMENTING', [part(1, 'FIXING', { stateBefore: 'PR_REVIEW', pr: { number: 7, url: pullRequest().url } })]);
   const passed = { number: 1, delivery: { pendingThread: { id: 'bot-1', reply: 'Fixed.' } } } satisfies PartObservation;
