@@ -51,7 +51,7 @@ All checkboxes of the sections below are checked. The result tables have the det
 | TC-2215 GitHub Actions and Docker | pass with findings | 2026-11-28 | the login with a GitHub App, the schedule trigger of GitHub Actions and the stop of a container in Kubernetes are not checked |
 | TC-2220 settings page with the real Jira | pass (after 7 fixes) | 2026-12-09 | none |
 | TC-1725 settings page on the demo | pass (after 1 fix) | 2026-12-10 | none |
-| TC-2221 local models with `claude-code` and `pi` (M7, T-58) | pass with findings (runs 1 and 2 on a local model, run 3 on `pi` with the login of `github-copilot`) | 2026-12-15 | run 3 used the own login of `pi` and no API key variable, so the rule `pi.authEnv` is not checked with a real run. The cloud fixture `success-cloud.jsonl` is not recorded. See the section TC-2221 |
+| TC-2221 local models with `claude-code` and `pi` (M7, T-58) | pass with findings (runs 1 and 2 on a local model, run 3 on `pi` with the login of `github-copilot`) | 2026-12-15 | run 3 used the own login of `pi` and no API key variable, so the rule `pi.authEnv` is not checked with a real run. The cloud fixture `success-cloud.jsonl` is recorded (see the section on the cloud fixture). See the section TC-2221 |
 | TC-2312 to TC-2314 documentation read by a person (T-45) | not done | none | a person must do all three, see the last section |
 
 The automated end-to-end tests were run on 2026-11-28 and 2026-11-29 (macOS, Node.js 26): `e2e:fast` 6 passed and TC-2216 was skipped (Linux only), `e2e:jvm` 2 passed, `docker:smoke` passed.
