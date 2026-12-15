@@ -288,3 +288,25 @@ test('TC-430 the pull request body has the tokens of the story from the run log,
   const body = h.codeHost?.pullRequests(REPO)[0]?.body ?? '';
   assert.match(body, /Agent tokens of the story: 1,200 input, 50 output, 50 cache read\./);
 });
+
+test('TC-431 the pull request body has the agent run counts from the run log, and none when the run log has no runs', async (t) => {
+  const h = await pushed(t);
+  const open = (key: string) => ({ kind: 'open-or-update-pr' as const, storyKey: KEY, part: 1, text: TEXT, openComments: [], warnings: [], idempotencyKey: key });
+  await h.executor.execute([open('pr-runs-1')]);
+  assert.doesNotMatch(h.codeHost?.pullRequests(REPO)[0]?.body ?? '', /Agent runs of the story/);
+  const log = h.paths.runLog(KEY);
+  const ended = (fields: Record<string, unknown>): string => JSON.stringify({ time: '2026-10-28T09:00:00.000Z', kind: 'agent-run-end', storyKey: KEY, status: 'completed', resultValid: true, ...fields });
+  await writeFile(
+    log,
+    [
+      await readFile(log, 'utf8').catch(() => ''),
+      ended({ unit: `${KEY}:analyze-repository:1`, resultValid: false }),
+      ended({ unit: `${KEY}:repair-result:1`, resultValid: true }),
+      ended({ unit: `${KEY}-01:implement-part:1`, status: 'crashed', resultValid: false }),
+      '',
+    ].join('\n'),
+  );
+  await h.executor.execute([open('pr-runs-2')]);
+  const body = h.codeHost?.pullRequests(REPO)[0]?.body ?? '';
+  assert.match(body, /Agent runs of the story: 3 runs, 1 repair, 2 failed\./);
+});

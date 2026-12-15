@@ -45,3 +45,10 @@ test('TC-430 the report has one line with the tokens of the story when they are 
   assert.doesNotMatch(known, /[$€]|USD/);
   assert.doesNotMatch(composePrBody(input), /tokens/);
 });
+
+test('TC-431 the report has one line with the agent run counts of the story when runStats is given, and none otherwise', () => {
+  const input = { autonomy: 'full' as const, reports: [toReport(GATE3)], warnings: [], openComments: [], description: 'Text.', links: [] };
+  const known = composePrBody({ ...input, runStats: { total: 12, repairs: 2, failed: 3 } });
+  assert.match(known, /\nAgent runs of the story: 12 runs, 2 repairs, 3 failed\.\n/);
+  assert.doesNotMatch(composePrBody(input), /Agent runs of the story/);
+});

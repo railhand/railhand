@@ -1,7 +1,8 @@
 import type { FailureRecord } from '@railhand/core-api';
-import type { BlockedEntry, LeadStatusData, StoryTokens, WaitEntry } from '../commands/lead-status.ts';
+import type { BlockedEntry, LeadStatusData, StoryRuns, StoryTokens, WaitEntry } from '../commands/lead-status.ts';
 import { readRunLog } from '../log/run-log.ts';
 import type { RunLogEvent } from '../log/run-log.ts';
+import { runStatsOfEvents } from '../log/run-stats.ts';
 import { usageOfEvents } from '../log/usage.ts';
 import { readFailureRecords } from '../lead/records.ts';
 import type { Engine } from './build.ts';
@@ -59,6 +60,7 @@ export async function leadStatusData(engine: Engine, runner: TickRunner): Promis
   const failures: FailureRecord[] = [];
   const blocked: BlockedEntry[] = [];
   const tokens: StoryTokens[] = [];
+  const runs: StoryRuns[] = [];
   failures.push(...readFailureRecords(await readRunLog(engine.paths.processLog).catch(() => [])));
   for (const item of items) {
     const events = await readRunLog(engine.paths.runLog(item.record.key)).catch(() => []);
@@ -66,6 +68,17 @@ export async function leadStatusData(engine: Engine, runner: TickRunner): Promis
     blocked.push(...blockedOf(item, events));
     const usage = usageOfEvents(events);
     if (usage !== undefined) tokens.push({ storyKey: item.record.key, usage });
+    const stats = runStatsOfEvents(events);
+    if (stats !== undefined) runs.push({ storyKey: item.record.key, stats });
   }
-  return { running: snapshot.running, queue: snapshot.ready, breakers: snapshot.breakers, blocked, failures, waits: items.flatMap((item) => waitsOf(item, now)), ...(tokens.length === 0 ? {} : { tokens }) };
+  return {
+    running: snapshot.running,
+    queue: snapshot.ready,
+    breakers: snapshot.breakers,
+    blocked,
+    failures,
+    waits: items.flatMap((item) => waitsOf(item, now)),
+    ...(tokens.length === 0 ? {} : { tokens }),
+    ...(runs.length === 0 ? {} : { runs }),
+  };
 }

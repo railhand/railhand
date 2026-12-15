@@ -2,6 +2,7 @@ import { OrchError } from '@railhand/core-api';
 import type { PartRecord } from '@railhand/core-api';
 import { matchesAny } from '../gates/glob.ts';
 import { readRunLog } from '../log/run-log.ts';
+import { runStatsOfEvents } from '../log/run-stats.ts';
 import { usageOfEvents } from '../log/usage.ts';
 import type { OpenOrUpdatePrAction } from '../workflow/actions.ts';
 import { readReports, settingsOf } from './code-gates.ts';
@@ -57,8 +58,19 @@ export async function openOrUpdatePr(ctx: ExecContext, action: OpenOrUpdatePrAct
   if (text === undefined) throw new OrchError('permanent', `Part ${String(action.part)} has no text for the pull request`, { system: 'code-host' });
   const delivery = await saveDelivery(env.subTaskDir, (old) => ({ ...old, warnings: [...new Set([...(old.warnings ?? []), ...action.warnings])] }));
   const settings = await settingsOf(ctx, env.repository);
-  const usage = usageOfEvents(await readRunLog(ctx.paths.runLog(action.storyKey)).catch(() => []));
-  const body = composePrBody({ autonomy: settings.autonomy, ...(usage === undefined ? {} : { usage }), reports: await readReports(env.subTaskDir), warnings: [...(delivery.warnings ?? []), ...(await readKnowledgeWarnings(ctx.paths.storyDir(action.storyKey))), ...(await readKnowledgeChanges(ctx.paths.storyDir(action.storyKey)))], openComments: action.openComments, description: text.body, links: await linksOf(ctx, env) });
+  const logEvents = await readRunLog(ctx.paths.runLog(action.storyKey)).catch(() => []);
+  const usage = usageOfEvents(logEvents);
+  const runStats = runStatsOfEvents(logEvents);
+  const body = composePrBody({
+    autonomy: settings.autonomy,
+    ...(usage === undefined ? {} : { usage }),
+    ...(runStats === undefined ? {} : { runStats }),
+    reports: await readReports(env.subTaskDir),
+    warnings: [...(delivery.warnings ?? []), ...(await readKnowledgeWarnings(ctx.paths.storyDir(action.storyKey))), ...(await readKnowledgeChanges(ctx.paths.storyDir(action.storyKey)))],
+    openComments: action.openComments,
+    description: text.body,
+    links: await linksOf(ctx, env),
+  });
   const info = await env.host.repoInfo(env.repo);
   const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'code-host', target: branch, action: 'open-or-update-pr', idempotencyKey: action.idempotencyKey };
   const number = await externalWrite(ctx, event, async () => {

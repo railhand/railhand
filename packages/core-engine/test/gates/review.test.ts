@@ -208,3 +208,11 @@ test('TC-430 renderGateReport writes the tokens line after the warnings, only wh
   assert.match(report, /## Warnings\n\n- one\n\nAgent tokens of the story: 4 input, 123 output, 35,229 cache read\.\n$/);
   assert.doesNotMatch(renderGateReport([], {}), /tokens/);
 });
+
+test('TC-431 renderGateReport writes the runs line after the warnings and after the tokens line when both are given', () => {
+  const both = renderGateReport([], { warnings: ['one'], usage: { inputTokens: 10, outputTokens: 2 }, runStats: { total: 12, repairs: 2, failed: 3 } });
+  assert.match(both, /## Warnings\n\n- one\n\nAgent tokens of the story: 10 input, 2 output\.\n\nAgent runs of the story: 12 runs, 2 repairs, 3 failed\.\n$/);
+  const runsOnly = renderGateReport([], { runStats: { total: 5, repairs: 0, failed: 0 } });
+  assert.match(runsOnly, /No warnings\.\n\nAgent runs of the story: 5 runs\.\n$/);
+  assert.doesNotMatch(renderGateReport([], {}), /Agent runs of the story/);
+});
