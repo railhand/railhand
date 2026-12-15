@@ -310,3 +310,15 @@ test('TC-431 the pull request body has the agent run counts from the run log, an
   const body = h.codeHost?.pullRequests(REPO)[0]?.body ?? '';
   assert.match(body, /Agent runs of the story: 3 runs, 1 repair, 2 failed\./);
 });
+
+test('TC-354 update-delivery appends deduplicated needsHumanThreads and clears them with null', async (t) => {
+  const h = await pushed(t);
+  await h.executor.execute([{ kind: 'update-delivery', storyKey: KEY, part: 1, patch: { needsHumanThreads: ['thread t-1: refused'] } }]);
+  await h.executor.execute([{ kind: 'update-delivery', storyKey: KEY, part: 1, patch: { needsHumanThreads: ['thread t-1: refused', 'thread t-2: needs choice'] } }]);
+  const subDir = h.paths.subTaskDir(KEY, `${KEY}-01`);
+  const afterAdd = JSON.parse(await readFile(`${subDir}/delivery.json`, 'utf8')) as { needsHumanThreads?: string[] };
+  assert.deepEqual(afterAdd.needsHumanThreads, ['thread t-1: refused', 'thread t-2: needs choice']);
+  await h.executor.execute([{ kind: 'update-delivery', storyKey: KEY, part: 1, patch: { needsHumanThreads: null } }]);
+  const afterClear = JSON.parse(await readFile(`${subDir}/delivery.json`, 'utf8')) as { needsHumanThreads?: string[] };
+  assert.equal(afterClear.needsHumanThreads, undefined);
+});

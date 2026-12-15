@@ -11,6 +11,9 @@
     },
     "reply": {
       "type": "string"
+    },
+    "needsHuman": {
+      "type": "boolean"
     }
   },
   "required": [

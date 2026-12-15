@@ -184,6 +184,8 @@ export async function updateDelivery(ctx: ExecContext, action: UpdateDeliveryAct
     const next = { ...old };
     if (action.patch.pendingThread === null) delete next.pendingThread;
     else if (action.patch.pendingThread !== undefined) next.pendingThread = action.patch.pendingThread;
+    if (action.patch.needsHumanThreads === null) delete next.needsHumanThreads;
+    else if (action.patch.needsHumanThreads !== undefined) next.needsHumanThreads = [...new Set([...(old.needsHumanThreads ?? []), ...action.patch.needsHumanThreads])];
     if (action.patch.warnings !== undefined) next.warnings = [...new Set([...(old.warnings ?? []), ...action.patch.warnings])];
     if (action.patch.waitSince !== undefined) next.waitSince = action.patch.waitSince;
     return next;

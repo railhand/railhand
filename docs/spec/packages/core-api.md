@@ -233,7 +233,7 @@ A module never needs a runtime import of `core-api`. It imports `core-api` with 
 | `plan` | `plan` (Markdown), `tasks[]` (`id`, `title`, `requirementIds[]`, `testCaseIds[]`, `touches[]`, `dependsOn[]`) |
 | `agent-result` | `summary`, `changedFiles[]`, `notes[]`, `planProblem?` (`reason`, `missing[]`) |
 | `pr-description` | `title`, `body` |
-| `pr-comment` | `action` (`fix`, `reply`), `reply` |
+| `pr-comment` | `action` (`fix`, `reply`), `reply`, `needsHuman?` (boolean, true when a rule forbids the request or a person must decide, D-100) |
 | `lead-decision` | `action` (`retry`, `retry-with-hint`, `replan`, `wait`, `block`), `reason`, `hint?` (at most 2000 characters), `waitUntil?`, `report` |
 | `repo-knowledge` | `profile`, `standards`, `limitations`, `glossary` (full Markdown of each file), `differences[]` |
 | `knowledge-refresh` | `changed`, `content?`, `changeLogLine?` |

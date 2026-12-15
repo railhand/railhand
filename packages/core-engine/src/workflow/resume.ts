@@ -1,5 +1,5 @@
 import type { Action } from './actions.ts';
-import { resumedMarker, returnStateOf, setPart } from './part-helpers.ts';
+import { deliveryOf, resumedMarker, returnStateOf, setPart } from './part-helpers.ts';
 import { effectiveState } from './part-state.ts';
 import type { PartContext } from './part-helpers.ts';
 
@@ -29,7 +29,8 @@ export function resumePart(pc: PartContext): Action[] {
   const back = effectiveState(pc.part);
   const nested = back === 'FIXING' || back === 'REBASING' ? returnStateOf(pc.record, pc.part.number) : undefined;
   const set = setPart(pc, back, 'resume', { patch: { counters: countersAtLimit(pc) }, handle: [resumedMarker(pc.record, pc.part.number)], ...(nested === undefined ? {} : { stateBefore: nested }) });
-  // The waits for a check and for the bot review start again, so a part that was blocked by such a wait is not blocked again at once.
-  const waits = pc.part.pr === undefined ? [] : [{ kind: 'update-delivery' as const, storyKey: pc.record.key, part: pc.part.number, patch: { waitSince: pc.now.toISOString() } }];
+  // The waits for a check and for the bot review start again, and any saved needs-human PR comments clear so the part can continue after a decision.
+  const clearHuman = (deliveryOf(pc).needsHumanThreads?.length ?? 0) > 0 ? { needsHumanThreads: null } : {};
+  const waits = pc.part.pr === undefined ? [] : [{ kind: 'update-delivery' as const, storyKey: pc.record.key, part: pc.part.number, patch: { waitSince: pc.now.toISOString(), ...clearHuman } }];
   return [...waits, set];
 }

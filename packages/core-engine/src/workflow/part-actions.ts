@@ -83,8 +83,8 @@ export interface UpdateDeliveryAction {
   kind: 'update-delivery';
   storyKey: string;
   part: number;
-  /** `pendingThread: null` removes the saved thread. */
-  patch: { pendingThread?: PendingThread | null; warnings?: string[]; waitSince?: string };
+  /** `pendingThread: null` removes the saved thread. `needsHumanThreads: null` clears the saved list. */
+  patch: { pendingThread?: PendingThread | null; needsHumanThreads?: string[] | null; warnings?: string[]; waitSince?: string };
 }
 
 /** Stops the runs of the parts, then the story run (AC-318.1). */

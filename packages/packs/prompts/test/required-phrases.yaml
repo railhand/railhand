@@ -101,3 +101,7 @@
 - { prompt: write-spec, ac: AC-2002.2, phrase: 'cut at a size limit' }
 - { prompt: analyze-requirements, ac: AC-2002.2, phrase: '`related/<name>/README.md` and `related/<name>/files.txt`' }
 - { prompt: analyze-requirements, ac: AC-2002.2, phrase: 'In the first round the engine does not know the related repositories yet' }
+
+# AC-313.2 handle-pr-comment needsHuman (D-100, listed under AC-2002.5 because the test accepts AC-2002.2 to AC-2002.9)
+- { prompt: handle-pr-comment, ac: AC-2002.5, phrase: 'set `needsHuman` to `true`' }
+- { prompt: handle-pr-comment, ac: AC-2002.5, phrase: '`needsHuman`' }

@@ -72,7 +72,17 @@ function afterBotComment(pc: PartContext, outcome: UnitDone): Action[] {
     return [{ kind: 'update-delivery', storyKey: pc.record.key, part: pc.part.number, patch: { pendingThread: { id: threadId, reply: parsed.data.reply } } }, ...to, gatesRun(pc, 'fix')];
   }
   const reply: Action = { kind: 'reply-thread', storyKey: pc.record.key, part: pc.part.number, threadId, reply: parsed.data.reply, withCommitLink: false, resolve: false, idempotencyKey: partMarker(pc.record.key, 'reply', pc.part.number, nextRound(pc, 'handle-pr-comment')) };
-  return [reply, setPart(pc, 'PR_REVIEW', 'bot comment answered', { handle: pendingPartIds(pc) })];
+  if (parsed.data.needsHuman === true) {
+    const firstLine = (parsed.data.reply.split('\n')[0] ?? '').trim();
+    const note = firstLine === '' ? `thread ${threadId}` : `thread ${threadId}: ${firstLine}`;
+    return [
+      reply,
+      { kind: 'update-delivery', storyKey: pc.record.key, part: pc.part.number, patch: { needsHumanThreads: [note] } },
+      setPart(pc, 'PR_REVIEW', 'pull request comment answered (needs human)', { handle: pendingPartIds(pc) }),
+    ];
+  }
+  const reason = pc.policy.answersEveryThread ? 'pull request comment answered' : 'bot comment answered';
+  return [reply, setPart(pc, 'PR_REVIEW', reason, { handle: pendingPartIds(pc) })];
 }
 
 function afterPrDescription(pc: PartContext, outcome: UnitDone): Action[] {
