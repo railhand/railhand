@@ -72,7 +72,7 @@ The allowed actions are `retry`, `retry-with-hint`, `replan`, `wait` and `block`
 - **Orphan unit.** A unit that is in a working state while no process runs it is started again, and a restart is counted. After `limits.maxRestarts` cuts without a new saved state it is blocked with `LEAD-RESTART-LIMIT`.
 - **Waiting for input.** An agent outcome `waiting-for-input` blocks the unit at once, with `LEAD-INPUT`.
 - **No progress.** Two fix rounds in a row that do not lower the count of failed gates and serious findings, or a finding that comes back, end the loop with `LEAD-NO-PROGRESS`.
-- **Budget.** The Team Lead does not start an agent unit when the story cost plus `agent.maxCostUsd` is over `limits.maxStoryCostUsd`. It blocks the story with `LEAD-BUDGET`. Without a cost report the check is `NOT_VERIFIED`.
+- **Budget.** The Team Lead does not start an agent unit when the story cost plus `agent.maxCostUsd` is over `limits.maxStoryCostUsd`. It blocks the story with `LEAD-BUDGET`. Without a cost report the check is `NOT_VERIFIED`. While the config has `localModel`, the check is always `ok`, no cost is added to the story and `LEAD-BUDGET` never fires.
 - **Circuit breaker.** `stepBreaker` is a pure function. After `teamLead.breaker.failures` transient failures in a row from one system, the breaker opens. It lets no new unit of that system start for `teamLead.breaker.cooldownMinutes`. Then it lets one test unit through. A success closes it. The state is kept in `<workDir>/breakers.json`.
 
 ## Priority

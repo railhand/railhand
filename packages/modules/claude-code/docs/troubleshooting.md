@@ -27,6 +27,8 @@ These are the results:
 
 When two problems exist, the module joins the messages with a dot. When a check fails, `railhand doctor` ends with exit code 1. `railhand serve` does not start and ends with exit code 2.
 
+With the core block `localModel`, `railhand doctor` also prints the line `Local model: ...` or `error: local model: ...`. The probe of the server is part of the core. The check of this module never calls the server. See [Run railhand with a local model](../../../core-engine/docs/guide/local-model.md#check-the-setup).
+
 The check does not test the login. In `local` mode a missing login shows up only in the first run, as a login problem in the table below. This is how the code works. A check of the login would call the API and cost money.
 
 ## Common problems
@@ -66,6 +68,11 @@ The log of each run is the file `agent.log` in the run directory `<workDir>/stor
 | Missing result file | The engine reports `missing-result` | The agent ended without a `result.json` in the run directory. | Read `agent.log`. A `read-only` run may only write that one file. |
 | Unknown effort | The start check names the key and the levels that the module knows | `agent.effort` or `roles.<id>.effort` is not one of `low`, `medium`, `high`, `xhigh` and `max`. | Use one of these values, or the word `default`. |
 | Budget stops the story | The story is blocked and the reason names the budget | The cost of the story plus the limit of one run is over `limits.maxStoryCostUsd`. | Read the cost of the story. Raise the limit only after you check the log. |
+| No local model target | `claude-code has a local model in its context, but the run has no local model target. The run is not started` | The block `localModel` is set, but the engine gave a run without a target. The module stops on purpose, so no cloud call happens. | Report it with the log. |
+| Local server problem at the start | `Start problem: No local model server answers at ...` or `The model ... is not served at ...` | The probe of the core failed. This is not a fault of the module. | See the [troubleshooting section of the local model page](../../../core-engine/docs/guide/local-model.md#troubleshooting). |
+| The server stops during a run | The run ends with an error text of `claude`, and the kind is not `transient` | `railhand` does not watch the server after the start. A text without the status 429 or 5xx is a short problem only when a pattern of `claudeCode.transientPatterns` matches. | Start the server and run `railhand resume <key>`. The text of a dead server was not recorded, so check `agent.log` before you add a pattern. |
+| A local run is slow | `no output for too long` or `time limit reached` | A local model can need more time than a cloud model. | Raise `agent.stallMinutes` or `agent.timeoutMinutes`, see [Slow runs](../../../core-engine/docs/guide/local-model.md#slow-runs). |
+| A cost in the log of a local run | `agent.log` shows a `costUSD` of about 0.2, and the outcome has `costUsd` 0 | `claude` writes a cost number of its own. The module reports 0 for a local run. | None. The number in the log is not a bill. |
 
 The texts of the limits and of the wrong key above are the real output of Claude Code 2.1.331, recorded on 2026-12-12. Some facts are not checked. A real 429 or 5xx answer was not seen, so the text of a `transient` error comes from a hand-written file. An edit run with real tools in 2.1.331 was not recorded. The program updates itself often, so a text can change. Use the pattern keys then.
 

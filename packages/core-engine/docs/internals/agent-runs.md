@@ -103,6 +103,19 @@ Some risk stays. An agent keeps the real `HOME`, and it can call the real `git` 
 - A unit of `implement-part`, `fix-gate` or `fix-findings` can run again after a `stalled`, `timeout` or `crashed` run. Then it gets the variable `previousRun` (`actions/previous-run.ts`). It has the status and the state of the checkout (`git status --short --untracked-files=all` and `git diff --stat HEAD`). `prompt.md` shows it as the section "Earlier run of this unit".
 - Each run writes an `agent-run` event with the prompt hash, the role, the skills, the tool profile and the model, and an `agent-run-end` event with the status, the cost and the duration. The `agent-run-end` event also has the token numbers when the agent module reports them (`inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens`).
 
+## Runs with a local model
+
+While the config has the block `localModel`, every run goes to the local server. This holds for the workflow units, the gates, the knowledge step, the Team Lead advisor, the review checks and the repair run. The engine gives each `AgentRunner.run` the target (`AgentRunInput.localModel`) and the model of its role. Only the context of the module named in `modules.agent` has `localModel`.
+
+- The sandbox drops the cloud credentials: the variable named in `authEnv` of the agent module, `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN`. It passes the variable of `localModel.apiKeyEnv` as the model credential. A module refuses a run without a target.
+- When the run env has a proxy variable, `withLocalNoProxy` adds the host of the server to `NO_PROXY` and `no_proxy`. Proxy variables are not in the fixed list of the sandbox, so they reach a run only through `agent.buildCredentials` or the profile env.
+- The cost check before a unit gives `ok`, and no cost is added to the story. The agent module reports 0.
+- The engine treats `webSearch` as false, so `best-practices update` exits with code 2.
+- The `agent-run` event has `model`, and `localModel` with the provider and the address, but no key.
+- The read-only guard accepts new files below `<run directory>/pi-agent/`, because the module `pi` writes `models.json` there.
+
+The probe itself is in `src/local-model/`. See [Config and plugins](config-and-plugins.md#the-local-model-probe) for its start order. For the user view, see [Run railhand with a local model](../guide/local-model.md).
+
 ## Where to change
 
 - To add a prompt, add the file to the prompt pack and, for a core prompt, add its ID to `CORE_PROMPT_IDS` and its tool profile to `PROFILES`.

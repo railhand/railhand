@@ -80,6 +80,17 @@ The registry is a read-only object. It does not change while the process runs. I
 
 The function `addPlugin` is careful. It refuses a package with runtime dependencies and no `npm-shrinkwrap.json`. It checks the unpacked folder with `lstat` and refuses a link or a special file. When a later step fails, it removes the half made folder. Every call of `tar` and `npm` has a time limit.
 
+## The local model probe
+
+The core block `localModel` is checked by the core schema, so a wrong value stops the start in step 4. The block is refused in the mode `github-actions`. The code is in `src/local-model/`.
+
+When the block is set, `startLocalModel` (`local-model/start.ts`) runs after the modules are created and before the orchestrator is built. It has two parts:
+
+1. `probeLocalModel` sends the `GET` requests `/health`, `/v1/models` and, for `splash`, `/status`. Each has a time limit of 5 seconds and no retry. A failure of the first two is an `OrchError` of kind `permanent` with the system `local-model`. A failure of `/status` is never an error.
+2. `localModelStartErrors` checks that the agent module offers an API that the provider has, and that the model of each role is served.
+
+`serve`, `run-once`, `check`, `start <key>`, `resume`, `cancel`, `knowledge refresh` and `best-practices update` print a failure as `Start problem: <text>` and exit with code 2. `doctor` prints `error: local model: <text>` and exits with code 1. The probe runs at most once in a process. The commands `check`, `start <key>`, `resume` and `cancel` probe before they act, because each runs a tick in its own process (AC-218.9). When another process holds the lock, they only save a request file and do not probe. The commands `config`, `plugin`, `serve --setup`, `run-once --dry-run`, `run-once --list-due`, `start <file>`, `review` and `knowledge clear` never probe. For the texts and their fixes, see [Run railhand with a local model](../guide/local-model.md#troubleshooting).
+
 ## The settings host
 
 The page "Settings" of the web UI shows forms that the modules describe as data. The engine side is in `src/settings/`. It has no state between calls.

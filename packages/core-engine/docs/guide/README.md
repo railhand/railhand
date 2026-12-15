@@ -20,6 +20,7 @@ The program is the command `railhand`. It has a small core and many modules. A m
 | Write the config, set the tokens and see every key | [Configuration](configuration.md) |
 | Choose between local, GitHub Actions and service mode | [Run modes](run-modes.md) |
 | Replace the tracker, the agent, the notifiers or the login | [Replace modules](replace-modules.md) |
+| Run with a local model to save cloud tokens | [Run railhand with a local model](local-model.md) |
 | Follow a story, see the states and the gates, and know where to act | [Processing workflow](processing-workflow.md) |
 | Change how `railhand` works for your team, from a setting to the code | [Customize the workflow](customize-workflow.md) |
 | Write your own module and load it | [Write a custom module](write-a-custom-module.md) |
