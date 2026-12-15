@@ -25,6 +25,10 @@
 - { prompt: write-spec, ac: AC-2002.2, phrase: 'A part fits one run' }
 - { prompt: write-spec, ac: AC-2002.2, phrase: 'the diff limit' }
 - { prompt: write-spec, ac: AC-2002.2, phrase: 'the exact values of the answers in `decisions.md`' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'as a Markdown heading with exactly this name' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'Parts are independent unless a part really needs the code of another part' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'A part that only touches other files or other functions has an empty `dependsOn`' }
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'in one place of the spec only' }
 
 # AC-2002.6 review prompts read the requirements and the decisions
 - { prompt: review-plan, ac: AC-2002.6, phrase: '`requirements.md`' }
