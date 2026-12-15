@@ -172,6 +172,7 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
   - EVERY item of `data` SHALL be an object with a non-empty text `id`. Otherwise the probe SHALL stop with the text "cannot read" of section 3.6.
   - `servedModels` SHALL be the IDs in the order of `data`, each ID once. A repeated ID is dropped.
   - WHEN `localModel.model` is set and is not in `servedModels`, THE probe SHALL stop with the text of AC-219.2 for the key `localModel.model`, for every provider.
+- AC-218.9 THE commands `check`, `start`, `resume`, `cancel` and `knowledge refresh` SHALL probe the server before they act, when they take the lock and run in their own process. Each of them runs a tick or the knowledge step, and a tick starts the units of all stories that are due, so the command can start an agent run. A failed probe SHALL give the exit code 2 and the text of AC-218.3, and the command SHALL run no tick. WHEN another process holds the lock, the command only saves a request file and sends no request to the server (AC-802.3). THE commands `review`, `knowledge clear`, `knowledge show`, `lead status`, `best-practices status` and `health` SHALL NOT probe, because they start no agent run. THE command `start <file>` only copies the story file to the inbox and runs no tick, so it SHALL NOT probe. `start <key>` SHALL probe.
 
 #### FR-219 Start checks and `doctor` with a local model (M7, task T-54)
 - AC-219.1 THE start SHALL stop with exit code 2 WHEN no entry of `localModelApis` of the agent module is in `LOCAL_MODEL_APIS[provider]`. The text SHALL be "The agent module <id> cannot use a local model of provider <provider>. Use claude-code (splash, anthropic-compatible) or pi (splash, openai-compatible), or remove localModel".
@@ -441,6 +442,7 @@ localModel:
 | TC-260 | AC-219.1, AC-111.3 | `cursor-cli` with `splash`, `claude-code` with `openai-compatible`, `pi` with `anthropic-compatible`, `claude-code` with `splash`, `pi` with `splash` | `localModelStartErrors` | the text of AC-219.1 for the first three cases, and no error for the last two |
 | TC-261 | AC-219.2, AC-219.4 | served models `[local-model-1, m2]` and `localModel.model: local-model-1`. The roles have `roles.developer.model: m2`, `roles.reviewer.model: default`, `roles.tester.model: default` with `model: m2` in `roles/tester.md`, no model, and `roles.architect.model: opus`. Then 25 served models `m01` to `m25`, no `localModel.model`, `defaultModel` `m01`, and `agent.model: opus` | `roleModelChain` and `resolveRoleModel` | `m2` with key `roles.developer.model`, `local-model-1`, `m2` with key `roles/tester.md`, `local-model-1`, and an error that names `roles.architect.model` and lists `local-model-1, m2`. Then an error that names `agent.model` and lists `m01` to `m20` followed by ` (+5 more)` |
 | TC-262 | AC-219.3, AC-219.4, AC-218.1, AC-218.3 | `doctor` with a good server, with a closed port, with `http://10.0.0.5:8000`, and without the block. `serve` with a closed port. `serve --setup`, `config show`, `run-once --list-due` and `run-once --dry-run` with a fake server | run the commands | `Local model: splash at http://127.0.0.1:<port>, model local-model-1, 40960 context tokens, input text, image`, then `error: local model:` and exit code 1, then the warning line, then none of these lines. `serve` exits with code 2 and runs no tick. The fake server counts 0 requests for `serve --setup`, `config show`, `run-once --list-due` and `run-once --dry-run` |
+| TC-263 | AC-218.9, AC-218.3 | the commands `check`, `start TASK-0001`, `resume TASK-0001` and `cancel TASK-0001` with a fake server, then with a closed port, then `check` without the block, then `start <file>`, `review` and `lead status` with a fake server | run the commands | the server gets `GET /health`, `GET /v1/models` and `GET /status` from each of the four commands. With a closed port each of the four exits with code 2, prints the text of AC-218.3 and the tracker gets no `findStarts` call. `check` without the block sends no request and runs its tick. `start <file>`, `review` and `lead status` send 0 requests |
 
 ## 5. Traceability
 
@@ -463,5 +465,5 @@ localModel:
 | FR-215 | TC-239 to TC-244 | T-47 |
 | FR-216 | TC-245 to TC-248 | T-51 |
 | FR-217 | TC-251 to TC-254 | T-54 |
-| FR-218 | TC-255 to TC-259, TC-262 (T-54), TC-2222 (T-55) | T-54 |
+| FR-218 | TC-255 to TC-259, TC-262 (T-54), TC-2222 (T-55), TC-263 (T-62) | T-54, T-62 |
 | FR-219 | TC-260 to TC-262 | T-54 |

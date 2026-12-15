@@ -768,6 +768,7 @@ const result = await service.prepare(repo, { key, owner });
 - **`knowledge show`.** The freshness uses `inventory.json` of the last step and does not call `git`. Use `knowledge refresh` to refresh at once.
 - **`best-practices update`.** It exits with code 2 when the mode is not `local`, the agent has no `webSearch`, there is no provider, a technology is missing, or the provider is read only. Without `--version` it uses the last line of `index.md`. All files are checked first, and nothing is written when one file fails (exit code 1). `git diff -- .` runs in `libraryDir` after the write. The command never uses `workDir` or the lock, and it passes no `sourceDir`.
 - **Commands and the lock.** `knowledge refresh` and `knowledge clear` change files, so the CLI calls them through `dispatchCommand` (AC-802.3). `knowledge show` and `best-practices status` only read.
+- **Local model probe of queued commands.** `check`, `start`, `resume`, `cancel` and `knowledge refresh` probe the local server before they act, because a tick or the knowledge step can start an agent run in the same process (AC-218.9). `review`, `knowledge clear` and the read only commands do not probe.
 
 ### Approved profile and recorded knowledge
 
