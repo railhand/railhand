@@ -46,3 +46,22 @@ test('lead status prints "none" for empty parts, and an unknown word exits with 
   assert.equal(io.lines.filter((line) => line.trim() === 'none').length, 4);
   assert.equal(await leadStatusCommand(['oops'], deps, io), 2);
 });
+
+test('TC-734 lead status lists the tokens of each story that has a number, in plain text, and nothing when no story has one', async () => {
+  const io = output();
+  const withTokens: LeadStatusData = {
+    ...data(),
+    tokens: [
+      { storyKey: 'TASK-0001', usage: { inputTokens: 12345, outputTokens: 678 } },
+      { storyKey: 'TASK-0002', usage: { inputTokens: 4, outputTokens: 123, cacheReadTokens: 35229, cacheWriteTokens: 4266 } },
+    ],
+  };
+  const deps = { clock: fixedClock(NOW.toISOString()), cfg: cfgOf(), load: () => Promise.resolve(withTokens) };
+  assert.equal(await leadStatusCommand(['status'], deps, io), 0);
+  const text = io.lines.join('\n');
+  assert.match(text, /Agent tokens:\n {2}TASK-0001 {2}12,345 input, 678 output\n {2}TASK-0002 {2}4 input, 123 output, 35,229 cache read, 4,266 cache write/);
+  assert.doesNotMatch(text, /[$€]|USD/);
+  const plain = output();
+  await leadStatusCommand(['status'], { ...deps, load: () => Promise.resolve(data()) }, plain);
+  assert.doesNotMatch(plain.lines.join('\n'), /Agent tokens/);
+});

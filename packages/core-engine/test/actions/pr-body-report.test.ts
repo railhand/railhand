@@ -36,3 +36,12 @@ test('build-only and unverified autonomy are still listed in the pull request re
   const unverified = composePrBody({ autonomy: 'unverified', reports: [], warnings: [], openComments: [], description: 'T', links: [] });
   assert.match(unverified, /autonomy is unverified/);
 });
+
+test('TC-430 the report has one line with the tokens of the story when they are known, and no line otherwise', () => {
+  const input = { autonomy: 'full' as const, reports: [toReport(GATE3)], warnings: [], openComments: [], description: 'Text.', links: [] };
+  const known = composePrBody({ ...input, usage: { inputTokens: 12345, outputTokens: 678, cacheReadTokens: 0 } });
+  assert.equal(known.split('\n').filter((line) => line.includes('tokens')).length, 1);
+  assert.match(known, /\nAgent tokens of the story: 12,345 input, 678 output\.\n/);
+  assert.doesNotMatch(known, /[$€]|USD/);
+  assert.doesNotMatch(composePrBody(input), /tokens/);
+});

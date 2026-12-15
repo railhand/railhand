@@ -1,7 +1,8 @@
 import type { FailureRecord } from '@railhand/core-api';
-import type { BlockedEntry, LeadStatusData, WaitEntry } from '../commands/lead-status.ts';
+import type { BlockedEntry, LeadStatusData, StoryTokens, WaitEntry } from '../commands/lead-status.ts';
 import { readRunLog } from '../log/run-log.ts';
 import type { RunLogEvent } from '../log/run-log.ts';
+import { usageOfEvents } from '../log/usage.ts';
 import { readFailureRecords } from '../lead/records.ts';
 import type { Engine } from './build.ts';
 import type { Prepared, TickRunner } from './tick-run.ts';
@@ -43,7 +44,7 @@ function waitsOf(item: Prepared, now: Date): WaitEntry[] {
 }
 
 /**
- * The data of `railhand lead status` (AC-707.3): the running units, the queue, the breakers, the blocked units, the waits and the failure records.
+ * The data of `railhand lead status` (AC-707.3): the running units, the queue, the breakers, the blocked units, the waits, the failure records and the tokens of each story (AC-707.4).
  * It reads and decides like a tick, and it writes nothing and runs nothing. A new process knows the saved state only, so the running units
  * and the breakers are empty here. `mergeLiveStatus` adds the live data of a running `serve` process.
  */
@@ -57,11 +58,14 @@ export async function leadStatusData(engine: Engine, runner: TickRunner): Promis
   const now = engine.options.clock.now();
   const failures: FailureRecord[] = [];
   const blocked: BlockedEntry[] = [];
+  const tokens: StoryTokens[] = [];
   failures.push(...readFailureRecords(await readRunLog(engine.paths.processLog).catch(() => [])));
   for (const item of items) {
     const events = await readRunLog(engine.paths.runLog(item.record.key)).catch(() => []);
     failures.push(...readFailureRecords(events));
     blocked.push(...blockedOf(item, events));
+    const usage = usageOfEvents(events);
+    if (usage !== undefined) tokens.push({ storyKey: item.record.key, usage });
   }
-  return { running: snapshot.running, queue: snapshot.ready, breakers: snapshot.breakers, blocked, failures, waits: items.flatMap((item) => waitsOf(item, now)) };
+  return { running: snapshot.running, queue: snapshot.ready, breakers: snapshot.breakers, blocked, failures, waits: items.flatMap((item) => waitsOf(item, now)), ...(tokens.length === 0 ? {} : { tokens }) };
 }

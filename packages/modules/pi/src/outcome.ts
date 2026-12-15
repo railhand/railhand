@@ -40,9 +40,10 @@ const NO_RULES: OutcomeRules = { authPatterns: [], transientPatterns: [] };
 const TRANSIENT = /\b(429|5\d\d)\b/;
 const LOGIN = /\b(401|403)\b/;
 
-function common(done: Finished): Pick<AgentRunOutcome, 'sessionId' | 'costUsd' | 'turns'> {
+function common(done: Finished): Pick<AgentRunOutcome, 'sessionId' | 'costUsd' | 'turns' | 'usage'> {
   const { summary } = done;
   return {
+    ...(summary.usage === undefined ? {} : { usage: summary.usage }),
     ...(summary.sessionId === undefined ? {} : { sessionId: summary.sessionId }),
     turns: summary.turns,
     costUsd: done.local ? 0 : summary.costUsd,

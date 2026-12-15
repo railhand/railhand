@@ -34,6 +34,7 @@ Each module starts one coding agent CLI as a subprocess (no SDK), follows the ru
 - AC-1301.5 WHEN the stream shows a permission request or a question to the user THE outcome SHALL be `waiting-for-input`.
 - AC-1301.6 THE module SHALL map: exit code 0 with a `result` event to `completed`, an API error with status 429 or 5xx to an `OrchError` of kind `transient`, an auth error to kind `permanent`, any other non-zero exit to `crashed`.
 - AC-1301.7 AN error `result` event of the CLI 2.1.331 has no `result` text. THE module SHALL read the text from its `errors` list and the HTTP status from the number `api_error_status`, so the message of a failed run says why it failed (for example "Reached maximum number of turns (1)"). Recorded with the real CLI on 2026-12-12: the turn limit (`error_max_turns`) and the budget limit (`error_max_budget_usd`) end with exit code 1 and give `crashed`, a wrong API key gives an error `result` with the subtype `success`, `is_error` true, the text "Invalid API key" and `api_error_status` 401, and exit code 1, which gives a `permanent` error (TC-1305).
+- AC-1301.9 THE parser SHALL take the tokens from `usage` of the last `result` event: `inputTokens` from `input_tokens`, `outputTokens` from `output_tokens`, `cacheReadTokens` from `cache_read_input_tokens` and `cacheWriteTokens` from `cache_creation_input_tokens`. `usage` of the `result` event is the total of all turns (checked with the recorded run `edit-run.jsonl` of the CLI 2.1.322, where its input and cache numbers equal the sums of the assistant messages and its output number is the final one, while the output numbers of the streamed messages are partial). THE outcome SHALL have `usage` WHEN `input_tokens` and `output_tokens` are whole numbers of 0 or more. A cache number that is not such a number is left out. A `result` event without usable numbers gives no `usage` and not 0. A local run (AC-1309.3) has the tokens too. A thrown error (AC-1301.6) does not carry them.
 
 #### FR-1302 `claude-code` modes and credentials
 - AC-1302.1 WHILE the mode is `github-actions` or `service` THE module SHALL require `claudeCode.authEnv`, and `check()` SHALL fail WHEN the variable is empty.
@@ -156,6 +157,7 @@ The agent CLIs change often. These config keys let a user follow a change withou
 
   THE module SHALL never report `waiting-for-input`.
 - AC-1313.3 THE outcome SHALL have `sessionId`, `turns` and `costUsd`, and a thrown error SHALL have `details.costUsd`, as for `claude-code`.
+- AC-1313.5 THE parser SHALL sum `input`, `output`, `cacheRead` and `cacheWrite` of `message.usage` of the `message_end` events with `message.role` `assistant`, as the cost of AC-1313.1. Each assistant message is one request to the model, so the numbers are not a running total (checked with the recorded run `success-cloud.jsonl` of `pi` 1.10.0: input 4, 2 and 2, output 95, 76 and 34), and the usage of `message_update` and `turn_end` events is NOT added. THE outcome SHALL have `usage` with `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens` WHEN at least one such message has whole numbers of 0 or more for `input` and `output`. A message without them is skipped, a cache number that is not such a number is left out, and a stream without any gives no `usage`. A local run (AC-1312.5) has the tokens and the cost 0. A thrown error does not carry them.
 
 #### FR-1314 `pi` limits (M7, task T-57)
 - AC-1314.1 WHEN a `turn_start` event arrives after `maxTurns` `turn_end` events, THE module SHALL abort the process tree and report `crashed` with "Reached maximum number of turns (<maxTurns>)". A run whose `agent_end` arrives after exactly `maxTurns` turns SHALL be `completed`.
@@ -277,12 +279,14 @@ pi:
 | TC-1332 | AC-1314.2, AC-1312.5, AC-1313.2 | cloud costs 0.03 and 0.03 with `maxCostUsd: 0.05`. The same events with a local target. A local run whose `errorMessage` is "HTTP 429 rate limit" after a cost of 0.02 | run | `crashed` with "Reached the cost limit of 0.05 USD" and `costUsd` 0.06. Then `completed` with `costUsd` 0. Then a `transient` error with `details.costUsd` 0 |
 | TC-1333 | AC-1312.4 | `ctx.localModel` set and an input without a target | run | a `permanent` error with the text of AC-1309.4 for the module name `pi`, and the fake is not started |
 | TC-1334 | AC-1307.2, AC-1307.3, AC-1311.4 | the three `pi` 1.10.0 fixtures of AC-1307.3 (hand-written, later the recorded ones), and a fake `pi --help` without `--offline` | `describeAgentRunnerContract`, `check()` | pass. One warning that names `--offline`, and `ok` true |
+| TC-1335 | AC-1301.9 | the recorded results of the CLI 2.1.331 (success and turn limit) and 2.1.322 (a run with two turns), the hand-written result with input and output only, results with `usage` missing, empty or with bad numbers, two result events, a local run, and a stream without usage | `parseStream` and a run with fake `claude` | `usage` has the four numbers of the result (the total of all turns), only two for the hand-written one, none for a result without usable numbers (the key is missing, not 0), the last result event wins, and the local run has the tokens |
+| TC-1336 | AC-1313.5 | the three `pi` 1.10.0 fixtures, events with usage in `message_update`, `turn_end`, a user message and a tool result, messages with missing or bad numbers, a cloud run, a local run, a run that the module stops at the turn limit, and a run without usage numbers | `parseStream` and a run with fake `pi` | the sums `8`, `205`, `6637`, `1465` for the cloud fixture, `1560` and `14` for the local one, only the `message_end` events of an assistant counted, a bad message skipped, no `usage` key when no message has numbers, and the local run has the tokens and the cost 0 |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
-| FR-1301 | TC-1301 to TC-1305, TC-1313 | T-14 |
+| FR-1301 | TC-1301 to TC-1305, TC-1313 (T-14), TC-1335 (T-63) | T-14, T-63 |
 | FR-1302 | TC-1306 | T-14 |
 | FR-1303 | TC-1307 | T-30 |
 | FR-1304 | TC-1308, TC-1314, TC-1317, TC-1318 | T-30 |
@@ -294,6 +298,6 @@ pi:
 | FR-1310 | TC-1323 to TC-1326, TC-1329 | T-57 |
 | FR-1311 | TC-1323, TC-1327, TC-1328, TC-1334 | T-57 |
 | FR-1312 | TC-1326, TC-1332, TC-1333 (T-57), TC-2221 (T-58) | T-57 |
-| FR-1313 | TC-1329, TC-1330 | T-57 |
+| FR-1313 | TC-1329, TC-1330 (T-57), TC-1336 (T-63) | T-57, T-63 |
 | FR-1314 | TC-1331, TC-1332 | T-57 |
 | FR-1315 | TC-1324, TC-1325 | T-57 |

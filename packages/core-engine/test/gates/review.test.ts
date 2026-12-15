@@ -202,3 +202,9 @@ test('TC-410 the report lists a skipped test group as not run', () => {
   assert.match(report, /smoke: not run/);
   assert.match(report, /No spec findings/);
 });
+
+test('TC-430 renderGateReport writes the tokens line after the warnings, only when usage is given', () => {
+  const report = renderGateReport([], { warnings: ['one'], usage: { inputTokens: 4, outputTokens: 123, cacheReadTokens: 35229 } });
+  assert.match(report, /## Warnings\n\n- one\n\nAgent tokens of the story: 4 input, 123 output, 35,229 cache read\.\n$/);
+  assert.doesNotMatch(renderGateReport([], {}), /tokens/);
+});

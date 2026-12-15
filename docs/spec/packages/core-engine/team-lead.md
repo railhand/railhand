@@ -75,6 +75,7 @@ flowchart LR
 - AC-707.1 THE Team Lead SHALL fill free slots (`limits.maxParallelRuns`, default 1, and `limits.maxParallelParts` per story) in this order: tier (1 fixes of open PRs in `PR_REVIEW` or `REBASING`, 2 review requests, 3 coding, gates and fixes, 4 plans, 5 story spec, 6 analysis and knowledge), then story priority from the tracker (1 is the highest, 5 the lowest), then part number, then ready time (oldest first).
 - AC-707.2 A unit that has been ready for longer than `teamLead.maxReadyHours` (default 8) SHALL run before all others.
 - AC-707.3 `railhand lead status` SHALL print the running units, the queue with the reason of each position (for example "tier 1: CI failed on PR #42"), the open breakers, the blocked units with the reason, and the failures of the last 24 hours.
+- AC-707.4 `railhand lead status` SHALL also print the section `Agent tokens:` with one line for each active story that has a token sum (AC-608.9), in the form `<story key>  <tokens>`, for example `TASK-0001  12,345 input, 678 output`. The sum comes from the run log of the story. The section SHALL be left out WHEN no story has a sum. A story that runs with `localModel` is listed in the same way as any other story.
 
 ## 3. Design
 
@@ -146,6 +147,7 @@ flowchart LR
 | TC-726 | AC-707.1 | ready units of tiers 3 and 1, priorities 2 and 4 | `orderReady` | tier 1 first, then by priority |
 | TC-727 | AC-707.2 | a tier 6 unit ready for 9 hours | `orderReady` | first |
 | TC-728 | AC-707.3 | queue of 3 units, one breaker open | `lead status` | each line has the tier reason, the breaker is listed |
+| TC-734 | AC-707.4 | two active stories with `agent-run-end` events that have tokens (one with cache fields), one active story whose events have no tokens, and a status without any sum | `lead status`, and the data of the orchestrator | one line for each story with a sum, the cache words only for a number above 0, no line for the story without tokens, no money sign, and no section when no story has a sum |
 
 ## 5. Traceability
 
@@ -157,4 +159,4 @@ flowchart LR
 | FR-704 | TC-717 to TC-721 (T-10), TC-722 (T-11) | T-10, T-11 |
 | FR-705 | TC-723, TC-733 | T-10 |
 | FR-706 | TC-724, TC-725, TC-731 | T-10 |
-| FR-707 | TC-726 to TC-728 | T-10 |
+| FR-707 | TC-726 to TC-728 (T-10), TC-734 (T-63) | T-10, T-63 |

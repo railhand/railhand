@@ -147,7 +147,7 @@ An `AgentRunner` runs one AI coding agent CLI. The engine gives it an `AgentRunI
 | `onOutput(line)` | Called for each output line, so the engine sees that the run is alive. |
 | `localModel?` | The local server of the run (`LocalModelTarget`). It is set for every run while the config block `localModel` is set, and then `model` is set too. |
 
-The `status` of the outcome is `completed`, `failed`, `stalled`, `timeout`, `waiting-for-input` or `crashed`.
+The `status` of the outcome is `completed`, `failed`, `stalled`, `timeout`, `waiting-for-input` or `crashed`. The optional field `usage` has the tokens of the run (`inputTokens`, `outputTokens`, `cacheReadTokens?`, `cacheWriteTokens?`). A module sets it only when the CLI reports the numbers.
 
 | Port and method | What it does |
 |---|---|

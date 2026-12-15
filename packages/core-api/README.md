@@ -157,6 +157,8 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 
 **Slug of a spec part.** `SpecPartSchema.slug` must match `^[a-z0-9][a-z0-9-]{0,62}$` (`PART_SLUG_PATTERN`, `isPartSlug`). The slug is part of a file name and of a branch name and comes from an agent result, so a path or a separator is refused when the result is checked. This tightens an output schema (the JSON Schema file `schemas/spec.schema.json` has the pattern). `PartRecordSchema.slug` stays a plain string, so old records still load. `parseRepoRef` returns `undefined` for `.` and `..` as owner or name.
 
+**Tokens of a run (FR-112).** `AgentRunOutcome.usage?: AgentUsage` has `inputTokens`, `outputTokens`, `cacheReadTokens?` and `cacheWriteTokens?`. It is optional, so a module that reports no tokens still compiles. A module leaves it out when the CLI gave no numbers, and never writes 0 for an unknown value.
+
 **Types that the spec names but does not spell out.** They are in `src/ports/*.ts`, `src/control.ts` and `src/records.ts`, from the fields that the other package notes use.
 
 | Area | Types |

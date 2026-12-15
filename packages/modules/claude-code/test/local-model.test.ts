@@ -97,6 +97,14 @@ test('TC-1321 a local run reports costUsd 0 although the stream has a cost, and 
   assert.equal(outcome.costUsd, 0);
 });
 
+test('TC-1335 a local run reports its tokens although its cost is 0', async (t) => {
+  const setup = await setupRun(t);
+  const runner = await localRunner(setup);
+  const outcome = await runner.run({ ...setup.input, model: 'local-model-1', localModel: TARGET }, NEVER);
+  assert.equal(outcome.costUsd, 0);
+  assert.deepEqual(outcome.usage, { inputTokens: 5400, outputTokens: 1800 });
+});
+
 test('TC-1321 a local run that throws has details.costUsd 0', async (t) => {
   const setup = await setupRun(t, { fake: { fixture: 'api-error-529-cost.jsonl' } });
   const runner = await localRunner(setup);

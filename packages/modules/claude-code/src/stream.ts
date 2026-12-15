@@ -1,3 +1,5 @@
+import type { AgentUsage } from '@railhand/core-api';
+
 /** What the runner needs from the stream-json output of one `claude` call. */
 export interface StreamSummary {
   /** The session ID of the `init` event, else of the `result` event. */
@@ -10,6 +12,8 @@ export interface StreamSummary {
   resultText?: string;
   costUsd?: number;
   turns?: number;
+  /** The tokens of the whole run, from `usage` of the last `result` event. Not set when the event has no usable numbers. */
+  usage?: AgentUsage;
   /** The HTTP status found in an API error text of the result. */
   apiStatus?: number;
   /** Tool names that the result lists as denied. */
@@ -32,6 +36,26 @@ function asString(value: unknown): string | undefined {
 
 function asNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function count(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
+/** The tokens of a `result` event. `input_tokens` and `output_tokens` are needed. A cache value that is not a count is left out. */
+function usageOf(value: unknown): AgentUsage | undefined {
+  const usage = asObject(value);
+  const inputTokens = count(usage?.input_tokens);
+  const outputTokens = count(usage?.output_tokens);
+  if (inputTokens === undefined || outputTokens === undefined) return undefined;
+  const cacheReadTokens = count(usage?.cache_read_input_tokens);
+  const cacheWriteTokens = count(usage?.cache_creation_input_tokens);
+  return {
+    inputTokens,
+    outputTokens,
+    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+  };
 }
 
 function stringList(value: unknown): string[] | undefined {
@@ -119,6 +143,7 @@ export class StreamParser {
     delete this.state.resultText;
     delete this.state.costUsd;
     delete this.state.turns;
+    delete this.state.usage;
     delete this.state.apiStatus;
     if (typeof event.is_error === 'boolean') this.state.isError = event.is_error;
     const subtype = asString(event.subtype);
@@ -137,6 +162,9 @@ export class StreamParser {
     if (cost !== undefined) this.state.costUsd = cost;
     const turns = asNumber(event.num_turns);
     if (turns !== undefined) this.state.turns = turns;
+    // `usage` of the result is the total of all turns. The sums of the assistant messages of the recorded runs have the same input and cache numbers.
+    const usage = usageOf(event.usage);
+    if (usage !== undefined) this.state.usage = usage;
     const denials = event.permission_denials;
     this.state.permissionDenials = Array.isArray(denials)
       ? denials.map((entry) => asString(asObject(entry)?.tool_name)).filter((name): name is string => name !== undefined)
