@@ -1,3 +1,4 @@
+import type { AgentUsage } from '@railhand/core-api';
 import type { GateReport } from '../engine/services.ts';
 import { renderGateReport } from '../gates/report.ts';
 import type { GateResult } from '../gates/types.ts';
@@ -18,6 +19,8 @@ export interface ReportInput {
   warnings: readonly string[];
   /** The unresolved bot comments that stay open. */
   openComments: readonly string[];
+  /** The tokens of the story from its run log. Without it the report has no tokens line (AC-412.2). */
+  usage?: AgentUsage;
 }
 
 /** What goes into the body of a pull request. */
@@ -56,7 +59,7 @@ function resultOf(report: GateReport): GateResult {
 export function renderReport(input: ReportInput): string {
   const results = [...input.reports].sort((a, b) => a.gate - b.gate).map(resultOf);
   const warnings = [...input.warnings, ...(input.autonomy === 'unverified' ? ['The profile says autonomy is unverified. A person must check the work.'] : [])];
-  return renderGateReport(results, { warnings, notRunLines: input.autonomy === 'build-only' ? ['tests: not run (build-only)'] : [] });
+  return renderGateReport(results, { warnings, notRunLines: input.autonomy === 'build-only' ? ['tests: not run (build-only)'] : [], ...(input.usage === undefined ? {} : { usage: input.usage }) });
 }
 
 /**

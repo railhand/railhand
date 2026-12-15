@@ -1,4 +1,5 @@
-import type { Finding } from '@railhand/core-api';
+import type { AgentUsage, Finding } from '@railhand/core-api';
+import { formatUsage } from '../log/usage.ts';
 import type { GateResult } from './types.ts';
 
 /** Extra input of the gate report. */
@@ -9,6 +10,8 @@ export interface ReportOptions {
   warnings?: readonly string[];
   /** Whole lines for the list of tests that did not run, for example `tests: not run (build-only)` (AC-312.7). */
   notRunLines?: readonly string[];
+  /** The tokens of the agent runs of the story. The report has one line for them only when this is set (AC-412.2). */
+  usage?: AgentUsage;
 }
 
 function cell(text: string): string {
@@ -68,6 +71,7 @@ export function renderGateReport(results: readonly GateResult[], options: Report
     ...(plugin.length === 0 ? [] : section('Findings of review checks', plugin.map(findingLine), '')),
     ...section('Tests not run', notRun, 'All test groups ran.'),
     ...section('Warnings', warnings, 'No warnings.'),
+    ...(options.usage === undefined ? [] : ['', `Agent tokens of the story: ${formatUsage(options.usage)}.`]),
     '',
   ].join('\n');
 }

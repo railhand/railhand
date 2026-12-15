@@ -1,4 +1,5 @@
-import type { Clock, CommandIo, FailureRecord } from '@railhand/core-api';
+import type { AgentUsage, Clock, CommandIo, FailureRecord } from '@railhand/core-api';
+import { formatUsage } from '../log/usage.ts';
 import { orderReady, tierReason, isStarved } from '../lead/priority.ts';
 import type { BreakerState, LeadConfig, ReadyUnit, RunningUnit } from '../lead/types.ts';
 
@@ -18,6 +19,12 @@ export interface WaitEntry {
   reason?: string;
 }
 
+/** The tokens that the agent runs of one story used, from its run log (AC-707.4). */
+export interface StoryTokens {
+  storyKey: string;
+  usage: AgentUsage;
+}
+
 /** What `railhand lead status` shows. The tick makes it from the same data as `decideLead`. */
 export interface LeadStatusData {
   running: readonly RunningUnit[];
@@ -28,6 +35,8 @@ export interface LeadStatusData {
   failures: readonly FailureRecord[];
   /** Units that wait for a saved time. The data comes from the story records, so a new process knows it too. */
   waits?: readonly WaitEntry[];
+  /** The tokens of each active story that has a number. Optional, so a snapshot or a test without it still fits. */
+  tokens?: readonly StoryTokens[];
   /** Lines that say where the data comes from and what only a running `serve` process knows. */
   notes?: readonly string[];
 }
@@ -64,6 +73,7 @@ export function formatLeadStatus(data: LeadStatusData, now: Date, cfg: Pick<Lead
   const waits = (data.waits ?? []).map((wait) => `  ${wait.unit}  until ${wait.until}${wait.reason === undefined ? '' : `  ${wait.reason}`}`);
   const open = data.breakers.filter((state) => state.status !== 'closed').map((state) => `  ${state.system}  ${state.status}${state.since === undefined ? '' : `  since ${state.since}`}`);
   const blocked = data.blocked.map((entry) => `  ${entry.storyKey}${entry.partNumber === undefined ? '' : ` part ${String(entry.partNumber).padStart(2, '0')}`}  ${entry.reason}`);
+  const tokens = (data.tokens ?? []).map((entry) => `  ${entry.storyKey}  ${formatUsage(entry.usage)}`);
   const recent = data.failures.filter((record) => now.getTime() - Date.parse(record.time) <= DAY_MS).map(failureRow);
   const lines = [...notes, ...(notes.length > 0 ? [''] : []), 'Running units:', ...(running.length === 0 ? ['  none'] : running)];
   return [
@@ -73,10 +83,11 @@ export function formatLeadStatus(data: LeadStatusData, now: Date, cfg: Pick<Lead
     ...section('Open breakers:', open, 'none'),
     ...section('Blocked:', blocked, 'none'),
     ...section('Failures of the last 24 hours:', recent, 'none'),
+    ...section('Agent tokens:', tokens, undefined),
   ];
 }
 
-/** `railhand lead status`: prints the running units, the queue with the reason of each position, the open breakers, the blocked units and the failures of the last 24 hours. */
+/** `railhand lead status`: prints the running units, the queue with the reason of each position, the open breakers, the blocked units, the failures of the last 24 hours and the tokens of each story that has a number. */
 export async function leadStatusCommand(args: readonly string[], deps: LeadStatusDeps, io: CommandIo): Promise<number> {
   if (args.length > 0 && args[0] !== 'status') {
     io.err(`Unknown lead command "${args[0] ?? ''}". Use: railhand lead status`);

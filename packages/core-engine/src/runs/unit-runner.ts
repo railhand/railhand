@@ -1,6 +1,7 @@
 import { outputSchemas } from '@railhand/core-api';
 import type { AgentRunner, PromptStore } from '@railhand/core-api';
 import { RunLog } from '../log/run-log.ts';
+import { usageFields } from '../log/usage.ts';
 import { REPAIR_PROMPT_ID } from '../prompts/checks.ts';
 import { OPTIONAL_VARIABLES } from '../prompts/variables.ts';
 import { workPaths } from '../work/layout.ts';
@@ -95,6 +96,7 @@ export class UnitRunner {
       ...(outcome.sessionId === undefined ? {} : { sessionId: outcome.sessionId }),
       ...(outcome.costUsd === undefined ? {} : { costUsd: outcome.costUsd }),
       ...(outcome.turns === undefined ? {} : { turns: outcome.turns }),
+      ...usageFields(outcome.usage),
       durationMs,
       resultValid: check?.ok ?? false,
       readOnlyViolations: executed.violations.length + (executed.gitChanges?.length ?? 0),

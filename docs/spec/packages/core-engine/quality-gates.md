@@ -90,6 +90,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 
 #### FR-412 Gate report
 - AC-412.1 THE gate report SHALL be Markdown with one row per gate (status, command, duration, reason), the spec findings and the standards findings in separate lists, the tests not run, and warnings (missing or old best-practices files, `NOT_VERIFIED` budget).
+- AC-412.2 WHEN the tokens of the story are known (AC-608.9), THE gate report of a pull request SHALL end with one line `Agent tokens of the story: <tokens>.` after the warnings, for example `Agent tokens of the story: 12,345 input, 678 output.` THE line SHALL be written by `renderGateReport` only, from the option `usage`. WHEN the tokens are not known, THE report SHALL have no such line. The line has no money sign, and it is the same WHILE `localModel` is set.
 
 ## 3. Design
 
@@ -154,6 +155,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | TC-427 | AC-412.1 | gate results with spec and standards findings | report | two separate lists and one row per gate |
 | TC-428 | AC-401.4 | profile `fullCheck: mvn clean verify` | run gates | fake `exec` records exactly `mvn clean verify` (no added flag such as `-DskipTests` or `-Djacoco.skip`), and the gate runner writes no file in the checkout |
 | TC-429 | AC-408.7 | a new file `assets/data.bin` with NUL bytes and a made-up access key inside, a file over the limit, a link, two paths whose copy names would meet, an unreadable file | Gate 5 | `gitleaks dir` runs in a temp folder with the raw copy and the printable text, the leak is `FAILED` with the path and no line, the large file and the link are skipped and named, both colliding paths are scanned, the unreadable file gives `ERROR` |
+| TC-430 | AC-412.2 | `renderGateReport` and `composePrBody` with a usage of 12,345 input and 678 output tokens and a cache read number of 0, then without a usage. A pull request body made by `open-or-update-pr` for a story whose run log has no tokens, then with two `agent-run-end` events with tokens | report, pull request | one line `Agent tokens of the story: 12,345 input, 678 output.` after the warnings and no money sign, no line without a usage, and in the body of the pull request the sum of the two events (the second body replaces the first) |
 
 ## 5. Traceability
 
@@ -170,4 +172,4 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | FR-409 | TC-422 to TC-424 | T-08 |
 | FR-410 | TC-425 | T-08 |
 | FR-411 | TC-426 | T-08 |
-| FR-412 | TC-427 | T-08 |
+| FR-412 | TC-427 (T-08), TC-430 (T-63) | T-08, T-63 |

@@ -113,6 +113,14 @@ test('TC-632 a local run adds 0 to the cost, whatever the module reports', async
   assert.equal((await cloud.runner.run(cloud.input())).costUsd, 0.5);
 });
 
+test('TC-637 a local run writes its tokens to the agent-run-end event although its cost is 0', async (t) => {
+  const kit = await makeRunner(t, local({ behaviors: [writes(VALID_AGENT_RESULT, { costUsd: 0, usage: { inputTokens: 900, outputTokens: 60 } })] }));
+  const result = await kit.runner.run(kit.input());
+  assert.equal(result.costUsd, 0);
+  const end = (await kit.events()).find((event) => event.kind === 'agent-run-end');
+  assert.deepEqual([end?.inputTokens, end?.outputTokens], [900, 60]);
+});
+
 test('TC-634 the agent-run event has the model and the provider and address, and no key', async (t) => {
   const kit = await makeRunner(t, local({ env: { SPLASH_API_KEY: 'secret-value' } }));
   await kit.runner.run(kit.input());

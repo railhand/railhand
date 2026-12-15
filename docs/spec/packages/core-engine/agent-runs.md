@@ -102,6 +102,8 @@ Additional rules (D-37, they extend D-29):
 - AC-608.5 WHILE `localModel` is set, THE engine SHALL treat `capabilities.webSearch` as false. `railhand best-practices update` SHALL exit with code 2 and the text "best-practices update needs web search. A local model has no web search. Run it with a config without localModel".
 - AC-608.6 THE `agent-run` event SHALL have `model`. WHILE `localModel` is set, it SHALL also have `localModel` with `provider` and `baseUrl`, and no key.
 - AC-608.7 THE read-only guard (AC-606.6) SHALL accept new files below `<runDir>/pi-agent/`, in the same way as it accepts `claude-settings.json`.
+- AC-608.8 THE `agent-run-end` event SHALL have `inputTokens` and `outputTokens`, and `cacheReadTokens` and `cacheWriteTokens` when they are set, WHEN `AgentRunOutcome.usage` is set, and none of these keys otherwise. The engine SHALL copy only these four keys and only values that are whole numbers of 0 or more. This holds also for a failed run, for the `repair-result` run (one event for each run) and WHILE `localModel` is set (the cost stays 0, AC-608.4, and the tokens are written anyway).
+- AC-608.9 THE tokens of a story SHALL be the sum of the token fields of the `agent-run-end` events of its run log. The sum is not known (no value) WHEN no event has tokens or the sum is 0. `railhand lead status` (AC-707.4) and the pull request report (AC-412.2) SHALL use this sum, and the story record (`StoryRecord`) SHALL NOT change. A token number SHALL be written as plain text with the words `input`, `output`, `cache read` and `cache write`, with groups of three digits and without a money sign.
 
 ## 3. Design
 
@@ -200,6 +202,8 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | TC-634 | AC-608.6 | a run with a local model and `apiKeyEnv: SPLASH_API_KEY` | read the run log | the `agent-run` event has `model`, and `localModel` with `provider` `splash` and `baseUrl`, and holds no key |
 | TC-635 | AC-608.7 | a fake read-only run that leaves `pi-agent/models.json` and `notes.txt` in the run directory | the read-only guard | `pi-agent/models.json` is accepted, and the run fails for `notes.txt` with kind `agent` |
 | TC-636 | AC-601.3 | an extra check that lists a problem for the first valid result and none for the repaired one. Second case: a problem after the repair too. Third case: a first result with an error of the schema | run | first: success after one repair run, and the problem is in the repair prompt. Second: failure after exactly 2 runs with kind `agent` and the problem in the message. Third: the extra check is not called for the invalid result |
+| TC-637 | AC-608.8 | a run with `usage` (four numbers), one with only input and output, one without `usage`, a first run with an invalid result and a `repair-result` run with their own usage, a local run, and a module that gives a usage with a negative cache number and an extra key | run, then the run log | the first event has the four keys, the second only two, the third none, the two events of the repair case have each its own numbers, the local run has the tokens, and the last event has only the valid keys |
+| TC-638 | AC-608.9 | `agent-run-end` events with tokens (with and without cache fields) and other events with token fields, then no event with tokens, a sum of 0, and values that are not counts | `usageOfEvents`, `formatUsage` | the sum of the first (a cache sum only when an event has the field) and none for the others. The text is `12,345 input, 678 output`, a cache number of 0 is left out, and the text has no money sign |
 
 ## 5. Traceability
 
@@ -212,4 +216,4 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | FR-605 | TC-614 to TC-616 | T-05 |
 | FR-606 | TC-617 to TC-619, TC-621 to TC-624, TC-1310 (AC-606.5) | T-05, T-14 |
 | FR-607 | TC-620 | T-23 |
-| FR-608 | TC-629 to TC-635, TC-2222 (T-55) | T-55 |
+| FR-608 | TC-629 to TC-635, TC-2222 (T-55), TC-637, TC-638 (T-63) | T-55, T-63 |

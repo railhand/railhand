@@ -11,7 +11,7 @@ Agent module for `railhand` that runs tasks with the open source coding agent `p
 - Starts `pi --mode json -p` as a subprocess for each task. It uses no SDK.
 - Isolates the run: no extensions, no MCP servers, no skills of the user, no context files of the checkout and no approval of project files.
 - With the core block `localModel`, writes `<runDir>/pi-agent/models.json` and points `pi` at the local server. It never changes `~/.pi/agent/models.json`.
-- Reads the JSON events and reports an outcome to the engine: completed, failed, crashed, timeout or stalled. It reads the turns and the cost.
+- Reads the JSON events and reports an outcome to the engine: completed, failed, crashed, timeout or stalled. It reads the turns, the cost and the tokens.
 - Stops the process at `agent.maxTurns`. For a cloud run it also stops at `agent.maxCostUsd`.
 - Checks the setup with `railhand doctor`: it runs `pi --version` and reads `pi --help`.
 - Works in the modes `local`, `github-actions` and `service`. A local model needs `local` or `service`.
@@ -153,4 +153,5 @@ The code was checked against `pi` 1.10.0 and Splash 1.8.0 on 2026-12-13:
 - A real local run of the runner with the real `pi` against Splash completed. The model wrote `result.json` with the `write` tool.
 - The fixtures `success-local.jsonl` and `error-local.jsonl` are real recordings of that run and of a run with an unknown model. They were scrubbed with `npm run scrub-fixture`. The unknown model gave `stopReason: "error"` with exit code 0.
 - The fixture `success-cloud.jsonl` is a scrubbed recording of one real cloud run of `pi` 1.10.0 on 2026-12-15. It used the provider `github-copilot` with the own login of `pi` (OAuth, no API key) and the model `claude-sonnet-5.5`. The run had 3 turns with the tools `read` and `write`. `pi` estimated the cost at 0.0064 USD. The login is a subscription, so this is not a bill. The rule of `authEnv` and a run with a real API key are not checked with the real program.
+- Each assistant message of `success-cloud.jsonl` is one request with its own token numbers (input 4, 2 and 2, output 95, 76 and 34), so the module sums `message.usage` of the `message_end` events (D-98). The outcome has `usage` with the four sums, also for a local run (cost 0). A stream without numbers gives no `usage`.
 - Windows and the `powershell` tool were not checked.

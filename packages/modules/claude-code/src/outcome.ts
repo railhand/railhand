@@ -72,8 +72,9 @@ function classifyError(summary: StreamSummary, exitCode: number, rules: OutcomeR
   return { outcome: { status: 'failed', message, ...common(summary) } };
 }
 
-function common(summary: StreamSummary): Pick<AgentRunOutcome, 'sessionId' | 'costUsd' | 'turns'> {
+function common(summary: StreamSummary): Pick<AgentRunOutcome, 'sessionId' | 'costUsd' | 'turns' | 'usage'> {
   return {
+    ...(summary.usage === undefined ? {} : { usage: summary.usage }),
     ...(summary.sessionId === undefined ? {} : { sessionId: summary.sessionId }),
     ...(summary.costUsd === undefined ? {} : { costUsd: summary.costUsd }),
     ...(summary.turns === undefined ? {} : { turns: summary.turns }),

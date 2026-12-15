@@ -1,3 +1,5 @@
+import type { AgentUsage } from '@railhand/core-api';
+
 /** What the parser learned from the JSON lines of `pi --mode json` (AC-1313.1). */
 export interface PiStreamSummary {
   sessionId?: string;
@@ -7,6 +9,11 @@ export interface PiStreamSummary {
   turnStarts: number;
   /** The sum of `message.usage.cost.total` of the assistant messages. */
   costUsd: number;
+  /**
+   * The sum of `message.usage` (`input`, `output`, `cacheRead`, `cacheWrite`) of the assistant messages. Each message is one request to
+   * the model, so the values are not a running total. Not set when no message had usable numbers.
+   */
+  usage?: AgentUsage;
   /** The number of `message_end` events of an assistant message. */
   assistantMessages: number;
   /** The `stopReason` of the last assistant message. */
@@ -35,6 +42,42 @@ function costOf(message: Record<string, unknown>): number {
   const cost = isRecord(usage) ? usage.cost : undefined;
   const total = isRecord(cost) ? cost.total : undefined;
   return typeof total === 'number' && Number.isFinite(total) ? total : 0;
+}
+
+function count(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
+function add(left: number | undefined, right: number | undefined): number | undefined {
+  return left === undefined && right === undefined ? undefined : (left ?? 0) + (right ?? 0);
+}
+
+/** The usage of one assistant message. It needs `input` and `output`, else it is `undefined`. A cache value that is not a count is left out. */
+function usageOf(message: Record<string, unknown>): AgentUsage | undefined {
+  const usage = isRecord(message.usage) ? message.usage : undefined;
+  const inputTokens = count(usage?.input);
+  const outputTokens = count(usage?.output);
+  if (inputTokens === undefined || outputTokens === undefined) return undefined;
+  const cacheReadTokens = count(usage?.cacheRead);
+  const cacheWriteTokens = count(usage?.cacheWrite);
+  return {
+    inputTokens,
+    outputTokens,
+    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+  };
+}
+
+/** Adds the usage of one message to the sum. A cache sum is set once any message has that value. */
+function addUsage(sum: AgentUsage | undefined, one: AgentUsage): AgentUsage {
+  const cacheReadTokens = add(sum?.cacheReadTokens, one.cacheReadTokens);
+  const cacheWriteTokens = add(sum?.cacheWriteTokens, one.cacheWriteTokens);
+  return {
+    inputTokens: (sum?.inputTokens ?? 0) + one.inputTokens,
+    outputTokens: (sum?.outputTokens ?? 0) + one.outputTokens,
+    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+  };
 }
 
 /** Reads the lines of `pi --mode json` one by one. A line that is not a JSON object is ignored. */
@@ -93,6 +136,8 @@ export class PiStreamParser {
     const summary = this.#summary;
     summary.assistantMessages += 1;
     summary.costUsd = Math.round((summary.costUsd + costOf(message)) * 1e9) / 1e9;
+    const usage = usageOf(message);
+    if (usage !== undefined) summary.usage = addUsage(summary.usage, usage);
     const reason = text(message.stopReason);
     if (reason === undefined) delete summary.lastStopReason;
     else summary.lastStopReason = reason;

@@ -73,7 +73,7 @@ The module reads each line of standard output as JSON. Lines are split at the ne
 |---|---|
 | `session` | The session ID, for the log |
 | `turn_start` and `turn_end` | The number of turns |
-| `message_end` of an assistant | The cost, the stop reason and the error text |
+| `message_end` of an assistant | The cost, the tokens (`usage` of one request, added to the sum), the stop reason and the error text |
 | `auto_retry_end` with `success` false | The final error |
 | `agent_end` | That the run reached its end |
 | `agent_settled` | Whether `pi` aborted |

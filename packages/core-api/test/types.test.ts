@@ -4,6 +4,8 @@ import {
   assertNever,
   SETTINGS_FORMAT,
   type AgentCapabilities,
+  type AgentRunOutcome,
+  type AgentUsage,
   type AgentRunInput,
   type AgentRunner,
   type AuthProvider,
@@ -250,4 +252,23 @@ test('TC-114 the local model fields are optional and a target keeps its fields',
   assert.deepEqual(localCapabilities.localModelApis, ['openai-completions']);
   assert.equal(inputWithTarget.localModel?.baseUrl, 'http://127.0.0.1:8000');
   assert.equal(typeof contextWithoutLocalModel, 'function');
+});
+
+/** An outcome in the form of the contract before the token counter still compiles, and `usage` has two required and two optional numbers. */
+export const outcomeWithoutUsage: AgentRunOutcome = { status: 'completed', logFile: '/tmp/run/agent.log' };
+export const smallUsage: AgentUsage = { inputTokens: 10, outputTokens: 2 };
+export const fullUsage: AgentUsage = { inputTokens: 10, outputTokens: 2, cacheReadTokens: 5, cacheWriteTokens: 1 };
+export const outcomeWithUsage: AgentRunOutcome = { ...outcomeWithoutUsage, usage: fullUsage };
+// @ts-expect-error a usage without outputTokens does not compile
+export const usageWithoutOutput: AgentUsage = { inputTokens: 10 };
+// @ts-expect-error an optional field does not accept an explicit undefined (exactOptionalPropertyTypes)
+export const usageWithUndefined: AgentUsage = { inputTokens: 10, outputTokens: 2, cacheReadTokens: undefined };
+
+test('TC-115 the usage of an outcome is optional and keeps its numbers', () => {
+  assert.equal(outcomeWithoutUsage.usage, undefined);
+  assert.equal('usage' in outcomeWithoutUsage, false);
+  assert.deepEqual(smallUsage, { inputTokens: 10, outputTokens: 2 });
+  assert.equal(outcomeWithUsage.usage?.cacheWriteTokens, 1);
+  assert.equal(typeof usageWithoutOutput, 'object');
+  assert.equal(typeof usageWithUndefined, 'object');
 });

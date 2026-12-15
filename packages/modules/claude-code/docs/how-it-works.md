@@ -130,7 +130,7 @@ The two limits end with exit code 1 and an error result, so both are `crashed`. 
 
 The number in the text is the limit of that run. The result keeps the cost and the turns, so the outcome has them. A wrong API key in `ANTHROPIC_API_KEY` ends with exit code 1. The result has the subtype `success` but `is_error` is true. The text is `Invalid API key · Fix external API key`, `api_error_status` is 401 and the cost is 0. This is a `permanent` error. The built-in rules check the transient case first and the login case second. A login text is one of `invalid api key`, `please run /login`, `authentication_error`, `oauth token has expired`, `not logged in`, `API Error: 401` and `API Error: 403`. The text `403` alone is not a login problem.
 
-An outcome has the session ID, the cost in USD and the number of turns when the stream has them. A thrown error cannot carry an outcome. So the module puts `costUsd` and `turns` in `error.details`, and the engine copies them (D-12).
+An outcome has the session ID, the cost in USD and the number of turns when the stream has them. It also has the tokens (`usage` of the last `result` event, the total of all turns) when the stream has them. A thrown error cannot carry an outcome. So the module puts `costUsd` and `turns` in `error.details`, and the engine copies them (D-12).
 
 ## Files and data
 

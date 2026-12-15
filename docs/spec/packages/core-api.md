@@ -70,6 +70,10 @@ The stable contract between the engine, the modules and the packs: domain types,
 - AC-111.2 THE new fields `AgentCapabilities.localModelApis`, `AgentRunInput.localModel` and `ModuleContext.localModel` SHALL be optional, so code that was written for the current contract still compiles and the major version stays 1 (D-46).
 - AC-111.3 A module whose capabilities have no `localModelApis`, or an empty list, SHALL count as a module that cannot use a local model (AC-219.1 of [config-and-plugins](core-engine/config-and-plugins.md)).
 
+#### FR-112 Token usage of an agent run (M7)
+- AC-112.1 THE package SHALL export the type `AgentUsage` (`inputTokens`, `outputTokens`, `cacheReadTokens?` and `cacheWriteTokens?`, all whole numbers of 0 or more) and the optional field `AgentRunOutcome.usage?: AgentUsage`, so code that was written for the current contract still compiles and the major version stays 1 (D-46, D-98).
+- AC-112.2 `usage` SHALL hold the tokens of the whole run as the CLI reports them. A module SHALL NOT set it WHEN the stream has no usable numbers, so a missing `usage` means that the tokens are not known and is never the same as 0.
+
 ## 3. Design
 
 ### 3.1 Domain types
@@ -178,7 +182,7 @@ interface LeadAdvisor { readonly id: string; advise(incident: Incident, signal: 
 `LocatedRepo` has the optional field `readFromRemote?: boolean` (true when the folder is the checkout of the user and must not be read from disk). `readFile` reads one text file of a located repository. A link or a special file is refused, and the file must be inside the repository. It rejects when the file does not exist.
 
 `AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`, `localModel?` (the local server of the run, section 3.12, D-93).
-`AgentRunOutcome`: `status` (`completed`, `failed`, `stalled`, `timeout`, `waiting-for-input`, `crashed`), `sessionId?`, `costUsd?`, `turns?`, `logFile`, `message?`. The engine reads `result.json` itself.
+`AgentRunOutcome`: `status` (`completed`, `failed`, `stalled`, `timeout`, `waiting-for-input`, `crashed`), `sessionId?`, `costUsd?`, `turns?`, `usage?` (`AgentUsage`: `inputTokens`, `outputTokens`, `cacheReadTokens?`, `cacheWriteTokens?`, FR-112), `logFile`, `message?`. The engine reads `result.json` itself.
 `Notification`: `kind` (`questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing`, `reminder`, `breaker`, `process-crash`), `storyKey?`, `projectKey?`, `title`, `action` (what to do), `where` (path or URL), `report?`, `recipients: TrackerUser[]`.
 
 ### 3.3 Manifest and module provider
@@ -277,6 +281,7 @@ All text in answers of the control API is already masked (FR-804). The `web-ui` 
 | `src/errors.ts`, `src/coverage.ts`, `src/control.ts`, `src/records.ts` | new | Sections 3.6 to 3.8, FR-105 |
 | `src/settings.ts` | new (T-46) | Section 3.11, FR-110. `src/module.ts`, `src/control.ts` and `src/index.ts` get added lines only |
 | `src/local-model.ts` | new (T-53) | Section 3.12, FR-111. `src/ports/agent.ts`, `src/context.ts` and `src/index.ts` get added lines only |
+| `src/ports/agent.ts` | changed (T-63) | FR-112. The type `AgentUsage` and the field `AgentRunOutcome.usage` are added lines only |
 | `scripts/write-schemas.ts` | new | Writes `schemas/*.schema.json` |
 | `schemas/*.schema.json` | new, generated, committed | FR-104 |
 | `test/*.test.ts` | new | Section 4 |
@@ -418,6 +423,7 @@ The model of a run is `AgentRunInput.model`. `LocalModelTarget` has no model, be
 | TC-112 | AC-110.3 | drafts with each allowed value type, a draft with a nested map `{ a: { b: { c: 1 } } }`, changes with the paths `[jira, workflow]`, `[]`, 9 segments and `[jira, "a.b"]` | `SettingsDraftSchema.safeParse`, `ConfigChangeSchema.safeParse` | the allowed drafts and `[jira, workflow]` pass, the other cases fail |
 | TC-113 | AC-110.1 | `test/types.test.ts`: a `ModuleInstance` without `settings`, a `ControlApi` object without `settings`, and a `SettingsProvider` object with all members | `tsc --noEmit` | compiles, and a provider without `changes` fails to compile (checked with a `// @ts-expect-error` line) |
 | TC-114 | AC-111.1 to AC-111.3 | `test/types.test.ts`: an `AgentRunner` and a `ModuleContext` without the new fields, capabilities with `localModelApis: ['openai-completions']`, an input with `localModel`, and `test/local-model.test.ts` | `tsc --noEmit` and `node --test` | compiles, `LOCAL_MODEL_APIS.splash` equals `['anthropic-messages', 'openai-completions']`, `LOCAL_MODEL_APIS['openai-compatible']` equals `['openai-completions']`, and a `LocalModelTarget` without `baseUrl` fails to compile (checked with a `// @ts-expect-error` line) |
+| TC-115 | AC-112.1, AC-112.2 | `test/types.test.ts`: an outcome without `usage`, an `AgentUsage` with only `inputTokens` and `outputTokens`, one with the two cache numbers, an outcome with `usage`, and (with `@ts-expect-error`) a usage without `outputTokens` and a cache number that is explicitly `undefined` | `tsc --noEmit` | compiles, the outcome without `usage` has no `usage` key, and the two bad forms do not compile |
 
 ## 5. Traceability
 
@@ -434,3 +440,4 @@ The model of a run is `AgentRunInput.model`. `LocalModelTarget` has no model, be
 | FR-109 | AC-109.1, AC-109.2, AC-109.3 | TC-108 | T-01 |
 | FR-110 | AC-110.1 to AC-110.3 | TC-110 to TC-113 | T-46 |
 | FR-111 | AC-111.1 to AC-111.3 | TC-114 (T-53), TC-260 | T-53 |
+| FR-112 | AC-112.1, AC-112.2 | TC-115, TC-1335, TC-1336 | T-63 |

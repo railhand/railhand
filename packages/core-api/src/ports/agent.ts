@@ -63,6 +63,19 @@ export interface AgentRunInput {
 
 export type AgentRunStatus = 'completed' | 'failed' | 'stalled' | 'timeout' | 'waiting-for-input' | 'crashed';
 
+/**
+ * The tokens that the CLI reported for the whole run. All values are whole numbers of zero or more.
+ * A module sets `AgentRunOutcome.usage` only when the stream of the CLI has usage numbers. A run without them has no `usage` (not zero).
+ */
+export interface AgentUsage {
+  inputTokens: number;
+  outputTokens: number;
+  /** Tokens that the CLI read from its cache. Not set when the CLI does not say. */
+  cacheReadTokens?: number;
+  /** Tokens that the CLI wrote to its cache. Not set when the CLI does not say. */
+  cacheWriteTokens?: number;
+}
+
 /** The outcome of one agent run. The engine reads `result.json` itself. */
 export interface AgentRunOutcome {
   status: AgentRunStatus;
@@ -70,6 +83,8 @@ export interface AgentRunOutcome {
   sessionId?: string;
   costUsd?: number;
   turns?: number;
+  /** The tokens of the run, when the CLI reports them. The core writes them to the `agent-run-end` event of the run log. */
+  usage?: AgentUsage;
   logFile: string;
   message?: string;
 }
