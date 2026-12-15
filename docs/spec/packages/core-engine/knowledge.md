@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-14
+updated: 2026-12-13
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -46,6 +46,7 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 - AC-503.1 WHEN the knowledge is missing THE orchestrator SHALL run `analyze-repository` (read-only) with the inventory, the build files, the tool settings, all Markdown and AI instruction files, and a sample of at most 30 source files (spread over modules), and SHALL write the four files of the result. A file goes to the run directory only WHEN it is a regular file inside the clone of at most 200 KB. A link, a special file and a file outside the clone are never read (D-37).
 - AC-503.2 WHEN the result lists differences between build files and Markdown files THE orchestrator SHALL write them to the section `## Differences` of `profile.md`.
 - AC-503.3 THE `analyze-repository` unit SHALL get the checks of AC-505.2 for each kind that is missing, without the secret scan and on the same text that a save writes, as the extra check of its result (AC-601.3). A problem SHALL give one `repair-result` run with the lines `<kind>: <problem>` as errors, before AC-505.3 applies. The secret scan stays at the save.
+- AC-503.4 THE checks of AC-503.3 SHALL also list each entry of `technologies[]` in the new `profile` whose `version` is not a version. A version is an empty text (the version is unknown), or a number with dots, with an optional `v` before it, a part that is `x` or `*`, and an optional suffix after `-` or `+` (`21`, `v22`, `3.12`, `4.1.3`, `2.0.0-rc1`, `3.5.x`). A problem SHALL say that `version` must hold only the version number, or an empty text when the version is unknown, and that the source of the version belongs in the body of the file. It gives the same one `repair-result` run as AC-503.3. A save does not refuse the profile for this reason, because AC-509.6 and AC-509.7 handle a version that is still not a version.
 
 #### FR-504 Profile check
 - AC-504.1 AFTER the analysis and the approval of FR-512 THE orchestrator SHALL run each `tools[]` check of the profile (`command` and an expected version pattern) and IF a tool is missing THEN the story SHALL become `BLOCKED` with the tool name.
@@ -84,6 +85,8 @@ Additional rules (D-42):
 - AC-509.3 WHEN the version line file is missing THE orchestrator SHALL use `common.md` plus the newest older line for a newer version, or only `common.md` for an older version, and SHALL send an `ACTION NEEDED` notification of kind `best-practices-missing` with the command `railhand best-practices update <technology> --version <line>`.
 - AC-509.4 WHEN a library file in `libraryFiles` has a newer `updated` date THE orchestrator SHALL merge again. WHEN a library file is older than `bestPractices.maxAge` (default `90d`) THE PR report and the log SHALL have a warning.
 - AC-509.5 WHEN a technology leaves the profile THE orchestrator SHALL move its file to `history/`.
+- AC-509.6 WHEN the `version` of a technology is not a version (AC-503.4) BUT has a group of numbers with dots THE orchestrator SHALL use the first group (`24.12` for `Node.js 24.12 or newer`) as the version for AC-509.2, AC-509.3 and `technologyVersion`. A version stays as it is.
+- AC-509.7 WHEN the `version` of a technology is empty OR has no number THE orchestrator SHALL treat the version as unknown. It SHALL use `common.md` and the newest line of `index.md` (the highest number of `lines`, or only `common.md` when `lines` is empty), set `technologyVersion` to that line (or `unknown`), send NO `best-practices-missing` notification, and add one warning to the log and to the warnings of the knowledge step that says that the version of the technology is unknown and which line was used. A notification SHALL name only a real version line, and its command SHALL never hold a phrase.
 
 #### FR-510 Commands
 - AC-510.1 `railhand knowledge refresh <repository>`, `knowledge show [<repository>]` and `knowledge clear <repository>` SHALL refresh, print the files with freshness, and move all files to `history/` (except `overrides.md`). `knowledge clear` also moves `approvals.json` and `profile-check.json` to `history/`, so the profile commands need a new approval after a clear.
@@ -151,7 +154,7 @@ verified: true
 | `src/knowledge/files.ts` | Front matter read and write, checks (FR-505) |
 | `src/knowledge/freshness.ts` | FR-506 |
 | `src/knowledge/refresh.ts`, `src/knowledge/profile-check.ts` | FR-504, FR-507 |
-| `src/knowledge/best-practices.ts` | FR-509 |
+| `src/knowledge/best-practices.ts`, `src/knowledge/version.ts` | FR-509, AC-503.4 |
 | `src/commands/knowledge.ts`, `src/commands/best-practices.ts` | FR-510 |
 
 ### 3.3 Test seams
@@ -197,6 +200,9 @@ verified: true
 | TC-525 | AC-512.4, AC-512.5 | the answer "change" with the line `fullCheck: mvn -B verify` | answers | `profile.md` has `fullCheck: mvn -B verify`, `overrides.md` is unchanged, and the new round lists `mvn -B verify` |
 | TC-522 | AC-510.4 | update result with two files, provider writable | command | files written, `git diff` printed, no `workDir/.lock` touched |
 | TC-528 | AC-510.5 | a state store that refuses a key that is not a story key (like the `markdown` tracker), the unit keys `knowledge-node-mini-smoke` and `best-practices-javascript`, then the story key `TASK-0001` and the key `not-a-key` | unit service | the first two run and the store is never asked. `TASK-0001` loads its record. `not-a-key` gives the error of the store |
+| TC-529 | AC-503.4 | a profile with the versions `Node.js 24.12 or newer (README.md; package.json declares no engines field)` and `unknown`, then the versions `21`, `v22`, `3.12`, `4.1.3`, `2.0.0-rc1`, `3.5.x`, an empty text and an empty YAML value, and a phrase of over 60 characters | the extra check of `analyze-repository` and `versionProblems` | one problem for each phrase with the line `profile: The version of the technology <name> is "<phrase>", which is not a version number. ...` that tells the agent to write only the number or an empty text and to put the source in the body, none for the others, a cut phrase in the text, and a YAML value without text is the empty text and not `null`. A profile that still has a phrase is saved |
+| TC-530 | AC-509.6, AC-509.7 | the phrases `Node.js 24.12 or newer (...)`, `Java 21 (the README says 17)`, `latest stable`, an empty text, the real versions of TC-529, and an index with `lines` `["20", "24", "22"]`, then `["4.1", "4.10", "4.2"]`, then none | `cleanVersion`, `versionLine` and `newestLine` | `24.12`, `21`, no version, no version, the real versions unchanged, and the newest line `24`, `4.10`, none. `versionLine` gives the same lines as before for real versions |
+| TC-531 | AC-509.6, AC-509.7 | a profile with the version `Spring Boot 4.1 or newer (...)`, then `Spring Boot 4.3 or newer (...)`, then `the version is in the README only`, then an empty text, and a library with the lines `4.1` and `4.2`, then a library with no line | service run | the first uses `4.1.md`, `technologyVersion: 4.1` and sends no notification. The second sends the command `railhand best-practices update spring-boot --version 4.3`. The third and fourth use `common.md` and `4.2.md`, `technologyVersion: 4.2`, send no notification and give the warning in the log and in the warnings of the result, and a second run writes no new file. The last uses only `common.md` and says so |
 
 ## 5. Traceability
 
@@ -204,13 +210,13 @@ verified: true
 |---|---|---|
 | FR-501 | TC-501, TC-502, TC-526 | T-09 |
 | FR-502 | TC-503, TC-504 | T-09 |
-| FR-503 | TC-501, TC-505, TC-527 | T-09, T-59 |
+| FR-503 | TC-501, TC-505, TC-527, TC-529 | T-09, T-59, T-61 |
 | FR-504 | TC-506, TC-507 | T-09 |
 | FR-505 | TC-508 to TC-510 | T-09 |
 | FR-506 | TC-511, TC-512 | T-09 |
 | FR-507 | TC-513, TC-514 | T-09 |
 | FR-508 | TC-502, TC-515 | T-09 |
-| FR-509 | TC-516 to TC-519 | T-09 |
+| FR-509 | TC-516 to TC-519, TC-530, TC-531 | T-09, T-61 |
 | FR-510 | TC-520 to TC-522, TC-528 | T-09, T-60 |
 | FR-511 | TC-509 | T-09 |
 | FR-512 | TC-523 to TC-525 | T-09 |

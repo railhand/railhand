@@ -67,6 +67,7 @@ flowchart LR
   T55 & T56 & T57 --> T58[T-58 M7 smoke] --> T37
   T05 & T09 --> T59[T-59 repair of knowledge files] --> T37
   T09 --> T60[T-60 command keys] --> T37
+  T09 & T59 --> T61[T-61 technology version] --> T37
 ```
 
 ## 3. Tasks
@@ -137,6 +138,7 @@ Every task is test-first: write the test cases of the task as failing tests, run
 | T-58 | M7 manual smoke | `e2e/SMOKE.md` | TC-2221 | T-55, T-56, T-57 | HIGH (real local and cloud runs, real PRs) | the agent writes the M7 section of `e2e/SMOKE.md` and lists TC-2221 as a skipped step for Kiryl. TC-2221 passes when Kiryl has run it | |
 | T-59 | Repair of knowledge files with feedback (D-96) | `core-engine/src/runs/{types,result,unit-runner}.ts`, `core-engine/src/knowledge/{types,units,save,analysis}.ts`, the prompt `analyze-repository` of `packages/packs/prompts` | AC-601.3, AC-503.3 | T-05, T-09 | MEDIUM | G-01 to G-04 | |
 | T-60 | Command keys do not load a story record (AC-510.5), and `knowledge refresh` probes the local server (AC-218.1) | `core-engine/src/engine/unit-adapter.ts`, `core-engine/src/cli/queue-commands.ts` | AC-510.5, AC-218.1 | T-09, T-54 | LOW | G-01 to G-04 | |
+| T-61 | A `technologies[].version` that is a phrase (D-97): check in the analysis with feedback, and a guard in the best-practices merge | `core-engine/src/knowledge/{version,best-practices,bp-sync,profile,save}.ts`, the prompt `analyze-repository` of `packages/packs/prompts` | AC-503.4, AC-509.6, AC-509.7 | T-09, T-59 | MEDIUM | G-01 to G-04 | |
 | T-37 | Split into four repositories with `git filter-repo` (mapping in architecture section 2), switch cross-repository dependencies to published versions, publish 1.0 | new repositories, release tags, `scripts/rewrite-doc-links.ts` with its test | FR-1004, FR-2310, TC-2311 | T-36, T-45, T-58 | HIGH (public publish) | packages install from npm, `railhand doctor` passes after a fresh global install, links of the docs that leave a repository are absolute URLs | |
 
 ## 4. Human gates

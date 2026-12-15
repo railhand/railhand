@@ -3,7 +3,9 @@ import { checkBeforeSave, checkKnowledgeFile, describeFindings } from './checks.
 import type { KnowledgeFile, KnowledgeStore } from './files.ts';
 import { inputsHashOf } from './inventory.ts';
 import { isoSeconds, KIND_CATEGORIES } from './kinds.ts';
+import { readProfile } from './profile.ts';
 import type { CoreKind, KnowledgeContext, KnowledgeMeta } from './types.ts';
+import { versionProblems } from './version.ts';
 
 /** The result of a save. A failed check is not an exception (AC-505.3). */
 export type SaveResult = { ok: true; updated: string } | { ok: false; message: string };
@@ -59,12 +61,16 @@ function coreText(ctx: KnowledgeContext, kind: CoreKind, content: string, previo
 }
 
 /**
- * The problems that the checks of a save would find in the content of the agent, without the secret scan (AC-505.2, AC-503.3).
+ * The problems that the checks of a save would find in the content of the agent, without the secret scan (AC-505.2, AC-503.3),
+ * and for a profile also a version that is not a version (AC-503.4). A save does not refuse such a profile, the guard of AC-509.6 handles it.
  * It is the same text and the same checks as `saveCoreFile`, so a save never fails for a reason that this list did not show.
  */
 export function checkCoreContent(ctx: KnowledgeContext, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): string[] {
   const { text } = coreText(ctx, kind, content, previous);
-  return checkKnowledgeFile(text, kind, ctx.options.config.knowledge.maxFileKb).map((finding) => finding.message);
+  const problems = checkKnowledgeFile(text, kind, ctx.options.config.knowledge.maxFileKb).map((finding) => finding.message);
+  if (kind !== 'profile') return problems;
+  const profile = readProfile(text);
+  return profile.ok ? [...problems, ...versionProblems(profile.profile.technologies)] : problems;
 }
 
 /**
