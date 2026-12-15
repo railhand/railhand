@@ -1,4 +1,4 @@
-import type { RepoKnowledge } from '@railhand/core-api';
+import type { OrchError, RepoKnowledge } from '@railhand/core-api';
 import { analysisContext } from './context-files.ts';
 import type { KnowledgeFile, KnowledgeStore } from './files.ts';
 import { checkCoreContent, prepareProfile, saveCoreFile } from './save.ts';
@@ -8,6 +8,8 @@ import type { CoreKind, KnowledgeContext } from './types.ts';
 export interface AnalysisOutcome {
   saved: CoreKind[];
   failed: Partial<Record<CoreKind, string>>;
+  /** Set when `analyze-repository` failed with a `transient` error so a missing profile is retried by the Team Lead (AC-511.2). */
+  transientError?: OrchError;
 }
 
 function inventorySummary(ctx: KnowledgeContext): string {
@@ -38,6 +40,7 @@ export async function analyzeRepository(ctx: KnowledgeContext, store: KnowledgeS
   });
   if (!run.ok) {
     for (const kind of missing) outcome.failed[kind] = run.message;
+    if (run.error?.kind === 'transient') outcome.transientError = run.error;
     return outcome;
   }
   for (const kind of missing) {

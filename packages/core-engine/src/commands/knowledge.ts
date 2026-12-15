@@ -1,5 +1,6 @@
 import { mkdir, rename, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isOrchError } from '@railhand/core-api';
 import type { Clock, CommandIo, TrackerUser } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
 import { KnowledgeStore, timeLabel } from '../knowledge/files.ts';
@@ -125,7 +126,14 @@ async function refresh(deps: KnowledgeCommandDeps, args: string[], io: CommandIo
     io.err(`The repository ${name} is not known`);
     return 2;
   }
-  const result = await deps.service.prepare(repo, { key: `knowledge-${name}`, owner: deps.owner }, { force: true });
+  let result;
+  try {
+    result = await deps.service.prepare(repo, { key: `knowledge-${name}`, owner: deps.owner }, { force: true });
+  } catch (error) {
+    if (!isOrchError(error)) throw error;
+    io.err(error.message);
+    return 1;
+  }
   if (result.status === 'blocked') {
     io.err(`Blocked: ${result.reason}`);
     return 1;

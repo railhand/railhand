@@ -42,21 +42,32 @@ test('TC-531 a phrase with a number that has no library file sends the command w
   assert.equal(note.where, 'spring-boot/4.3.md');
 });
 
-for (const [name, version] of [['a phrase without a number', 'the version is in the README only'], ['an empty text', '']] as const) {
-  test(`TC-531 ${name} uses common.md and the newest line, sends no notification and warns`, async (t) => {
-    const rig = await rigWith(t, version);
-    await rig.service.prepare(REPO, STORY);
-    const text = await mergedFile(rig);
-    assert.match(text, /libraryFiles:\n {2}- spring-boot\/common.md@2026-10-02\n {2}- spring-boot\/4.2.md@2026-10-04/);
-    assert.equal(parseDocument(text)?.data.technologyVersion, '4.2');
-    assert.equal(rig.notifications.length, 0);
-    const warned = rig.logLines.filter((line) => line.includes('The version of the technology spring-boot is unknown'));
-    assert.equal(warned.length, 1);
-    assert.match(warned[0] ?? '', /newest line 4\.2/);
-  });
-}
+test('TC-531 a phrase without a number uses common.md and the newest line, sends no notification and warns', async (t) => {
+  const rig = await rigWith(t, 'the version is in the README only');
+  await rig.service.prepare(REPO, STORY);
+  const text = await mergedFile(rig);
+  assert.match(text, /libraryFiles:\n {2}- spring-boot\/common.md@2026-10-02\n {2}- spring-boot\/4.2.md@2026-10-04/);
+  assert.equal(parseDocument(text)?.data.technologyVersion, '4.2');
+  assert.equal(rig.notifications.length, 0);
+  const warned = rig.logLines.filter((line) => line.includes('The version of the technology spring-boot is unknown'));
+  assert.equal(warned.length, 1);
+  assert.match(warned[0] ?? '', /newest line 4\.2/);
+});
 
-test('TC-531 the warning is in the warnings of the result and the second run does not write the file again', async (t) => {
+test('TC-531 an empty text uses common.md and the newest line quietly with no notification and no warning', async (t) => {
+  const rig = await rigWith(t, '');
+  await rig.service.prepare(REPO, STORY);
+  const text = await mergedFile(rig);
+  assert.match(text, /libraryFiles:\n {2}- spring-boot\/common.md@2026-10-02\n {2}- spring-boot\/4.2.md@2026-10-04/);
+  assert.equal(parseDocument(text)?.data.technologyVersion, '4.2');
+  assert.equal(rig.notifications.length, 0);
+  assert.equal(rig.logLines.filter((line) => line.includes('The version of the technology spring-boot is unknown')).length, 0);
+  const ready = await approveAndPrepare(rig);
+  assert.ok(ready.status === 'ready');
+  assert.equal(ready.warnings.filter((line) => line.includes('The version of the technology spring-boot is unknown')).length, 0);
+});
+
+test('TC-531 the warning for a phrase without a number is in the warnings of the result and the second run does not write the file again', async (t) => {
   const rig = await rigWith(t, 'unknown');
   await rig.service.prepare(REPO, STORY);
   const before = await mergedFile(rig);
@@ -68,8 +79,8 @@ test('TC-531 the warning is in the warnings of the result and the second run doe
   assert.equal(rig.notifications.length, 0);
 });
 
-test('TC-531 an unknown version with a library that has no line uses only common.md', async (t) => {
-  const rig = await rigWith(t, '');
+test('TC-531 an unparsed version with a library that has no line uses only common.md and warns, and an empty text does so quietly', async (t) => {
+  const rig = await rigWith(t, 'latest');
   rig.provider.files.set('spring-boot/index.md', '---\ntechnology: spring-boot\nversionModel: minor\nlines: []\nupdated: 2026-10-01\n---\n## Change log\n\n- first\n');
   await rig.service.prepare(REPO, STORY);
   const text = await mergedFile(rig);
@@ -78,4 +89,10 @@ test('TC-531 an unknown version with a library that has no line uses only common
   assert.equal(parseDocument(text)?.data.technologyVersion, 'unknown');
   assert.equal(rig.notifications.length, 0);
   assert.ok(rig.logLines.some((line) => line.includes('only the common rules were used')));
+
+  const quiet = await rigWith(t, '');
+  quiet.provider.files.set('spring-boot/index.md', '---\ntechnology: spring-boot\nversionModel: minor\nlines: []\nupdated: 2026-10-01\n---\n## Change log\n\n- first\n');
+  await quiet.service.prepare(REPO, STORY);
+  assert.equal(parseDocument(await mergedFile(quiet))?.data.technologyVersion, 'unknown');
+  assert.equal(quiet.logLines.some((line) => line.includes('only the common rules were used')), false);
 });

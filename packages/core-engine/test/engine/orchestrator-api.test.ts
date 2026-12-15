@@ -140,3 +140,35 @@ test('the crash handlers are installed once, and the kill switch can be read and
   assert.equal(h.orch.killSwitch, true);
   await h.orch.stop();
 });
+
+test('TC-355 resume and cancel refuse DONE and CANCELLED stories and a DONE sub-task with exit code 2', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(buildRecord('CANCELLED', { key: 'TASK-0100' }));
+  await h.addStory(buildRecord('DONE', { key: 'TASK-0101' }));
+  await h.addStory(buildRecord('IMPLEMENTING', { key: 'TASK-0102', parts: [buildPartRecord({ number: 1, state: 'DONE', subTaskKey: 'TASK-0102-01' })] }));
+
+  await assert.rejects(
+    () => h.orch.signal('resume', 'TASK-0100'),
+    (error: unknown) => error instanceof Error && error.message.includes('already CANCELLED and cannot be resumed') && (error as { details?: { exitCode?: number } }).details?.exitCode === 2,
+  );
+  await assert.rejects(
+    () => h.orch.signal('resume', 'TASK-0101'),
+    (error: unknown) => error instanceof Error && error.message.includes('already DONE and cannot be resumed') && (error as { details?: { exitCode?: number } }).details?.exitCode === 2,
+  );
+  await assert.rejects(
+    () => h.orch.signal('cancel', 'TASK-0100'),
+    (error: unknown) => error instanceof Error && error.message.includes('already CANCELLED and cannot be cancelled') && (error as { details?: { exitCode?: number } }).details?.exitCode === 2,
+  );
+  await assert.rejects(
+    () => h.orch.signal('resume', 'TASK-0102-01'),
+    (error: unknown) => error instanceof Error && error.message.includes('already DONE and cannot be resumed') && (error as { details?: { exitCode?: number } }).details?.exitCode === 2,
+  );
+
+  // Queued request file for a CANCELLED story goes to requests/failed/ with the clear reason
+  await request(h, 'resume', ['TASK-0100']);
+  await h.orch.tick();
+  await h.orch.stop();
+  const failed = await results(h.paths.requestsFailedDir);
+  assert.equal(failed.length, 1);
+  assert.match(String(failed[0]?.reason), /already CANCELLED and cannot be resumed/);
+});

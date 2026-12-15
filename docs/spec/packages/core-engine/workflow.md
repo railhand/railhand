@@ -179,6 +179,7 @@ General rules: any state can go to `BLOCKED` (limit or error) or `CANCELLED` (pe
 #### FR-318 Cancel and resume
 - AC-318.1 WHEN `cancel` comes THE orchestrator SHALL stop the runs of the parts first, then the story, remove the local checkouts by the rule of AC-803.3, leave remote branches and open PRs unchanged, post the PR comment "Stopped by cancel" on each open PR, and set `CANCELLED`.
 - AC-318.2 WHEN `resume` comes for a `BLOCKED` story or part THE orchestrator SHALL reset the counter of the loop that blocked and return to `stateBefore`.
+- AC-318.3 WHEN `railhand resume <key>` or `railhand cancel <key>` names a story that is already `DONE` or `CANCELLED`, or `resume` names a sub-task whose part is already `DONE` or `CANCELLED`, THE command SHALL refuse it with exit code 2 and a clear message (and a queued request file SHALL move to `requests/failed/` with that reason) instead of silently saving a signal.
 
 #### FR-319 Bug fix variant
 - AC-319.1 WHEN the story kind is `bug` (type in `gates.spec.bugIssueTypes`, with `markdown`: `type: bug`) THE Gate 1 sections SHALL be `Symptom`, `Root Cause`, `Fix`, `Verification`, and the Developer role SHALL get the skill `bug-fix-test-first`.
@@ -304,6 +305,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 | TC-333 | AC-316.1 to AC-316.4 | PR in conflict, `resolve-conflicts` succeeds, gates pass | decide and execute with a temp git repo | `--force-with-lease` push, PR comment with file list, state before restored. At the round limit: `BLOCKED` with files. After the return the rebase counter is 0 |
 | TC-334 | AC-317.1 | `needs-refinement` signal while a part is `CODING` | decide | after the unit ends, `NEEDS_REFINEMENT`, after answers `ANALYZING` |
 | TC-335 | AC-318.1, AC-318.2 | cancel with two running parts and one open PR, and resume of a blocked part | decide and execute | part runs stopped first, no branch deleted and no PR closed on the fake code host, one PR comment, `CANCELLED`. Resume: counter reset, `stateBefore` |
+| TC-355 | AC-318.3 | `CANCELLED` and `DONE` stories, a `DONE` sub-task of an active story, and a queued `resume` request for a `CANCELLED` story | `resume` and `cancel` commands and tick | refused with exit code 2 and a message naming the state, and the queued request goes to `requests/failed/` |
 | TC-336 | AC-319.1 | story `type: bug` | Gate 1 config | sections `Symptom`, `Root Cause`, `Fix`, `Verification`, developer skills include `bug-fix-test-first` |
 | TC-337 | AC-320.1, AC-320.2 | merged PR, and an open PR with no issue key | start review | stop with message. Open PR: review uses PR text and says "no linked issue" |
 | TC-338 | AC-320.3, AC-320.4 | review request | decide | units in order: knowledge, `analyze-requirements`, Gate 5 diff checks, two reviews. No build command runs |
@@ -329,6 +331,6 @@ All unit tests call `decide` with a record and an observation built by small hel
 | FR-301 | TC-301, TC-302 | T-06 |
 | FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353 | T-06 |
 | FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69) | T-07, T-69 |
-| FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350 | T-07 |
+| FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71) | T-07, T-71 |
 | FR-320 | TC-337 to TC-340, TC-344 | T-23 |
 | FR-321 | TC-346 to TC-349 | T-23 |

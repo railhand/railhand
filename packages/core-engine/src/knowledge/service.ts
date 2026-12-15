@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { BestPracticesProvider, Clock, RoundAnswers, TrackerUser } from '@railhand/core-api';
+import type { BestPracticesProvider, Clock, OrchError, RoundAnswers, TrackerUser } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import type { SkillScan } from '../prompts/skills.ts';
 import { atomicWrite } from '../platform/files.ts';
@@ -125,12 +125,14 @@ export class KnowledgeService {
     }
     const missing = CORE_KINDS.filter((kind) => !existing.has(kind));
     let profileProblem: string | undefined;
+    let transientError: OrchError | undefined;
     if (missing.length > 0) {
       const outcome = await analyzeRepository(ctx, store, missing, existing);
       for (const [kind, message] of Object.entries(outcome.failed)) {
         this.warn(ctx, message);
         if (kind === 'profile') profileProblem = message;
       }
+      transientError = outcome.transientError;
     }
     for (const [kind, file] of existing) {
       const now = ctx.clock.now();
@@ -140,6 +142,7 @@ export class KnowledgeService {
       if (!result.ok) this.warn(ctx, `${file.name} was not refreshed, the old file stays: ${result.message}`);
     }
     if ((await store.read('profile.md')) !== undefined) return undefined;
+    if (transientError !== undefined) throw transientError;
     return `profile.md could not be made${profileProblem === undefined ? '' : `: ${profileProblem}`}`;
   }
 

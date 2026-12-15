@@ -1,7 +1,10 @@
 import { stat } from 'node:fs/promises';
 import { OrchError } from '@railhand/core-api';
-import type { Clock, CommandIo, Issue, IssueTracker, Signal, StartRequest, StateStore } from '@railhand/core-api';
+import type { Clock, CommandIo, Issue, IssueTracker, Signal, StartRequest, StateStore, StoryRecord } from '@railhand/core-api';
 import type { CommandRequest } from '../work/requests.ts';
+
+/** Story and part states that are final: `resume` and `cancel` cannot act on them (AC-318.3). */
+const FINAL_STATES: ReadonlySet<string> = new Set(['DONE', 'CANCELLED']);
 
 /** The signals that request files gave, until a tick has used them (`resume` and `cancel` of `railhand`). */
 export class SignalBox {
@@ -92,22 +95,35 @@ export async function reviewCommand(deps: RequestDeps, url: string | undefined):
   return `Review request saved: ${await deps.tracker.startReview(url)}`;
 }
 
+interface SignalTarget {
+  record: StoryRecord;
+  /** Set when the key names a sub-task of the story rather than the story itself. */
+  partState?: string;
+}
+
 /** `resume <key>` and `cancel <key>`: the signal goes to the next tick. The key is a story key or a sub-task key. */
 export async function signalCommand(deps: RequestDeps, kind: 'resume' | 'cancel', key: string | undefined): Promise<string> {
   if (key === undefined || key === '') throw usageError(`Usage: railhand ${kind} <key>`);
-  const known = await isKnownKey(deps, key);
-  if (!known) throw usageError(`"${key}" is not the key of a story or a sub-task that is tracked`);
+  const target = await findSignalTarget(deps, key);
+  if (target === undefined) throw usageError(`"${key}" is not the key of a story or a sub-task that is tracked`);
+  const verb = kind === 'resume' ? 'resumed' : 'cancelled';
+  if (FINAL_STATES.has(target.record.state)) throw usageError(`${target.record.key} is already ${target.record.state} and cannot be ${verb}`);
+  if (kind === 'resume' && target.partState !== undefined && FINAL_STATES.has(target.partState)) {
+    throw usageError(`${key} is already ${target.partState} and cannot be ${verb}`);
+  }
   deps.signals.add(key, { kind, at: deps.clock.now().toISOString(), detail: 'command' });
   return `${kind} of ${key} saved for the next tick`;
 }
 
-async function isKnownKey(deps: RequestDeps, key: string): Promise<boolean> {
-  if ((await deps.state.load(key)) !== undefined) return true;
+async function findSignalTarget(deps: RequestDeps, key: string): Promise<SignalTarget | undefined> {
+  const direct = await deps.state.load(key);
+  if (direct !== undefined) return { record: direct };
   for (const storyKey of await deps.state.listActive()) {
     const record = await deps.state.load(storyKey);
-    if (record?.parts.some((part) => part.subTaskKey === key) === true) return true;
+    const part = record?.parts.find((entry) => entry.subTaskKey === key);
+    if (record !== undefined && part !== undefined) return { record, partState: part.state };
   }
-  return false;
+  return undefined;
 }
 
 /** The value of `--owner <id>` in the arguments of a request, or `undefined`. */
