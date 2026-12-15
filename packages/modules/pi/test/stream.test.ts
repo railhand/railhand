@@ -13,10 +13,10 @@ function fixture(name: string): string[] {
 
 test('TC-1329 the cloud fixture gives the session, 3 turns and the cost of the assistant messages', () => {
   const summary = parseStream(fixture('success-cloud.jsonl'));
-  assert.equal(summary.sessionId, 's-1');
+  assert.equal(summary.sessionId, '00000000-0000-7000-8000-000000000001');
   assert.equal(summary.turns, 3);
   assert.equal(summary.turnStarts, 3);
-  assert.equal(summary.costUsd, 0.03);
+  assert.equal(summary.costUsd, 0.0063922);
   assert.equal(summary.assistantMessages, 3);
   assert.equal(summary.lastStopReason, 'stop');
   assert.equal(summary.agentEnd, true);

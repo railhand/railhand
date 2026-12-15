@@ -152,5 +152,5 @@ The code was checked against `pi` 1.10.0 and Splash 1.8.0 on 2026-12-13:
 
 - A real local run of the runner with the real `pi` against Splash completed. The model wrote `result.json` with the `write` tool.
 - The fixtures `success-local.jsonl` and `error-local.jsonl` are real recordings of that run and of a run with an unknown model. They were scrubbed with `npm run scrub-fixture`. The unknown model gave `stopReason: "error"` with exit code 0.
-- The fixture `success-cloud.jsonl` is hand written, because no cloud run was made. The cloud run, the real `pi` with a cloud key and the rule of `authEnv` are not checked with the real program.
+- The fixture `success-cloud.jsonl` is a scrubbed recording of one real cloud run of `pi` 1.10.0 on 2026-12-15. It used the provider `github-copilot` with the own login of `pi` (OAuth, no API key) and the model `claude-sonnet-5.5`. The run had 3 turns with the tools `read` and `write`. `pi` estimated the cost at 0.0064 USD. The login is a subscription, so this is not a bill. The rule of `authEnv` and a run with a real API key are not checked with the real program.
 - Windows and the `powershell` tool were not checked.

@@ -12,7 +12,7 @@ Milestone: M7. Spec: `../../../docs/spec/packages/agent-modules.md` (FR-1310 to 
 - The isolation flags of `buildArgs` (`--no-extensions`, `--no-mcp`, `--no-skills`, `--no-context-files`, `--no-approve`, `--no-session`) stay. Do not remove one without a decision of Kiryl. `pi.extraArgs` must not change them (AC-1310.3).
 - The file `models.json` never holds a key value and never an `apiKey` that starts with `!`.
 - The module reads no `process.env`. It uses the environment of the engine (`AgentRunInput.env`). `process.platform` is read only to choose the tools.
-- Never run the real `pi` or `splash` in a test. Tests use the fake binary of `test/helpers/`. The files `success-local.jsonl` and `error-local.jsonl` are scrubbed recordings of `pi` 1.10.0. The file `success-cloud.jsonl` is hand written (D-26).
+- Never run the real `pi` or `splash` in a test. Tests use the fake binary of `test/helpers/`. The files `success-local.jsonl`, `error-local.jsonl` and `success-cloud.jsonl` are scrubbed recordings of `pi` 1.10.0. The cloud file was recorded on 2026-12-15 with the provider `github-copilot` and the own login of `pi`.
 - Import other packages only by package name, never by a relative path outside this folder. This module imports `core-api` for types only.
 - Use only the placeholders `yourcompany`, `github.yourcompany.example` and `yourcompany.atlassian.net`.
 - Change files outside this package only where the plan allows it (shared files: add lines only).
