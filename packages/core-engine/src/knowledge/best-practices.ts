@@ -35,6 +35,11 @@ function compareLines(left: string, right: string): number {
   return 0;
 }
 
+/** The newest line of the index (the highest number), or `undefined` when the index has no line (AC-509.7). */
+export function newestLine(index: BpIndex): string | undefined {
+  return [...index.lines].sort(compareLines).at(-1);
+}
+
 /**
  * The version line of a version (AC-509.2): `4.1` for `4.1.3` with `versionModel: minor`, `21` for `21.0.4` with `major`.
  * When the line is not in the index and an older line exists, `fallback` is the newest older line (AC-509.3).

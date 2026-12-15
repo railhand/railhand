@@ -1,6 +1,6 @@
 ---
 id: analyze-repository
-version: 3
+version: 4
 description: Learns a repository and writes its profile, standards, limitations and glossary
 role: architect
 skills: []
@@ -36,6 +36,7 @@ Give the full Markdown of each file in `result.json`. Each file starts with YAML
 
 - Each of `standards` and `limitations` has a `## Rules` section. Every rule is a heading `### STD-001 Title` or `### LIM-001 Title` (level 3 or 4, not a list item), then the rule text. Each file also has a `## Change log` section. A glossary has terms and the change log. A profile has rules only when useful, and always has the change log.
 - Write each rule in full, with the reason, so a reader needs no other file.
+- The `version` of a technology is only the version number, for example `21` or `4.1.3`, or an empty text when you do not know it. Never write a phrase there. Write the source of the version in the body of the profile.
 - A command is a list of strings, or one text that is split at spaces. The only placeholder is `{module}`. Never use `&&`, `||`, `|`, `;`, `>`, `<`, a backtick, `$(` or a leading `NAME=value`.
 - Take a command only from a file of the repository. When no file gives it, write an empty text. Never invent a command or a tool.
 - A file has at most 20 KB. Do not write web links. Never write a secret, a token or a password.

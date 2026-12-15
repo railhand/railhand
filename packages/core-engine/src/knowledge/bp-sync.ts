@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto';
 import type { LibraryFileRef } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import { checkBeforeSave, describeFindings } from './checks.ts';
-import { mergeBestPractices, parseIndex, versionLine } from './best-practices.ts';
+import { mergeBestPractices, newestLine, parseIndex, versionLine } from './best-practices.ts';
 import type { KnowledgeStore } from './files.ts';
 import { parseDuration } from './freshness.ts';
 import { isoSeconds } from './kinds.ts';
 import { readProfile } from './profile.ts';
 import type { Profile } from './profile.ts';
 import type { KnowledgeContext, KnowledgeMeta } from './types.ts';
+import { cleanVersion } from './version.ts';
 
 type Technology = Profile['technologies'][number];
 
@@ -47,8 +48,19 @@ interface Selection {
   index: NonNullable<ReturnType<typeof parseIndex>>;
   line: string;
   exact: boolean;
+  /** The version for the front matter: the cleaned version, or the newest line when the version is unknown. */
+  version: string;
+  /** True when the profile has no usable version (AC-509.7). */
+  unknown: boolean;
   commonRef: LibraryFileRef | undefined;
   lineRef: LibraryFileRef | undefined;
+}
+
+function warnUnknown(ctx: KnowledgeContext, tech: Technology, chosen: Selection): void {
+  const used = chosen.unknown && chosen.lineRef !== undefined ? `the newest line ${chosen.line} was used` : 'only the common rules were used';
+  const message = `The version of the technology ${tech.name} is unknown in profile.md, so ${used}`;
+  ctx.options.logger.warn(message, { repository: ctx.repo.name });
+  ctx.warnings.push(message);
 }
 
 async function select(ctx: KnowledgeContext, refs: readonly LibraryFileRef[], tech: Technology): Promise<Selection | undefined> {
@@ -56,15 +68,19 @@ async function select(ctx: KnowledgeContext, refs: readonly LibraryFileRef[], te
   const indexRef = own.find((ref) => ref.file === 'index.md');
   const index = indexRef === undefined ? undefined : parseIndex((await ctx.provider.read(indexRef)) ?? '');
   if (index === undefined) return undefined;
-  const selected = versionLine(index, tech.version);
-  const exact = index.lines.includes(selected.line);
+  const cleaned = cleanVersion(tech.version);
+  const newest = newestLine(index);
+  const selected: { line: string; fallback?: string } = cleaned === undefined ? { line: newest ?? '' } : versionLine(index, cleaned);
+  const exact = cleaned === undefined || index.lines.includes(selected.line);
   const lineName = exact ? selected.line : selected.fallback;
   return {
     index,
     line: selected.line,
     exact,
+    version: cleaned ?? newest ?? 'unknown',
+    unknown: cleaned === undefined,
     commonRef: own.find((ref) => ref.file === 'common.md'),
-    lineRef: lineName === undefined ? undefined : own.find((ref) => ref.file === `${lineName}.md`),
+    lineRef: lineName === undefined || lineName === '' ? undefined : own.find((ref) => ref.file === `${lineName}.md`),
   };
 }
 
@@ -101,12 +117,13 @@ async function mergeOne(ctx: KnowledgeContext, store: KnowledgeStore, refs: read
   if (chosen === undefined) return;
   const used = [chosen.commonRef, chosen.lineRef].filter((ref): ref is LibraryFileRef => ref !== undefined);
   warnOld(ctx, used);
+  if (chosen.unknown) warnUnknown(ctx, tech, chosen);
   const libraryFiles = used.map(refKey);
   const name = `best-practices/${tech.name}.md`;
   const existing = await store.read(name);
   if (existing !== undefined && JSON.stringify(existing.meta?.libraryFiles ?? []) === JSON.stringify(libraryFiles)) return;
   const now = isoSeconds(ctx.clock.now());
-  const meta = metaFor(ctx, tech, libraryFiles, existing?.meta?.created, now);
+  const meta = metaFor(ctx, { name: tech.name, version: chosen.version }, libraryFiles, existing?.meta?.created, now);
   const text = mergeBestPractices(chosen.index, await readRef(ctx, chosen.commonRef), await readRef(ctx, chosen.lineRef), meta);
   const findings = await checkBeforeSave(text, 'best-practices', ctx.options.config.knowledge.maxFileKb, ctx.scan);
   if (findings.length > 0) {

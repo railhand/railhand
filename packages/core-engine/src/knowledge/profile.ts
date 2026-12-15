@@ -6,7 +6,7 @@ const CommandValue = z.union([z.string(), z.array(z.string())]);
 const EnvValue = z.union([z.string(), z.null()]).transform((value) => value ?? '');
 
 const ProfileSchema = z.object({
-  technologies: z.array(z.object({ name: z.string(), version: z.coerce.string() })).default([]),
+  technologies: z.array(z.object({ name: z.string(), version: z.union([z.null(), z.coerce.string()]).transform((value) => value ?? '') })).default([]),
   tools: z.array(z.object({ name: z.string(), command: CommandValue, expect: z.string().optional() })).default([]),
   env: z.record(z.string(), EnvValue).default({}),
   commands: z.record(z.string(), CommandValue).default({}),
