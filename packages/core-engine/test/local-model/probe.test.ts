@@ -86,11 +86,33 @@ test('TC-256 a server that answers after the time limit gives the "no answer" te
 });
 
 test('TC-257 later_system is true for a text and for a map of native or patched, false for the others', async (t) => {
-  const cases: [unknown, boolean][] = [['native', true], [{ a: 'native', b: 'patched' }, true], [{ a: 'native', b: 'unsupported' }, false], [{}, false], ['', false]];
+  const cases: [unknown, boolean][] = [['native', true], [{ a: 'native', b: 'patched' }, true], [{ a: 'native', b: 'unsupported' }, false], ['', false]];
   for (const [later, want] of cases) {
     const fake = await startFakeHttp(splashRoutes('', { json: { chat_template: { later_system: later } } }), t);
     const result = await probe(block({ provider: 'splash', baseUrl: fake.url }));
     assert.equal(result.target.laterSystem, want, JSON.stringify(later));
+  }
+});
+
+test('TC-275 laterSystem follows the rule of Splash 1.8.0: only native and patched are true, an empty map is true', async (t) => {
+  const missing = { chat_template: {} };
+  const cases: [string, unknown, boolean][] = [
+    ['native', { chat_template: { later_system: 'native' } }, true],
+    ['patched', { chat_template: { later_system: 'patched' } }, true],
+    ['unsupported', { chat_template: { later_system: 'unsupported' } }, false],
+    ['empty text', { chat_template: { later_system: '' } }, false],
+    ['missing', missing, false],
+    ['empty map', { chat_template: { later_system: {} } }, true],
+    ['map of native and patched', { chat_template: { later_system: { a: 'native', b: 'patched' } } }, true],
+    ['map with unsupported', { chat_template: { later_system: { a: 'native', b: 'unsupported' } } }, false],
+    ['map with a number', { chat_template: { later_system: { a: 'native', b: 1 } } }, false],
+    ['number', { chat_template: { later_system: 1 } }, false],
+    ['null', { chat_template: { later_system: null } }, false],
+  ];
+  for (const [name, status, want] of cases) {
+    const fake = await startFakeHttp(splashRoutes('', { json: status }), t);
+    const result = await probe(block({ provider: 'splash', baseUrl: fake.url }));
+    assert.equal(result.target.laterSystem, want, name);
   }
 });
 
