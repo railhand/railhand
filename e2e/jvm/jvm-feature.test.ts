@@ -11,6 +11,7 @@ import { repoFixture } from '../harness/paths.ts';
 import { pickKeys, readExpected, snapshotOf } from '../harness/snapshot.ts';
 import { gateOutcome, readRunLog } from '../harness/story.ts';
 import type { GateOutcome } from '../harness/story.ts';
+import { assertNotStuck } from '../harness/stuck.ts';
 
 /** The folders that a build writes. They must stay out of the fixture repository (the harness builds in a copy). */
 const BUILD_OUTPUTS = ['target', 'build', '.gradle'];
@@ -47,7 +48,7 @@ async function runStory(t: TestContext, repo: 'kotlin-maven' | 'java-gradle'): P
   const expected = (await readExpected(env)) as unknown as Expected;
   // The person does not merge, so the story waits for the human review of its pull request.
   const result = await drive(env, { policy: { answers: [], merge: false }, until: (record) => record?.state === 'HUMAN_REVIEW', timeoutMs: CALL_TIMEOUT_MS });
-  assert.equal(result.stuck, false, 'the story must reach the human review');
+  await assertNotStuck(env, result, 'the story must reach the human review');
   const key = result.key ?? '';
   const snapshot = await snapshotOf(env, key);
   assert.deepEqual(pickKeys(snapshot, expected.snapshot), expected.snapshot);

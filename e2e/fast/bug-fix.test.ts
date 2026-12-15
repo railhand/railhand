@@ -7,13 +7,14 @@ import { E2eEnv } from '../harness/env.ts';
 import { drive } from '../harness/flow.ts';
 import { pickKeys, readExpected, snapshotOf } from '../harness/snapshot.ts';
 import { names, readRunLog, storyDirOf } from '../harness/story.ts';
+import { assertNotStuck } from '../harness/stuck.ts';
 
 test('TC-2202 a bug story has the spec sections of a bug, the Developer run lists bug-fix-test-first and the pull request is opened', { timeout: 300_000 }, async (t) => {
   const env = await E2eEnv.create(t, { scenario: 'bug-fix' });
   const expected = (await readExpected(env)) as { snapshot: Record<string, unknown>; specSections: string[]; developerSkill: string };
   // The person does not merge, so the story waits for the human review of its pull request.
   const result = await drive(env, { policy: { answers: [], merge: false }, until: (record) => record?.state === 'HUMAN_REVIEW' });
-  assert.equal(result.stuck, false, 'the story must reach the human review');
+  await assertNotStuck(env, result, 'the story must reach the human review');
   const key = result.key ?? '';
   assert.deepEqual(pickKeys(await snapshotOf(env, key), expected.snapshot), expected.snapshot);
   // The spec of the part has the four sections of a bug fix (AC-319.1).
