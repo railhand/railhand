@@ -38,6 +38,8 @@ export type Decision = { outcome: Omit<AgentRunOutcome, 'logFile'> } | { error: 
 
 const NO_RULES: OutcomeRules = { authPatterns: [], transientPatterns: [] };
 const TRANSIENT = /\b(429|5\d\d)\b/;
+/** A network problem: the server is stopped, restarting or too slow, or the name does not resolve (AC-1313.4). */
+const NETWORK = /\b(?:ECONNREFUSED|ECONNRESET|ECONNABORTED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|UND_ERR_(?:SOCKET|CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|CLOSED))\b|connection refused|unable to connect|can't reach the api|fetch failed|socket hang up|other side closed|request timed out/i;
 const LOGIN = /\b(401|403)\b/;
 
 function common(done: Finished): Pick<AgentRunOutcome, 'sessionId' | 'costUsd' | 'turns' | 'usage'> {
@@ -73,7 +75,7 @@ function errorText(done: Finished): string {
 function classify(done: Finished, rules: OutcomeRules): Decision {
   const message = errorText(done);
   const details = { costUsd: done.local ? 0 : done.summary.costUsd, turns: done.summary.turns };
-  if (TRANSIENT.test(message) || rules.transientPatterns.some((pattern) => pattern.test(message))) {
+  if (TRANSIENT.test(message) || NETWORK.test(message) || rules.transientPatterns.some((pattern) => pattern.test(message))) {
     return { error: { kind: 'transient', message: `pi error: ${message.slice(0, 300)}`, details } };
   }
   if (LOGIN.test(message) || rules.authPatterns.some((pattern) => pattern.test(message))) {

@@ -46,9 +46,12 @@ function spent(summary: StreamSummary): Record<string, unknown> {
   };
 }
 
-/** True for status 429, a status of 500 or more, or a text that the config names as a short problem of the service. */
+/** A network problem: the server is stopped, restarting or too slow, or the name does not resolve (AC-1301.8). The status is missing in these texts. */
+const NETWORK_PATTERN = /\b(?:ECONNREFUSED|ECONNRESET|ECONNABORTED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|UND_ERR_(?:SOCKET|CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|CLOSED))\b|connection refused|unable to connect|can't reach the api|fetch failed|socket hang up|other side closed|request timed out/i;
+
+/** True for status 429, a status of 500 or more, a network problem, or a text that the config names as a short problem of the service. */
 function isTransient(text: string, status: number | undefined, rules: OutcomeRules): boolean {
-  return (status !== undefined && (status === 429 || status >= 500)) || rules.transientPatterns.some((pattern) => pattern.test(text));
+  return (status !== undefined && (status === 429 || status >= 500)) || NETWORK_PATTERN.test(text) || rules.transientPatterns.some((pattern) => pattern.test(text));
 }
 
 /** True for status 401 or 403, a built-in login text, or a text that the config names as a login problem. */

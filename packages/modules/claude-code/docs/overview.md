@@ -102,7 +102,7 @@ The tests use output that was recorded with the real program. The newest recordi
 
 A run with a local model was checked on 2026-12-14 (test TC-2221, run 1) with `claude` 2.1.346, Splash 1.8.0 and the model `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M`. One feature story reached `HUMAN_REVIEW` with a draft pull request. The cost was 0 in all 12 agent runs. `claude` printed a cost of about 0.2 in its own log, and the engine wrote 0. A bug story and the provider `anthropic-compatible` were not checked with a real run.
 
-These facts are not checked: a real 429 or 5xx answer from the API, and an edit run with real tools in 2.1.331. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
+A stopped local server, a closed socket, an unknown host and a local server that answered 429, 503, 504 or 529 were tried with the real CLI 2.1.346 on 2026-12-15. They give `transient` errors. These facts are not checked: a real 429 or 5xx answer from the cloud API, and an edit run with real tools in 2.1.331. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
 
 ## Next steps
 

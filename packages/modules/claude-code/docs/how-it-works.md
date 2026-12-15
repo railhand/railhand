@@ -113,7 +113,7 @@ The module checks these rules in order. The first rule that fits decides.
 | No output for `stallMs` | `stalled` | `no output for too long` |
 | The time limit is over | `timeout` | `time limit reached` |
 | The engine aborted the run | `failed` | `the run was stopped` |
-| An error result, API status 429 or 5xx, or a text of `claudeCode.transientPatterns` | thrown error `transient` | `Claude Code API error <status>: <text>` |
+| An error result, API status 429 or 5xx, a network text (for example `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `fetch failed`, `request timed out`), or a text of `claudeCode.transientPatterns` | thrown error `transient` | `Claude Code API error <status>: <text>` |
 | An error result with a login text, status 401 or 403, or a text of `claudeCode.authPatterns` | thrown error `permanent` | `Claude Code login or API key problem: <text>` |
 | Any other error result, exit code not 0 | `crashed` | `claude exited with exit code <n>, <subtype>: <text>` |
 | Any other error result, exit code 0 | `failed` | `<subtype>: <text>` |
@@ -174,7 +174,7 @@ The module gets its environment from the engine and uses no other variable. The 
 
 ### What was checked
 
-The recorded files come from Claude Code 2.1.322 and from 2.1.331. The newest ones were recorded on 2026-12-12 in small runs with the cheapest model. The `init` and hook events were cut and the paths were scrubbed. They hold a good run, the turn limit, the budget limit and a wrong API key. Older files for other error cases are written by hand. These facts are not checked: a real 429 or 5xx answer, and an edit run with real tools in 2.1.331. The program updates itself often, so the versions change.
+The recorded files come from Claude Code 2.1.322 and from 2.1.331. The newest ones were recorded on 2026-12-12 in small runs with the cheapest model. The `init` and hook events were cut and the paths were scrubbed. They hold a good run, the turn limit, the budget limit and a wrong API key. The folder 2.1.346 holds error runs of 2026-12-15 against a stopped or failing local server on `127.0.0.1`. Older files for other error cases are written by hand. These facts are not checked: a real 429 or 5xx answer of the cloud API, and an edit run with real tools in 2.1.331. The program updates itself often, so the versions change.
 
 ## Next steps
 

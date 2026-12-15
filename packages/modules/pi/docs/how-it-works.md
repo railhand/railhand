@@ -20,7 +20,7 @@ flowchart TB
   S --> G
   F --> G[decideOutcome]:::module
   G -->|exit code 0 and agent_end| H[completed with session, turns and cost]:::done
-  G -->|429, 5xx, 401 or 403 text| I[error of kind transient or permanent]:::blocked
+  G -->|429, 5xx, network, 401 or 403 text| I[error of kind transient or permanent]:::blocked
   G -->|other cases| J[failed, crashed, stalled or timeout]:::blocked
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
@@ -90,7 +90,7 @@ The function `decideOutcome` checks the facts of the finished process in this or
 | the module stopped the process at the cost limit | outcome `crashed`, `Reached the cost limit of N USD` |
 | the signal of the engine was aborted, or `agent_settled` says `aborted` | outcome `crashed` |
 | exit code 0, `agent_end`, an assistant message and a last stop reason that is not `error` or `aborted` | outcome `completed` |
-| an error text with 429 or a 5xx status, or a text of `pi.transientPatterns` | error of kind `transient` |
+| an error text with 429 or a 5xx status, a network text (for example `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `UND_ERR_SOCKET`, `fetch failed`, `socket hang up`, `request timed out`), or a text of `pi.transientPatterns` | error of kind `transient` |
 | an error text with 401 or 403, or a text of `pi.authPatterns` | error of kind `permanent` |
 | another error text | outcome `failed` when `agent_end` came, else `crashed` |
 
