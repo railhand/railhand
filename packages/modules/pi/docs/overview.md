@@ -76,7 +76,7 @@ Warning: a cloud run calls the provider with your key. It can cost money. The ke
 
 ## What was checked
 
-The code was checked with `pi` 1.10.0 and Splash 1.8.0 on 2026-12-13. A real local run completed, and the model wrote the result file with the `write` tool. The cloud path is checked with hand-written events only. See the [README](../README.md#what-was-checked).
+The code was checked with `pi` 1.10.0 and Splash 1.8.0 on 2026-12-13. A real local run completed, and the model wrote the result file with the `write` tool. One real cloud run was recorded on 2026-12-15 with the provider `github-copilot` and the own login of `pi`. A run with a real API key is not checked. See the [README](../README.md#what-was-checked).
 
 ## Next steps
 

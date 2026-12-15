@@ -38,9 +38,9 @@ test('TC-1329 a cloud run reports session, turns and cost, passes the lines and 
   const seen: string[] = [];
   const outcome = await setup.runner.run({ ...setup.input, onOutput: (line) => seen.push(line) }, NEVER);
   assert.equal(outcome.status, 'completed');
-  assert.equal(outcome.sessionId, 's-1');
+  assert.equal(outcome.sessionId, '00000000-0000-7000-8000-000000000001');
   assert.equal(outcome.turns, 3);
-  assert.equal(outcome.costUsd, 0.03);
+  assert.equal(outcome.costUsd, 0.0063922);
   assert.equal(outcome.logFile, join(setup.runDir, 'agent.log'));
   assert.ok(seen.includes('not json'));
   assert.ok(seen.includes('{"type":"note","text":"a\u2028b"}'), 'the U+2028 line is one line');

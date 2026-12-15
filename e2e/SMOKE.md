@@ -636,13 +636,13 @@ Expected:
 
 ## Recording the cloud fixture of pi (T-57, D-26)
 
-The fixtures `success-local.jsonl` and `error-local.jsonl` in `packages/modules/pi/test/fixtures/1.10.0/` are scrubbed recordings of `pi` 1.10.0 against Splash 1.8.0 from 2026-12-13. The fixture `success-cloud.jsonl` is still hand written. A person must record it under the human gate:
+The fixtures `success-local.jsonl` and `error-local.jsonl` in `packages/modules/pi/test/fixtures/1.10.0/` are scrubbed recordings of `pi` 1.10.0 against Splash 1.8.0 from 2026-12-13. The fixture `success-cloud.jsonl` is a scrubbed recording of `pi` 1.10.0 from 2026-12-15. It used the provider `github-copilot` with the own login of `pi` (OAuth, no API key), the model `claude-sonnet-5.5` and a cost estimate of 0.0064 USD. To record it again, a person does this under the human gate:
 
 Gate text: "I am about to record one cloud run of `pi` for the fixture of the module `@railhand/pi`. This affects one cloud provider account, with a cost of at most 1 USD. Type 'proceed' to continue or describe any changes."
 
-1. Export the key of the provider. Make a temporary folder with a small task and a run directory.
+1. Export the key of the provider, or use the own login of `pi` for a provider such as `github-copilot`. Make a temporary folder with a small task and a run directory.
 2. Run `pi --mode json -p --no-session --no-extensions --no-mcp --no-skills --no-prompt-templates --no-themes --no-context-files --no-approve --tools read,grep,find,ls,write --provider <provider> --model <model>` with a short prompt on stdin, and save the lines of stdout to `success-cloud.jsonl`.
-3. Run `npm run scrub-fixture -- packages/modules/pi/test/fixtures/1.10.0/success-cloud.jsonl`, then `npm test -w @railhand/pi`.
+3. Run `npm run scrub-fixture -- packages/modules/pi/test/fixtures/1.10.0/success-cloud.jsonl`. Replace the path of the temporary folder in the `cwd` fields by `/work/checkout`. Then run `npm test -w @railhand/pi`. The tests `TC-1329` hold the session id and the cost of the recording, so change both values when you record again.
 4. If a test fails, compare the event names of the file with `src/stream.ts` and report the difference. Do not change the spec.
 
 ## TC-2312 to TC-2314 Documentation read by a person (T-45)
