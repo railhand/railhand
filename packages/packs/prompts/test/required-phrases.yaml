@@ -50,6 +50,15 @@
 - { prompt: review-spec, ac: AC-2002.4, phrase: 'split rules' }
 - { prompt: review-spec, ac: AC-2002.4, phrase: '`limitations.md`' }
 - { prompt: review-spec, ac: AC-2002.4, phrase: 'This run has no checkout of the repository' }
+- { prompt: review-spec, ac: AC-2002.4, phrase: 'as a Markdown heading with the exact name' }
+- { prompt: review-spec, ac: AC-2002.4, phrase: 'Parts are independent unless a part really needs the code of another part' }
+- { prompt: review-spec, ac: AC-2002.4, phrase: 'Do not ask to add `dependsOn` only because two parts change the same file' }
+
+# AC-2002.2 fix-spec (aligned with write-spec)
+- { prompt: fix-spec, ac: AC-2002.2, phrase: 'as a Markdown heading with the exact name' }
+- { prompt: fix-spec, ac: AC-2002.2, phrase: 'in one place of the spec only' }
+- { prompt: fix-spec, ac: AC-2002.2, phrase: 'Parts are independent unless a part really needs the code of another part' }
+- { prompt: fix-spec, ac: AC-2002.2, phrase: 'Do not add `dependsOn` only because two parts change the same file' }
 
 # AC-2002.5 implement-part
 - { prompt: implement-part, ac: AC-2002.5, phrase: 'Edit and build only in the checkout' }

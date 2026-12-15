@@ -1,6 +1,6 @@
 ---
 id: review-spec
-version: 1
+version: 2
 description: Reviews a story spec as a cold reader and lists every place where a coding agent would have to guess
 role: quality-engineer
 skills: []
@@ -27,8 +27,8 @@ This run has no checkout of the repository, so you can not read its code. Use on
 
 1. **Guessing.** List every place where a coding agent would have to guess: a missing value, a name, a status code, an error case, an order of steps, a default, or a word with two meanings. One place is one finding.
 2. **Criteria and tests.** Each criterion has one `SHALL` and concrete values. Each criterion has a test case and each test case covers a criterion. Test cases have Given/When/Then with exact values.
-3. **Mandatory sections.** Feature: `API Endpoints`, `Data Models`, `Error Handling`, `Test Scenarios`, `Acceptance Criteria`, `Out of Scope`. Bug: `Symptom`, `Root Cause`, `Fix`, `Verification`. A section may say `Not applicable: <reason>`, but the reason must be true.
-4. **Split rules.** Each part is a vertical slice with a `Delivers:` line. Prefactoring comes first when needed. A wide change of a shared contract uses expand-migrate-contract. A part fits one run and stays below the diff limit. `dependsOn` is complete.
+3. **Mandatory sections.** Feature: `API Endpoints`, `Data Models`, `Error Handling`, `Test Scenarios`, `Acceptance Criteria`, `Out of Scope`. Bug: `Symptom`, `Root Cause`, `Fix`, `Verification`. Each mandatory section must appear as a Markdown heading with the exact name (for example `## Verification`). A section may say `Not applicable: <reason>`, but the reason must be true.
+4. **Split rules.** Each part is a vertical slice with a `Delivers:` line. Prefactoring comes first when needed. A wide change of a shared contract uses expand-migrate-contract. A part fits one run and stays below the diff limit. Parts are independent unless a part really needs the code of another part, and then the part names that file or function. Do not ask to add `dependsOn` only because two parts change the same file, because the orchestrator orders those parts itself. Report a finding when a part lists a `dependsOn` it does not need, or misses a real code dependency.
 5. **Existing code.** Each thing marked `Existing (do not recreate)` has a path in the spec, and each new thing is marked as new. Check the names and paths against the repository knowledge only. Report a finding only when the knowledge shows that a path or name is wrong, or that a thing marked as new already exists, or when the spec asks for a library that the knowledge says is not allowed. A thing that the knowledge does not mention is not a finding, because you can not see the code.
 6. **Limitations.** The spec does not conflict with `limitations.md`, `overrides.md` or `standards.md`. It does not need a newer language feature or a library that is not allowed.
 7. **Test seams.** The seams are few, high and existing when possible.
