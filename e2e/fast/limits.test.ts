@@ -7,6 +7,7 @@ import { describeRun } from '../harness/run-cli.ts';
 import { readExpected } from '../harness/snapshot.ts';
 import type { LogEvent } from '../harness/story.ts';
 import { partOf, readRecord, readRunLog } from '../harness/story.ts';
+import { assertNotStuck } from '../harness/stuck.ts';
 
 /** The number of gate rounds of part 1 in the run log: the first run and the runs after each fix. */
 async function gateRounds(env: E2eEnv, key: string): Promise<number> {
@@ -26,7 +27,7 @@ test('TC-2205 Gate 3 fails in each round: the part is BLOCKED after 3 rounds, re
   const env = await E2eEnv.create(t, { scenario: 'limits', config: { teamLead: { advisor: 'none' } } });
   const expected = (await readExpected(env)) as { gateRoundsBeforeBlock: number; gateRoundsAfterResume: number; reportParts: string[]; finalState: string };
   const first = await drive(env, { policy: { answers: [], merge: false }, until: (record) => partOf(record, 1)?.state === 'BLOCKED' });
-  assert.equal(first.stuck, false, 'the part must be blocked');
+  await assertNotStuck(env, first, 'the part must be blocked');
   const key = first.key ?? '';
   const part = partOf(first.record, 1);
   assert.equal(await gateRounds(env, key), expected.gateRoundsBeforeBlock, 'three gate rounds, then the block');

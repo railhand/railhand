@@ -10,6 +10,7 @@ import type { DriveResult } from '../harness/flow.ts';
 import { pickKeys, readExpected, snapshotOf } from '../harness/snapshot.ts';
 import type { Snapshot } from '../harness/snapshot.ts';
 import { readRunLog, storyDirOf } from '../harness/story.ts';
+import { assertNotStuck, describeStuck } from '../harness/stuck.ts';
 import { FEATURE_POLICY, ROUNDING_ANSWER } from './policies.ts';
 
 const SCENARIO = 'feature-two-parts';
@@ -40,7 +41,7 @@ test('TC-2201 a feature story with two parts goes from the inbox to DONE', { tim
   const { env, result } = finished;
   const snapshot = finished.snapshot;
   assert.ok(snapshot !== undefined, 'the story ended');
-  assert.equal(result.stuck, false, 'the story must end by itself');
+  await assertNotStuck(env, result, 'the story must end by itself');
   const expected = (await readExpected(env)) as { snapshot: Record<string, unknown>; decision: string };
   assert.deepEqual(pickKeys(snapshot, expected.snapshot), expected.snapshot);
   // One question round with the exact words of the person (AC-304.2), one sub-task file per part, two pull requests.
@@ -97,7 +98,7 @@ test('TC-2203 a kill after each external write and a restart give the same resul
       try {
         if (!run.killed) break;
         kills += 1;
-        if (run.result.stuck) failures.push(`${where}: the story did not end (state ${run.result.record?.state ?? 'unknown'})`);
+        if (run.result.stuck) failures.push(`${where}: the story did not end\n${await describeStuck(run.env, run.result)}`);
         else {
           try {
             assert.deepEqual(run.snapshot, base.snapshot);

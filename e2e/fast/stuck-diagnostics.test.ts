@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { StoryRecord } from '@railhand/core-api';
+import type { DriveResult } from '../harness/flow.ts';
+import { assertNotStuck, describeStuck } from '../harness/stuck.ts';
+
+function fakeRecord(overrides: Partial<StoryRecord> = {}): StoryRecord {
+  return {
+    schemaVersion: 1,
+    key: 'TASK-0001',
+    kind: 'feature',
+    state: 'BLOCKED',
+    owner: 'owner',
+    priority: 3,
+    revision: 4,
+    costUsd: 0,
+    expected: { status: 'Blocked' },
+    knowledgeVersions: {},
+    handled: { commentIds: [], fileHashes: {} },
+    parts: [
+      {
+        number: 1,
+        slug: 'add-method',
+        title: 'Add method',
+        state: 'BLOCKED',
+        specHash: 'abc123',
+        planVersion: 1,
+        dependsOn: [],
+        counters: { gateRounds: 1, ciRounds: 0, botRounds: 0, rebaseRounds: 0, replans: 0 },
+        findingFingerprints: [],
+        handledThreadIds: [],
+      },
+    ],
+    counters: { refinementRounds: 0, specFixRounds: 0, adviceCalls: 0, restarts: {}, transientRetries: {} },
+    decisions: [],
+    due: [],
+    history: [{ time: '2026-12-15T10:00:00.000Z', from: 'IMPLEMENTING', to: 'BLOCKED', reason: 'Gate 3 failed after build error' }],
+    ...overrides,
+  };
+}
+
+function fakeDrive(overrides: Partial<DriveResult> = {}): DriveResult {
+  return {
+    key: 'TASK-0001',
+    record: fakeRecord(),
+    runs: [
+      {
+        index: 1,
+        args: ['run-once'],
+        writes: 0,
+        result: { code: 0, signal: null, stdout: 'tick done', stderr: 'maven wrapper failed', timedOut: false },
+      },
+    ],
+    stuck: true,
+    killed: false,
+    ...overrides,
+  };
+}
+
+test('describeStuck prints the story state, part states, block reasons, failure records and last CLI output', async (t) => {
+  const workDir = await mkdtemp(join(tmpdir(), 'railhand-stuck-test-'));
+  t.after(() => rm(workDir, { recursive: true, force: true }));
+  const logDir = join(workDir, 'stories', 'TASK-0001', 'logs');
+  await mkdir(logDir, { recursive: true });
+  await writeFile(
+    join(logDir, 'run-log.jsonl'),
+    [
+      JSON.stringify({ time: '2026-12-15T10:00:00.000Z', kind: 'part-state', part: 1, to: 'BLOCKED', reason: 'build command exited 1' }),
+      JSON.stringify({ time: '2026-12-15T10:00:01.000Z', kind: 'blocked', part: 1, reason: 'mvn failed with exit code 1' }),
+      JSON.stringify({ time: '2026-12-15T10:00:02.000Z', kind: 'failure-record', step: 'gates', what: 'gate-3', kindOf: 'permanent', status: 'blocked', message: 'No JDK found' }),
+    ].join('\n') + '\n',
+  );
+
+  const text = await describeStuck({ workDir }, fakeDrive());
+  assert.match(text, /key=TASK-0001/);
+  assert.match(text, /state=BLOCKED/);
+  assert.match(text, /part 01: BLOCKED/);
+  assert.match(text, /Gate 3 failed after build error/);
+  assert.match(text, /mvn failed with exit code 1/);
+  assert.match(text, /No JDK found/);
+  assert.match(text, /maven wrapper failed/);
+});
+
+test('describeStuck includes process log events when no story was accepted', async (t) => {
+  const workDir = await mkdtemp(join(tmpdir(), 'railhand-stuck-proc-'));
+  t.after(() => rm(workDir, { recursive: true, force: true }));
+  const logDir = join(workDir, 'logs');
+  await mkdir(logDir, { recursive: true });
+  await writeFile(
+    join(logDir, 'process.jsonl'),
+    JSON.stringify({ time: '2026-12-15T10:00:00.000Z', kind: 'failure-record', message: 'tracker poll failed' }) + '\n',
+  );
+
+  const text = await describeStuck({ workDir }, fakeDrive({ key: undefined, record: undefined }));
+  assert.match(text, /key=none/);
+  assert.match(text, /state=none/);
+  assert.match(text, /tracker poll failed/);
+});
+
+test('assertNotStuck passes when stuck is false and includes diagnostics when stuck is true', async (t) => {
+  const workDir = await mkdtemp(join(tmpdir(), 'railhand-stuck-assert-'));
+  t.after(() => rm(workDir, { recursive: true, force: true }));
+  await assertNotStuck({ workDir }, fakeDrive({ stuck: false }), 'the story must reach the human review');
+  await assert.rejects(
+    () => assertNotStuck({ workDir }, fakeDrive({ stuck: true }), 'the story must reach the human review'),
+    /the story must reach the human review[\s\S]*state=BLOCKED/,
+  );
+});
