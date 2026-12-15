@@ -128,14 +128,16 @@ function modalitiesOf(value: unknown): Modality[] {
   return list.length > 0 ? [...new Set(list)] : ['text'];
 }
 
-/** True when `chat_template.later_system` of `/status` says that the server keeps a later system message (AC-218.4). */
+/**
+ * True when `chat_template.later_system` of `/status` says that the server keeps a later system message (AC-218.4).
+ * This is the rule of Splash 1.8.0 (`_renders_later_system`): every value must be `native` or `patched`.
+ * A map gives its values, so an empty map is true. Any other value is one value, so a missing value is false.
+ */
 function laterSystemOf(status: unknown): boolean {
   if (!isRecord(status) || !isRecord(status.chat_template)) return false;
   const later = status.chat_template.later_system;
-  if (typeof later === 'string') return later !== '';
-  if (!isRecord(later)) return false;
-  const values = Object.values(later);
-  return values.length > 0 && values.every((value) => value === 'native' || value === 'patched');
+  const values = isRecord(later) ? Object.values(later) : [later];
+  return values.every((value) => value === 'native' || value === 'patched');
 }
 
 /** `GET /status` is best effort: any failure gives false and no error. */
