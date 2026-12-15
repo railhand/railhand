@@ -1,4 +1,5 @@
 import type { Orchestrator } from '../engine/orchestrator.ts';
+import { isFile } from '../engine/requests.ts';
 import { ensureWorkDir } from '../work/layout.ts';
 import { dispatchCommand, QUEUED_MESSAGE } from '../work/requests.ts';
 import { runOnce } from '../serve/run-once.ts';
@@ -8,6 +9,15 @@ import type { Runtime } from './runtime.ts';
 
 /** The commands that wait in `requests/` while another process holds the lock (AC-802.3). */
 export type QueuedName = 'check' | 'start' | 'review' | 'resume' | 'cancel' | 'knowledge refresh' | 'knowledge clear';
+
+/** The commands that can start an agent run in their own process. A tick or the knowledge step runs it, so they probe the local server first (AC-218.9). */
+const AGENT_COMMANDS: ReadonlySet<QueuedName> = new Set<QueuedName>(['check', 'start', 'resume', 'cancel', 'knowledge refresh']);
+
+/** `start <file>` only copies the file to the inbox and runs no tick (FR-302), so it needs no probe. */
+async function mayStartAgent(name: QueuedName, args: string[]): Promise<boolean> {
+  if (!AGENT_COMMANDS.has(name)) return false;
+  return name !== 'start' || !(await isFile(args[0] ?? ''));
+}
 
 /** One pass of ticks until no unit runs: what a command does when no `serve` process holds the lock. */
 function pass(ctx: CliContext, runtime: Runtime): Promise<number> {
@@ -54,7 +64,7 @@ export function queuedHandler(name: QueuedName): Handler {
       clock: ctx.clock,
       pid: ctx.pid,
       ...(ctx.isAlive === undefined ? {} : { isAlive: ctx.isAlive }),
-      act: ({ staleFrom }) => withRuntime(ctx, { command: 'run-once', logToOutput: false, localModel: name === 'knowledge refresh', ...(staleFrom === undefined ? {} : { staleFrom }) }, (runtime) => act(ctx, runtime, name, args)),
+      act: async ({ staleFrom }) => withRuntime(ctx, { command: 'run-once', logToOutput: false, localModel: await mayStartAgent(name, args), ...(staleFrom === undefined ? {} : { staleFrom }) }, (runtime) => act(ctx, runtime, name, args)),
     });
     if (outcome.outcome === 'queued') {
       ctx.io.out(QUEUED_MESSAGE);

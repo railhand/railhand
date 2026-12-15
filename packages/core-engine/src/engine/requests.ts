@@ -50,7 +50,7 @@ export function usageError(message: string): OrchError {
   return new OrchError('permanent', message, { system: 'engine', details: { exitCode: 2 } });
 }
 
-async function isFile(path: string): Promise<boolean> {
+export async function isFile(path: string): Promise<boolean> {
   return stat(path).then((entry) => entry.isFile(), () => false);
 }
 
