@@ -71,6 +71,7 @@ flowchart LR
   T54 & T60 --> T62[T-62 probe of queued commands] --> T37
   T01 & T05 & T08 & T10 & T14 & T57 --> T63[T-63 token counter] --> T37
   T56 & T57 --> T64[T-64 server down is transient] --> T37
+  T17 & T58 --> T66[T-66 prompt fixes of local runs] --> T37
 ```
 
 ## 3. Tasks
@@ -145,6 +146,7 @@ Every task is test-first: write the test cases of the task as failing tests, run
 | T-62 | The queued commands that run an agent in their own process probe the local server (AC-218.9) | `core-engine/src/cli/queue-commands.ts` | AC-218.9, AC-218.1, AC-218.3 | T-54, T-60 | LOW | G-01 to G-04 | |
 | T-63 | Token counter of agent runs (D-98): `AgentRunOutcome.usage`, the numbers in the `agent-run-end` event, a sum in `lead status` and one line in the pull request report | `core-api/src/ports/agent.ts`, `claude-code/src/{stream,outcome}.ts`, `pi/src/{stream,outcome}.ts`, `core-engine/src/log/usage.ts`, `core-engine/src/runs/unit-runner.ts`, `core-engine/src/commands/lead-status.ts`, `core-engine/src/engine/status.ts`, `core-engine/src/gates/report.ts`, `core-engine/src/actions/{pr-body,pr-actions}.ts` | AC-112.1, AC-112.2, AC-1301.9, AC-1313.5, AC-608.8, AC-608.9, AC-707.4, AC-412.2 | T-01, T-05, T-08, T-10, T-14, T-57 | LOW | G-01 to G-04 | |
 | T-64 | A stopped, restarting or slow server is a `transient` failure: network texts of `claude-code` (AC-1301.8) and `pi` (AC-1313.4), with recorded error runs of both CLIs | `claude-code/src/outcome.ts`, `pi/src/outcome.ts`, tests and fixtures of both modules, the README of both modules (added lines) | AC-1301.8, AC-1313.4, TC-1341, TC-1342 | T-56, T-57 | LOW | G-01 to G-04 | |
+| T-66 | Prompt fixes of the local runs 4 to 8 of TC-2221: `handle-pr-comment` says clearly when it did not make a change that a rule forbids, and `write-spec` has independent parts, one place for each behavior and the section headings that Gate 1 needs | the prompts `handle-pr-comment` and `write-spec` and `test/required-phrases.yaml` of `packages/packs/prompts` | AC-2002.2, AC-308.1, AC-402.2 | T-17, T-58 | LOW | G-01 to G-04, TC-2004 | |
 | T-37 | Split into four repositories with `git filter-repo` (mapping in architecture section 2), switch cross-repository dependencies to published versions, publish 1.0 | new repositories, release tags, `scripts/rewrite-doc-links.ts` with its test | FR-1004, FR-2310, TC-2311 | T-36, T-45, T-58 | HIGH (public publish) | packages install from npm, `railhand doctor` passes after a fresh global install, links of the docs that leave a repository are absolute URLs | |
 
 ## 4. Human gates
