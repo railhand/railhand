@@ -1,4 +1,4 @@
-import type { BestPracticesProvider, BestPracticesUpdate, Clock, KnowledgeRefresh, ModuleLogger, Notifier, QuestionRound, RepoKnowledge, TrackerUser } from '@railhand/core-api';
+import type { BestPracticesProvider, BestPracticesUpdate, Clock, KnowledgeRefresh, ModuleLogger, Notifier, OrchError, QuestionRound, RepoKnowledge, TrackerUser } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
 import type { KeyedMutex } from '../work/keyed-mutex.ts';
 import type { EnvAllow } from '../runs/sandbox.ts';
@@ -85,8 +85,8 @@ export interface KnowledgeGit {
   history(dir: string, from: string, to: string, paths: string[]): Promise<InputHistory>;
 }
 
-/** The result of one agent unit. A failure never throws. */
-export type UnitOutcome<T> = { ok: true; result: T } | { ok: false; message: string };
+/** The result of one agent unit. A failure never throws. `error` keeps the `OrchError` of a failed run so transient errors can be retried (AC-511.2). */
+export type UnitOutcome<T> = { ok: true; result: T } | { ok: false; message: string; error?: OrchError };
 
 /** What every unit call has. */
 export interface UnitCall {

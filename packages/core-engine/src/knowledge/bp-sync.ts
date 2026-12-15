@@ -50,14 +50,14 @@ interface Selection {
   exact: boolean;
   /** The version for the front matter: the cleaned version, or the newest line when the version is unknown. */
   version: string;
-  /** True when the profile has no usable version (AC-509.7). */
-  unknown: boolean;
+  /** True when the profile has a non-empty version without a number, so a warning is logged (AC-509.7). */
+  unparsed: boolean;
   commonRef: LibraryFileRef | undefined;
   lineRef: LibraryFileRef | undefined;
 }
 
 function warnUnknown(ctx: KnowledgeContext, tech: Technology, chosen: Selection): void {
-  const used = chosen.unknown && chosen.lineRef !== undefined ? `the newest line ${chosen.line} was used` : 'only the common rules were used';
+  const used = chosen.lineRef !== undefined ? `the newest line ${chosen.line} was used` : 'only the common rules were used';
   const message = `The version of the technology ${tech.name} is unknown in profile.md, so ${used}`;
   ctx.options.logger.warn(message, { repository: ctx.repo.name });
   ctx.warnings.push(message);
@@ -78,7 +78,7 @@ async function select(ctx: KnowledgeContext, refs: readonly LibraryFileRef[], te
     line: selected.line,
     exact,
     version: cleaned ?? newest ?? 'unknown',
-    unknown: cleaned === undefined,
+    unparsed: cleaned === undefined && tech.version.trim() !== '',
     commonRef: own.find((ref) => ref.file === 'common.md'),
     lineRef: lineName === undefined || lineName === '' ? undefined : own.find((ref) => ref.file === `${lineName}.md`),
   };
@@ -117,7 +117,7 @@ async function mergeOne(ctx: KnowledgeContext, store: KnowledgeStore, refs: read
   if (chosen === undefined) return;
   const used = [chosen.commonRef, chosen.lineRef].filter((ref): ref is LibraryFileRef => ref !== undefined);
   warnOld(ctx, used);
-  if (chosen.unknown) warnUnknown(ctx, tech, chosen);
+  if (chosen.unparsed) warnUnknown(ctx, tech, chosen);
   const libraryFiles = used.map(refKey);
   const name = `best-practices/${tech.name}.md`;
   const existing = await store.read(name);

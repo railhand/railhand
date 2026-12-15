@@ -76,6 +76,9 @@ flowchart LR
   T05 & T08 & T10 & T63 --> T67[T-67 repair and failed run counter] --> T37
   T66 --> T68[T-68 align review-spec and fix-spec] --> T37
   T01 & T07 & T66 --> T69[T-69 pr-comment needsHuman] --> T37
+  T61 --> T70[T-70 quiet empty version and JS edition hint] --> T37
+  T07 & T11 --> T71[T-71 refuse resume and cancel on final stories] --> T37
+  T09 & T10 & T64 --> T72[T-72 retry transient analyze-repository] --> T37
 ```
 
 ## 3. Tasks
@@ -155,6 +158,9 @@ Every task is test-first: write the test cases of the task as failing tests, run
 | T-67 | Counter of total, `repair-result` and failed agent runs (D-99): computed from `agent-run-end` events of the run log, shown in `lead status` and in the pull request report | `core-engine/src/log/run-stats.ts`, `core-engine/src/commands/lead-status.ts`, `core-engine/src/engine/status.ts`, `core-engine/src/gates/report.ts`, `core-engine/src/actions/{pr-body,pr-actions}.ts` | AC-608.10, AC-707.5, AC-412.3 | T-05, T-08, T-10, T-63 | LOW | G-01 to G-04 | |
 | T-68 | Align `review-spec` and `fix-spec` (v2) with `write-spec` v2: independent parts, no extra `dependsOn` for shared files, exact Markdown headings for mandatory sections and one place for each behavior | `review-spec.md`, `fix-spec.md` and `test/required-phrases.yaml` of `packages/packs/prompts` | AC-2002.2, AC-2002.4, AC-308.1, AC-402.2 | T-66 | LOW | G-01 to G-04, TC-2004 | |
 | T-69 | Optional `needsHuman` field in `pr-comment` (D-100): blocks the part instead of moving to `HUMAN_REVIEW` when a PR comment reply needs a human decision, and clears the flag on `resume` | `core-api/src/schemas/pull-request.ts`, `core-engine/src/workflow/{part-types,part-actions,code-steps,pr-steps,resume}.ts`, `core-engine/src/actions/part-handlers.ts`, `packages/packs/prompts/prompts/pr/handle-pr-comment.md` | AC-313.2, TC-354 | T-01, T-07, T-66 | LOW | G-01 to G-04 | |
+| T-70 | Quiet best-practices fallback for empty technology versions (AC-509.7) and ECMAScript edition year hint in `analyze-repository` v5 | `core-engine/src/knowledge/bp-sync.ts`, `packages/packs/prompts/prompts/knowledge/analyze-repository.md`, `packages/packs/prompts/test/required-phrases.yaml` | AC-509.7, AC-503.4, TC-531 | T-61 | LOW | G-01 to G-04, TC-2004 | |
+| T-71 | Refuse `resume` and `cancel` on `DONE` or `CANCELLED` stories and `resume` on `DONE` or `CANCELLED` sub-tasks with exit code 2 (AC-318.3) | `core-engine/src/engine/requests.ts` | AC-318.3, TC-355 | T-07, T-11 | LOW | G-01 to G-04 | |
+| T-72 | Propagate `transient` errors from `analyze-repository` when `profile.md` is missing so Team Lead retries with `LEAD-TRANSIENT` (AC-511.2) | `core-engine/src/knowledge/{types,units,analysis,service}.ts`, `core-engine/src/commands/knowledge.ts` | AC-511.2, TC-532 | T-09, T-10, T-64 | LOW | G-01 to G-04 | |
 | T-37 | Split into four repositories with `git filter-repo` (mapping in architecture section 2), switch cross-repository dependencies to published versions, publish 1.0 | new repositories, release tags, `scripts/rewrite-doc-links.ts` with its test | FR-1004, FR-2310, TC-2311 | T-36, T-45, T-58 | HIGH (public publish) | packages install from npm, `railhand doctor` passes after a fresh global install, links of the docs that leave a repository are absolute URLs | |
 
 ## 4. Human gates

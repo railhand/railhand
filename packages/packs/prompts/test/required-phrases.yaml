@@ -114,3 +114,6 @@
 # AC-313.2 handle-pr-comment needsHuman (D-100, listed under AC-2002.5 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: handle-pr-comment, ac: AC-2002.5, phrase: 'set `needsHuman` to `true`' }
 - { prompt: handle-pr-comment, ac: AC-2002.5, phrase: '`needsHuman`' }
+
+# AC-503.4 analyze-repository JavaScript edition year (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: 'ECMAScript edition year' }
