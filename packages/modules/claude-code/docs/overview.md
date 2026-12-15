@@ -6,6 +6,8 @@ The module `claude-code` lets `railhand` run its coding tasks with Claude Code. 
 
 The module `claude-code` is the default agent of `railhand`. It starts the Claude Code program `claude` as a subprocess for each unit of work and uses no SDK. It gives the agent only the tools that the task needs, with fixed permissions that never ask a person. It reads the event stream of the program and tells the engine how the run ended, what it cost and which session it used (for the log only). It never merges, never pushes and never answers a question of the agent.
 
+With the core block `localModel` (provider `splash` or `anthropic-compatible`), the module runs `claude` against a local server that you start. It does not start the program `splash`. The module removes the cloud credentials from the run, writes no budget flag, denies `WebSearch` and reports a cost of 0. See [Run railhand with a local model](../../../core-engine/docs/guide/local-model.md).
+
 ## Ports and modes
 
 The module has one config block, `claudeCode`. It makes one adapter for the `AgentRunner` port.
@@ -24,6 +26,8 @@ The module has one config block, `claudeCode`. It makes one adapter for the `Age
 | `local` | yes | The module uses your own login of Claude Code. `claudeCode.authEnv` is optional. |
 | `github-actions` | yes | `claudeCode.authEnv` is required. Its variable holds the credential. |
 | `service` | yes | `claudeCode.authEnv` is required. Its variable holds the credential. |
+
+The block `localModel` is allowed in `local` and `service` mode. With it, `claudeCode.authEnv` is not needed. The block is refused in `github-actions` mode.
 
 The module reports these capabilities to the engine:
 
@@ -75,6 +79,7 @@ Before you start, you need these things:
 - The Claude Code program `claude` on your `PATH`. Claude Code is not part of this repository. You can also name another path in `claudeCode.command`.
 - A login for the program. In `local` mode, log in once with `claude`. In `github-actions` and `service` mode, you need a credential in an environment variable. It is `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The config names the variable and never holds the value.
 - Node.js 24.12 or newer for the `railhand` command.
+- For a local model: a server that you start yourself, for example `splash serve --model <Hugging Face repo ID>`, and the core block `localModel`. A local run needs no cloud login and has no cost.
 - No other tool. The module has no list of supported Claude Code versions, because the program changes often. The recorded test output comes from Claude Code 2.1.322 and 2.1.331.
 
 Warning: a real agent run uses the Anthropic API and costs money. Each run stops at `agent.maxCostUsd`, which is 10 USD by default. A story also stops at `limits.maxStoryCostUsd`, which is 50 USD by default. Set both values for your own budget before you start a story.
@@ -94,6 +99,8 @@ The tests use output that was recorded with the real program. The newest recordi
 | A wrong API key | Exit code 1, the text `Invalid API key` and status 401. The module gives a `permanent` error. |
 | An unknown option | Exit code 1. |
 | An empty environment | The program starts, so the check of `railhand doctor` works. |
+
+A run with a local model was checked on 2026-12-14 (test TC-2221, run 1) with `claude` 2.1.346, Splash 1.8.0 and the model `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M`. One feature story reached `HUMAN_REVIEW` with a draft pull request. The cost was 0 in all 12 agent runs. `claude` printed a cost of about 0.2 in its own log, and the engine wrote 0. A bug story and the provider `anthropic-compatible` were not checked with a real run.
 
 These facts are not checked: a real 429 or 5xx answer from the API, and an edit run with real tools in 2.1.331. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
 

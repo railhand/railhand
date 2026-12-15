@@ -154,7 +154,11 @@ When the config has the core block `localModel` (provider `splash` or `anthropic
 - It refuses to start a run that has no target while the context has a local model. This stops a call to the cloud by mistake.
 - In `service` mode it needs no `claudeCode.authEnv` while `localModel` is set.
 
-The tests use a fake `claude` and hand-written inputs. The code was not checked against a real `claude` and a real Splash server yet. The manual smoke test TC-2221 covers the real run.
+For the setup, the probe, the limits and the common problems, see the guide page [Run railhand with a local model](../../core-engine/docs/guide/local-model.md).
+
+The unit tests use a fake `claude` and hand-written inputs. The manual smoke test TC-2221 checked the module against a real `claude` and a real Splash server. Run 1 of 2026-12-14 used `claude` 2.1.346, Splash 1.8.0 and the model `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M`. One feature story on a test repository reached `HUMAN_REVIEW` with a draft pull request, and all gates were `PASSED` or `NOT_VERIFIED`. All 12 lines `agent-run-end` of the run had `costUsd` 0, every line `agent-run` had `localModel` with the provider `splash`, and no key was in the run log. `claude` printed a `costUSD` of about 0.2 in `agent.log`, and the engine wrote 0 as expected.
+
+These facts are not checked with a real `claude`: a bug story, the provider `anthropic-compatible`, the mode `service`, another model and Windows. The details are in `e2e/SMOKE.md`.
 
 ## `doctor`
 
@@ -180,6 +184,8 @@ The tests use a fake `claude` and hand-written inputs. The code was not checked 
 - Outcome `crashed` with `Reached maximum number of turns (1)` or `Reached maximum budget ($0.0001)`: the run reached `agent.maxTurns` or `agent.maxCostUsd`. The numbers in the message are the limits of that run. Raise the limit only when the work is useful.
 - Outcome `crashed` with another text: the CLI ended with a non-zero code. Read `agent.log` in the run directory.
 - Start stops with `The argument --bare is not allowed (D-11)`: remove `--bare` from `claudeCode.extraArgs`.
+- `claude-code has a local model in its context, but the run has no local model target. The run is not started`: the module stops on purpose, so no cloud call happens. The engine gave a run without a target. Report it with the log.
+- Start problems of a local model (`No local model server answers at ...`, `The model ... is not served at ...`): see the [troubleshooting section of the local model page](../../core-engine/docs/guide/local-model.md#troubleshooting).
 
 ## Use the runner from code
 

@@ -114,6 +114,7 @@ Start with the [guide index](packages/core-engine/docs/guide/README.md). It expl
 | Follow a story, see the states and the gates | [Processing workflow](packages/core-engine/docs/guide/processing-workflow.md) |
 | Change how `railhand` works for my team | [Customize the workflow](packages/core-engine/docs/guide/customize-workflow.md) |
 | Replace the tracker, the agent, the notifiers or the login | [Replace modules](packages/core-engine/docs/guide/replace-modules.md) |
+| Run with a local model to save cloud tokens | [Run railhand with a local model](packages/core-engine/docs/guide/local-model.md) |
 | Write my own module and load it | [Write a custom module](packages/core-engine/docs/guide/write-a-custom-module.md) |
 | Find a command, an option or an exit code | [CLI reference](packages/core-engine/docs/guide/cli-reference.md) |
 | Find the cause of an error or a waiting story | [Troubleshooting](packages/core-engine/docs/guide/troubleshooting.md) |
