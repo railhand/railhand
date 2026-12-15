@@ -65,3 +65,21 @@ test('TC-734 lead status lists the tokens of each story that has a number, in pl
   await leadStatusCommand(['status'], { ...deps, load: () => Promise.resolve(data()) }, plain);
   assert.doesNotMatch(plain.lines.join('\n'), /Agent tokens/);
 });
+
+test('TC-735 lead status lists the agent run counts of each story and omits the section when no story has runs', async () => {
+  const io = output();
+  const withRuns: LeadStatusData = {
+    ...data(),
+    runs: [
+      { storyKey: 'TASK-0001', stats: { total: 12, repairs: 2, failed: 3 } },
+      { storyKey: 'TASK-0002', stats: { total: 4, repairs: 0, failed: 0 } },
+    ],
+  };
+  const deps = { clock: fixedClock(NOW.toISOString()), cfg: cfgOf(), load: () => Promise.resolve(withRuns) };
+  assert.equal(await leadStatusCommand(['status'], deps, io), 0);
+  const text = io.lines.join('\n');
+  assert.match(text, /Agent runs:\n {2}TASK-0001 {2}12 runs, 2 repairs, 3 failed\n {2}TASK-0002 {2}4 runs/);
+  const plain = output();
+  await leadStatusCommand(['status'], { ...deps, load: () => Promise.resolve(data()) }, plain);
+  assert.doesNotMatch(plain.lines.join('\n'), /Agent runs:/);
+});

@@ -125,7 +125,7 @@ railhand best-practices update --all
 
 ### Look at the state
 
-`lead status` reads the saved state and the snapshot that a running `serve` writes after each tick. It shows running units, the queue, breakers, blocked units and failures. When the agent runs of an active story reported token numbers, it also has a section `Agent tokens:` with one line for each story, for example `TASK-0001  12,345 input, 678 output`. It changes nothing.
+`lead status` reads the saved state and the snapshot that a running `serve` writes after each tick. It shows running units, the queue, breakers, blocked units and failures. When an active story has agent runs, it also shows `Agent tokens:` (for example `TASK-0001  12,345 input, 678 output`) and `Agent runs:` with total, repair and failed counts (for example `TASK-0001  12 runs, 2 repairs, 3 failed`). It changes nothing.
 
 ```bash
 railhand lead status

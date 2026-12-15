@@ -84,7 +84,7 @@ The allowed actions are `retry`, `retry-with-hint`, `replan`, `wait` and `block`
 3. The story priority from the tracker, where 1 is the highest.
 4. The part number, then the ready time, oldest first.
 
-The command `railhand lead status` prints the running units, the queue with the reason for each position, the open breakers, the blocked units and the failures of the last 24 hours. It also prints the token sum of each active story that has one (AC-707.4). It reads and decides, and changes nothing.
+The command `railhand lead status` prints the running units, the queue with the reason for each position, the open breakers, the blocked units and the failures of the last 24 hours. It also prints the token sum (AC-707.4) and the agent run counts (AC-707.5) of each active story that has them. It reads and decides, and changes nothing.
 
 ## Records and reports
 

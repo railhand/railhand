@@ -1,4 +1,6 @@
 import type { AgentUsage, Finding } from '@railhand/core-api';
+import { formatRunStats } from '../log/run-stats.ts';
+import type { StoryRunStats } from '../log/run-stats.ts';
 import { formatUsage } from '../log/usage.ts';
 import type { GateResult } from './types.ts';
 
@@ -12,6 +14,8 @@ export interface ReportOptions {
   notRunLines?: readonly string[];
   /** The tokens of the agent runs of the story. The report has one line for them only when this is set (AC-412.2). */
   usage?: AgentUsage;
+  /** The agent run counts of the story. The report has one line for them only when this is set (AC-412.3). */
+  runStats?: StoryRunStats;
 }
 
 function cell(text: string): string {
@@ -72,6 +76,7 @@ export function renderGateReport(results: readonly GateResult[], options: Report
     ...section('Tests not run', notRun, 'All test groups ran.'),
     ...section('Warnings', warnings, 'No warnings.'),
     ...(options.usage === undefined ? [] : ['', `Agent tokens of the story: ${formatUsage(options.usage)}.`]),
+    ...(options.runStats === undefined ? [] : ['', `Agent runs of the story: ${formatRunStats(options.runStats)}.`]),
     '',
   ].join('\n');
 }

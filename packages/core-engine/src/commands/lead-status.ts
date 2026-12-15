@@ -1,4 +1,6 @@
 import type { AgentUsage, Clock, CommandIo, FailureRecord } from '@railhand/core-api';
+import { formatRunStats } from '../log/run-stats.ts';
+import type { StoryRunStats } from '../log/run-stats.ts';
 import { formatUsage } from '../log/usage.ts';
 import { orderReady, tierReason, isStarved } from '../lead/priority.ts';
 import type { BreakerState, LeadConfig, ReadyUnit, RunningUnit } from '../lead/types.ts';
@@ -25,6 +27,12 @@ export interface StoryTokens {
   usage: AgentUsage;
 }
 
+/** The agent run counts of one story, from its run log (AC-707.5). */
+export interface StoryRuns {
+  storyKey: string;
+  stats: StoryRunStats;
+}
+
 /** What `railhand lead status` shows. The tick makes it from the same data as `decideLead`. */
 export interface LeadStatusData {
   running: readonly RunningUnit[];
@@ -37,6 +45,8 @@ export interface LeadStatusData {
   waits?: readonly WaitEntry[];
   /** The tokens of each active story that has a number. Optional, so a snapshot or a test without it still fits. */
   tokens?: readonly StoryTokens[];
+  /** The agent run counts of each active story that ran an agent. Optional, so a snapshot or a test without it still fits. */
+  runs?: readonly StoryRuns[];
   /** Lines that say where the data comes from and what only a running `serve` process knows. */
   notes?: readonly string[];
 }
@@ -74,6 +84,7 @@ export function formatLeadStatus(data: LeadStatusData, now: Date, cfg: Pick<Lead
   const open = data.breakers.filter((state) => state.status !== 'closed').map((state) => `  ${state.system}  ${state.status}${state.since === undefined ? '' : `  since ${state.since}`}`);
   const blocked = data.blocked.map((entry) => `  ${entry.storyKey}${entry.partNumber === undefined ? '' : ` part ${String(entry.partNumber).padStart(2, '0')}`}  ${entry.reason}`);
   const tokens = (data.tokens ?? []).map((entry) => `  ${entry.storyKey}  ${formatUsage(entry.usage)}`);
+  const runs = (data.runs ?? []).map((entry) => `  ${entry.storyKey}  ${formatRunStats(entry.stats)}`);
   const recent = data.failures.filter((record) => now.getTime() - Date.parse(record.time) <= DAY_MS).map(failureRow);
   const lines = [...notes, ...(notes.length > 0 ? [''] : []), 'Running units:', ...(running.length === 0 ? ['  none'] : running)];
   return [
@@ -84,6 +95,7 @@ export function formatLeadStatus(data: LeadStatusData, now: Date, cfg: Pick<Lead
     ...section('Blocked:', blocked, 'none'),
     ...section('Failures of the last 24 hours:', recent, 'none'),
     ...section('Agent tokens:', tokens, undefined),
+    ...section('Agent runs:', runs, undefined),
   ];
 }
 
