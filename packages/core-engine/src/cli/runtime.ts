@@ -105,6 +105,8 @@ async function probeLocalModelOf(ctx: CliContext, prepared: PreparedStart, confi
     registry: prepared.registry,
     adapters: seam.adapters ?? started.live.flatMap((module) => module.instance.adapters),
     env: ctx.env,
+    masker: ctx.masker,
+    platform: ctx.platform,
     ...(seam.promptStore === undefined ? {} : { promptStore: seam.promptStore }),
   });
   if (result === undefined) return undefined;

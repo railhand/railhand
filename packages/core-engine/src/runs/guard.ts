@@ -1,5 +1,5 @@
 import { readdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { OrchError } from '@railhand/core-api';
 import { safeGit } from '../platform/safe-git.ts';
 
@@ -31,7 +31,7 @@ async function listEntries(dir: string): Promise<Set<string>> {
   const items = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
   for (const item of items) {
     const path = join(item.parentPath, item.name);
-    found.add(path.slice(dir.length + 1).replaceAll('\\', '/'));
+    found.add(relative(dir, path).replaceAll('\\', '/'));
   }
   return found;
 }

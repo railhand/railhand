@@ -140,8 +140,8 @@ function laterSystemOf(status: unknown): boolean {
   return values.every((value) => value === 'native' || value === 'patched');
 }
 
-/** `GET /status` is best effort: any failure gives false and no error. */
-async function readLaterSystem(requester: Requester): Promise<boolean> {
+/** `GET /status` is best effort: any failure gives false and no error, except a stop signal abort. */
+async function readLaterSystem(requester: Requester, signal: AbortSignal): Promise<boolean> {
   try {
     const response = await requester('/status');
     if (!response.ok) {
@@ -149,7 +149,8 @@ async function readLaterSystem(requester: Requester): Promise<boolean> {
       return false;
     }
     return laterSystemOf(await response.json());
-  } catch {
+  } catch (error) {
+    if (signal.aborted) throw error;
     return false;
   }
 }
@@ -161,13 +162,13 @@ interface Facts {
   laterSystem: boolean;
 }
 
-async function splashFacts(requester: Requester, items: ModelItem[], baseUrl: string): Promise<Facts> {
+async function splashFacts(requester: Requester, items: ModelItem[], baseUrl: string, signal: AbortSignal): Promise<Facts> {
   const [first] = items;
   const context = positiveInt(first?.contextLength);
   if (first?.ownedBy !== 'splash' || context === undefined) {
     return fail(`The server at ${baseUrl} is not a Splash server. Set localModel.provider to openai-compatible or anthropic-compatible`);
   }
-  return { defaultModel: first.id, contextWindow: context, inputModalities: modalitiesOf(first.inputModalities), laterSystem: await readLaterSystem(requester) };
+  return { defaultModel: first.id, contextWindow: context, inputModalities: modalitiesOf(first.inputModalities), laterSystem: await readLaterSystem(requester, signal) };
 }
 
 function otherFacts(items: ModelItem[], config: LocalModelConfig, served: string[]): Facts {
@@ -202,7 +203,7 @@ export async function probeLocalModel(config: LocalModelConfig, deps: ProbeDeps)
   if (config.model !== undefined && !servedModels.includes(config.model)) {
     return fail(notServedText(config.model, 'localModel.model', baseUrl, servedModels));
   }
-  const facts = config.provider === 'splash' ? await splashFacts(requester, items, baseUrl) : otherFacts(items, config, servedModels);
+  const facts = config.provider === 'splash' ? await splashFacts(requester, items, baseUrl, deps.signal) : otherFacts(items, config, servedModels);
   const target: LocalModelTarget = {
     provider: config.provider,
     baseUrl,

@@ -1,5 +1,6 @@
 import { lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
+import { isRegularFileInside } from '../platform/regular-file.ts';
 import type { FileDiff } from './diff.ts';
 import { timeoutMs } from './tools.ts';
 import type { ToolContext } from './tools.ts';
@@ -52,9 +53,11 @@ type Candidate = Pick<FileDiff, 'path' | 'status' | 'binary'>;
 
 /** Gives `skipped` for a link or a file that is too large, `false` for a text file, and `true` for a binary file. */
 async function classify(checkout: string, file: Candidate, maxBytes: number): Promise<boolean | 'skipped'> {
-  const info = await lstat(join(checkout, file.path)).catch(() => undefined);
+  const full = join(checkout, file.path);
+  if (!(await isRegularFileInside(checkout, full))) return file.binary ? 'skipped' : false;
+  const info = await lstat(full).catch(() => undefined);
   if (!info?.isFile()) return file.binary ? 'skipped' : false;
-  const binary = file.binary || (await hasNul(join(checkout, file.path)).catch(() => false));
+  const binary = file.binary || (await hasNul(full).catch(() => false));
   if (!binary) return false;
   return info.size > maxBytes ? 'skipped' : true;
 }

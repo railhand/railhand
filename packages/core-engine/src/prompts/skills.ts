@@ -1,7 +1,7 @@
 import { errorMessage } from '@railhand/core-api';
 import { cp, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { atomicWrite } from '../platform/files.ts';
@@ -65,7 +65,7 @@ export function gitleaksScan(env: Record<string, string>, command = 'gitleaks'):
 /** The relative paths of the symbolic links in a folder. `gitleaks dir` does not follow a link, so a link to a secret file would pass the scan. */
 export async function findLinks(dir: string): Promise<string[]> {
   const items = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
-  return items.filter((item) => item.isSymbolicLink()).map((item) => join(item.parentPath, item.name).slice(dir.length + 1).replaceAll('\\', '/')).sort();
+  return items.filter((item) => item.isSymbolicLink()).map((item) => relative(dir, join(item.parentPath, item.name)).replaceAll('\\', '/')).sort();
 }
 
 /** Options of `syncSkills`. */

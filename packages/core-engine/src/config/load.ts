@@ -53,7 +53,7 @@ function checkRoles(config: Record<string, unknown>, roleIds: string[] | undefin
   return Object.keys(roles)
     .filter((id) => !roleIds.includes(id))
     .map((id): ConfigError => {
-      const source = sources.get(`roles.${id}.model`) ?? sources.get(`roles.${id}.skills`);
+      const source = sources.get(`roles.${id}.model`) ?? sources.get(`roles.${id}.effort`) ?? sources.get(`roles.${id}.skills`);
       const error = { step: 9, path: `roles.${id}`, message: `unknown role ${id}. Known roles: ${roleIds.join(', ')}` };
       return source === undefined ? error : { ...error, source };
     });

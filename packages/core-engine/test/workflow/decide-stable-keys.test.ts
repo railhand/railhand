@@ -31,3 +31,17 @@ test('the block notification of a part has the same key after a save, and a new 
   assert.equal(blocking(3), blocking(8));
   assert.notEqual(blocking(3), blocking(3, ['railhand:TASK-0001:part-01-resumed-1']));
 });
+
+test('the pull request update, thread reply and part state keys do not depend on record.revision', () => {
+  const delivering = (revision: number) => {
+    const record = storyWith('IMPLEMENTING', [part(1, 'GATES', { pr: { number: 7, url: pullRequest().url } })], { revision });
+    const po = { number: 1, delivery: { pendingThread: { id: 'T-42', reply: 'Fixed it' } } };
+    const outcomes = [partGates(1, 'review', [report(6, 'PASSED')])];
+    return decide(record, obsWith({ 1: po }, { outcomes }), cfg, NOW);
+  };
+  const first = delivering(4);
+  const second = delivering(9);
+  assert.equal(must(first, 'open-or-update-pr').idempotencyKey, must(second, 'open-or-update-pr').idempotencyKey);
+  assert.equal(must(first, 'reply-thread').idempotencyKey, must(second, 'reply-thread').idempotencyKey);
+  assert.equal(must(first, 'set-part-state').idempotencyKey, must(second, 'set-part-state').idempotencyKey);
+});

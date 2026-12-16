@@ -161,7 +161,7 @@ test('TC-640 mixed mode routes only listed roles locally, isolates credentials b
     HTTPS_PROXY: 'http://proxy.yourcompany.example:3128',
   };
   const deps = {
-    envAllow: { buildCredentials: ['NPM_TOKEN', 'HTTPS_PROXY', 'ANTHROPIC_API_KEY'], modelCredentials: ['CLOUD_KEY'] },
+    envAllow: { buildCredentials: ['NPM_TOKEN', 'HTTPS_PROXY', 'ANTHROPIC_API_KEY', 'SPLASH_API_KEY'], modelCredentials: ['CLOUD_KEY'] },
     local: { probe: PROBE, drop: ['CLOUD_KEY', ...DROP] },
   };
   const kit = await makeRunner(

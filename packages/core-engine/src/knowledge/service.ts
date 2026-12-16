@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { BestPracticesProvider, Clock, OrchError, RoundAnswers, TrackerUser } from '@railhand/core-api';
-import { errorMessage } from '@railhand/core-api';
+import { errorMessage, isOrchError } from '@railhand/core-api';
 import type { SkillScan } from '../prompts/skills.ts';
 import { atomicWrite } from '../platform/files.ts';
 import { KeyedMutex } from '../work/keyed-mutex.ts';
@@ -99,6 +99,7 @@ export class KnowledgeService {
     try {
       ctx = await this.openContext(repo, story, force, signal);
     } catch (error) {
+      if (isOrchError(error) && error.kind === 'transient') throw error;
       return { status: 'blocked', reason: `The repository ${repo.name} could not be read: ${errorMessage(error)}` };
     }
     const store = this.store(repo.name);

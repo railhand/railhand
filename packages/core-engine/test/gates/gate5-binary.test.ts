@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
@@ -100,6 +100,19 @@ test('TC-429 a link and a deleted file are never copied', async (t) => {
   const staged = await stageBinaries(repo, [{ path: 'gone.bin', status: 'deleted', binary: true }, { path: 'src/A.kt', status: 'modified', binary: false }], target, 1000);
   assert.deepEqual(staged.staged, []);
   assert.deepEqual(staged.skipped, []);
+});
+
+test('TC-429 a binary file inside a symlinked folder leaving the checkout is skipped and never copied', { skip: process.platform === 'win32' }, async (t) => {
+  const repo = await makeRepo(t);
+  const outside = await mkdtemp(join(tmpdir(), 'railhand-outside-'));
+  const target = await mkdtemp(join(tmpdir(), 'railhand-test-'));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  t.after(() => rm(target, { recursive: true, force: true }));
+  await writeFile(join(outside, 'secret.bin'), BINARY);
+  await symlink(outside, join(repo, 'escape'));
+  const staged = await stageBinaries(repo, [{ path: 'escape/secret.bin', status: 'added', binary: true }], target, 1000);
+  assert.deepEqual(staged.staged, []);
+  assert.deepEqual(staged.skipped, ['escape/secret.bin']);
 });
 
 /** A zip file with one deflated entry, made by hand so that the test needs no `zip` program. */

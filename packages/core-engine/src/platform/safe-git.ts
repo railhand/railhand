@@ -134,6 +134,18 @@ function withFlags(args: string[]): string[] {
   return flags === undefined ? args : [...args.slice(0, index + 1), ...flags, ...args.slice(index + 1)];
 }
 
+/** The variables with which git takes settings from the environment. `CodeHost.gitAuthEnv` puts the push token into them (D-24). */
+const AUTH_VARIABLE = /^GIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+)$/;
+
+/**
+ * The environment of a git call that does not use the network: without the variables that hold the token (AC-606.7).
+ * Only `clone`, `fetch` and `push` need the token. A program that git starts in a local call then finds no token.
+ */
+export function localGitEnv(env: Record<string, string> | undefined): Record<string, string> {
+  if (env === undefined) return {};
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !AUTH_VARIABLE.test(name)));
+}
+
 /** Like `runGit`, but safe for a checkout that an agent could write. Same options and errors as `runGit`. */
 export async function safeGit(args: string[], options: RunGitOptions = {}): Promise<string> {
   const statics = STATIC_CONFIG.flatMap(([key, value]) => ['-c', `${key}=${value}`]);

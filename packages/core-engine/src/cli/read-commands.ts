@@ -36,7 +36,7 @@ export function pluginHandler(sub: 'list' | 'add'): Handler {
       return start === undefined ? 2 : pluginListCommand(start.registry, ctx.io);
     }
     const [source = ''] = args;
-    const stage = loadCoreStage({ args: ctx.argv, env: ctx.env, platform: ctx.platform, home: ctx.home, files: nodeFileReader, modules: {} });
+    const stage = loadCoreStage({ args: ctx.argv, env: ctx.env, platform: ctx.platform, home: ctx.home, files: ctx.files ?? nodeFileReader, modules: {} });
     if (!stage.ok) {
       ctx.io.err(formatConfigErrors(stage.error));
       return 2;
@@ -65,7 +65,7 @@ export const doctorHandler: Handler = async (ctx) => {
       createContext: contextFactory(ctx, config, logger, masker, signal),
     });
     if (signal.aborted) return 1;
-    const localModel = await startLocalModel({ config, registry: start.registry, adapters: modules.live.flatMap((module) => module.instance.adapters), env: ctx.env, signal });
+    const localModel = await startLocalModel({ config, registry: start.registry, adapters: modules.live.flatMap((module) => module.instance.adapters), env: ctx.env, masker, platform: ctx.platform, signal });
     return doctorCommand({ prepared: start, exec: ctx.exec, startErrors: startChecks(config, start.registry, config.mode), modules, env: ctx.env, signal, ...(localModel === undefined ? {} : { localModel }) }, ctx.io);
   });
 };
@@ -99,11 +99,11 @@ export const leadHandler: Handler = (ctx) =>
     return leadStatusCommand(['status'], { clock: ctx.clock, cfg: engine.leadCfg, load: async () => mergeLiveStatus(await runtime.orch.leadStatus(), live) }, ctx.io);
   });
 
-/** `best-practices status` and `best-practices update` (FR-510). Neither takes the lock (AC-510.4). */
+/** `best-practices status` and `best-practices update` (FR-510). Neither takes the lock (AC-510.4) or runs a local model agent (AC-608.5, AC-608.11). */
 export function bestPracticesHandler(sub: 'status' | 'update'): Handler {
   return (ctx, args) => {
     const flags = [...(ctx.flags.version === undefined ? [] : ['--version', ctx.flags.version]), ...(ctx.flags.all ? ['--all'] : [])];
-    return withRuntime(ctx, { command: 'run-once', logToOutput: false, localModel: sub === 'update' }, (runtime) => withTempBase(ctx.tmpDir, (baseDir) => bestPracticesCommand([sub, ...args, ...flags], bestPracticesDeps(ctx, runtime, baseDir), ctx.io)));
+    return withRuntime(ctx, { command: 'run-once', logToOutput: false }, (runtime) => withTempBase(ctx.tmpDir, (baseDir) => bestPracticesCommand([sub, ...args, ...flags], bestPracticesDeps(ctx, runtime, baseDir), ctx.io)));
   };
 }
 

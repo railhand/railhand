@@ -2,7 +2,7 @@ import { AgentResultSchema, PrCommentSchema, PrDescriptionSchema } from '@railha
 import type { GateReport } from '../engine/services.ts';
 import { excerpt } from '../gates/excerpt.ts';
 import { loopDecision } from '../gates/rounds.ts';
-import type { Action } from './actions.ts';
+import type { Action, CommitPushAction } from './actions.ts';
 import { afterBaseCheck, checkBase, needsBaseCheck, rebasingBeforePr } from './base-check.ts';
 import { deliver } from './delivery-steps.ts';
 import { isHandled, partMarker, stagePrompt } from './ids.ts';
@@ -125,7 +125,7 @@ function lastCodeUnitId(pc: PartContext): string {
   return unit?.id ?? nextUnitId(pc, 'implement-part');
 }
 
-function commitAction(pc: PartContext, push: boolean, force = false): Action {
+function commitAction(pc: PartContext, push: boolean, force = false): CommitPushAction {
   const { record, part } = pc;
   const commit = { type: pc.policy.commitType, title: part.title.replace(/^\[AI\]\s*\d+\s*/, ''), unitId: lastCodeUnitId(pc) };
   const key = partMarker(record.key, push ? 'push' : 'commit', part.number);

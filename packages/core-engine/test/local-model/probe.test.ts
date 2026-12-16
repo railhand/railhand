@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startFakeHttp, type FakeHttpRoute } from '@railhand/core-testkit';
+import { probeLocalModel } from '../../src/local-model/probe.ts';
 import { block, probe, probeError, server, splashRoutes, SPLASH_MODELS } from './probe-helpers.ts';
 
 test('TC-255 the probe reads Splash below a path prefix with 3 GET requests and both auth headers', async (t) => {
@@ -172,4 +173,12 @@ test('TC-259 an empty key variable stops the probe without a request', async (t)
   assert.equal(await probeError(config, { apiKey: '' }), expected);
   assert.equal(await probeError(config), expected);
   assert.equal(fake.requests.length, 0);
+});
+
+test('TC-257 an abort signal during /status rejects instead of finishing the probe', async (t) => {
+  const controller = new AbortController();
+  const fake = await startFakeHttp(splashRoutes('', { delayMs: 2000 }), t);
+  const running = probeLocalModel(block({ provider: 'splash', baseUrl: fake.url }), { signal: controller.signal });
+  setTimeout(() => { controller.abort(); }, 50);
+  await assert.rejects(running, (error: unknown) => error instanceof Error && error.name === 'AbortError');
 });

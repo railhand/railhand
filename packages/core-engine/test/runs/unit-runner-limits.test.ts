@@ -147,3 +147,13 @@ test('TC-605 no run continues a session: a fix round after a stalled run and a r
   for (const input of kit.agent.inputs) assert.equal('resumeSessionId' in input, false);
   assert.equal(kit.agent.inputs[2]?.toolProfile, 'read-only');
 });
+
+test('TC-603 a repair run keeps the limits of the failed run (for example lead-triage)', async (t) => {
+  const validDecision = JSON.stringify({ action: 'block', reason: 'stop', report: 'stopped' });
+  const kit = await makeRunner(t, { behaviors: [writes('{"bad":true}'), writes(validDecision)] });
+  const result = await kit.runner.run(kit.input({ promptId: 'lead-triage', variables: { incident: 'x' } }));
+  assert.ok(result.ok);
+  assert.equal(kit.agent.inputs.length, 2);
+  assert.equal(kit.agent.inputs[1]?.maxTurns, kit.agent.inputs[0]?.maxTurns);
+  assert.equal(kit.agent.inputs[1]?.maxCostUsd, kit.agent.inputs[0]?.maxCostUsd);
+});

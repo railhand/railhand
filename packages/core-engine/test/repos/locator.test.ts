@@ -129,3 +129,12 @@ test('TC-825 the 11th code search in one minute waits until the minute ends', as
   await eleventh;
   assert.equal(host.calls.of('searchCode').length, 11);
 });
+
+test('TC-822 locate rejects path traversal names in local search', async (t) => {
+  const f = await fixture(t);
+  const outside = join(f.root, 'outside');
+  await runGit(['init', '-b', 'main', outside]);
+  const locator = new RepositoryLocator({ workDir: f.workDir, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { ...CONFIG, roots: [join(f.root, 'dev')] } });
+  assert.equal(await locator.locate('../outside', {}), undefined);
+  assert.equal(await locator.locate('..\\outside', {}), undefined);
+});

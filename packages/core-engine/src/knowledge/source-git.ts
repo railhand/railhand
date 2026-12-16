@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { isDir, renameWithRetry } from '../platform/files.ts';
 import { requireRegularFileInside } from '../platform/regular-file.ts';
 import type { RunGitOptions } from '../platform/git.ts';
-import { safeGit } from '../platform/safe-git.ts';
+import { localGitEnv, safeGit } from '../platform/safe-git.ts';
 import { stripCredentials } from '../work/checkouts.ts';
 import type { InputHistory, KnowledgeGit, RepoRef } from './types.ts';
 
@@ -27,11 +27,12 @@ function blobPaths(text: string): string[] {
   return paths;
 }
 
-/** The `env` of the repository and the `signal` of the stop as `safeGit` options. */
-function gitOptions(repo: RepoRef, signal: AbortSignal | undefined, cwd?: string): RunGitOptions {
+/** The `env` of the repository and the `signal` of the stop as `safeGit` options. Local calls strip the auth variables (AC-606.7). */
+function gitOptions(repo: RepoRef, signal: AbortSignal | undefined, cwd?: string, network = false): RunGitOptions {
+  const env = repo.gitEnv === undefined ? undefined : network ? repo.gitEnv : localGitEnv(repo.gitEnv);
   return {
     ...(cwd === undefined ? {} : { cwd }),
-    ...(repo.gitEnv === undefined ? {} : { env: repo.gitEnv }),
+    ...(env === undefined ? {} : { env }),
     ...(signal === undefined ? {} : { signal }),
   };
 }
@@ -40,9 +41,9 @@ async function clone(repo: RepoRef, dir: string, signal: AbortSignal | undefined
   await rm(dir, { recursive: true, force: true });
   await mkdir(dirname(dir), { recursive: true });
   const temp = join(dirname(dir), `.source.${randomBytes(4).toString('hex')}.tmp`);
-  const git = (args: string[], cwd?: string): Promise<string> => safeGit(args, gitOptions(repo, signal, cwd));
+  const git = (args: string[], cwd?: string, network = false): Promise<string> => safeGit(args, gitOptions(repo, signal, cwd, network));
   try {
-    await git(['clone', '--branch', repo.defaultBranch, '--', repo.sourceUrl, temp]);
+    await git(['clone', '--branch', repo.defaultBranch, '--', repo.sourceUrl, temp], undefined, true);
     await git(['remote', 'set-url', 'origin', stripCredentials(repo.remoteUrl ?? repo.sourceUrl)], temp);
     await renameWithRetry(temp, dir);
   } catch (error) {
@@ -59,14 +60,14 @@ async function clone(repo: RepoRef, dir: string, signal: AbortSignal | undefined
 export function createSourceGit(): KnowledgeGit {
   return {
     async sync(repo, dir, signal) {
-      const options = gitOptions(repo, signal, dir);
+      const local = gitOptions(repo, signal, dir, false);
       if (await isDir(join(dir, '.git'))) {
-        await safeGit(['fetch', '--prune', 'origin'], options);
+        await safeGit(['fetch', '--prune', 'origin'], gitOptions(repo, signal, dir, true));
       } else await clone(repo, dir, signal);
-      await safeGit(['checkout', '-f', '-B', repo.defaultBranch, `origin/${repo.defaultBranch}`], options);
-      await safeGit(['reset', '--hard', `origin/${repo.defaultBranch}`], options);
-      await safeGit(['clean', '-fd'], options);
-      return (await safeGit(['rev-parse', `origin/${repo.defaultBranch}`], options)).trim();
+      await safeGit(['checkout', '-f', '-B', repo.defaultBranch, `origin/${repo.defaultBranch}`], local);
+      await safeGit(['reset', '--hard', `origin/${repo.defaultBranch}`], local);
+      await safeGit(['clean', '-fd'], local);
+      return (await safeGit(['rev-parse', `origin/${repo.defaultBranch}`], local)).trim();
     },
     async listFiles(dir, branch) {
       return blobPaths(await safeGit(['ls-tree', '-r', '-z', `origin/${branch}`], { cwd: dir }));
