@@ -67,6 +67,7 @@ Run `npm run build` first for all three.
 | `install-gitleaks.ts` | `npm run install-gitleaks` | Installs the pinned gitleaks release and checks its SHA-256 (see [gitleaks pin](#gitleaks-pin)) |
 | `check-agent-flags.ts` | `npm run check:agent-flags [-- <agent>...]` | AC-1307.6. Free check of the flags of `claude`, `agent` and `copilot` on this machine. Runs `railhand doctor` of the built `packages/cli` once for each agent module (`claude-code`, `cursor-cli`, `copilot-cli`) with a small config. It starts no model and needs no login. Exit code 1 when a CLI does not know a flag, cannot start, or `doctor` cannot run. The nightly workflow `.github/workflows/agent-cli-flags.yml` runs it with the newest CLIs and opens an issue on a failure. Needs `npm run build` first |
 | `build-tc-index.ts` | `npm run tc-index` | Writes `docs/spec/tc-index.json` from the spec. With `--check` it only compares (see [How the index is made](#how-the-index-is-made)) |
+| `rewrite-doc-links.ts` | `npm run rewrite-doc-links -- [--root <folder>] [--repo <name>] [--org <org>] [--branch <branch>] [--check]` | FR-2310 and TC-2311. Rewrites relative Markdown links that leave a split repository (architecture section 2) into absolute public repository URLs on the default branch. Links inside the repository and to shared files stay unchanged. With `--check` it only reports and exits with 1 when a file needs a rewrite |
 
 ## Record fixtures of the agent CLIs
 
