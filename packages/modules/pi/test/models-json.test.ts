@@ -53,4 +53,5 @@ test('TC-1326 no apiKey starts with ! and the file never holds a key value', () 
   const text = JSON.stringify(piModelsJson(SPLASH, 'm'));
   assert.ok(!text.includes('"apiKey":"!'));
   assert.ok(text.includes('"$SPLASH_API_KEY"'));
+  assert.equal(piModelsJson({ ...SPLASH, apiKeyEnv: '' }, 'm').providers['railhand-local']?.apiKey, 'local');
 });

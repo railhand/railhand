@@ -287,3 +287,16 @@ test('TC-1323 the runner can be made without a command and the module never star
   await setup.runner.run({ ...setup.input, ...LOCAL }, NEVER);
   assert.ok(!(await readDump(dumpTo)).args.includes('splash'));
 });
+
+test('a write error of agent.log logs a warning and does not stop the run', async (t) => {
+  const setup = await setupRun(t);
+  const warnings: string[] = [];
+  const runner = createPiRunner({
+    ctx: { ...setup.ctx, logger: { ...setup.ctx.logger, warn: (message) => warnings.push(message) } },
+    command: setup.fake.command,
+  });
+  await mkdir(join(setup.runDir, 'agent.log'));
+  const outcome = await runner.run(setup.input, NEVER);
+  assert.equal(outcome.status, 'completed');
+  assert.ok(warnings.some((message) => message.includes('agent.log')));
+});

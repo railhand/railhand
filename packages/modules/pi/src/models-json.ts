@@ -27,7 +27,7 @@ export function piModelsJson(target: LocalModelTarget, model: string): PiModelsF
       [LOCAL_PROVIDER]: {
         baseUrl: `${target.baseUrl}/v1`,
         api: 'openai-completions',
-        apiKey: target.apiKeyEnv === undefined ? 'local' : `$${target.apiKeyEnv}`,
+        apiKey: target.apiKeyEnv === undefined || target.apiKeyEnv === '' ? 'local' : `$${target.apiKeyEnv}`,
         models: [
           {
             id: model,

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expectOrchError } from '@railhand/core-testkit';
@@ -195,4 +195,17 @@ test('TC-1305 an empty final answer of the model (exit code 1, result.json writt
   const noResult = await setupRun(t);
   await noResult.fake.configure({ exitCode: 1, stderr });
   assert.equal((await noResult.runner.run(noResult.input, NEVER)).status, 'crashed');
+});
+
+test('a write error of agent.log logs a warning and does not stop the run', async (t) => {
+  const setup = await setupRun(t);
+  const warnings: string[] = [];
+  const runner = createCopilotRunner({
+    ctx: { ...setup.ctx, logger: { ...setup.ctx.logger, warn: (message) => warnings.push(message) } },
+    command: setup.fake.command,
+  });
+  await mkdir(join(setup.runDir, 'agent.log'));
+  const outcome = await runner.run(setup.input, NEVER);
+  assert.equal(outcome.status, 'completed');
+  assert.ok(warnings.some((message) => message.includes('agent.log')));
 });

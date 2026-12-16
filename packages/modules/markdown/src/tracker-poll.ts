@@ -85,6 +85,7 @@ async function archiveFinished(env: Env, state: MarkdownStateStore, key: string)
     env.ctx.logger.warn('Cannot archive a story now, it is tried again at the next poll', { story: key, error: String(error) });
     return false;
   }
+  env.attention.resolve(`stories/${key}/`, true);
   env.ctx.logger.info('Story archived', { story: key });
   return true;
 }

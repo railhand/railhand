@@ -40,6 +40,10 @@ test('TC-1315 an extra login pattern and an extra transient pattern change the k
   assert.ok('error' in auth && auth.error.kind === 'permanent');
   const busy = decideOutcome(errorRun('query', 'The service is busy, try later', 1), { authPatterns: [], transientPatterns: [/try later/i] });
   assert.ok('error' in busy && busy.error.kind === 'transient');
+  const stderrBusy = decideOutcome({ summary: parseStream([]), exitCode: 1, timedOut: false, aborted: false, lastErrorLine: 'The service is busy, try later' }, { authPatterns: [], transientPatterns: [/try later/i] });
+  assert.ok('error' in stderrBusy && stderrBusy.error.kind === 'transient');
+  const stderrModel = decideOutcome({ summary: parseStream([]), exitCode: 1, timedOut: false, aborted: false, lastErrorLine: 'The model gpt-99 is not available' });
+  assert.ok('error' in stderrModel && stderrModel.error.kind === 'permanent');
 });
 
 test('TC-1315 the module passes tool flags, patterns and extra arguments of the config to the run', async (t) => {

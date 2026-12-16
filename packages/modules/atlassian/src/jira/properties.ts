@@ -102,6 +102,17 @@ function summary(property: TrackedProperty): Tracked {
     : { kind: 'part', storyKey: property.storyKey, number: property.number };
 }
 
+/**
+ * Skips an issue whose property `railhand` has a newer `schemaVersion` or a shape that the module does not know (AC-1802.4, OD-09).
+ * Writes a warning that names the issue and goes on, so one bad property does not stop the other stories.
+ * Another error is thrown again.
+ */
+export function skipBadProperty(session: JiraSession, error: unknown): void {
+  if (!session.ctx.isOrchError(error) || error.kind !== 'permanent' || typeof error.details?.property !== 'string') throw error;
+  const { property } = error.details;
+  session.ctx.logger.warn('The issue is skipped because its property cannot be read. Fix or remove the property by hand', { key: error.details.key, property, reason: error.message });
+}
+
 /** Reads the property of the orchestrator on an issue and remembers it. `undefined` means the issue is not tracked. */
 export async function readTracked(session: JiraSession, key: string): Promise<TrackedProperty | undefined> {
   const value = await readProperty(session, key, PROPERTY);

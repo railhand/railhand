@@ -63,22 +63,29 @@ function keepRecent(lines: string[], line: string): void {
   if (lines.length > KEPT_ERROR_LINES) lines.shift();
 }
 
-/** Opens `agent.log` and appends each line at once, so a run that is killed keeps its log. */
+/** Opens `agent.log` and appends each line at once, so a run that is killed keeps its log. A write error logs a warning and does not stop the run (AC-1307.5). */
 async function openLog(ctx: RunnerContext, path: string): Promise<{ add(line: string): void; close(): Promise<void> }> {
-  await writeFile(path, '');
+  try {
+    await writeFile(path, '');
+  } catch (error) {
+    ctx.logger.warn('agent.log cannot be written', { error: error instanceof Error ? error.message : String(error) });
+    return { add: () => undefined, close: () => Promise.resolve() };
+  }
   const stream = createWriteStream(path, { flags: 'a' });
+  let failed = false;
   stream.on('error', (error) => {
+    failed = true;
     ctx.logger.warn('agent.log cannot be written', { error: error.message });
   });
   return {
     add: (line) => {
-      stream.write(`${line}\n`);
+      if (!failed) stream.write(`${line}\n`);
     },
-    close: () => new Promise((resolve) => {
+    close: () => (failed ? Promise.resolve() : new Promise((resolve) => {
       stream.end(() => {
         resolve();
       });
-    }),
+    })),
   };
 }
 
