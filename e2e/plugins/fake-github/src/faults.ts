@@ -39,7 +39,8 @@ export function withFaults(host: CodeHost, file: string): CodeHost {
   return new Proxy(host, {
     get(target, name, receiver): unknown {
       const value = Reflect.get(target, name, receiver) as unknown;
-      if (typeof value !== 'function' || name === 'parsePullRequestUrl' || name === 'parseRepositoryUrl') return value;
+      if (typeof value !== 'function') return value;
+      if (name === 'parsePullRequestUrl' || name === 'parseRepositoryUrl') return (value as (...inner: unknown[]) => unknown).bind(target);
       return (...args: unknown[]): Promise<unknown> => {
         const fault = takeFault(file);
         if (fault !== undefined) return Promise.reject(fault);
