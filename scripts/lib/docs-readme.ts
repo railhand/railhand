@@ -41,10 +41,10 @@ export async function checkPackageReadme(
   return findings;
 }
 
-/** Checks that the `Next steps` of a module `overview.md` link to the two guide pages (AC-2302.4). */
+/** Checks that the `Next steps` of a module `overview.md` link to the two guide pages (AC-2302.4, AC-2308.6). */
 export function checkOverviewLinks(path: string, label: string, text: string): string[] {
   const doc = scanMarkdown(text);
-  const links = sectionLinks(doc, 'Next steps') ?? [];
+  const links = sectionLinks(doc, 'Next steps', true) ?? [];
   return GUIDE_PAGES_FOR_MODULES.filter((name) => !links.some((link) => posix.basename(link.target) === name)).map(
     (name) => `${path} (${label}): "Next steps" has no link to ${name}`,
   );

@@ -32,6 +32,8 @@ export interface MdDoc {
   readonly headings: Heading[];
   readonly fences: Fence[];
   readonly links: Link[];
+  /** HTTP and HTTPS links outside code spans and fences, without fragment or query. */
+  readonly externalLinks: Link[];
   /** One entry for each line of the file. */
   readonly prose: ProseLine[];
   /** The trimmed text of the last non-blank line before the given 1-based line. */
@@ -43,15 +45,18 @@ const HEADING = /^(#{1,6})\s+(.+?)(?:\s+#+)?\s*$/;
 const LINK = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/;
 
-function linksOf(line: string, number: number): Link[] {
-  const links: Link[] = [];
+function linksOf(line: string, number: number): { relative: Link[]; external: Link[] } {
+  const relative: Link[] = [];
+  const external: Link[] = [];
   for (const match of line.replace(/`[^`]*`/g, '').matchAll(LINK)) {
     const raw = match[1] ?? '';
-    if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('#')) continue;
+    if (raw.startsWith('#')) continue;
     const target = raw.replace(/[#?].*$/, '');
-    if (target !== '') links.push({ target, line: number });
+    if (target === '') continue;
+    if (/^https?:/i.test(raw)) external.push({ target, line: number });
+    else if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) relative.push({ target, line: number });
   }
-  return links;
+  return { relative, external };
 }
 
 function cleanProse(line: string): { text: string; start: boolean } {
@@ -76,6 +81,7 @@ export function scanMarkdown(text: string): MdDoc {
   const headings: Heading[] = [];
   const fences: Fence[] = [];
   const links: Link[] = [];
+  const externalLinks: Link[] = [];
   const prose: ProseLine[] = [];
   let fence: { marker: string; lang: string; line: number; body: string[] } | undefined;
   let comment = false;
@@ -106,7 +112,9 @@ export function scanMarkdown(text: string): MdDoc {
       blank(number);
       return;
     }
-    links.push(...linksOf(line, number));
+    const found = linksOf(line, number);
+    links.push(...found.relative);
+    externalLinks.push(...found.external);
     const heading = HEADING.exec(line);
     if (heading !== null) {
       headings.push({ level: heading[1]?.length ?? 1, text: heading[2] ?? '', line: number });
@@ -124,6 +132,7 @@ export function scanMarkdown(text: string): MdDoc {
     headings,
     fences,
     links,
+    externalLinks,
     prose,
     previousLine(line: number): string | undefined {
       for (let index = line - 2; index >= 0; index -= 1) {
@@ -144,10 +153,11 @@ export function sentencesOf(text: string): string[] {
 }
 
 /** The links of the section that starts at the `##` heading with this title and ends at the next `##` heading. */
-export function sectionLinks(doc: MdDoc, title: string): Link[] | undefined {
+export function sectionLinks(doc: MdDoc, title: string, includeExternal = false): Link[] | undefined {
   const index = doc.headings.findIndex((heading) => heading.level === 2 && heading.text === title);
   if (index < 0) return undefined;
   const start = doc.headings[index]?.line ?? 0;
   const end = doc.headings.slice(index + 1).find((heading) => heading.level <= 2)?.line ?? Infinity;
-  return doc.links.filter((link) => link.line > start && link.line < end);
+  const pool = includeExternal ? [...doc.links, ...doc.externalLinks] : doc.links;
+  return pool.filter((link) => link.line > start && link.line < end);
 }

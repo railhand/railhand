@@ -58,7 +58,8 @@
     "docker:smoke": "node scripts/docker-smoke.ts",
     "scrub-fixture": "node scripts/scrub-fixture.ts",
     "install-gitleaks": "node scripts/install-gitleaks.ts",
-    "tc-index": "node scripts/build-tc-index.ts"
+    "tc-index": "node scripts/build-tc-index.ts",
+    "rewrite-doc-links": "node scripts/rewrite-doc-links.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
