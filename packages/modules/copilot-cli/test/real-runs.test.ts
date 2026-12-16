@@ -19,7 +19,7 @@ test('TC-1304 the recorded success run has a result event with exit code 0 and o
   const summary = parseStream(await lines('success.jsonl'));
   assert.equal(summary.hasResult, true);
   assert.equal(summary.resultExitCode, 0);
-  assert.equal(summary.sessionId, '179e3144-9c5e-4b48-aea8-6aefd7a788b2');
+  assert.equal(summary.sessionId, '00000000-0000-7000-8000-000000000559');
   assert.equal(summary.premiumRequests, 1);
   assert.deepEqual(summary.deniedTools, []);
 });
