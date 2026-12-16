@@ -116,6 +116,17 @@ export class KnowledgeService {
     ctx.warnings.push(message);
   }
 
+  /** Logs each distinct failure message of one `analyze-repository` run once and returns the failure of `profile`, if any. */
+  private recordAnalysisFailures(ctx: KnowledgeContext, failed: Partial<Record<CoreKind, string>>): string | undefined {
+    const seen = new Set<string>();
+    for (const message of Object.values(failed)) {
+      if (seen.has(message)) continue;
+      seen.add(message);
+      this.warn(ctx, message);
+    }
+    return failed.profile;
+  }
+
   /** Creates missing files, refreshes expired ones. Only a missing `profile.md` gives a message that blocks (FR-511). */
   private async ensureCoreFiles(ctx: KnowledgeContext, store: KnowledgeStore): Promise<string | undefined> {
     const existing = new Map<CoreKind, KnowledgeFile>();
@@ -128,10 +139,7 @@ export class KnowledgeService {
     let transientError: OrchError | undefined;
     if (missing.length > 0) {
       const outcome = await analyzeRepository(ctx, store, missing, existing);
-      for (const [kind, message] of Object.entries(outcome.failed)) {
-        this.warn(ctx, message);
-        if (kind === 'profile') profileProblem = message;
-      }
+      profileProblem = this.recordAnalysisFailures(ctx, outcome.failed);
       transientError = outcome.transientError;
     }
     for (const [kind, file] of existing) {

@@ -89,10 +89,37 @@ test('TC-509 a refresh that fails the checks keeps the old file, logs a warning 
 
 test('TC-509 a missing profile blocks when the analysis fails', async (t) => {
   const rig = await makeRig(t);
-  rig.units.analyzeQueue = [{ ok: false, message: 'agent crashed' }];
+  rig.units.analyzeQueue = [{ ok: false, message: 'analyze-repository failed (crashed): timeout' }];
   const result = await rig.service.prepare(REPO, STORY);
   assert.equal(result.status, 'blocked');
   assert.match(result.reason, /profile\.md/);
+  assert.equal(rig.logLines.filter((line) => line.includes('analyze-repository failed (crashed): timeout')).length, 1);
+});
+
+test('TC-509 a failed analysis logs once when several non-profile files are missing, while distinct save failures each warn', async (t) => {
+  const rig = await makeRig(t);
+  await rig.service.prepare(REPO, STORY);
+  await approveAndPrepare(rig);
+  const store = rig.service.store(REPO.name);
+  await store.archive('standards.md', '2026-10-02T00:00:00Z');
+  await store.archive('limitations.md', '2026-10-02T00:00:00Z');
+  await store.archive('glossary.md', '2026-10-02T00:00:00Z');
+  rig.logLines.length = 0;
+
+  rig.units.analyzeQueue = [{ ok: false, message: 'analyze-repository failed (crashed): 503' }];
+  const afterFail = await rig.service.prepare(REPO, STORY);
+  assert.equal(afterFail.status, 'ready');
+  assert.equal(afterFail.warnings.filter((w) => w.includes('analyze-repository failed (crashed): 503')).length, 1);
+  assert.equal(rig.logLines.filter((line) => line.includes('analyze-repository failed (crashed): 503')).length, 1);
+
+  rig.logLines.length = 0;
+  const badStandards = '---\nkind: standards\n---\nno rules, https://x.example';
+  const badLimitations = '---\nkind: limitations\n---\nno rules, https://x.example';
+  rig.units.analyzeQueue = [{ ok: true, result: knowledge({ standards: badStandards, limitations: badLimitations }) }];
+  const afterBad = await rig.service.prepare(REPO, STORY);
+  assert.equal(afterBad.status, 'ready');
+  assert.equal(afterBad.warnings.filter((w) => w.startsWith('standards.md was not saved:')).length, 1);
+  assert.equal(afterBad.warnings.filter((w) => w.startsWith('limitations.md was not saved:')).length, 1);
 });
 
 test('TC-513 changed false sets only validated, sourceCommit and inputsHash', async (t) => {
