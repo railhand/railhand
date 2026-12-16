@@ -79,6 +79,7 @@ flowchart LR
   T61 --> T70[T-70 quiet empty version and JS edition hint] --> T37
   T07 & T11 --> T71[T-71 refuse resume and cancel on final stories] --> T37
   T09 & T10 & T64 --> T72[T-72 retry transient analyze-repository] --> T37
+  T07 & T68 --> T73[T-73 independent parts deps and prompt fixes] --> T37
 ```
 
 ## 3. Tasks
@@ -161,6 +162,7 @@ Every task is test-first: write the test cases of the task as failing tests, run
 | T-70 | Quiet best-practices fallback for empty technology versions (AC-509.7) and ECMAScript edition year hint in `analyze-repository` v5 | `core-engine/src/knowledge/bp-sync.ts`, `packages/packs/prompts/prompts/knowledge/analyze-repository.md`, `packages/packs/prompts/test/required-phrases.yaml` | AC-509.7, AC-503.4, TC-531 | T-61 | LOW | G-01 to G-04, TC-2004 | |
 | T-71 | Refuse `resume` and `cancel` on `DONE` or `CANCELLED` stories and `resume` on `DONE` or `CANCELLED` sub-tasks with exit code 2 (AC-318.3) | `core-engine/src/engine/requests.ts` | AC-318.3, TC-355 | T-07, T-11 | LOW | G-01 to G-04 | |
 | T-72 | Propagate `transient` errors from `analyze-repository` when `profile.md` is missing so Team Lead retries with `LEAD-TRANSIENT` (AC-511.2) | `core-engine/src/knowledge/{types,units,analysis,service}.ts`, `core-engine/src/commands/knowledge.ts` | AC-511.2, TC-532 | T-09, T-10, T-64 | LOW | G-01 to G-04 | |
+| T-73 | Ignore `generatedPaths` in plan overlap dependencies (AC-308.5), raise unneeded `dependsOn` to `HIGH` in `review-spec` v3, and exclude generated/git-ignored files from `touches` in `write-plan` v2, `review-plan` v3 and `fix-plan` v2 | `core-engine/src/workflow/{dependencies,plan-steps,types}.ts`, `core-engine/src/engine/{observe,profile-service,services,tick-run}.ts`, `packages/packs/prompts/prompts/{spec/review-spec,plan/write-plan,plan/review-plan,plan/fix-plan}.md`, `packages/packs/prompts/test/required-phrases.yaml` | AC-308.5, AC-2002.2, AC-2002.4, AC-2002.6, TC-356 | T-07, T-68 | LOW | G-01 to G-04, TC-2004 | |
 | T-37 | Split into four repositories with `git filter-repo` (mapping in architecture section 2), switch cross-repository dependencies to published versions, publish 1.0 | new repositories, release tags, `scripts/rewrite-doc-links.ts` with its test | FR-1004, FR-2310, TC-2311 | T-36, T-45, T-58 | HIGH (public publish) | packages install from npm, `railhand doctor` passes after a fresh global install, links of the docs that leave a repository are absolute URLs | |
 
 ## 4. Human gates

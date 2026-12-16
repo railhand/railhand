@@ -13,6 +13,8 @@ export interface ObservePorts extends PartObserveDeps {
   docs: DocsStore;
   /** Signals from request files (`resume`, `cancel`) for a story key. */
   requestSignals?(key: string): Signal[];
+  /** Generated paths from `profile.md` for a repository (AC-308.5). */
+  generatedPaths?(repository: string): Promise<string[]>;
 }
 
 /** What `observe` also gives to the tick: all outcomes of the story, used or not (the Team Lead needs them). */
@@ -25,6 +27,12 @@ export interface Observed {
 
 async function questionsOf(storyDir: string, kind: string, n: number): Promise<Question[] | undefined> {
   return (await readJsonFile(join(storyDir, 'rounds', `${kind}-${String(n)}.json`), jsonObject<{ questions: Question[] }>()))?.questions;
+}
+
+async function readGeneratedPaths(record: StoryRecord, ports: ObservePorts): Promise<string[] | undefined> {
+  if (record.parts.length === 0 || record.repository === undefined || ports.generatedPaths === undefined) return undefined;
+  const paths = await ports.generatedPaths(record.repository);
+  return paths.length === 0 ? undefined : paths;
 }
 
 /**
@@ -42,6 +50,7 @@ export async function observeStory(record: StoryRecord, ports: ObservePorts, now
   const roundQuestions = round === undefined ? undefined : await questionsOf(storyDir, round.kind, round.number);
   const spec = await readSpec(storyDir);
   const signals = [...(await tracker.readSignals(record.key, record.expected)), ...(ports.requestSignals?.(record.key) ?? [])];
+  const generatedPaths = await readGeneratedPaths(record, ports);
   const observation: Observation = {
     outcomes: pendingOutcomes(all, record),
     rounds: highestRounds(all),
@@ -60,6 +69,7 @@ export async function observeStory(record: StoryRecord, ports: ObservePorts, now
     ...(record.state === 'SPEC_REVIEW' ? { review: await ports.docs.readReview(record.key) } : {}),
     decisionsText: await readTextOr(join(storyDir, 'decisions.md'), ''),
     ...(spec === undefined ? {} : { spec }),
+    ...(generatedPaths === undefined ? {} : { generatedPaths }),
     ...(record.parts.length === 0 ? {} : { parts: await observeParts(ports, record) }),
   };
   return { observation, outcomes: all, observedAt: now.toISOString() };

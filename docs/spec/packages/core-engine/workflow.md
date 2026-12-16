@@ -123,6 +123,7 @@ General rules: any state can go to `BLOCKED` (limit or error) or `CANCELLED` (pe
 - AC-308.2 WHEN a new plan touches a file of a part that is past `PLANNED` THE new plan SHALL depend on that part, whatever the part numbers are.
 - AC-308.3 THE orchestrator SHALL NOT remove a dependency that it did not create.
 - AC-308.4 IF the dependency graph has a cycle that `fix-plan` cannot remove THEN THE story SHALL become `BLOCKED`.
+- AC-308.5 THE orchestrator SHALL ignore paths matching `generatedPaths` of `profile.md` when computing file-overlap dependencies between parts.
 
 #### FR-309 Plan and plan review
 - AC-309.1 WHEN a part is `PLANNING` THE orchestrator SHALL run `write-plan` and write `plan.md` and `tasks.json` to the sub-task directory.
@@ -288,6 +289,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 | TC-317 | AC-308.2 | replan of part 1 touches a file of part 2 in `CODING` | `buildDependencies` | edge 2 to 1 |
 | TC-318 | AC-308.3 | an edge created by a person | rebuild | the edge stays |
 | TC-319 | AC-308.4, AC-309.2 | tasks with a cycle, and a part with `REQ-003` not in any task | `checkPlan` | two findings `HIGH` |
+| TC-356 | AC-308.5 | two independent plans both listing files under `generatedPaths` (for example `build/lcov.info` with `generatedPaths: ['build/']`), tracked build files (`pom.xml`), and `observeStory` reading `generatedPaths` | `buildDependencies`, `decide`, `observeStory` | no overlap edge for generated paths, tracked overlap still adds an edge, and `observeStory` passes `generatedPaths` from ports |
 | TC-320 | AC-309.1, AC-309.3, AC-309.4 | plan passes the code check, `review-plan` has one `HIGH` finding, then none | decide | `fix-plan`, then `attach` of three files with `-v2` and `PLANNED` |
 | TC-321 | AC-310.1 | parts 1 and 2 `PLANNED`, part 2 blocked by 1, `maxParallelParts: 1` | decide | only part 1 gets `create-checkout` |
 | TC-322 | AC-310.2, AC-310.3 | `implement-part` returns `planProblem` | decide | `report-failure` kind `agent`, part stays `CODING` |
@@ -330,7 +332,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 |---|---|---|
 | FR-301 | TC-301, TC-302 | T-06 |
 | FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353 | T-06 |
-| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69) | T-07, T-69 |
+| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73) | T-07, T-69, T-73 |
 | FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71) | T-07, T-71 |
 | FR-320 | TC-337 to TC-340, TC-344 | T-23 |
 | FR-321 | TC-346 to TC-349 | T-23 |

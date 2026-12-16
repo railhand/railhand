@@ -202,6 +202,8 @@ export interface ProfileService {
   settings(repository: string): Promise<RepoSettings>;
   /** The `env` of the approved profile for an agent run that builds the code (AC-606.1). An unapproved profile gives `{}`. */
   env?(repository: string): Promise<Record<string, string>>;
+  /** The `generatedPaths` of `profile.md`, ignored by plan overlap dependency checks (AC-308.5). */
+  generatedPaths?(repository: string): Promise<string[]>;
 }
 
 /** The services together. */

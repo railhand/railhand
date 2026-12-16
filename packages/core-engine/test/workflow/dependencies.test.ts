@@ -59,3 +59,21 @@ test('TC-317 a cycle between the spec edges and the overlap edges is reported', 
   const result = buildDependencies([specPart(1, [2]), specPart(2, [1])], [plan(1, 'a'), plan(2, 'b')], parts);
   assert.deepEqual(result.cycle?.slice().sort(), [1, 2]);
 });
+
+test('TC-356 buildDependencies ignores generatedPaths when checking file overlaps', () => {
+  const parts = [buildPartRecord({ number: 1, state: 'PLANNED' }), buildPartRecord({ number: 2, state: 'PLAN_REVIEW' })];
+  const ignored = buildDependencies(
+    [specPart(1), specPart(2)],
+    [plan(1, 'src/discount.js', 'build/lcov.info', 'build/jacoco.xml', 'dist/out.js'), plan(2, 'src/vat.js', 'build/lcov.info', 'build/jacoco.xml', 'dist/out.js')],
+    parts,
+    ['build/', 'dist'],
+  );
+  assert.deepEqual(ignored.edges, []);
+  const tracked = buildDependencies(
+    [specPart(1), specPart(2)],
+    [plan(1, 'pom.xml', 'build/lcov.info'), plan(2, 'pom.xml', 'build/lcov.info')],
+    parts,
+    ['build/'],
+  );
+  assert.deepEqual(tracked.edges, [{ from: 1, to: 2 }]);
+});
