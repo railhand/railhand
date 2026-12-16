@@ -91,7 +91,7 @@ export function contextFactory(ctx: Pick<CliContext, 'clock' | 'env' | 'platform
       masker,
       env: ctx.env,
       platform: ctx.platform,
-      ...(model === undefined ? {} : { localModel: { provider: model.provider, baseUrl: model.baseUrl } }),
+      ...(model === undefined ? {} : { localModel: { provider: model.provider, baseUrl: model.baseUrl, ...(model.roles === undefined ? {} : { roles: model.roles }) } }),
     });
     return signal === undefined ? module : stoppable(module, signal);
   };

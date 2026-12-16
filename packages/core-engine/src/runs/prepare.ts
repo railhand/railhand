@@ -6,6 +6,7 @@ import { sha256Text } from '../prompts/front-matter.ts';
 import { renderPromptDocument } from '../prompts/render.ts';
 import type { PromptSkill } from '../prompts/render.ts';
 import { copyRunSkills } from '../prompts/run-skills.ts';
+import { isLocalRole } from '../local-model/config.ts';
 import { resolveRoleModel } from '../local-model/resolve.ts';
 import { resolveRole, roleModelChain, runSkillNames } from '../prompts/roles.ts';
 import type { ResolvedRole } from '../prompts/roles.ts';
@@ -18,13 +19,18 @@ export interface PreparedRun {
   skills: PromptSkill[];
 }
 
+/** True when a run for `roleId` uses the local model (D-93 all-local, or D-101 listed in `localModel.roles`). */
+export function isLocalRun(services: Pick<RunServices, 'deps'>, roleId: string): boolean {
+  return services.deps.local !== undefined && isLocalRole(services.deps.config.localModel, roleId);
+}
+
 /** The role of a prompt with the config applied (AC-604.1). */
 export function roleOf(services: Pick<RunServices, 'store' | 'deps'>, prompt: Prompt): ResolvedRole {
   const { config, local } = services.deps;
   const file = services.store.role(prompt.role);
   const defaults = { model: config.agent.model, effort: config.agent.effort };
   const role = resolveRole(file, config.roles[prompt.role], defaults);
-  if (local === undefined || config.localModel === undefined) return role;
+  if (!isLocalRun(services, prompt.role) || local === undefined || config.localModel === undefined) return role;
   // With a local model the role always has a served model. The word `default` does not stop the search (AC-219.2).
   const found = resolveRoleModel(roleModelChain(file, config.roles[prompt.role], defaults), config.localModel, local.probe);
   if ('error' in found) throw new OrchError('permanent', found.error.message, { system: 'engine' });
@@ -89,7 +95,7 @@ export async function logRunStart(services: RunServices, spec: RunSpec, prepared
     toolProfile: spec.profile,
     ...(used.model === undefined ? {} : { model: used.model }),
     ...(used.effort === undefined ? {} : { effort: used.effort }),
-    ...(deps.local === undefined ? {} : { localModel: { provider: deps.local.probe.target.provider, baseUrl: deps.local.probe.target.baseUrl } }),
+    ...(isLocalRun(services, spec.role.id) && deps.local !== undefined ? { localModel: { provider: deps.local.probe.target.provider, baseUrl: deps.local.probe.target.baseUrl } } : {}),
     configHash: sha256Text(JSON.stringify(config)),
   });
 }

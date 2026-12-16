@@ -61,3 +61,34 @@ test('TC-262 no warning for 127.0.0.1, localhost, ::1 and https', () => {
     assert.equal(localModelDoctorLines(config, { probe }).lines.length, 1, baseUrl);
   }
 });
+
+test('TC-276 localModel.roles validates role IDs, checks served models only for local roles, ignores agent.model for local roles and prints roles in doctor', () => {
+  const config = LocalModelSchema.parse({ provider: 'splash', roles: ['developer'] });
+  const probe: LocalModelProbe = { target: target(), servedModels: ['local-model-1'], defaultModel: 'local-model-1' };
+  const roles = [
+    { id: 'architect', chain: [{ value: 'claude-sonnet-5.5', key: 'agent.model' }] },
+    { id: 'developer', chain: [{ value: 'claude-sonnet-5.5', key: 'agent.model' }] },
+  ];
+  // Cloud role architect has a cloud model and local role developer ignores agent.model in mixed mode -> 0 errors.
+  assert.deepEqual(localModelStartErrors({ config, probe, agentId: 'pi', capabilities: { ...BASE, localModelApis: ['openai-completions'] }, roles }), []);
+  // Explicit bad model on local role still fails.
+  const badLocal = [
+    { id: 'architect', chain: [{ value: 'claude-sonnet-5.5', key: 'agent.model' }] },
+    { id: 'developer', chain: [{ value: 'missing-local', key: 'roles.developer.model' }] },
+  ];
+  assert.deepEqual(
+    localModelStartErrors({ config, probe, agentId: 'pi', capabilities: { ...BASE, localModelApis: ['openai-completions'] }, roles: badLocal }).map((error) => error.message),
+    ['The model missing-local of roles.developer.model is not served at http://127.0.0.1:8000. Served: local-model-1'],
+  );
+  // Unknown role ID fails with local-model-role.
+  const unknown = LocalModelSchema.parse({ provider: 'splash', roles: ['developer', 'ghost'] });
+  const unknownErrors = localModelStartErrors({ config: unknown, probe, agentId: 'pi', capabilities: { ...BASE, localModelApis: ['openai-completions'] }, roles });
+  const [firstUnknown] = unknownErrors;
+  assert.ok(firstUnknown !== undefined);
+  assert.equal(firstUnknown.code, 'local-model-role');
+  assert.match(firstUnknown.message, /ghost/);
+  assert.match(firstUnknown.message, /architect, developer/);
+  // Doctor line includes roles list in mixed mode.
+  const doctor = localModelDoctorLines(config, { probe });
+  assert.equal(doctor.lines[0], 'Local model: splash at http://127.0.0.1:8000, model local-model-1, 40960 context tokens, input text, image, roles developer');
+});

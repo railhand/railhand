@@ -85,11 +85,14 @@ async function openLog(ctx: RunnerContext, path: string): Promise<{ add(line: st
 const NO_TARGET = 'pi has a local model in its context, but the run has no local model target. The run is not started';
 const NEEDS_MODEL = 'pi needs a model when pi.authEnv is set. Set agent.model or the model of the role';
 
-/** The refusals that come before any file or process (AC-1310.2, AC-1311.3, AC-1312.4). */
+/** The refusals that come before any file or process (AC-1310.2, AC-1311.3, AC-1312.4, D-101). */
 function checkInput(options: PiRunnerOptions, input: AgentRunInput): void {
   const { ctx } = options;
   const noModel = input.model === undefined || input.model === '';
-  if (ctx.localModel !== undefined && (input.localModel === undefined || noModel)) throw ctx.error('permanent', NO_TARGET);
+  const allLocal = ctx.localModel !== undefined && ctx.localModel.roles === undefined;
+  if ((allLocal && (input.localModel === undefined || noModel)) || (input.localModel !== undefined && noModel)) {
+    throw ctx.error('permanent', NO_TARGET);
+  }
   if (!hasToolsFor(input.toolProfile)) throw ctx.error('permanent', 'pi has no web search tool');
   if (options.authEnv !== undefined && input.localModel === undefined && noModel) throw ctx.error('permanent', NEEDS_MODEL);
 }

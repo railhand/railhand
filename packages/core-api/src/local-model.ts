@@ -16,6 +16,8 @@ export interface LocalModelRef {
   provider: LocalModelProvider;
   /** No trailing slash and no `/v1`, for example `http://127.0.0.1:8000`. */
   baseUrl: string;
+  /** Roles that use the local model in mixed mode (D-101). When omitted, every run uses the local model (D-93). */
+  roles?: readonly string[];
 }
 
 /** The local server of one run. The model of the run is `AgentRunInput.model` (D-95). */

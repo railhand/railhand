@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { BestPracticesCommandDeps } from '../commands/best-practices.ts';
 import type { Config } from '../config/types.ts';
 import { createKnowledgeUnits } from '../knowledge/units.ts';
+import { isLocalRole } from '../local-model/config.ts';
 import { gitleaksScan } from '../prompts/skills.ts';
 import type { CliContext } from './context.ts';
 import type { Runtime } from './runtime.ts';
@@ -28,7 +29,7 @@ export function bestPracticesDeps(ctx: CliContext, runtime: Runtime, baseDir: st
     clock: ctx.clock,
     provider: engine.adapters.bestPractices,
     webSearch: engine.adapters.agent?.capabilities.webSearch === true,
-    ...(engine.core.localModel === undefined ? {} : { localModel: true }),
+    ...(isLocalRole(engine.core.localModel, 'architect') ? { localModel: true } : {}),
     units: createKnowledgeUnits(engine.services.units, { baseDirOf: (key) => join(baseDir, key) }),
     scan: gitleaksScan(engine.baseEnv),
     ...(libraryDir === undefined ? {} : { libraryDir }),

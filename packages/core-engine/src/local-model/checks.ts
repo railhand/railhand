@@ -2,6 +2,7 @@ import { LOCAL_MODEL_APIS } from '@railhand/core-api';
 import type { AgentCapabilities } from '@railhand/core-api';
 import type { StartError } from '../plugins/types.ts';
 import type { RoleModelSource } from '../prompts/roles.ts';
+import { isLocalRole } from './config.ts';
 import type { LocalModelConfig } from './config.ts';
 import type { LocalModelProbe } from './probe.ts';
 import { resolveRoleModel } from './resolve.ts';
@@ -35,7 +36,16 @@ export function localModelStartErrors(input: LocalModelStartInput): StartError[]
       message: `The agent module ${agentId} cannot use a local model of provider ${config.provider}. Use claude-code (splash, anthropic-compatible) or pi (splash, openai-compatible), or remove localModel`,
     });
   }
+  if (config.roles !== undefined) {
+    const known = roles.map((role) => role.id).sort();
+    for (const id of config.roles) {
+      if (!known.includes(id)) {
+        errors.push({ code: 'local-model-role', message: `Unknown role ${id} in localModel.roles. Known roles: ${known.join(', ')}` });
+      }
+    }
+  }
   for (const role of roles) {
+    if (!isLocalRole(config, role.id)) continue;
     const resolved = resolveRoleModel(role.chain, config, probe);
     if ('error' in resolved && !errors.some((error) => error.message === resolved.error.message)) errors.push(resolved.error);
   }
@@ -57,8 +67,9 @@ export function localModelDoctorLines(config: LocalModelConfig, outcome: ProbeOu
   const lines: string[] = [];
   if ('probe' in outcome) {
     const { target, defaultModel } = outcome.probe;
+    const rolesPart = config.roles === undefined ? '' : `, roles ${config.roles.join(', ')}`;
     lines.push(
-      `Local model: ${config.provider} at ${config.baseUrl}, model ${defaultModel ?? 'none'}, ${String(target.contextWindow)} context tokens, input ${target.inputModalities.join(', ')}`,
+      `Local model: ${config.provider} at ${config.baseUrl}, model ${defaultModel ?? 'none'}, ${String(target.contextWindow)} context tokens, input ${target.inputModalities.join(', ')}${rolesPart}`,
     );
   } else {
     lines.push(`error: local model: ${outcome.error}`);

@@ -359,7 +359,7 @@ Durations are text such as `30m`, `12h` or `7d`.
 | `logs.retentionDays` | `90` | Days to keep old stories and log lines. |
 | `localModel.provider` | not set | `splash`, `openai-compatible` or `anthropic-compatible`. Required in the block `localModel`, which is not allowed in the mode `github-actions`. |
 | `localModel.baseUrl` | `http://127.0.0.1:8000` for `splash` | The address of the server, with an optional path prefix and without `/v1`. Required for the other providers. |
-| `localModel.model`, `localModel.apiKeyEnv` | not set | The model of every role that has none of its own, and the name of the variable with the key of the server. Never write the key itself. |
+| `localModel.model`, `localModel.apiKeyEnv`, `localModel.roles` | not set | Default model for local roles, env variable with the server key (never write the key), and optional role ID list (for example `[developer]`) for mixed mode. |
 | `localModel.contextWindow`, `localModel.maxOutputTokens`, `localModel.inputModalities`, `localModel.laterSystem` | read from the server, `32768` for `maxOutputTokens` | Context size in tokens, the longest answer, a list of `text` and `image`, and whether the server keeps a later system message. |
 
 ## Module keys

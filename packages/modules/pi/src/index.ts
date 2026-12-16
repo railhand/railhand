@@ -38,7 +38,8 @@ const provider: ModuleProvider<PiConfig> = {
   configSchema: PiConfigSchema,
   create(config, ctx) {
     const block: PiBlock = config.pi;
-    const problem = blockProblem(block, ctx.mode, ctx.localModel !== undefined);
+    const allLocal = ctx.localModel !== undefined && ctx.localModel.roles === undefined;
+    const problem = blockProblem(block, ctx.mode, allLocal);
     if (problem !== undefined) return Promise.reject(ctx.error('permanent', problem));
     const runner = createPiRunner({
       ctx,

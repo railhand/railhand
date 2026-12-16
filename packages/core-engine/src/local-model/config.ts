@@ -43,6 +43,7 @@ export const LocalModelSchema = z
     maxOutputTokens: Positive.default(32768),
     inputModalities: Modalities.optional(),
     laterSystem: z.boolean().optional(),
+    roles: z.array(z.string().min(1)).min(1).optional(),
   })
   .superRefine((block, ctx) => {
     if (block.baseUrl === undefined) {
@@ -56,6 +57,16 @@ export const LocalModelSchema = z
 
 /** The checked block. `baseUrl` is always set. */
 export type LocalModelConfig = z.output<typeof LocalModelSchema>;
+
+/** True when `roleId` uses the local model: `localModel` is set and either `roles` is omitted (all-local, D-93) or `roles` includes `roleId` (D-101). */
+export function isLocalRole(config: Pick<LocalModelConfig, 'roles'> | undefined, roleId: string): boolean {
+  return config !== undefined && (config.roles === undefined || config.roles.includes(roleId));
+}
+
+/** True when every role uses the local model (`localModel` is set and `roles` is omitted, D-93). */
+export function isAllLocal(config: Pick<LocalModelConfig, 'roles'> | undefined): boolean {
+  return config !== undefined && config.roles === undefined;
+}
 
 /** The text of AC-217.3 for the mode `github-actions`. */
 export const LOCAL_MODEL_IN_ACTIONS =

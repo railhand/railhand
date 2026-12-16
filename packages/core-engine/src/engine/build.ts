@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { CodeHost, LeadAdvisor, Notifier } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
+import { isAllLocal } from '../local-model/config.ts';
 import { createLogger } from '../log/logger.ts';
 import type { Logger } from '../log/logger.ts';
 import { Masker } from '../log/mask.ts';
@@ -64,6 +65,8 @@ export interface Engine {
   hosts: CodeHost[];
   /** The knowledge service. Missing when a test gave its own `KnowledgeStep`. */
   knowledgeService?: KnowledgeService;
+  /** The role ID of a prompt ID, when the prompt store was loaded. */
+  roleOfPrompt?: (promptId: string) => string | undefined;
 }
 
 function makeLogger(options: OrchestratorOptions, masker: Masker, paths: WorkPaths): Logger {
@@ -129,7 +132,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   const notifier = makeNotifier(options, core, logger, masker, adapters.notifiers);
   const built = await createServices({ options, core, adapters, paths, logger, masker, baseEnv, names, sources, running, mutex, notifier, runLog, hosts, boot: bootPrompts });
   const sink = new LeadFailureSink(onFailure);
-  const leadCfg = leadConfig(core, { costReport: adapters.agent?.capabilities.costReport ?? false, localModel: options.localModel !== undefined });
+  const leadCfg = leadConfig(core, { costReport: adapters.agent?.capabilities.costReport ?? false, localModel: options.localModel !== undefined && isAllLocal(core.localModel) });
   const breakers = new BreakerBook();
   const lead: LeadRuntime = { cfg: leadCfg, advisor: makeAdvisor(options, core, adapters, built.tracked, paths, masker), processLog, mask: (text) => masker.mask(text), stopRun: (id) => void running.stop(id), beginAdvice: (key) => beginAdvice(running, key, core.modules.agent, options.clock.now().toISOString()), breakers, saveBreakers: () => writeBreakers(core.workDir, breakers.states()), recipients: recipients(core), place: { mode: core.mode, tracker: core.modules.tracker } };
   const services: ExecutorServices = { units: built.units, gates: built.gates, knowledge: built.knowledge, failures: sink, profiles: built.profiles };
@@ -156,5 +159,5 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
     ...(options.maxAttachmentBytes === undefined ? {} : { maxAttachmentBytes: options.maxAttachmentBytes }),
   });
   const workflow = workflowConfig(core, (url) => hosts.some((host) => host.parsePullRequestUrl(url) !== undefined));
-  return { core, options, adapters, logger, masker, paths, names, sources, running, sink, breakers: lead.breakers, leadCfg, lead, workflow, executor, services, notifier, processLog, runLog, mutex, baseEnv, hosts, ...(built.knowledgeService === undefined ? {} : { knowledgeService: built.knowledgeService }) };
+  return { core, options, adapters, logger, masker, paths, names, sources, running, sink, breakers: lead.breakers, leadCfg, lead, workflow, executor, services, notifier, processLog, runLog, mutex, baseEnv, hosts, ...(built.knowledgeService === undefined ? {} : { knowledgeService: built.knowledgeService }), ...(built.roleOfPrompt === undefined ? {} : { roleOfPrompt: built.roleOfPrompt }) };
 }

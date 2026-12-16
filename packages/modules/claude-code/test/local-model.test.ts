@@ -138,3 +138,26 @@ test('TC-1322 service mode needs no authEnv while ctx.localModel is set, and che
   assert.equal(result.ok, true, result.message);
   assert.ok(!result.message.includes('authEnv'));
 });
+
+test('TC-1343 mixed mode context allows cloud runs, requires authEnv in service mode, and still fails closed for local runs without model', async (t) => {
+  const serviceSetup = await setupRun(t, { mode: 'service' });
+  const mixedCtx: ModuleContext = { ...serviceSetup.ctx, localModel: { provider: 'splash', baseUrl: TARGET.baseUrl, roles: ['developer'] } };
+  const noAuthCfg = provider.configSchema.parse({ claudeCode: { command: serviceSetup.fake.command } });
+  const err = await expectOrchError(() => provider.create(noAuthCfg, mixedCtx));
+  assert.match(err.message, /authEnv/);
+  const withAuthCfg = provider.configSchema.parse({ claudeCode: { command: serviceSetup.fake.command, authEnv: 'ANTHROPIC_API_KEY' } });
+  const instance = await provider.create(withAuthCfg, mixedCtx);
+  const checked = await provider.check(instance);
+  assert.equal(checked.ok, false);
+  assert.match(checked.message, /ANTHROPIC_API_KEY/);
+
+  const localSetup = await setupRun(t);
+  const runner = createClaudeCodeRunner({ ctx: { ...localSetup.ctx, localModel: { provider: 'splash', baseUrl: TARGET.baseUrl, roles: ['developer'] } }, command: localSetup.fake.command });
+  // Cloud run (no input.localModel) succeeds and reports real cost.
+  const cloud = await runner.run({ ...localSetup.input, model: 'claude-sonnet-5.5' }, NEVER);
+  assert.equal(cloud.status, 'completed');
+  assert.ok((cloud.costUsd ?? 0) > 0);
+  // Local run without model still fails closed.
+  const missingModel = await expectOrchError(() => runner.run({ ...localSetup.input, localModel: TARGET }, NEVER));
+  assert.equal(missingModel.kind, 'permanent');
+});

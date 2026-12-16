@@ -95,6 +95,8 @@ export interface ReadyUnit {
   readySince: string;
   /** True for a unit that calls the agent module. The cost check applies to it. */
   agent: boolean;
+  /** True when this specific unit runs on a local model in mixed mode (AC-608.11). */
+  local?: boolean;
   /** The systems that the unit needs, by the names of `StepFailure.system`. */
   needs: string[];
   /** True when the unit was stopped by a restart of the process. */

@@ -285,6 +285,7 @@ pi:
 | TC-1336 | AC-1313.5 | the three `pi` 1.10.0 fixtures, events with usage in `message_update`, `turn_end`, a user message and a tool result, messages with missing or bad numbers, a cloud run, a local run, a run that the module stops at the turn limit, and a run without usage numbers | `parseStream` and a run with fake `pi` | the sums `8`, `205`, `6637`, `1465` for the cloud fixture, `1560` and `14` for the local one, only the `message_end` events of an assistant counted, a bad message skipped, no `usage` key when no message has numbers, and the local run has the tokens and the cost 0 |
 | TC-1341 | AC-1301.6, AC-1301.8, AC-1309.3 | the recorded error runs of the CLI 2.1.346 (closed port, closed socket, socket lost, unknown host, silent server, status 503), other network texts, and a plain error text, a status 429 and 504 and a wrong key | `parseStream`, `decideOutcome`, run with fake `claude` for a cloud and a local input | the network runs and the 503 are `transient` (local ones with `details.costUsd` 0), the plain text is `crashed`, 429 and 504 stay `transient`, the wrong key stays `permanent` |
 | TC-1342 | AC-1313.2, AC-1313.4, AC-1312.5 | the recorded error runs of `pi` 1.10.0 (closed port, closed socket, socket lost, status 503), other network texts as `errorMessage`, `finalError` and last stderr line, the recorded wrong model run, a tool error and a 401 text | `decideOutcome`, run with fake `pi` for a cloud and a local input | the network runs and the 503 are `transient` (local ones with `details.costUsd` 0), the wrong model and the tool error are `failed`, the 401 is `permanent` |
+| TC-1343 | AC-1309.4, AC-1309.5, AC-1311.1, AC-1312.4 | `claude-code` and `pi` with mixed-mode `ctx.localModel` (`roles: [developer]`), in `service` mode without `authEnv`, a cloud run without `input.localModel`, and a local run without `model` | `create`, `check()`, `run` | `service` mode still requires `authEnv` (`create` and `check()`), cloud run succeeds with real `costUsd`, local run without `model` still fails closed with `permanent` |
 
 ## 5. Traceability
 
@@ -298,10 +299,10 @@ pi:
 | FR-1306 | TC-1309 | T-14 |
 | FR-1308 | TC-1315 | T-14, T-30 |
 | FR-1307 | TC-1310, TC-1311 (T-14, T-30), TC-1316 (T-14, T-30), TC-1312 (T-00, `scripts/scrub-fixture.ts`, which module tasks run with `npm run scrub-fixture -- <file>`) | T-00, T-14, T-29, T-30 |
-| FR-1309 | TC-1319 to TC-1322 (T-56), TC-2221 (T-58) | T-56 |
+| FR-1309 | TC-1319 to TC-1322 (T-56), TC-2221 (T-58), TC-1343 (T-74) | T-56, T-74 |
 | FR-1310 | TC-1323 to TC-1326, TC-1329 | T-57 |
 | FR-1311 | TC-1323, TC-1327, TC-1328, TC-1334 | T-57 |
-| FR-1312 | TC-1326, TC-1332, TC-1333 (T-57), TC-2221 (T-58) | T-57 |
+| FR-1312 | TC-1326, TC-1332, TC-1333 (T-57), TC-2221 (T-58), TC-1343 (T-74) | T-57, T-74 |
 | FR-1313 | TC-1329, TC-1330 (T-57), TC-1336 (T-63), TC-1342 (T-64) | T-57, T-63, T-64 |
 | FR-1314 | TC-1331, TC-1332 | T-57 |
 | FR-1315 | TC-1324, TC-1325 | T-57 |

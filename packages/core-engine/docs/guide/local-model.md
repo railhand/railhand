@@ -95,8 +95,8 @@ markdown:
 The keys of the block are in the [configuration page](configuration.md#core-keys). These rules matter most:
 
 - Write `localModel.baseUrl` without `/v1`. `railhand` adds the paths itself.
-- The key `localModel.model` sets the model of every role that has no model of its own. Without it, `railhand` takes the first model that Splash serves.
-- All roles use the local model, also the Team Lead advisor and the gate reviews. You cannot mix cloud and local models. A role may name another model that the same server serves, with `roles.<id>.model`.
+- The key `localModel.model` sets the model of every local role that has no model of its own. Without it, `railhand` takes the first model that Splash serves.
+- Without `localModel.roles`, all roles use the local model, also the Team Lead advisor and the gate reviews. Set `localModel.roles` (for example `[developer]`) to run only those roles locally and keep the other roles in the cloud. In mixed mode, `agent.model` sets the default model of the cloud roles.
 - The key of the server is never written in the config. Write only the name of the variable in `localModel.apiKeyEnv`.
 - In `service` mode a container often reaches the server with an `http` address such as `http://host.docker.internal:8000`. `railhand doctor` warns when the address is `http` and the host is not on your computer.
 
@@ -177,9 +177,9 @@ You can also use the variables `RAILHAND__AGENT__STALL_MINUTES`, `RAILHAND__AGEN
 
 ## Limits
 
-- No web search. `railhand best-practices update` exits with code 2 and prints `best-practices update needs web search. A local model has no web search. Run it with a config without localModel`.
+- No web search on a local role. `railhand best-practices update` exits with code 2 when `architect` uses the local model.
 - No `localModel` in the mode `github-actions`. The start stops with exit code 2.
-- All roles use the local model. There is no mix of cloud and local models.
+- Without `localModel.roles`, all roles use the local model. With `localModel.roles`, unlisted roles run in the cloud and keep their normal cloud budget and credential rules.
 - The agent modules `cursor-cli` and `copilot-cli` are not supported.
 - `railhand` does not start the server and does not watch it after the start.
 

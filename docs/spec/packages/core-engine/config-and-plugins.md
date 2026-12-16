@@ -132,6 +132,7 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
 - AC-217.3 WHILE the mode is `github-actions`, THE start SHALL stop at step 4 (AC-202.4) with exit code 2 and the text "localModel is not allowed in mode github-actions. A GitHub runner has no local model server. Remove the block or use mode local or service".
 - AC-217.4 EVERY key SHALL be settable with `RAILHAND__LOCAL_MODEL__<KEY>` (FR-204), for example `RAILHAND__LOCAL_MODEL__BASE_URL`.
 - AC-217.5 THE loader SHALL remove a trailing `/` from `baseUrl`. `baseUrl` MAY have a path prefix, for example `http://127.0.0.1:8000/proxy`. A `baseUrl` whose path ends with `/v1` SHALL give the error "Write localModel.baseUrl without /v1". THE probe SHALL add `/health`, `/v1/models` and `/status` directly to this normalized `baseUrl`, for example `http://127.0.0.1:8000/proxy/v1/models`. The agent modules add `/v1` in the same way (AC-1309.1, AC-1312.1).
+- AC-217.6 `localModel.roles` SHALL be an optional non-empty list of role IDs (D-101). An empty list `[]` or an empty string entry SHALL be refused by the schema. WHEN `localModel.roles` is omitted, every role uses the local model (D-93).
 
 #### FR-218 Probe and model discovery (M7, task T-54)
 - AC-218.1 WHEN `localModel` is set, THE engine SHALL probe the server at most once per process:
@@ -192,6 +193,7 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
 - AC-219.4 THE texts of FR-218 and FR-219 SHALL use these formats:
   - `<IDs>`: the served model IDs in the order of `servedModels`, separated by `, `. WHEN there are more than 20 IDs, the list SHALL show the first 20 and end with ` (+<n> more)`, where `<n>` is the number of IDs that are not shown. For example, 25 IDs give 20 IDs and ` (+5 more)`.
   - `<modalities>`: the values separated by `, `, for example `text, image`.
+- AC-219.5 WHEN `localModel.roles` is set (D-101), THE start check SHALL reject any role ID not in the registry (`Unknown role <id> in localModel.roles. Known roles: <list>`), SHALL check served models of AC-219.2 only for roles listed in `localModel.roles`, and SHALL skip `agent.model` when resolving local role models so `agent.model` serves as the cloud default. `doctor` SHALL append `, roles <list>` to the `Local model:` line.
 
 ## 3. Design
 
@@ -238,6 +240,7 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
 | `localModel.maxOutputTokens` | positive integer, 32768 |
 | `localModel.inputModalities` | optional list of `text` and `image` |
 | `localModel.laterSystem` | optional boolean. Without it, the probe reads the value from `/status` (`splash`) or uses false |
+| `localModel.roles` | optional non-empty list of role IDs (D-101). When omitted, every role uses the local model |
 
 Durations are strings `<integer>m`, `<integer>h` or `<integer>d`.
 
@@ -444,6 +447,7 @@ localModel:
 | TC-262 | AC-219.3, AC-219.4, AC-218.1, AC-218.3 | `doctor` with a good server, with a closed port, with `http://10.0.0.5:8000`, and without the block. `serve` with a closed port. `serve --setup`, `config show`, `run-once --list-due` and `run-once --dry-run` with a fake server | run the commands | `Local model: splash at http://127.0.0.1:<port>, model local-model-1, 40960 context tokens, input text, image`, then `error: local model:` and exit code 1, then the warning line, then none of these lines. `serve` exits with code 2 and runs no tick. The fake server counts 0 requests for `serve --setup`, `config show`, `run-once --list-due` and `run-once --dry-run` |
 | TC-263 | AC-218.9, AC-218.3 | the commands `check`, `start TASK-0001`, `resume TASK-0001` and `cancel TASK-0001` with a fake server, then with a closed port, then `check` without the block, then `start <file>`, `review` and `lead status` with a fake server | run the commands | the server gets `GET /health`, `GET /v1/models` and `GET /status` from each of the four commands. With a closed port each of the four exits with code 2, prints the text of AC-218.3 and the tracker gets no `findStarts` call. `check` without the block sends no request and runs its tick. `start <file>`, `review` and `lead status` send 0 requests |
 | TC-275 | AC-218.4 | a Splash fake server whose `/status` has `chat_template.later_system` `"native"`, `"patched"`, `"unsupported"`, `""`, no value, `{}`, `{"a":"native","b":"patched"}`, `{"a":"native","b":"unsupported"}`, `{"a":"native","b":1}`, the number `1` and `null` | `probeLocalModel` | `laterSystem` true, true, false, false, false, true, true, false, false, false and false (the rule of `_renders_later_system` in `install/launcher.py` of Splash 1.8.0) |
+| TC-276 | AC-217.6, AC-219.5 | `localModel.roles: [developer]` and `[]`, unknown role `ghost`, cloud `agent.model: claude-sonnet-5.5` with local `developer` and cloud `architect`, an unserved `roles.developer.model`, and `doctor` | `loadConfig`, `localModelStartErrors`, `localModelDoctorLines` | valid list accepted, `[]` rejected, unknown role rejected with known roles, cloud role skipped and `agent.model` ignored for local role, bad local role model rejected, and `doctor` prints `, roles developer` |
 
 ## 5. Traceability
 
@@ -465,6 +469,6 @@ localModel:
 | FR-214 | TC-232 to TC-238, TC-249, TC-250 | T-47 |
 | FR-215 | TC-239 to TC-244 | T-47 |
 | FR-216 | TC-245 to TC-248 | T-51 |
-| FR-217 | TC-251 to TC-254 | T-54 |
+| FR-217 | TC-251 to TC-254, TC-276 (T-74) | T-54, T-74 |
 | FR-218 | TC-255 to TC-259, TC-262 (T-54), TC-275 (T-65), TC-2222 (T-55), TC-263 (T-62) | T-54, T-62, T-65 |
-| FR-219 | TC-260 to TC-262 | T-54 |
+| FR-219 | TC-260 to TC-262, TC-276 (T-74) | T-54, T-74 |

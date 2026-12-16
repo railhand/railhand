@@ -156,6 +156,23 @@ test('TC-1333 a context with a local model and an input without a target fail cl
   assert.equal(await exists(dumpTo), false);
 });
 
+test('TC-1343 mixed mode context allows cloud runs, requires authEnv in service mode, and still fails closed for local runs without model', async (t) => {
+  const mixedRef = { provider: 'splash' as const, baseUrl: TARGET.baseUrl, roles: ['developer'] };
+  const setup = await setupRun(t, { contextLocalModel: mixedRef, runner: { provider: 'anthropic' } });
+  await setup.fake.configure({ fixture: 'success-cloud.jsonl' });
+  const cloud = await setup.runner.run({ ...setup.input, model: 'claude-sonnet-5.5' }, NEVER);
+  assert.equal(cloud.status, 'completed');
+  assert.ok((cloud.costUsd ?? 0) > 0);
+  const missingModel = await expectOrchError(() => setup.runner.run({ ...setup.input, localModel: TARGET }, NEVER));
+  assert.equal(missingModel.kind, 'permanent');
+
+  const svc = await setupRun(t, { mode: 'service' });
+  const { default: piProvider } = await import('../src/index.ts');
+  const cfg = piProvider.configSchema.parse({ pi: { command: svc.fake.command } });
+  const err = await expectOrchError(() => piProvider.create(cfg, { ...svc.ctx, localModel: mixedRef }));
+  assert.match(err.message, /pi\.authEnv is required in mode service/);
+});
+
 async function runWith(setup: RunSetup, events: unknown[], extra: { exitCode?: number; stderr?: string; hang?: boolean } = {}, input: Partial<RunSetup['input']> = {}) {
   await setup.fake.configure({ events, ...extra });
   return setup.runner.run({ ...setup.input, ...input }, NEVER);

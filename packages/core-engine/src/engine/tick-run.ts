@@ -1,5 +1,6 @@
 import { errorMessage } from '@railhand/core-api';
 import type { StartRequest, StoryRecord, TrackerUser } from '@railhand/core-api';
+import { isLocalRole } from '../local-model/config.ts';
 import { readRunLog } from '../log/run-log.ts';
 import { decideLead } from '../lead/decide.ts';
 import { leadStoryOf } from '../lead/snapshot.ts';
@@ -154,6 +155,22 @@ export class TickRunner {
     return leadStoryOf(item.record, { outcomes: item.outcomes, pending: item.obs.outcomes, extraFailures, events });
   }
 
+  #isLocalAction(action: UnitStart): boolean {
+    const { core, options, roleOfPrompt } = this.#engine;
+    if (options.localModel === undefined || core.localModel === undefined) return false;
+    if (core.localModel.roles === undefined) return true;
+    const roleOf = (promptId: string, fallback: string): string => roleOfPrompt?.(promptId) ?? fallback;
+    if (action.kind === 'run-unit') {
+      const role = roleOfPrompt?.(action.promptId);
+      return role !== undefined && isLocalRole(core.localModel, role);
+    }
+    if (action.kind === 'prepare-knowledge') return isLocalRole(core.localModel, roleOf('analyze-repository', 'architect'));
+    if (action.kind === 'run-gates') return isLocalRole(core.localModel, roleOf('review-spec', 'quality-engineer'));
+    if (action.stage !== 'review') return false;
+    const roles = [roleOf('review-code-spec', 'quality-engineer'), roleOf('review-code-standards', 'quality-engineer'), ...options.registry.reviewChecks.map((check) => check.role)];
+    return roles.every((role) => isLocalRole(core.localModel, role));
+  }
+
   /** The ready units of the stories that are not running now. A unit keeps its ready time until it starts. */
   #ready(items: readonly Prepared[], skip: ReadonlySet<string>): ReadyUnit[] {
     const { options, running, core } = this.#engine;
@@ -162,7 +179,14 @@ export class TickRunner {
     const seen = new Set<string>();
     for (const item of items.filter((entry) => !skip.has(entry.record.key))) {
       for (const action of item.units) {
-        const unit = readyUnitOf(action, { record: item.record, obs: item.obs, agentSystem: core.modules.agent, readySince: this.#readySince.get(startUnitId(action)) ?? now, orphan: this.#shared.orphans.has(startUnitId(action)) });
+        const unit = readyUnitOf(action, {
+          record: item.record,
+          obs: item.obs,
+          agentSystem: core.modules.agent,
+          readySince: this.#readySince.get(startUnitId(action)) ?? now,
+          orphan: this.#shared.orphans.has(startUnitId(action)),
+          ...(this.#isLocalAction(action) ? { local: true } : {}),
+        });
         // A unit that ended after the stories were read has an outcome that this tick did not see. The next tick starts from it.
         if (running.has(unit.id) || this.#shared.endedInTick.has(unit.id)) continue;
         this.#readySince.set(unit.id, unit.readySince);

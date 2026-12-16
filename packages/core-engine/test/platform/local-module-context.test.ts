@@ -29,4 +29,11 @@ test('TC-629 only the context of the module named in modules.agent has localMode
   assert.equal('localModel' in (await factory('markdown')), false);
   const plain = contextFactory({ clock, env: {}, platform: 'linux' }, { ...config, localModel: undefined }, logger, masker);
   assert.equal('localModel' in (await plain('claude-code')), false);
+  const mixed = contextFactory(
+    { clock, env: {}, platform: 'linux' },
+    { ...CoreConfigSchema.parse({ workDir, modules: { agent: 'claude-code' }, localModel: { provider: 'splash', roles: ['developer'] } }) },
+    logger,
+    masker,
+  );
+  assert.deepEqual((await mixed('claude-code')).localModel, { provider: 'splash', baseUrl: 'http://127.0.0.1:8000', roles: ['developer'] });
 });
