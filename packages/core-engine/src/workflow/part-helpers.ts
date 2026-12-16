@@ -82,7 +82,7 @@ export function subTaskOf(pc: PartContext): string {
 
 /** A state change of the part. The idempotency key is new for each change, because the counters and the outcomes change with it. */
 export function setPart(pc: PartContext, to: PartState, reason: string, extra: Partial<Pick<SetPartStateAction, 'stateBefore' | 'handle' | 'patch'>> = {}): SetPartStateAction {
-  const key = marker(pc.record.key, `part-${String(pc.part.number).padStart(2, '0')}-${to.toLowerCase()}`, pc.record.revision);
+  const key = marker(pc.record.key, `part-${String(pc.part.number).padStart(2, '0')}-${to.toLowerCase()}`, pc.record.history.length);
   return { kind: 'set-part-state', storyKey: pc.record.key, part: pc.part.number, to, reason, idempotencyKey: key, ...extra };
 }
 

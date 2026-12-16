@@ -1,6 +1,6 @@
 import { createCheckout } from '../work/checkouts.ts';
 import { checkoutsOf } from './checkout-folder.ts';
-import { safeGit } from '../platform/safe-git.ts';
+import { localGitEnv, safeGit } from '../platform/safe-git.ts';
 
 /** The sub-task key that names the checkout of a review request. */
 export function reviewCheckoutKey(storyKey: string): string {
@@ -34,11 +34,12 @@ export async function checkoutPullRequest(options: PullRequestCheckout): Promise
     baseBranch: options.defaultBranch,
     env: options.env,
   });
-  const git = (args: string[]): Promise<string> => safeGit(args, { cwd: dir, env: options.env, timeoutMs: 300_000 });
+  const local = localGitEnv(options.env);
+  const git = (args: string[], network = false): Promise<string> => safeGit(args, { cwd: dir, env: network ? options.env : local, timeoutMs: 300_000 });
   await git(['reset', '--hard']);
   await git(['clean', '-fd']);
-  await git(['fetch', 'origin', `+refs/pull/${String(options.number)}/head:refs/remotes/origin/pr/${String(options.number)}`]);
-  await git(['fetch', 'origin', `+refs/heads/${options.baseBranch}:refs/remotes/origin/${options.baseBranch}`]);
+  await git(['fetch', 'origin', `+refs/pull/${String(options.number)}/head:refs/remotes/origin/pr/${String(options.number)}`], true);
+  await git(['fetch', 'origin', `+refs/heads/${options.baseBranch}:refs/remotes/origin/${options.baseBranch}`], true);
   await git(['checkout', '--detach', `refs/remotes/origin/pr/${String(options.number)}`]);
   return dir;
 }

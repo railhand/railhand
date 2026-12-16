@@ -1,6 +1,8 @@
 import { isOrchError } from '@railhand/core-api';
 import type { AdapterInstance, AgentRunner, PromptStore } from '@railhand/core-api';
 import type { Config } from '../config/types.ts';
+import { envValue } from '../platform/exec-resolve.ts';
+import type { Masker } from '../log/mask.ts';
 import type { StartError } from '../plugins/types.ts';
 import type { Registry } from '../plugins/registry.ts';
 import { registrySources } from '../prompts/sources.ts';
@@ -18,6 +20,9 @@ export interface LocalModelStartInput {
   /** The adapters of the started modules. The agent runner gives the capabilities for AC-219.1. */
   adapters: readonly AdapterInstance[];
   env: Record<string, string | undefined>;
+  /** Shared masker so the local model API key is hidden in every log line and output (AC-218.7). */
+  masker?: Masker;
+  platform?: NodeJS.Platform;
   /** Replaces the prompt store that is read for the role models (test seam). */
   promptStore?: PromptStore;
   signal?: AbortSignal;
@@ -58,7 +63,8 @@ async function roleChains(input: LocalModelStartInput): Promise<RoleModelChain[]
 export async function startLocalModel(input: LocalModelStartInput): Promise<LocalModelStart | undefined> {
   const block = input.config.localModel;
   if (block === undefined) return undefined;
-  const apiKey = block.apiKeyEnv === undefined ? undefined : input.env[block.apiKeyEnv];
+  const apiKey = block.apiKeyEnv === undefined ? undefined : envValue(input.env, block.apiKeyEnv, input.platform ?? process.platform);
+  input.masker?.register(apiKey);
   let outcome: ProbeOutcome;
   try {
     const probe = await probeLocalModel(block, {

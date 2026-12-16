@@ -1,4 +1,4 @@
-import { realpath, rm, stat } from 'node:fs/promises';
+import { realpath, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import type { CoverageModel, CoverageReader } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
@@ -10,6 +10,7 @@ import { gateFromChecks } from './result.ts';
 import { checkOfRun, excerptOfRun, hasCommand, missingCommand, runTool } from './tools.ts';
 import type { ToolContext } from './tools.ts';
 import type { CheckResult, CrapEntry, GateInput, GateResult } from './types.ts';
+import { isRegularFileInside } from '../platform/regular-file.ts';
 import { safeGit } from '../platform/safe-git.ts';
 
 /** What Gate 3 needs besides the tool context. */
@@ -109,7 +110,7 @@ async function readModel(ctx: ToolContext, options: Gate3Options): Promise<Model
   if (reader === undefined) return { check: { id: 'coverage', status: 'NOT_VERIFIED', reason: `no CoverageReader for ${format}` } };
   if (report === undefined || report === '') return { check: { id: 'coverage', status: 'NOT_VERIFIED', reason: 'no coverageReport in profile' } };
   const full = await realInsideCheckout(ctx.checkout, report);
-  const present = full === undefined ? false : await stat(full).then((entry) => entry.isFile(), () => false);
+  const present = full !== undefined && (await isRegularFileInside(ctx.checkout, full));
   if (full === undefined || !present) return { check: { id: 'coverage', status: 'NOT_VERIFIED', reason: `the coverage report ${report} is missing after the build` } };
   try {
     return { model: await reader.read(full) };

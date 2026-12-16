@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { ModuleLogger } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import { isDir, renameWithRetry } from '../platform/files.ts';
-import { safeGit } from '../platform/safe-git.ts';
+import { localGitEnv, safeGit } from '../platform/safe-git.ts';
 import { workPaths } from './layout.ts';
 
 /** Removes user and password from an `http` or `https` URL. Other forms (scp style, local paths) stay as they are. */
@@ -58,10 +58,12 @@ export async function createCheckout(options: CreateCheckoutOptions): Promise<Ch
   await rm(dir, { recursive: true, force: true });
   await mkdir(paths.checkoutsDir, { recursive: true });
   const temp = join(paths.checkoutsDir, `.${options.subTaskKey}.${randomBytes(4).toString('hex')}.tmp`);
-  const git = (args: string[], cwd?: string): Promise<string> =>
-    safeGit(args, { ...(cwd === undefined ? {} : { cwd }), ...(options.env === undefined ? {} : { env: options.env }) });
+  const git = (args: string[], cwd?: string, network = false): Promise<string> => {
+    const env = options.env === undefined ? undefined : network ? options.env : localGitEnv(options.env);
+    return safeGit(args, { ...(cwd === undefined ? {} : { cwd }), ...(env === undefined ? {} : { env }) });
+  };
   try {
-    await git(['clone', ...(options.baseBranch === undefined ? [] : ['--branch', options.baseBranch]), '--', options.sourceUrl, temp]);
+    await git(['clone', ...(options.baseBranch === undefined ? [] : ['--branch', options.baseBranch]), '--', options.sourceUrl, temp], undefined, true);
     await git(['remote', 'set-url', 'origin', stripCredentials(options.remoteUrl ?? options.sourceUrl)], temp);
     if (options.branch !== undefined) await git(['checkout', '-b', options.branch], temp);
     await renameWithRetry(temp, dir);
@@ -89,7 +91,8 @@ export interface ReleaseResult {
 }
 
 async function keepReason(dir: string, env?: Record<string, string>): Promise<string | undefined> {
-  const git = (args: string[]): Promise<string> => safeGit(args, { cwd: dir, ...(env === undefined ? {} : { env }) });
+  const local = env === undefined ? undefined : localGitEnv(env);
+  const git = (args: string[]): Promise<string> => safeGit(args, { cwd: dir, ...(local === undefined ? {} : { env: local }) });
   try {
     if ((await git(['status', '--porcelain'])).trim() !== '') return 'The checkout has uncommitted or untracked changes';
     const ahead = (await git(['rev-list', '--count', 'HEAD', '--not', '--remotes=origin'])).trim();

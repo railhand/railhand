@@ -52,6 +52,12 @@ function stallWatch(ms: number | undefined, onStall: () => void): { touch(): voi
   };
 }
 
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
+const ABORTED_RESULT: ExecResult = { exitCode: -1, stdout: '', stderr: '', timedOut: false, stalled: false };
+
 /**
  * Runs a program with an argument list, `shell: false` and an explicit env (FR-805).
  * The helper never adds `process.env`. It finds the program on `PATH` of the given env
@@ -63,8 +69,9 @@ function stallWatch(ms: number | undefined, onStall: () => void): { touch(): voi
  */
 export async function exec(command: string, args: string[], options: ExecOptions = {}): Promise<ExecResult> {
   const env = options.env ?? {};
-  if (options.signal?.aborted === true) return { exitCode: -1, stdout: '', stderr: '', timedOut: false, stalled: false };
+  if (isAborted(options.signal)) return { ...ABORTED_RESULT };
   const file = await resolveExecutable(command, env);
+  if (isAborted(options.signal)) return { ...ABORTED_RESULT };
   if (file === undefined) throw notFound(command);
   const plan = buildSpawnPlan(file, args, env);
   return new Promise<ExecResult>((resolve, reject) => {
@@ -87,7 +94,9 @@ export async function exec(command: string, args: string[], options: ExecOptions
       if (child.pid !== undefined) void killTree(child.pid).catch(() => undefined);
     };
     const watch = stallWatch(options.stallMs, () => {
+      if (timedOut) return;
       stalled = true;
+      clearTimeout(timer);
       stop();
     });
     watch.touch();
@@ -95,7 +104,9 @@ export async function exec(command: string, args: string[], options: ExecOptions
       options.timeoutMs === undefined
         ? undefined
         : setTimeout(() => {
+            if (stalled) return;
             timedOut = true;
+            watch.clear();
             stop();
           }, options.timeoutMs);
     options.signal?.addEventListener('abort', stop, { once: true });

@@ -1,8 +1,8 @@
-import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Clock, ModuleLogger, RepoRef } from '@railhand/core-api';
 import { atomicWrite } from '../platform/files.ts';
-import { safeGit } from '../platform/safe-git.ts';
+import { localGitEnv, safeGit } from '../platform/safe-git.ts';
 import { KeyedMutex } from '../work/keyed-mutex.ts';
 import { workPaths } from '../work/layout.ts';
 
@@ -45,7 +45,7 @@ async function folderSizeMb(dir: string): Promise<number> {
   for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) bytes += (await folderSizeMb(path)) * MB;
-    else bytes += (await stat(path).catch(() => ({ size: 0 }))).size;
+    else bytes += (await lstat(path).catch(() => ({ size: 0 }))).size;
   }
   return bytes / MB;
 }
@@ -80,7 +80,7 @@ export class Clones {
     const exists = await stat(join(dir, '.git')).then(() => true, () => false);
     if (exists) {
       await safeGit(['fetch', '--depth', '1', 'origin', source.defaultBranch], { cwd: dir, env });
-      await safeGit(['reset', '--hard', 'FETCH_HEAD'], { cwd: dir, env });
+      await safeGit(['reset', '--hard', 'FETCH_HEAD'], { cwd: dir, env: localGitEnv(env) });
     } else {
       await rm(dir, { recursive: true, force: true });
       await mkdir(this.#dir, { recursive: true });

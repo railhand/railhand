@@ -116,7 +116,7 @@ export class UnitRunner {
       prompt,
       runDir: runDirOf(input.baseDir, unitId, `after-${input.promptId}`),
       vars: { ...first.spec.vars, result: check.text.slice(0, MAX_REPAIR_TEXT), validationErrors: validationText(check) },
-      limits: limitsFor(REPAIR_PROMPT_ID, this.#services.deps.config, input.limits),
+      limits: first.spec.limits,
     };
     return this.#attempt(spec, input.checkResult);
   }

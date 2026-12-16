@@ -103,3 +103,12 @@ test('TC-532 Team Lead retries prepare-knowledge after a transient error without
   assert.equal(afterRetry?.counters.specFixRounds, 0);
   assert.equal(afterRetry.counters.transientRetries[`${KEY}:knowledge`], undefined);
 });
+
+test('TC-532 a transient failure of git.sync rethrows so the Team Lead retries instead of blocking', async (t) => {
+  const rig = await makeRig(t);
+  rig.git.sync = () => Promise.reject(new OrchError('transient', 'git fetch failed (timeout): timed out', { system: 'git' }));
+  await assert.rejects(
+    () => rig.service.prepare(REPO, STORY),
+    (error: unknown) => isOrchError(error) && error.kind === 'transient' && error.system === 'git',
+  );
+});

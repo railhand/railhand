@@ -36,6 +36,14 @@ function localEnv(env: Record<string, string>, local: LocalRunDeps, platform: No
   return withLocalNoProxy(dropCredentials(env, local.drop, platform, local.probe.target.apiKeyEnv), local.probe.target.baseUrl);
 }
 
+/** Drops the local server key from a cloud run in mixed mode, unless the cloud module explicitly uses the same key name (AC-608.11). */
+function cloudEnv(built: Record<string, string>, local: LocalRunDeps | undefined, modelCredentials: readonly string[], platform: NodeJS.Platform): Record<string, string> {
+  const localKey = local?.probe.target.apiKeyEnv;
+  if (localKey === undefined) return built;
+  const same = (name: string): boolean => (platform === 'win32' ? name.toUpperCase() === localKey.toUpperCase() : name === localKey);
+  return modelCredentials.some(same) ? built : dropCredentials(built, [localKey], platform);
+}
+
 /** The sandbox env of a run: the allowlist, then the folder of the `git` and `gh` wrappers first on `PATH` (FR-606). */
 export async function sandboxEnv(services: RunServices, spec: RunSpec): Promise<Record<string, string>> {
   const { deps } = services;
@@ -49,7 +57,8 @@ export async function sandboxEnv(services: RunServices, spec: RunSpec): Promise<
     platform,
     ...(spec.profileEnv === undefined ? {} : { profileEnv: spec.profileEnv }),
   });
-  return prependPath(useLocal && deps.local !== undefined ? localEnv(built, deps.local, platform) : built, await services.wrapperDir(), platform);
+  const env = useLocal && deps.local !== undefined ? localEnv(built, deps.local, platform) : cloudEnv(built, deps.local, allow?.modelCredentials ?? [], platform);
+  return prependPath(env, await services.wrapperDir(), platform);
 }
 
 function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun, env: Record<string, string>, onOutput: () => void): AgentRunInput {

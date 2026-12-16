@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { chmod, lstat, mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 /**
  * A guard for the git settings of a checkout that an agent can write (D-29, D-37).
@@ -38,9 +38,10 @@ async function gitDirOf(checkout: string): Promise<string | undefined> {
   const info = await lstat(dot).catch(() => undefined);
   if (info === undefined) return undefined;
   if (info.isDirectory()) return dot;
+  if (!info.isFile()) return undefined;
   const text = await readFile(dot, 'utf8').catch(() => '');
   const match = /^gitdir:\s*(.+)$/m.exec(text);
-  return match?.[1] === undefined ? undefined : join(checkout, match[1].trim());
+  return match?.[1] === undefined ? undefined : resolve(checkout, match[1].trim());
 }
 
 async function entryOf(path: string): Promise<Entry | undefined> {

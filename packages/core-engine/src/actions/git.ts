@@ -1,8 +1,10 @@
 import { readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { OrchError } from '@railhand/core-api';
-import { safeGit } from '../platform/safe-git.ts';
+import { localGitEnv, safeGit } from '../platform/safe-git.ts';
 import type { ExecContext } from './context.ts';
+
+export { localGitEnv } from '../platform/safe-git.ts';
 
 /** The `git` calls of the executor: commit, push, fetch and rebase in the checkout of a part. They use an argument list and no shell. */
 export interface GitContext {
@@ -14,18 +16,6 @@ export interface GitContext {
 
 function identity(git: GitContext): string[] {
   return git.user === undefined ? [] : ['-c', `user.name=${git.user.name}`, '-c', `user.email=${git.user.email}`];
-}
-
-/** The variables with which git takes settings from the environment. `CodeHost.gitAuthEnv` puts the push token into them (D-24). */
-const AUTH_VARIABLE = /^GIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+)$/;
-
-/**
- * The environment of a git call that does not use the network: without the variables that hold the token (AC-606.7).
- * Only `fetch` and `push` need the token. A program that git starts in a local call (for example an `exec` line of a rebase todo list
- * that an agent wrote) then finds no token.
- */
-export function localGitEnv(env: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !AUTH_VARIABLE.test(name)));
 }
 
 function run(git: GitContext, args: string[], timeoutMs?: number, env: Record<string, string> = {}, network = false): Promise<string> {

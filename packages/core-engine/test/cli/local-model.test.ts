@@ -99,3 +99,10 @@ test('TC-262 a role model that the server does not serve stops the start with th
   assert.equal(code, 2, io.errors.join('\n'));
   assert.match(io.errors.join('\n'), /The model opus of agent\.model is not served at .*Served: local-model-1/);
 });
+
+test('TC-633 best-practices update prints the local model refusal even when the local server is stopped', async (t) => {
+  const cli = await closedPortCli(t);
+  const { code, io } = await cli.run(['best-practices', 'update', 'java'], ALIVE);
+  assert.equal(code, 2);
+  assert.match(io.errors.join('\n'), /best-practices update needs web search\. A local model has no web search/);
+});

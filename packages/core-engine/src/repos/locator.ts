@@ -2,13 +2,13 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { formatRepoRef, parseRepoRef } from '@railhand/core-api';
 import type { Clock, CodeHost, LocatedRepo, ModuleLogger, RepoHints, RepoLocator, RepoRef, RunMode } from '@railhand/core-api';
-import { runGit } from '../platform/git.ts';
+import { safeGit } from '../platform/safe-git.ts';
 import { requireRegularFileInside } from '../platform/regular-file.ts';
 import type { CoreConfig } from '../config/core-schema.ts';
 import { Clones, cloneKey } from './clones.ts';
 import { SearchLimiter } from './rate-limit.ts';
 
-/** The `git` call of the locator. `runGit` of the platform is the default. */
+/** The `git` call of the locator. `safeGit` of the platform is the default. */
 export type GitCall = (args: string[], cwd: string) => Promise<string>;
 
 /** A related repository with the facts that the reader needs. */
@@ -30,7 +30,11 @@ export interface LocatorOptions {
   sizeOf?: (dir: string) => Promise<number>;
 }
 
-const defaultGit: GitCall = (args, cwd) => runGit(args, { cwd });
+const defaultGit: GitCall = (args, cwd) => safeGit(args, { cwd });
+
+function isSafeFolderName(name: string): boolean {
+  return name !== '' && name !== '.' && !name.includes('..') && !name.includes('/') && !name.includes('\\');
+}
 
 async function isGitRepo(dir: string): Promise<boolean> {
   return stat(join(dir, '.git')).then(() => true, () => false);
@@ -94,6 +98,7 @@ export class RepositoryLocator implements RepoLocator {
   }
 
   async #findIn(dir: string, name: string): Promise<string | undefined> {
+    if (!isSafeFolderName(name)) return undefined;
     const direct = join(dir, name);
     if (await isGitRepo(direct)) return direct;
     for (const entry of (await readdir(dir, { withFileTypes: true }).catch(() => [])).sort((a, b) => a.name.localeCompare(b.name))) {

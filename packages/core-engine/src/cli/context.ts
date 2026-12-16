@@ -53,6 +53,7 @@ export interface CliContext {
   tmpDir: string;
   proc: CliProcess;
   stdout?: OutputStream;
+  files?: FileReader;
   orchestrator?: Partial<OrchestratorOptions>;
   /** Loads the config, the plugins and the registry once (AC-202.4). */
   prepare(): Promise<Result<PreparedStart, string[]>>;

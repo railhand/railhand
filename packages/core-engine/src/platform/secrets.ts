@@ -1,6 +1,7 @@
 import { OrchError } from '@railhand/core-api';
 import type { ExecResult, ModuleSecrets } from '@railhand/core-api';
 import type { Masker } from '../log/mask.ts';
+import { envValue } from './exec-resolve.ts';
 
 /** The message of AC-812.3. */
 export const KEYCHAIN_UNSUPPORTED = 'keychain not supported on Windows, use an environment variable';
@@ -46,7 +47,7 @@ async function readKeychain(entry: string, deps: SecretsDeps): Promise<string | 
 export function createSecrets(deps: SecretsDeps): ModuleSecrets {
   return {
     async get(name) {
-      const raw = name.startsWith(KEYCHAIN_PREFIX) ? await readKeychain(name.slice(KEYCHAIN_PREFIX.length), deps) : deps.env[name];
+      const raw = name.startsWith(KEYCHAIN_PREFIX) ? await readKeychain(name.slice(KEYCHAIN_PREFIX.length), deps) : envValue(deps.env, name, deps.platform);
       const value = raw === '' ? undefined : raw;
       deps.masker.register(value);
       return value;

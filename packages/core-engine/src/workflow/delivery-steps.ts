@@ -1,4 +1,4 @@
-import type { Action } from './actions.ts';
+import type { Action, CommitPushAction } from './actions.ts';
 import { partMarker } from './ids.ts';
 import { deliveryOf, nextRound, partUnit, pendingPartIds, setPart } from './part-helpers.ts';
 import type { PartContext } from './part-helpers.ts';
@@ -24,7 +24,7 @@ function rebaseRoundOf(pc: PartContext): number {
  * Gate 6 passed (AC-312.1 to AC-312.3). The branch is pushed. A part with a pull request updates it, a new part first asks for the
  * description. A rebase pushes with `--force-with-lease`, posts the list of conflicted files and returns to the state before (AC-316.3).
  */
-export function deliver(pc: PartContext, push: Action): Action[] {
+export function deliver(pc: PartContext, push: CommitPushAction): Action[] {
   const { record, part } = pc;
   const handle = pendingPartIds(pc);
   if (part.state === 'REBASING') {
@@ -35,8 +35,8 @@ export function deliver(pc: PartContext, push: Action): Action[] {
   }
   if (part.pr === undefined) return [push, partUnit(pc, 'write-pr-description')];
   const key = partMarker(record.key, 'pr', part.number, nextRound(pc, 'write-pr-description'));
-  const update: Action = { kind: 'open-or-update-pr', storyKey: record.key, part: part.number, openComments: [], warnings: [], idempotencyKey: `${key}:update:${String(record.revision)}` };
+  const update: Action = { kind: 'open-or-update-pr', storyKey: record.key, part: part.number, openComments: [], warnings: [], idempotencyKey: `${key}:update:${push.commit.unitId}` };
   const thread = deliveryOf(pc).pendingThread;
-  const reply: Action[] = thread === undefined ? [] : [{ kind: 'reply-thread', storyKey: record.key, part: part.number, threadId: thread.id, reply: thread.reply, withCommitLink: true, resolve: true, idempotencyKey: partMarker(record.key, 'reply', part.number, record.revision) }];
+  const reply: Action[] = thread === undefined ? [] : [{ kind: 'reply-thread', storyKey: record.key, part: part.number, threadId: thread.id, reply: thread.reply, withCommitLink: true, resolve: true, idempotencyKey: `${partMarker(record.key, 'reply', part.number)}:${thread.id}` }];
   return [push, ...(pc.policy.ownsPullRequest ? [update] : []), ...reply, setPart(pc, 'PR_REVIEW', 'pushed after a fix', { handle })];
 }

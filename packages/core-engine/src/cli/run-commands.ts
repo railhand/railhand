@@ -134,27 +134,31 @@ export const serveHandler: Handler = async (ctx) => {
   try {
     const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'serve', logToOutput: true, localModel: true });
     if ('code' in runtime) return runtime.code;
-    await startRecorded(runtime, ctx, lock);
-    if (runtime.orch.killSwitch) runtime.logger.warn('The kill switch is on. No unit starts and running units are stopped.');
-    const web = webHookOf({
-      config: stage.config,
-      adapters: ctx.orchestrator?.adapters ?? runtime.started.live.flatMap((module) => module.instance.adapters),
-      orch: runtime.orch,
-      logger: runtime.logger,
-      moduleChecks: runtime.started.checks.map((check) => ({ module: check.moduleId, ok: check.ok, message: check.message })),
-      settings: { live: runtime.started.live, loaded: stage.prepared.loaded, recheck: stage.prepared.recheck },
-    });
-    return await runServe({
-      orch: runtime.orch,
-      lock,
-      clock: ctx.clock,
-      workDir: stage.config.workDir,
-      pollSeconds: pollSecondsOf(stage.config),
-      signals: ctx.proc,
-      logger: runtime.logger,
-      retention: retentionOf(stage.config, runtime.orch, ctx, runtime.logger),
-      ...(web === undefined ? {} : { web }),
-    });
+    try {
+      await startRecorded(runtime, ctx, lock);
+      if (runtime.orch.killSwitch) runtime.logger.warn('The kill switch is on. No unit starts and running units are stopped.');
+      const web = webHookOf({
+        config: stage.config,
+        adapters: ctx.orchestrator?.adapters ?? runtime.started.live.flatMap((module) => module.instance.adapters),
+        orch: runtime.orch,
+        logger: runtime.logger,
+        moduleChecks: runtime.started.checks.map((check) => ({ module: check.moduleId, ok: check.ok, message: check.message })),
+        settings: { live: runtime.started.live, loaded: stage.prepared.loaded, recheck: stage.prepared.recheck },
+      });
+      return await runServe({
+        orch: runtime.orch,
+        lock,
+        clock: ctx.clock,
+        workDir: stage.config.workDir,
+        pollSeconds: pollSecondsOf(stage.config),
+        signals: ctx.proc,
+        logger: runtime.logger,
+        retention: retentionOf(stage.config, runtime.orch, ctx, runtime.logger),
+        ...(web === undefined ? {} : { web }),
+      });
+    } finally {
+      await runtime.orch.stop();
+    }
   } finally {
     await lock.release();
   }
@@ -178,18 +182,22 @@ export const runOnceHandler: Handler = async (ctx) => {
   try {
     const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'run-once', logToOutput: !listing, dryRun: dry, localModel: true });
     if ('code' in runtime) return runtime.code;
-    if (!dry) await startRecorded(runtime, ctx, lock);
-    return await runOnce({
-      orch: runtime.orch,
-      signals: ctx.proc,
-      io: ctx.io,
-      logger: runtime.logger,
-      dryRun: dry,
-      listDue: listing,
-      json: ctx.flags.json,
-      ...(ctx.flags.issue === undefined ? {} : { issue: ctx.flags.issue }),
-      retention: retentionOf(stage.config, runtime.orch, ctx, runtime.logger),
-    });
+    try {
+      if (!dry) await startRecorded(runtime, ctx, lock);
+      return await runOnce({
+        orch: runtime.orch,
+        signals: ctx.proc,
+        io: ctx.io,
+        logger: runtime.logger,
+        dryRun: dry,
+        listDue: listing,
+        json: ctx.flags.json,
+        ...(ctx.flags.issue === undefined ? {} : { issue: ctx.flags.issue }),
+        retention: retentionOf(stage.config, runtime.orch, ctx, runtime.logger),
+      });
+    } finally {
+      await runtime.orch.stop();
+    }
   } finally {
     await lock?.release();
     await removeFresh(stage.fresh);

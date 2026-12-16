@@ -8,6 +8,7 @@ import { Masker } from '../log/mask.ts';
 import { RunLog } from '../log/run-log.ts';
 import { createConsoleNotifier } from '../notify/console.ts';
 import { createNotifyDispatcher } from '../notify/dispatch.ts';
+import { envValue } from '../platform/exec-resolve.ts';
 import { RepoNames } from '../repos/names.ts';
 import { RepositoryLocator } from '../repos/locator.ts';
 import { snapshotEnv } from '../runs/sandbox.ts';
@@ -112,6 +113,11 @@ function knowledgeModeOf(mode: OrchestratorOptions['mode']): 'pinned' | 'current
   return mode === 'github-actions' ? 'current' : 'pinned';
 }
 
+function registerLocalKey(masker: Masker, core: CoreConfig, baseEnv: Record<string, string>, platform: NodeJS.Platform): void {
+  const key = core.localModel?.apiKeyEnv;
+  if (key !== undefined) masker.register(envValue(baseEnv, key, platform));
+}
+
 /** Builds every service from the config and the adapters with constructor injection (FR-811.1, architecture section 6). */
 export async function buildEngine(options: OrchestratorOptions, onFailure: () => void): Promise<Engine> {
   const core = options.config as CoreConfig;
@@ -120,6 +126,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   const logger = makeLogger(options, masker, paths);
   const adapters = pickAdapters(options.adapters, core);
   const baseEnv = snapshotEnv(options.env ?? process.env);
+  registerLocalKey(masker, core, baseEnv, options.platform ?? process.platform);
   const runLog = (key: string): RunLog => new RunLog(paths.runLog(key), { clock: options.clock, masker });
   const processLog = new RunLog(paths.processLog, { clock: options.clock, masker });
   const names = new RepoNames(core.workDir);
