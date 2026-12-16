@@ -1,6 +1,6 @@
 # Implementation status
 
-Date of this status: 2026-10-31, sections 1, 3 and 5 updated on 2026-11-22, sections 1, 3 and 5 again on 2026-11-28, the name Railhand and the numbers of section 2 on 2026-11-29, sections 1, 2 and 5 again on 2026-12-06 (CI on three systems, T-48, T-50, public repository), the nightly workflow line and the M7 line of section 5 on 2026-12-13, sections 1, 2, 3 and 5 again on 2026-12-13 (M6 and M7 state, test numbers) and the place of the spec on 2026-12-13, the M7 state after run 3 of TC-2221 on 2026-12-13, the count of tests and tasks (T-65) on 2026-12-13. Spec: `docs/spec/` (the only place of the spec. It was copied from Obsidian on 2026-10-25 and is no longer kept there). This file lists what is built, how it was checked, what is open and what a person must still do.
+Date of this status: 2026-10-31, sections 1, 3 and 5 updated on 2026-11-22, sections 1, 3 and 5 again on 2026-11-28, the name Railhand and the numbers of section 2 on 2026-11-29, sections 1, 2 and 5 again on 2026-12-06 (CI on three systems, T-48, T-50, public repository), the nightly workflow line and the M7 line of section 5 on 2026-12-13, sections 1, 2, 3 and 5 again on 2026-12-13 (M6 and M7 state, test numbers) and the place of the spec on 2026-12-13, the M7 state after run 3 of TC-2221 on 2026-12-13, the count of tests and tasks (T-65) on 2026-12-13, and the test counts and nightly workflow status on 2026-12-13. Spec: `docs/spec/` (the only place of the spec. It was copied from Obsidian on 2026-10-25 and is no longer kept there). This file lists what is built, how it was checked, what is open and what a person must still do.
 
 ## 1. What is built
 
@@ -34,7 +34,7 @@ Last run on macOS with Node.js 26.13 (see section 6 for the commands).
 |---|---|
 | G-01 type check | 0 errors |
 | G-02 lint | 0 errors, 0 warnings |
-| G-03 tests and coverage | 3098 tests in 20 workspaces, 0 failures, 1 skipped (Windows-only part of TC-815), thresholds 90 % lines and 80 % branches met in every package. Scripts: 120 tests |
+| G-03 tests and coverage | 3102 tests in 20 workspaces, 0 failures, 1 skipped (Windows-only part of TC-815), thresholds 90 % lines and 80 % branches met in every package. Scripts: 193 tests |
 | G-04 repository checks | passed (`blocked-words` is skipped without the secret `BLOCKED_WORDS`) |
 | G-05 build | passed |
 | G-10 pack smoke | passed (all 14 bundled packages, 12 modules and both packs, listed by `railhand doctor`) |
@@ -70,7 +70,7 @@ Lower severity, or they need a decision or a real system:
 - The padding of the review queues in the `feature-two-parts` scenario (2, 4, 5, 5 extra steps) is declared in `expected.yaml` but not measured.
 - The direction of the Jira "Blocks" link was wrong. It was checked in a real Jira in TC-2213 and fixed (OD-06 is closed, AC-1807.2, TC-1812).
 - The knowledge step stops on `SIGTERM`, the kill switch and `cancel` (agent runs and profile commands, fixed on 2026-11-29). The `git` calls of the source clone (`createSourceGit`) stop too (fixed on 2026-12-13).
-- The nightly workflow `agent-cli-flags.yml` runs `scripts/check-agent-flags.ts` with the newest `claude`, `agent` and `copilot`, and opens an issue when a flag is gone (written on 2026-12-13). The script ran with the CLIs of one machine. The workflow ran by hand three times on 2026-12-13 (issue 64 was opened and closed). No scheduled run was seen up to 2026-12-14 19:00 UTC, so the run of 03:17 UTC did not start (the same as the schedule of TC-2215).
+- The nightly workflow `agent-cli-flags.yml` runs `scripts/check-agent-flags.ts` with the newest `claude`, `agent` and `copilot`, and opens an issue when a flag is gone (written on 2026-12-13). The script ran with the CLIs of one machine. The workflow ran by hand three times on 2026-12-13 (issue 64 was opened and closed), and scheduled runs passed on 2026-12-14 (19:25 UTC) and 2026-12-15 (23:13 UTC).
 - Windows code paths (`.cmd` wrappers, `taskkill`, rename retry, toast) now run in the CI on `windows-latest` (green on 2026-12-06). The toast and a real user machine are still not checked by a person.
 - The web page has an optional role seam (`web.roles`, AC-1705.3, TC-1712): without it any logged-in user can set the kill switch or cancel a story (spec assumption A-04). The page does not show or use the role yet.
 - The best-practices content was checked again against official sources on 2026-11-28 (third fact check, all 9 technologies). The owner accepted it on the same day (TC-2104). The owner will improve the rules later.
