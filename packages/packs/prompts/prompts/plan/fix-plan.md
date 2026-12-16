@@ -1,6 +1,6 @@
 ---
 id: fix-plan
-version: 1
+version: 2
 description: Fixes the plan and the task list after a review or a check
 role: architect
 skills: []
@@ -38,7 +38,7 @@ The context files of this run have the full spec (`spec/index.md` and one `spec/
 1. Read each finding and its quote. Find the place in the plan or in the tasks.
 2. Solve each finding with the smallest change. Read the real code to find the true name of a class, a method or a file. Never invent a name.
 3. When a finding says a requirement or a test case is not covered, add it to a task or add a task. Every requirement ID and every test case ID of the part must be in at least one task.
-4. When a finding says `touches` is wrong, list every file that the task changes, including tests and build files, as a path from the repository root.
+4. When a finding says `touches` is wrong, list every tracked file that the task changes in git, including tests and build configuration files, as a path from the repository root. Never list generated or git-ignored files (for example files under `generatedPaths` such as `build/`).
 5. When a finding is about a dependency cycle, change `dependsOn` so that no cycle remains. Move work between tasks when needed.
 6. When the finding is about a problem in the spec part that the plan can not solve, keep the problem in the section `Problems` of the plan with the exact name of the missing thing.
 7. Keep the task IDs that stay. Give a new task the next free ID. Keep the test-first order.

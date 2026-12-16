@@ -1,6 +1,6 @@
 ---
 id: write-plan
-version: 1
+version: 2
 description: Writes the implementation plan and the task list for one part of the spec
 role: architect
 skills: []
@@ -43,7 +43,7 @@ The context files of this run have the full spec (`spec/index.md` and one `spec/
 - `title`: a short action, for example "Add the totals endpoint".
 - `requirementIds`: the `REQ-NNN` IDs that the task serves.
 - `testCaseIds`: the `TC-NNN` IDs that the task makes pass.
-- `touches`: every file the task creates or changes, as a path from the repository root. Include the test files and the build files. The orchestrator fails the part when it changes a file that is not in the `touches` of the plan.
+- `touches`: every tracked file the task creates or edits in git, as a path from the repository root. Include test files and build configuration files (such as `package.json` or `pom.xml`). Never list generated or git-ignored files (for example files under `generatedPaths` such as `build/` or coverage reports). The orchestrator fails the part when it changes a tracked file that is not in the `touches` of the plan.
 - `dependsOn`: the IDs of tasks that must be done first. No cycles.
 
 Every requirement ID and every test case ID of the part must be in at least one task.

@@ -150,6 +150,8 @@ export interface Observation {
   decisionsText: string;
   /** The last spec that was written (`spec/spec.json`). */
   spec?: Spec;
+  /** Paths of generated files from `profile.md`, ignored when computing plan overlap edges (AC-308.5). */
+  generatedPaths?: string[];
   /** The facts of each part, by part number. */
   parts?: Record<number, PartObservation>;
 }

@@ -58,7 +58,7 @@ function passed(pc: PartContext, plan: Plan): Action[] {
   const { record, part, obs } = pc;
   const plans = planTasksOf(pc).filter((entry) => entry.part !== part.number);
   plans.push({ part: part.number, tasks: plan.tasks });
-  const graph = buildDependencies(obs.spec?.parts ?? [], plans, record.parts);
+  const graph = buildDependencies(obs.spec?.parts ?? [], plans, record.parts, obs.generatedPaths);
   if (graph.cycle !== undefined) {
     const text = `The parts ${graph.cycle.join(', ')} depend on each other in a cycle.`;
     const finding: Finding = { id: 'PLAN-CYCLE-PARTS', severity: 'HIGH', ruleId: 'PLAN-CYCLE', quote: graph.cycle.join(' -> '), text, fix: 'Change the files in touches so that the parts do not wait for each other.' };

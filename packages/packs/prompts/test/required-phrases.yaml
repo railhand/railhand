@@ -53,6 +53,12 @@
 - { prompt: review-spec, ac: AC-2002.4, phrase: 'as a Markdown heading with the exact name' }
 - { prompt: review-spec, ac: AC-2002.4, phrase: 'Parts are independent unless a part really needs the code of another part' }
 - { prompt: review-spec, ac: AC-2002.4, phrase: 'Do not ask to add `dependsOn` only because two parts change the same file' }
+- { prompt: review-spec, ac: AC-2002.4, phrase: 'An unneeded `dependsOn` or a missing real code dependency is a `HIGH` finding' }
+
+# AC-2002.2 write-plan, review-plan, fix-plan (no generated or git-ignored files in touches)
+- { prompt: write-plan, ac: AC-2002.2, phrase: 'Never list generated or git-ignored files' }
+- { prompt: review-plan, ac: AC-2002.6, phrase: 'generated or git-ignored file in `touches` is a `HIGH` finding' }
+- { prompt: fix-plan, ac: AC-2002.2, phrase: 'Never list generated or git-ignored files' }
 
 # AC-2002.2 fix-spec (aligned with write-spec)
 - { prompt: fix-spec, ac: AC-2002.2, phrase: 'as a Markdown heading with the exact name' }

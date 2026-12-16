@@ -80,7 +80,8 @@ export class TickRunner {
   }
 
   get #ports(): ObservePorts {
-    const { adapters, paths, hosts, core } = this.#engine;
+    const { adapters, paths, hosts, core, services } = this.#engine;
+    const readGenerated = services.profiles?.generatedPaths?.bind(services.profiles);
     return {
       paths,
       tracker: adapters.tracker,
@@ -91,6 +92,7 @@ export class TickRunner {
         return { botReviewer: host?.botReviewer ?? 'none', reviewers: host?.reviewers ?? [], reviewerTeams: host?.reviewerTeams ?? [] };
       },
       requestSignals: (key) => this.#shared.signals.of(key),
+      ...(readGenerated === undefined ? {} : { generatedPaths: readGenerated }),
     };
   }
 

@@ -155,4 +155,8 @@ export class FileProfileService implements ProfileService {
   async settings(repository: string): Promise<RepoSettings> {
     return (await this.facts(repository)).settings;
   }
+
+  async generatedPaths(repository: string): Promise<string[]> {
+    return (await this.facts(repository)).gate.generatedPaths ?? [];
+  }
 }

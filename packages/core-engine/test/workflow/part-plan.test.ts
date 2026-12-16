@@ -98,6 +98,20 @@ test('TC-315 a part that is new in the approved spec is created and has no chang
   assert.deepEqual(upsert.parts.map((entry) => [entry.number, entry.changed]), [[2, undefined]]);
 });
 
+test('TC-356 plan review ignores overlapping generatedPaths from observation', () => {
+  const spec = buildSpec();
+  for (const entry of spec.parts) entry.dependsOn = [];
+  const plan1 = { plan: 'p1', tasks: [task('T1', { touches: ['src/discount.js', 'build/lcov.info'] })] };
+  const plan2 = { plan: 'p2', tasks: [task('T1', { touches: ['src/vat.js', 'build/lcov.info'] })] };
+  const record = storyWith('PLANNING', [part(1, 'PLANNED'), part(2, 'PLAN_REVIEW')]);
+  const base = { spec, outcomes: [partUnit(2, 'review-plan', { findings: [], summary: 's' })], rounds: { 'write-plan@2': 1, 'review-plan@2': 1 } };
+  const withGen = decide(record, obsWith({ 1: { number: 1, plan: plan1 }, 2: { number: 2, plan: plan2 } }, { ...base, generatedPaths: ['build/'] }), cfg, NOW);
+  assert.deepEqual(must(withGen, 'set-dependencies').edges, []);
+  assert.deepEqual(findAll(withGen, 'set-part-state').find((action) => action.part === 2)?.patch?.dependsOn, []);
+  const withoutGen = decide(record, obsWith({ 1: { number: 1, plan: plan1 }, 2: { number: 2, plan: plan2 } }, base), cfg, NOW);
+  assert.deepEqual(must(withoutGen, 'set-dependencies').edges, [{ from: 1, to: 2 }]);
+});
+
 test('TC-321 only part 1 starts when the part limit is 1 and part 2 waits for part 1', () => {
   const record = storyWith('PLANNING', [part(1, 'PLANNED'), part(2, 'PLANNED', { dependsOn: [1] })]);
   const actions = decide(record, buildObs(), cfg, NOW);

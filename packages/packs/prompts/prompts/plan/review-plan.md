@@ -1,6 +1,6 @@
 ---
 id: review-plan
-version: 2
+version: 3
 description: Reviews the plan of one part against its spec part and the repository
 role: quality-engineer
 skills: []
@@ -37,7 +37,7 @@ The context files of this run have the knowledge files in `knowledge/` (`profile
 
 1. **Coverage.** Every requirement ID and every test case ID of the spec part is in a task. Each task serves a requirement of the part. Read `requirements.md` and `decisions.md` too: a requirement of the part that the plan drops, or an answer of the person that the plan breaks, is a `HIGH` finding.
 2. **Existing code.** Every class, method, file and library that the plan uses exists, or is created by an earlier task. Open the file to check. A name that does not exist is a `HIGH` finding.
-3. **Touches.** The `touches` of each task name every file that the task changes, including tests and build files. The plan does not touch generated files, protected paths, `.github/` files or the spec. A file that the text changes but `touches` misses is a finding.
+3. **Touches.** The `touches` of each task name every tracked file that the task changes in git, including tests and build configuration files. The plan does not touch generated files, protected paths, `.github/` files or the spec. A file that the text changes but `touches` misses is a finding, and a generated or git-ignored file in `touches` is a `HIGH` finding.
 4. **Order.** Tests come first. The tasks have no cycle. `dependsOn` is true.
 5. **Limits.** The plan uses only what `limitations.md` and `overrides.md` allow. It lowers no threshold and turns off no check. It plans no commit, push or `gh` call.
 6. **Size and scope.** The plan fits one run and stays below the diff limit. It has no work that the part does not ask for.
