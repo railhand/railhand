@@ -19,7 +19,7 @@ test('TC-1302 the recorded success run gives session and result', async () => {
   const summary = parseStream(text.split('\n').filter((line) => line !== ''));
   assert.equal(summary.hasResult, true);
   assert.equal(summary.isError, false);
-  assert.equal(summary.sessionId, 'e49d4501-3ab4-4700-9196-6278b8f25c22');
+  assert.equal(summary.sessionId, '00000000-0000-7000-8000-000000000042');
 });
 
 test('TC-1305 the real text of a wrong API key is a permanent login error', async (t) => {

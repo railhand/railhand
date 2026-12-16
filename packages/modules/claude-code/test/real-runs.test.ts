@@ -17,7 +17,7 @@ async function lines(name: string): Promise<string[]> {
 
 test('TC-1302 the recorded success run gives session, cost, turns and skills', async () => {
   const summary = parseStream(await lines('success.jsonl'));
-  assert.equal(summary.sessionId, 'f3d1e3f4-cd11-4ed5-9cfd-1caff2053482');
+  assert.equal(summary.sessionId, '00000000-0000-7000-8000-000000000040');
   assert.equal(summary.costUsd, 0.00378453);
   assert.equal(summary.turns, 1);
   assert.equal(summary.isError, false);
