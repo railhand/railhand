@@ -78,3 +78,16 @@ test('an answer that is not JSON is a permanent error and not a SyntaxError', as
   ]);
   await assert.rejects(host.listChecks(REPO, 's'), (error: Error & { kind?: string }) => error.kind === 'permanent');
 });
+
+test('readCheckLog encodes the job ID when the URL has no job segment', async (t) => {
+  const { host, server } = await makeHost(t, [{ method: 'GET', path: `${REPO_PATH}/actions/jobs/..%2Fsecret/logs`, body: 'ok' }]);
+  const check = {
+    id: '../secret',
+    name: 'build',
+    status: 'completed' as const,
+    url: 'https://github.com/yourcompany-oss/demo-service/actions/runs/9001',
+    source: 'check-run' as const,
+  };
+  assert.equal(await host.readCheckLog(REPO, check, 10), 'ok');
+  assert.equal(server.requestsTo('GET', `${REPO_PATH}/actions/jobs/..%2Fsecret/logs`).length, 1);
+});

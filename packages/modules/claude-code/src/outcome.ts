@@ -59,16 +59,22 @@ function isLoginProblem(text: string, status: number | undefined, rules: Outcome
   return status === 401 || status === 403 || AUTH_PATTERN.test(text) || rules.authPatterns.some((pattern) => pattern.test(text));
 }
 
-/** An error `result` event. An API or login error is thrown. Any other error is `crashed` with a non-zero exit code (AC-1301.6) and `failed` with exit code 0. */
-function classifyError(summary: StreamSummary, exitCode: number, rules: OutcomeRules): Decision {
-  const text = (summary.resultText ?? '').trim();
-  const status = summary.apiStatus;
+/** Maps a known error text to an `OrchError` (API, network, login or config pattern), or `undefined`. */
+function classifyKnownError(text: string, status: number | undefined, summary: StreamSummary, rules: OutcomeRules): Decision | undefined {
   if (isTransient(text, status, rules)) {
     return { error: { kind: 'transient', message: `Claude Code API error${status === undefined ? '' : ` ${String(status)}`}: ${text.slice(0, 300)}`, details: { ...(status === undefined ? {} : { status }), ...spent(summary) } } };
   }
   if (isLoginProblem(text, status, rules)) {
     return { error: { kind: 'permanent', message: `Claude Code login or API key problem: ${text.slice(0, 300)}`, details: { ...(status === undefined ? {} : { status }), ...spent(summary) } } };
   }
+  return undefined;
+}
+
+/** An error `result` event. An API or login error is thrown. Any other error is `crashed` with a non-zero exit code (AC-1301.6) and `failed` with exit code 0. */
+function classifyError(summary: StreamSummary, exitCode: number, rules: OutcomeRules): Decision {
+  const text = (summary.resultText ?? '').trim();
+  const known = classifyKnownError(text, summary.apiStatus, summary, rules);
+  if (known !== undefined) return known;
   const reason = text === '' ? (summary.resultSubtype ?? 'error') : text.slice(0, 300);
   const message = `${summary.resultSubtype ?? 'error'}: ${reason}`;
   if (exitCode !== 0) return { outcome: { status: 'crashed', message: `claude exited with exit code ${String(exitCode)}, ${message}`, ...common(summary) } };
@@ -110,6 +116,10 @@ export function decideOutcome(done: Finished, rules: OutcomeRules = NO_RULES): D
     return { outcome: { status: 'completed', ...(denied === undefined ? {} : { message: denied }), ...common(summary) } };
   }
   if (exitCode !== 0) {
+    if (done.lastErrorLine !== undefined) {
+      const known = classifyKnownError(done.lastErrorLine, undefined, summary, rules);
+      if (known !== undefined) return known;
+    }
     const tail = done.lastErrorLine === undefined ? '' : `: ${done.lastErrorLine.slice(0, 200)}`;
     return { outcome: { status: 'crashed', message: `claude exited with exit code ${String(exitCode)}${tail}`, ...common(summary) } };
   }

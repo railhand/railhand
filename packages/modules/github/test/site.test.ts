@@ -25,6 +25,8 @@ test('TC-1201 each host parses only the pull request URLs of its own web host', 
   assert.equal(host.parsePullRequestUrl(`${server.url}/yourcompany-oss/demo-service/issues/7`), undefined);
   assert.equal(host.parsePullRequestUrl('https://github.com/yourcompany-oss/demo-service/pull/7'), undefined);
   assert.equal(host.parsePullRequestUrl('https://github.yourcompany.example/o/r/pull/1'), undefined);
+  assert.equal(host.parsePullRequestUrl(`${server.url.replace('http://', 'ftp://')}/yourcompany-oss/demo-service/pull/7`), undefined);
+  assert.equal(host.parsePullRequestUrl(`${server.url}/yourcompany-oss/demo-service/pull/0`), undefined);
   assert.equal(host.parsePullRequestUrl('not a url'), undefined);
 });
 
@@ -34,6 +36,8 @@ test('TC-1201 each host parses only the repository URLs of its own web host', as
   assert.deepEqual(host.parseRepositoryUrl(`${server.url}/yourcompany-oss/demo-service.git`), REPO);
   assert.deepEqual(host.parseRepositoryUrl(`${server.url}/yourcompany-oss/demo-service/`), REPO);
   assert.equal(host.parseRepositoryUrl(`${server.url}/yourcompany-oss`), undefined);
+  assert.equal(host.parseRepositoryUrl(`${server.url}/yourcompany-oss/.git`), undefined);
+  assert.equal(host.parseRepositoryUrl(`${server.url.replace('http://', 'ssh://')}/yourcompany-oss/demo-service`), undefined);
   assert.equal(host.parseRepositoryUrl(`${server.url}/yourcompany-oss/demo-service/pull/7`), undefined);
   assert.equal(host.parseRepositoryUrl('https://github.com/yourcompany-oss/demo-service'), undefined);
   assert.equal(host.parseRepositoryUrl('demo-service'), undefined);

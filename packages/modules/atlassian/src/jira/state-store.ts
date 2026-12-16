@@ -1,6 +1,6 @@
 import type { StateStore, StoryRecord } from '@railhand/core-api';
 import { attach } from './attachments.ts';
-import { HISTORY_FILE, HISTORY_KEEP, PROPERTY, assertPropertySize, putProperty, readTracked, type StoryProperty } from './properties.ts';
+import { HISTORY_FILE, HISTORY_KEEP, PROPERTY, assertPropertySize, putProperty, readTracked, skipBadProperty, type StoryProperty } from './properties.ts';
 import { readFields } from './read.ts';
 import { labelJql, searchAll } from './search.ts';
 import type { JiraSession } from './session.ts';
@@ -83,7 +83,13 @@ export class JiraStateStore implements StateStore {
     const active: string[] = [];
     for (const issue of issues) {
       if (this.finished.has(issue.key) || this.session.tracked.get(issue.key)?.kind === 'part') continue;
-      const property = await readTracked(this.session, issue.key);
+      let property;
+      try {
+        property = await readTracked(this.session, issue.key);
+      } catch (error) {
+        skipBadProperty(this.session, error);
+        continue;
+      }
       if (property?.kind !== 'story' || property.record === undefined) continue;
       const state = (property.record as { state?: string }).state;
       if (state !== undefined && TERMINAL.has(state)) this.finished.add(issue.key);

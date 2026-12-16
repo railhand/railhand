@@ -132,10 +132,11 @@ export class GithubCodeHost implements CodeHost {
     return searchCode(this.client, this.hostId, this.entry.orgs, query);
   }
 
-  /** The path of a URL on the web host of this entry, or `undefined` for another host or text that is not a URL. */
+  /** The path of an http or https URL on the web host of this entry, or `undefined` for another host or scheme. */
   #webPath(url: string): string | undefined {
     try {
       const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return undefined;
       return parsed.host.toLowerCase() === this.client.site.webHost.toLowerCase() ? parsed.pathname : undefined;
     } catch {
       return undefined;
@@ -146,13 +147,15 @@ export class GithubCodeHost implements CodeHost {
   parsePullRequestUrl(url: string): { repo: RepoRef; number: number } | undefined {
     const match = PULL_PATH.exec(this.#webPath(url) ?? '');
     if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined) return undefined;
-    return { repo: { hostId: this.hostId, owner: match[1], name: match[2] }, number: Number(match[3]) };
+    const number = Number(match[3]);
+    if (!Number.isSafeInteger(number) || number < 1) return undefined;
+    return { repo: { hostId: this.hostId, owner: match[1], name: match[2] }, number };
   }
 
   /** Accepts `https://<web host>/<owner>/<name>` with an optional `.git` and last `/` of this host only (AC-1201.3). */
   parseRepositoryUrl(url: string): RepoRef | undefined {
     const match = REPO_PATH.exec(this.#webPath(url) ?? '');
-    if (match?.[1] === undefined || match[2] === undefined) return undefined;
+    if (match?.[1] === undefined || match[2] === undefined || match[2] === '.git') return undefined;
     return { hostId: this.hostId, owner: match[1], name: match[2] };
   }
 }

@@ -65,7 +65,7 @@ export async function readCheckLog(client: GithubClient, repo: RepoRef, check: C
   if (match === null) return '';
   const jobId = match[1] ?? check.id;
   try {
-    const log = await client.text(`${repoPath(repo)}/actions/jobs/${jobId}/logs`);
+    const log = await client.text(`${repoPath(repo)}/actions/jobs/${encodeURIComponent(jobId)}/logs`);
     return log.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').slice(-maxLines).join('\n');
   } catch (error) {
     const status = client.statusOf(error);

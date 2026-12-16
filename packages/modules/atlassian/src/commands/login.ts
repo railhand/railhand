@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { CommandIo, ModuleCommand, ModuleContext } from '@railhand/core-api';
@@ -88,6 +88,21 @@ function send(res: ServerResponse, status: number, message: string): Promise<voi
   });
 }
 
+function sameState(actual: string | null, expected: string): boolean {
+  if (actual === null) return false;
+  const left = Buffer.from(actual, 'utf8');
+  const right = Buffer.from(expected, 'utf8');
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function parseCallbackUrl(raw: string | undefined): URL | undefined {
+  try {
+    return new URL(raw ?? '/', 'http://127.0.0.1');
+  } catch {
+    return undefined;
+  }
+}
+
 async function listen(ctx: ModuleContext, port: number, state: string): Promise<CallbackServer> {
   const { promise: code, resolve: resolveCode, reject: rejectCode } = Promise.withResolvers<string>();
   // The browser may answer before `waitForCode` runs. The race still gets the error.
@@ -95,15 +110,19 @@ async function listen(ctx: ModuleContext, port: number, state: string): Promise<
   const sent: Promise<void>[] = [];
   let waiting: ServerResponse | undefined;
   const server = createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const answer = (status: number, message: string): void => {
       sent.push(send(res, status, message));
     };
+    const url = parseCallbackUrl(req.url);
+    if (url === undefined) {
+      answer(400, 'Bad request.');
+      return;
+    }
     const error = url.searchParams.get('error');
     const value = url.searchParams.get('code');
     if (url.pathname !== '/callback') {
       answer(404, 'Not found');
-    } else if (url.searchParams.get('state') !== state) {
+    } else if (!sameState(url.searchParams.get('state'), state)) {
       answer(400, 'The state value is wrong. Start the login again.');
     } else if (error !== null) {
       answer(400, `Atlassian returned the error: ${error}`);

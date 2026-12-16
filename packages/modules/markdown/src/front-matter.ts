@@ -94,6 +94,34 @@ function findKeyLine(lines: string[], range: { start: number; end: number }, nam
   return -1;
 }
 
+/** Advances past a single or double quoted scalar and returns the index of its closing quote. */
+function skipQuoted(text: string, start: number, quote: '"' | "'"): number {
+  for (let index = start + 1; index < text.length; index += 1) {
+    if (quote === '"' && text[index] === '\\') index += 1;
+    else if (quote === "'" && text[index] === "'" && text[index + 1] === "'") index += 1;
+    else if (text[index] === quote) return index;
+  }
+  return text.length;
+}
+
+/** Finds a trailing YAML comment (spaces then `#...`) outside single and double quotes. */
+function trailingComment(line: string): string {
+  const clean = line.endsWith('\r') ? line.slice(0, -1) : line;
+  const colon = clean.indexOf(':');
+  if (colon < 0) return '';
+  for (let index = colon + 1; index < clean.length; index += 1) {
+    const char = clean[index];
+    if (char === '"' || char === "'") {
+      index = skipQuoted(clean, index, char);
+    } else if (char === '#' && (clean[index - 1] === ' ' || clean[index - 1] === '\t')) {
+      let start = index - 1;
+      while (start > colon + 1 && (clean[start - 1] === ' ' || clean[start - 1] === '\t')) start -= 1;
+      return clean.slice(start);
+    }
+  }
+  return '';
+}
+
 /**
  * Sets one value in the front matter and keeps every other byte of the file.
  * It replaces the value of an existing line (a trailing comment stays) or adds a new first line.
@@ -108,8 +136,7 @@ export function setFrontMatterValue(raw: string, name: string, value: string | n
   if (index < 0) {
     lines.splice(range.start, 0, `${name}: ${text}${cr}`);
   } else {
-    const comment = /(\s+#.*?)\r?$/.exec(lines[index] ?? '');
-    lines[index] = `${name}: ${text}${comment?.[1] ?? ''}${cr}`;
+    lines[index] = `${name}: ${text}${trailingComment(lines[index] ?? '')}${cr}`;
   }
   return lines.join('\n');
 }

@@ -19,6 +19,7 @@ function errorRun(text: string, exitCode: number): Finished {
 
 test('TC-1315 the block refuses --bare in extraArgs, a pattern that is not a regular expression and a tool profile that does not exist', () => {
   assert.throws(() => provider.configSchema.parse({ claudeCode: { extraArgs: ['--bare'] } }), /--bare/);
+  assert.throws(() => provider.configSchema.parse({ claudeCode: { extraArgs: ['--bare=true'] } }), /--bare/);
   assert.throws(() => provider.configSchema.parse({ claudeCode: { authPatterns: ['('] } }), /regular expression/);
   assert.throws(() => provider.configSchema.parse({ claudeCode: { transientPatterns: ['x'.repeat(201)] } }));
   assert.throws(() => provider.configSchema.parse({ claudeCode: { allowedTools: { 'no-such-profile': ['Read'] } } }));
@@ -52,6 +53,10 @@ test('TC-1315 an extra login pattern makes a failed run a permanent error and an
   assert.ok('error' in auth && auth.error.kind === 'permanent');
   const busy = decideOutcome(errorRun('The service is busy, try later', 1), { authPatterns: [], transientPatterns: [/try later/i] });
   assert.ok('error' in busy && busy.error.kind === 'transient');
+  const stderrAuth = decideOutcome({ summary: parseStream([]), exitCode: 1, timedOut: false, aborted: false, expectedSkills: [], lastErrorLine: 'Please sign in again' }, { authPatterns: [/please sign in/i], transientPatterns: [] });
+  assert.ok('error' in stderrAuth && stderrAuth.error.kind === 'permanent');
+  const stderrBusy = decideOutcome({ summary: parseStream([]), exitCode: 1, timedOut: false, aborted: false, expectedSkills: [], lastErrorLine: 'The service is busy, try later' }, { authPatterns: [], transientPatterns: [/try later/i] });
+  assert.ok('error' in stderrBusy && stderrBusy.error.kind === 'transient');
 });
 
 test('TC-1315 the module passes the config keys to the run: tools, patterns and extra arguments', async (t) => {

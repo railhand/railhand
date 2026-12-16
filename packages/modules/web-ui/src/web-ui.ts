@@ -61,11 +61,11 @@ export class WebUiServer implements WebUi {
     const files = await loadStatic(this.#options.staticDir);
     const origins: Origins = mode === 'local' ? { hosts: [], scheme: 'http' } : publicOrigins(web.publicUrl ?? '');
     const server = this.#build(control, auth, files, origins);
-    const port = await listen(server, web.host, web.port).catch((error: unknown) => {
+    const port = await listen(server, web.host, web.port, (bound) => {
+      if (mode === 'local') origins.hosts.push(...localOrigins(bound).hosts);
+    }).catch((error: unknown) => {
       throw fail(`The web page cannot listen on ${web.host}:${String(web.port)}: ${error instanceof Error ? error.message : 'unknown error'}`);
     });
-    // The real port is known only now (the port can be 0). No request arrives before `listen` ends.
-    if (mode === 'local') origins.hosts.push(...localOrigins(port).hosts);
     this.#server = server;
     return { url: mode === 'local' ? `http://127.0.0.1:${String(port)}` : new URL(web.publicUrl ?? '').origin };
   }
@@ -103,13 +103,15 @@ export class WebUiServer implements WebUi {
   }
 }
 
-function listen(server: Server, host: string, port: number): Promise<number> {
+function listen(server: Server, host: string, port: number, onListening: (boundPort: number) => void): Promise<number> {
   return new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, host, () => {
       server.off('error', reject);
       const address = server.address();
-      resolve(typeof address === 'object' && address !== null ? address.port : port);
+      const boundPort = typeof address === 'object' && address !== null ? address.port : port;
+      onListening(boundPort);
+      resolve(boundPort);
     });
   });
 }

@@ -93,12 +93,21 @@ function completed(summary: StreamSummary): Decision {
   return { outcome: { status: 'completed', ...(denied === undefined ? {} : { message: denied }), ...common(summary) } };
 }
 
+function classifyStderr(text: string, rules: OutcomeRules): Decision | undefined {
+  const cut = text.slice(0, 300);
+  if (isTransient(text, text, undefined, rules)) return { error: { kind: 'transient', message: `Copilot API error: ${cut}`, details: {} } };
+  if (isLoginText(text, rules)) return { error: { kind: 'permanent', message: `Copilot login problem: ${cut}`, details: {} } };
+  if (MODEL_PATTERN.test(text)) return { error: { kind: 'permanent', message: `Copilot model problem: ${cut}`, details: {} } };
+  return undefined;
+}
+
 function failedRun(done: Finished, rules: OutcomeRules): Decision {
   const { summary, exitCode } = done;
   if (summary.pendingPermission !== undefined && summary.error === undefined) return waiting(summary, `permission request for ${summary.pendingPermission}`);
   if (summary.error !== undefined) return classifyError(summary, summary.error, rules);
-  if (done.lastErrorLine !== undefined && isLoginText(done.lastErrorLine, rules)) {
-    return { error: { kind: 'permanent', message: `Copilot login problem: ${done.lastErrorLine.slice(0, 300)}`, details: {} } };
+  if (done.lastErrorLine !== undefined) {
+    const known = classifyStderr(done.lastErrorLine, rules);
+    if (known !== undefined) return known;
   }
   if (exitCode === 1 && summary.hasResult && done.lastErrorLine !== undefined && EMPTY_ANSWER_PATTERN.test(done.lastErrorLine)) {
     return { outcome: { status: 'completed', message: 'the model gave an empty final answer, the engine checks result.json', ...common(summary) } };

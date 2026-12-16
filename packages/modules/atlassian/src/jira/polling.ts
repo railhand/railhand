@@ -1,5 +1,5 @@
 import type { StartRequest } from '@railhand/core-api';
-import { readTracked } from './properties.ts';
+import { readTracked, skipBadProperty } from './properties.ts';
 import { kindOfType } from './read.ts';
 import { labelJql, pollJql, searchAll } from './search.ts';
 import type { JiraSession } from './session.ts';
@@ -29,17 +29,6 @@ async function labelAdder(session: JiraSession, issue: JiraIssue): Promise<strin
     if (page.isLast === true || page.values.length === 0 || (page.total !== undefined && start >= page.total)) break;
   }
   return adder ?? issue.fields.reporter?.accountId ?? 'unknown';
-}
-
-/**
- * Skips an issue whose property `railhand` has a newer `schemaVersion` or a shape that the module does not know (AC-1802.4, OD-09).
- * The poll writes a warning that names the issue and goes on, so one bad property does not stop the other stories.
- * Another error is thrown again.
- */
-function skipBadProperty(session: JiraSession, error: unknown): void {
-  if (!session.ctx.isOrchError(error) || error.kind !== 'permanent' || typeof error.details?.property !== 'string') throw error;
-  const { property } = error.details;
-  session.ctx.logger.warn('The issue is skipped because its property cannot be read. Fix or remove the property by hand', { key: error.details.key, property, reason: error.message });
 }
 
 /** True for a sub-task and for a story with a record. A story with a property but no record is still a start. */

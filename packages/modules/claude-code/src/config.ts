@@ -27,7 +27,10 @@ export const ClaudeCodeBlockSchema = z.strictObject({
   /** The name of the environment variable that holds the credential (FR-203). */
   authEnv: z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'Must be an environment variable name such as ANTHROPIC_API_KEY').optional(),
   /** Added at the end of every call. `--bare` is refused, because it drops the login of Claude.ai (D-11). */
-  extraArgs: z.array(z.string()).default([]).refine((args) => !args.includes('--bare'), 'The argument --bare is not allowed (D-11)'),
+  extraArgs: z
+    .array(z.string())
+    .default([])
+    .refine((args) => args.every((arg) => arg !== '--bare' && !arg.startsWith('--bare=')), 'The argument --bare is not allowed (D-11)'),
   /** Replaces the allowed tools of a tool profile. The rule for `result.json` is always added to a run that is not `edit-build` (AC-1308.1). */
   allowedTools: AllowedToolsSchema.optional(),
   /** Texts of an error that mean a login problem, added to the built-in texts (AC-1308.2). */

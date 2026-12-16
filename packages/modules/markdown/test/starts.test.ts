@@ -3,6 +3,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { expectOrchError, tempDir } from '@railhand/core-testkit';
+import { parseDocument, setFrontMatterValue } from '../src/front-matter.ts';
 import { at, makeFixture, put, read, storyText } from './helpers.ts';
 
 test('TC-1102 the next key is one more than the highest key in stories and archive', async (t) => {
@@ -152,4 +153,13 @@ test('TC-1114 priority words map to 1 to 5 and the default is medium', async (t)
   assert.deepEqual(words.map((word) => byTitle.get(word)?.priority), [1, 2, 3, 4, 5]);
   assert.equal(byTitle.get('none')?.priority, 3);
   assert.equal(byTitle.get('none')?.owner, 'bob');
+});
+
+test('setFrontMatterValue keeps a real trailing comment and does not copy # from inside a quoted value', () => {
+  const quoted = '---\ntitle: "Fix #123 bug"\nstatus: draft  # keep\n---\nBody\n';
+  const updated = setFrontMatterValue(setFrontMatterValue(quoted, 'title', 'New title'), 'status', 'ready');
+  assert.equal(updated, '---\ntitle: New title\nstatus: ready  # keep\n---\nBody\n');
+  assert.equal(parseDocument(updated).data.title, 'New title');
+  const singleQuoted = "---\ntitle: 'Fix #456 bug' # real comment\n---\nBody\n";
+  assert.equal(setFrontMatterValue(singleQuoted, 'title', 'Other'), '---\ntitle: Other # real comment\n---\nBody\n');
 });

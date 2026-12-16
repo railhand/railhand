@@ -173,3 +173,16 @@ test('TC-1113 a story that is DONE for more than 30 days moves to archive', asyn
   const next = await openStory(fixture, 'next.md');
   assert.equal(next, 'TASK-0003');
 });
+
+test('archiving removes stale file problems of the story from ATTENTION.md', async (t) => {
+  const fixture = await makeFixture(t);
+  const old = await openStory(fixture, 'old.md');
+  const { tracker, state } = fixture.runtime;
+  await state.save(buildStoryRecord({ key: old, state: 'DONE', history: [{ time: '2026-09-27T09:00:00Z', to: 'DONE', reason: 'merged' }] }));
+  fixture.runtime.env.attention.report(`stories/${old}/story.md`, 'old problem');
+  await fixture.runtime.overview.refresh();
+  assert.match(await read(fixture.dir, 'ATTENTION.md'), /old problem/);
+  await tracker.listChanged(undefined);
+  assert.deepEqual(await readdir(join(fixture.dir, 'archive')), [old]);
+  assert.doesNotMatch(await read(fixture.dir, 'ATTENTION.md'), /old problem/);
+});

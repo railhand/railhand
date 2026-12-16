@@ -83,3 +83,12 @@ test('TC-1831 an error of Jira that is not about the content of a property still
   ]);
   await assert.rejects(tracker.findStarts());
 });
+
+test('listActive skips an issue with a bad property, warns with the issue and property, and returns the other active stories', async (t) => {
+  const fake = fakeWith({ ...story, schemaVersion: 2 });
+  fake.addIssue({ key: 'PAY-2', labels: ['railhand'] }).properties.set(PROPERTY, { ...story, record: { state: 'IMPLEMENTING' } });
+  const { store, ctx } = await makeOnFake(t, fake);
+  assert.deepEqual(await store.listActive(), ['PAY-2']);
+  const warning = ctx.logs.find((entry) => entry.level === 'warn' && entry.fields?.key === 'PAY-1');
+  assert.equal(warning?.fields?.property, PROPERTY);
+});
