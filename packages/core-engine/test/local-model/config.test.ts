@@ -109,3 +109,10 @@ test('TC-254 the keys are settable with RAILHAND__LOCAL_MODEL__<KEY> and show th
   assert.equal(loaded.lines.find((line) => line.path === 'localModel.provider')?.source, 'env:RAILHAND__LOCAL_MODEL__PROVIDER');
   assert.equal(loaded.lines.find((line) => line.path === 'localModel.baseUrl')?.source, 'env:RAILHAND__LOCAL_MODEL__BASE_URL');
 });
+
+test('TC-276 localModel.roles accepts a non-empty list of role IDs and rejects an empty list', () => {
+  const loaded = value(loadConfig(withFile('localModel:\n  provider: splash\n  roles: [developer]\n')));
+  assert.deepEqual(loaded.config.localModel?.roles, ['developer']);
+  const errors = failure(loadConfig(withFile('localModel:\n  provider: splash\n  roles: []\n')));
+  assert.ok(errors.some((error) => error.path === 'localModel.roles'));
+});

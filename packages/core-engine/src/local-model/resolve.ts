@@ -15,12 +15,14 @@ export interface RoleModel {
 }
 
 /**
- * The model of one role (AC-219.2): the first value of `chain` (items 1 to 3), then `localModel.model` (item 4), then the
- * default model of the probe (item 5) that is not empty and not the word `default`. The result must be a served model.
+ * The model of one role (AC-219.2): the first value of `chain` (items 1 to 3, skipping `agent.model` in mixed mode when `localModel.roles` is set),
+ * then `localModel.model` (item 4), then the default model of the probe (item 5) that is not empty and not the word `default`.
+ * The result must be a served model.
  */
 export function resolveRoleModel(chain: readonly RoleModelSource[], config: LocalModelConfig, probe: LocalModelProbe): RoleModel | { error: StartError } {
+  const effective = config.roles === undefined ? chain : chain.filter((source) => source.key !== 'agent.model');
   const sources: RoleModelSource[] = [
-    ...chain,
+    ...effective,
     { value: config.model ?? '', key: 'localModel.model' },
     { value: probe.defaultModel ?? '', key: SERVER_DEFAULT_KEY },
   ];

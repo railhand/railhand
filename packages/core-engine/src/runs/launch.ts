@@ -7,6 +7,7 @@ import { isRegularFileInside } from '../platform/regular-file.ts';
 import { checkGitState, snapshotGitState } from './git-state.ts';
 import { checkReadOnly, snapshotRun } from './guard.ts';
 import type { RunSnapshot } from './guard.ts';
+import { isLocalRun } from './prepare.ts';
 import type { PreparedRun } from './prepare.ts';
 import { isGuarded } from './profiles.ts';
 import type { LocalRunDeps, RunServices, RunSpec } from './run-types.ts';
@@ -39,17 +40,22 @@ function localEnv(env: Record<string, string>, local: LocalRunDeps, platform: No
 export async function sandboxEnv(services: RunServices, spec: RunSpec): Promise<Record<string, string>> {
   const { deps } = services;
   const platform = deps.platform ?? process.platform;
+  const useLocal = isLocalRun(services, spec.role.id) && deps.local !== undefined;
+  const allow = useLocal && deps.local !== undefined
+    ? { buildCredentials: deps.envAllow?.buildCredentials ?? [], modelCredentials: deps.local.probe.target.apiKeyEnv === undefined ? [] : [deps.local.probe.target.apiKeyEnv] }
+    : deps.envAllow;
   const built = buildAgentEnv(deps.baseEnv, {
-    ...deps.envAllow,
+    ...allow,
     platform,
     ...(spec.profileEnv === undefined ? {} : { profileEnv: spec.profileEnv }),
   });
-  return prependPath(deps.local === undefined ? built : localEnv(built, deps.local, platform), await services.wrapperDir(), platform);
+  return prependPath(useLocal && deps.local !== undefined ? localEnv(built, deps.local, platform) : built, await services.wrapperDir(), platform);
 }
 
 function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun, env: Record<string, string>, onOutput: () => void): AgentRunInput {
   const model = modelOf(services, spec);
   const effort = effortOf(services, spec);
+  const useLocal = isLocalRun(services, spec.role.id) && services.deps.local !== undefined;
   return {
     unit: spec.unit,
     runDir: spec.runDir,
@@ -59,7 +65,7 @@ function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun,
     toolProfile: spec.profile,
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
-    ...(services.deps.local === undefined ? {} : { localModel: services.deps.local.probe.target }),
+    ...(useLocal && services.deps.local !== undefined ? { localModel: services.deps.local.probe.target } : {}),
     maxTurns: spec.limits.maxTurns,
     maxCostUsd: spec.limits.maxCostUsd,
     timeoutMs: spec.limits.timeoutMs,

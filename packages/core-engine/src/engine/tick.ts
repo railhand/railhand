@@ -79,6 +79,8 @@ export interface ReadyContext {
   /** UTC time when the unit was first seen as ready. */
   readySince: string;
   orphan: boolean;
+  /** True when this specific unit uses a local model (mixed mode, AC-608.11). */
+  local?: boolean;
 }
 
 /** True for a unit that calls the agent module. The cost check applies to it (AC-703.5). */
@@ -107,6 +109,7 @@ export function readyUnitOf(action: UnitStart, ctx: ReadyContext): ReadyUnit {
     storyPriority: ctx.record.priority,
     readySince: ctx.readySince,
     agent: usesAgent(action),
+    ...(ctx.local === true ? { local: true } : {}),
     needs: needsOf(action, ctx.agentSystem),
     ...(ctx.orphan ? { orphan: true } : {}),
     actions: [action],

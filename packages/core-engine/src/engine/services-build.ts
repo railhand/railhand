@@ -55,6 +55,8 @@ export interface BuiltServices {
   knowledge: KnowledgeStep;
   profiles: ProfileService;
   knowledgeService?: KnowledgeService;
+  /** The role ID of a prompt, when the prompt store was loaded (used for mixed-mode budget checks). */
+  roleOfPrompt?: (promptId: string) => string | undefined;
 }
 
 const NO_PROVIDER: Pick<BestPracticesProvider, 'id' | 'list' | 'read'> = { id: 'none', list: () => Promise.resolve([]), read: () => Promise.resolve(undefined) };
@@ -87,26 +89,34 @@ export function agentEnvAllow(config: Record<string, unknown>, core: Pick<CoreCo
   return { modelCredentials: modelCredentials(config, keys), buildCredentials: [...core.agent.buildCredentials] };
 }
 
-async function baseUnits(input: ServiceInput): Promise<UnitService> {
+async function baseUnits(input: ServiceInput): Promise<{ units: UnitService; roleOfPrompt?: (promptId: string) => string | undefined }> {
   const given = input.options.services?.units;
-  if (given !== undefined) return given;
+  if (given !== undefined) return { units: given };
   const { agent } = input.adapters;
   if (agent === undefined) throw new OrchError('permanent', `The agent module "${input.core.modules.agent}" gave no AgentRunner`, { system: 'engine' });
   const store = input.options.promptStore ?? (await input.boot(input.options.registry, input.core, input.core.workDir, input.baseEnv, agent.capabilities.effortLevels));
   const keys = input.options.registry.find(input.core.modules.agent)?.manifest.configKeys;
   const allow = agentEnvAllow(input.options.config, input.core, keys);
   const probe = input.options.localModel;
-  return new UnitRunner(agent, store, {
+  const units = new UnitRunner(agent, store, {
     clock: input.options.clock,
     logger: input.logger,
     masker: input.masker,
     config: input.core,
     workDir: input.core.workDir,
     baseEnv: input.baseEnv,
-    envAllow: probe === undefined ? allow : { buildCredentials: allow.buildCredentials, modelCredentials: probe.target.apiKeyEnv === undefined ? [] : [probe.target.apiKeyEnv] },
+    envAllow: allow,
     ...(probe === undefined ? {} : { local: { probe, drop: [...allow.modelCredentials, ...CLOUD_CREDENTIALS] } }),
     runLog: input.runLog,
   });
+  const roleOfPrompt = (promptId: string): string | undefined => {
+    try {
+      return store.get(promptId).role;
+    } catch {
+      return undefined;
+    }
+  };
+  return { units, roleOfPrompt };
 }
 
 function knowledgeService(input: ServiceInput, units: UnitService): KnowledgeService {
@@ -125,7 +135,8 @@ function knowledgeService(input: ServiceInput, units: UnitService): KnowledgeSer
 /** Builds the unit, gate, knowledge and profile services. A service that the options give is used as it is. */
 export async function createServices(input: ServiceInput): Promise<BuiltServices> {
   const files = new FileProfileService(input.core.workDir, (repository) => input.names.folderOf(repository), input.baseEnv);
-  const units = createUnitService(await baseUnits(input), input.adapters.state, input.running);
+  const builtUnits = await baseUnits(input);
+  const units = createUnitService(builtUnits.units, input.adapters.state, input.running);
   const costs = new CostLedger();
   const tracked = trackCost(units, costs);
   const gates =
@@ -145,8 +156,9 @@ export async function createServices(input: ServiceInput): Promise<BuiltServices
       folderOf: (repository) => input.names.folderOf(repository),
     });
   const profiles = input.options.services?.profiles ?? files;
+  const roleExtra = builtUnits.roleOfPrompt === undefined ? {} : { roleOfPrompt: builtUnits.roleOfPrompt };
   const given = input.options.services?.knowledge;
-  if (given !== undefined) return { units, tracked, costs, gates, knowledge: given, profiles };
+  if (given !== undefined) return { units, tracked, costs, gates, knowledge: given, profiles, ...roleExtra };
   const service = knowledgeService(input, tracked);
-  return { units, tracked, costs, gates, knowledge: new KnowledgeAdapter(service, input.sources), profiles, knowledgeService: service };
+  return { units, tracked, costs, gates, knowledge: new KnowledgeAdapter(service, input.sources), profiles, knowledgeService: service, ...roleExtra };
 }

@@ -95,9 +95,13 @@ export function createClaudeCodeRunner(options: ClaudeCodeRunnerOptions): AgentR
 
 const NO_TARGET = 'claude-code has a local model in its context, but the run has no local model target. The run is not started';
 
-/** A module with a local model in its context never starts a run that has no target. It fails closed, so a cloud call cannot happen by mistake (AC-1309.4). */
+/** A module with an all-local model in its context never starts a run that has no target. A local run also always needs a model (AC-1309.4, D-101). */
 function checkTarget(ctx: RunnerContext, input: AgentRunInput): void {
-  if (ctx.localModel !== undefined && (input.localModel === undefined || input.model === undefined || input.model === '')) throw ctx.error('permanent', NO_TARGET);
+  const noModel = input.model === undefined || input.model === '';
+  const allLocal = ctx.localModel !== undefined && ctx.localModel.roles === undefined;
+  if ((allLocal && (input.localModel === undefined || noModel)) || (input.localModel !== undefined && noModel)) {
+    throw ctx.error('permanent', NO_TARGET);
+  }
 }
 
 /** The environment of the run: the input and the extra environment, and for a local run the local server in place of the cloud credentials (AC-1309.1). */

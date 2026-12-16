@@ -11,3 +11,11 @@ test('TC-632 the cost check gives ok for a local model, also with a tiny limit a
   assert.equal(budgetCheck(story, { agent: true }, cfgOf(tiny, { costReport: false, localModel: true })).status, 'ok');
   assert.equal(budgetCheck(story, { agent: true }, cfgOf(tiny, { costReport: false })).status, 'not-verified');
 });
+
+test('TC-640 in mixed mode a local unit skips the budget check while a cloud unit is still checked', () => {
+  const tiny = { limits: { maxStoryCostUsd: 0.01 }, agent: { maxCostUsd: 10 } };
+  const story = storyOf({ costUsd: 0 });
+  const mixedCfg = cfgOf(tiny, { costReport: true });
+  assert.equal(budgetCheck(story, { agent: true, local: true }, mixedCfg).status, 'ok');
+  assert.equal(budgetCheck(story, { agent: true }, mixedCfg).status, 'over');
+});

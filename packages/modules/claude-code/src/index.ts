@@ -31,7 +31,8 @@ const provider: ModuleProvider<ClaudeCodeConfig> = {
   configSchema: ClaudeCodeConfigSchema,
   create(config, ctx) {
     const block: ClaudeCodeBlock = config.claudeCode;
-    if (needsAuthEnv(ctx.mode) && block.authEnv === undefined && ctx.localModel === undefined) {
+    const allLocal = ctx.localModel !== undefined && ctx.localModel.roles === undefined;
+    if (needsAuthEnv(ctx.mode) && block.authEnv === undefined && !allLocal) {
       return Promise.reject(ctx.error('permanent', `claudeCode.authEnv is required in mode ${ctx.mode}. Name the variable that holds ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN`));
     }
     const runner = createClaudeCodeRunner({

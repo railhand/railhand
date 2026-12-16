@@ -150,3 +150,61 @@ test('TC-635 the read-only guard accepts the files below pi-agent and fails for 
   assert.equal(report.ok, false);
   assert.deepEqual(report.violations, ['New file in the run directory: notes.txt']);
 });
+
+test('TC-640 mixed mode routes only listed roles locally, isolates credentials both ways, logs localModel only for local runs and counts cloud cost', async (t) => {
+  const env = {
+    ANTHROPIC_API_KEY: 'cloud-anthropic',
+    CLAUDE_CODE_OAUTH_TOKEN: 'cloud-oauth',
+    CLOUD_KEY: 'cloud-secret',
+    SPLASH_API_KEY: 'local-secret',
+    NPM_TOKEN: 'npm-secret',
+    HTTPS_PROXY: 'http://proxy.yourcompany.example:3128',
+  };
+  const deps = {
+    envAllow: { buildCredentials: ['NPM_TOKEN', 'HTTPS_PROXY', 'ANTHROPIC_API_KEY'], modelCredentials: ['CLOUD_KEY'] },
+    local: { probe: PROBE, drop: ['CLOUD_KEY', ...DROP] },
+  };
+  const kit = await makeRunner(
+    t,
+    local({
+      env,
+      deps,
+      config: {
+        agent: { model: 'claude-sonnet-5.5' },
+        localModel: { provider: 'splash', apiKeyEnv: 'SPLASH_API_KEY', roles: ['developer'] },
+      },
+      behaviors: [writes(VALID_AGENT_RESULT, { costUsd: 0.4 }), writes(VALID_FINDINGS, { costUsd: 0.25 })],
+    }),
+  );
+  // developer (fix-gate) -> local
+  const devResult = await kit.runner.run(kit.input({ promptId: 'fix-gate', variables: { failedCommand: 'c' } }));
+  // quality-engineer (review-spec) -> cloud
+  const qeResult = await kit.runner.run(kit.input({ promptId: 'review-spec', variables: { spec: 'S' } }));
+
+  assert.equal(devResult.costUsd, 0);
+  assert.equal(qeResult.costUsd, 0.25);
+
+  const [devInput, qeInput] = kit.agent.inputs;
+  assert.ok(devInput !== undefined && qeInput !== undefined);
+
+  assert.deepEqual(devInput.localModel, TARGET);
+  assert.equal(devInput.model, 'local-model-1');
+  assert.equal(devInput.env.SPLASH_API_KEY, 'local-secret');
+  assert.equal(devInput.env.NPM_TOKEN, 'npm-secret');
+  assert.equal(devInput.env.NO_PROXY, '127.0.0.1,localhost,::1');
+  assert.ok(!('CLOUD_KEY' in devInput.env));
+  assert.ok(!('ANTHROPIC_API_KEY' in devInput.env));
+  assert.ok(!('CLAUDE_CODE_OAUTH_TOKEN' in devInput.env));
+
+  assert.equal('localModel' in qeInput, false);
+  assert.equal(qeInput.model, 'claude-sonnet-5.5');
+  assert.equal(qeInput.env.CLOUD_KEY, 'cloud-secret');
+  assert.equal(qeInput.env.NPM_TOKEN, 'npm-secret');
+  assert.ok(!('SPLASH_API_KEY' in qeInput.env));
+  assert.equal(qeInput.env.NO_PROXY, undefined);
+
+  const starts = (await kit.events()).filter((event) => event.kind === 'agent-run');
+  assert.equal(starts.length, 2);
+  assert.deepEqual(starts[0]?.localModel, { provider: 'splash', baseUrl: 'http://127.0.0.1:8000' });
+  assert.equal('localModel' in (starts[1] ?? {}), false);
+});

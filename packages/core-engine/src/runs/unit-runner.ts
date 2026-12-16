@@ -8,7 +8,7 @@ import { workPaths } from '../work/layout.ts';
 import { failure, judge, validationText } from './evaluate.ts';
 import { effortOf, launchRun, modelOf } from './launch.ts';
 import type { Executed } from './launch.ts';
-import { logRunStart, prepareRun, roleOf } from './prepare.ts';
+import { isLocalRun, logRunStart, prepareRun, roleOf } from './prepare.ts';
 import { limitsFor, toolProfileOf } from './profiles.ts';
 import { keepInvalidResult, MAX_REPAIR_TEXT, RESULT_FILE, readResult, withExtraCheck } from './result.ts';
 import type { ResultCheck } from './result.ts';
@@ -127,7 +127,7 @@ export class UnitRunner {
       unitId: first.spec.unitId,
       promptId: first.spec.prompt.id,
       runDir: last.spec.runDir,
-      costUsd: this.#services.deps.local === undefined ? sumCost(first, repair) : 0,
+      costUsd: isLocalRun(this.#services, first.spec.role.id) ? 0 : sumCost(first, repair),
       runs: repair === undefined ? 1 : 2,
     };
     const verdict = judge(last.executed);
