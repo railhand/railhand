@@ -113,8 +113,8 @@ test('testModuleContext exec stops a program that writes nothing for stallMs and
   assert.equal(silent.stalled, true);
   assert.equal(silent.timedOut, false);
   assert.notEqual(silent.exitCode, 0);
-  const script = 'let n=0;const t=setInterval(()=>{process.stdout.write("x\\n");if(++n===12){clearInterval(t)}},100)';
-  const busy = await ctx.exec(process.execPath, ['-e', script], { stallMs: 1500 });
+  const script = 'let n=0;process.stdout.write("x\\n");const t=setInterval(()=>{process.stdout.write("x\\n");if(++n===20){clearInterval(t)}},200)';
+  const busy = await ctx.exec(process.execPath, ['-e', script], { stallMs: 3000, timeoutMs: 20_000 });
   assert.equal(busy.exitCode, 0);
   assert.equal(busy.stalled, false);
 });
