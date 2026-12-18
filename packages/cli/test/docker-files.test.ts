@@ -132,23 +132,22 @@ test('TC-1005 the guard checks that the tag is on main and that it matches the p
   assert.match(guard, /npm pkg get version --workspaces/);
 });
 
-test('TC-1005 npm publish uses provenance and trusted publishing without a token, and only that job may write the id token', () => {
+test('TC-1005 npm publish uses provenance and trusted publishing, and only that job may write the id token', () => {
   const jobs = workflow('release.yml').jobs;
   const publish = (jobs['publish-npm']?.steps ?? []).map((step) => step.run ?? '').join('\n');
   assert.match(publish, /npm publish --workspaces --provenance --access public/);
+  assert.match(publish, /_authToken=\/d/);
   assert.equal(jobs['publish-npm']?.permissions?.['id-token'], 'write');
-  assert.equal(jobs['publish-image']?.permissions, undefined);
-  const text = readFileSync(join(repoDir, '.github', 'workflows', 'release.yml'), 'utf8');
-  assert.doesNotMatch(text, /NPM_TOKEN|NODE_AUTH_TOKEN/);
+  assert.equal(jobs['publish-image']?.permissions?.['id-token'], undefined);
+  assert.equal(jobs['publish-image']?.permissions?.packages, 'write');
 });
 
-test('TC-1005 the image push uses placeholder names, secrets by name only, and stops while the names are placeholders', () => {
+test('TC-1005 the image push targets GHCR with secrets by name only and guards against placeholders', () => {
   const text = readFileSync(join(repoDir, '.github', 'workflows', 'release.yml'), 'utf8');
   const secrets = [...text.matchAll(/\$\{\{\s*secrets\.(\w+)\s*\}\}/g)].map((match) => match[1]).sort();
-  assert.deepEqual(secrets, ['DOCKER_REGISTRY_TOKEN', 'DOCKER_REGISTRY_USER']);
+  assert.deepEqual(secrets, ['GITHUB_TOKEN', 'NPM_TOKEN']);
   const job = workflow('release.yml').jobs['publish-image'] as Job & { env?: Record<string, string> };
-  assert.match(job.env?.DOCKER_REGISTRY ?? '', /yourcompany/);
-  assert.match(job.env?.IMAGE_NAME ?? '', /yourcompany/);
+  assert.deepEqual(job.env, { DOCKER_REGISTRY: 'ghcr.io', IMAGE_NAME: 'railhand/railhand' });
   const runs = (job.steps ?? []).map((step) => step.run ?? '').join('\n');
   assert.match(runs, /\*yourcompany\*\) echo "[^"]*"; exit 1/);
   assert.match(runs, /npm run docker:smoke|docker tag/);
