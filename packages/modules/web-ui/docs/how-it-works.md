@@ -10,20 +10,28 @@ Figure: the path of one request through the server of the module.
 
 ```mermaid
 flowchart TB
-  R[request from the browser]:::person --> H{Host header accepted}:::module
-  H -->|no| X1[403 forbidden]:::blocked
-  H -->|yes| T{which path}:::module
-  T -->|/health| OK[200 status ok]:::done
-  T -->|/login| L[login routes of the AuthProvider]:::module
-  T -->|page file| S[send the file from memory]:::module
-  T -->|/api or /logout| SS{valid session cookie}:::module
-  SS -->|no| X2[401 not logged in]:::blocked
-  SS -->|yes| PO{POST with Origin and CSRF token}:::module
-  PO -->|wrong| X3[403 forbidden]:::blocked
-  PO -->|GET or right| RL{role allows the change}:::module
-  RL -->|no| X4[403 and an audit line]:::blocked
-  RL -->|yes| CA[call of the control API]:::core
-  CA --> J[masked JSON answer]:::done
+  subgraph S1["1. Host Check and Public Routes"]
+    direction LR
+    REQ["Browser HTTP request"]:::person --> HOST{"Allowed<br/>Host header?"}:::module
+    HOST -->|no| DENY1["403 Forbidden"]:::blocked
+    HOST -->|yes| PUB["Public routes:<br/>/health -> 200 ok<br/>/login -> AuthProvider<br/>static asset -> memory"]:::module
+  end
+
+  subgraph S2["2. Protected /api and /logout Pipeline"]
+    direction LR
+    SESS{"Valid session<br/>cookie?"}:::module -->|yes| CSRF{"GET, or POST with<br/>Origin + CSRF?"}:::module
+    CSRF -->|yes| ROLE{"Role allows<br/>action?"}:::module
+    ROLE -->|yes| API["Call core-engine<br/>ControlApi"]:::core
+    API --> OK(["Masked JSON response"]):::done
+    SESS -->|no| DENY2["401 / 403 error<br/>+ audit log on role deny"]:::blocked
+    CSRF -->|no| DENY2
+    ROLE -->|no| DENY2
+  end
+
+  S1 -->|/api or /logout| S2
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef person fill:#EBDDFB,stroke:#7B3FC4,color:#1A1A1A

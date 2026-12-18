@@ -1,45 +1,62 @@
 # Getting started in local mode
 
-Use this page to go from a clean computer to a first story. At the end, a draft pull request waits for your review. The steps are for macOS, Linux and Windows.
+Use this guide to go from a clean computer to your first reviewed draft pull request. Every step covers macOS, Linux and Windows.
 
 ## Before you start
 
-This run is real. It calls the Claude model, which costs money, and it creates a branch and a draft pull request in a GitHub repository. Use a test repository that you own. The default limits are `agent.maxCostUsd: 10` for one agent run and `limits.maxStoryCostUsd: 50` for one story. Lower them in your config when you want to be careful.
+> [!WARNING]
+> This walkthrough runs against real external services. It calls Claude (which costs money) and opens a branch and draft pull request on GitHub. Always start with a test repository that you own.
 
-You need these things:
+Default spend limits protect your run: `agent.maxCostUsd: 10` per agent run and `limits.maxStoryCostUsd: 50` per story. Lower both values in your config if you want tighter caps.
 
-| Need | Why |
+| Requirement | Purpose |
 |---|---|
-| Node.js 24.12 or newer (26 is the best choice) | Runs `railhand`. |
-| `git` | Clones the repository and makes the commits. |
-| `gitleaks` 8.19 or newer | Scans for secrets. `railhand doctor` checks it. |
-| Claude Code (`claude`), installed and logged in | The AI agent of this guide. |
-| A GitHub token | Lets `railhand` read the repository and open a pull request. |
-| A test repository on GitHub and a local folder for your clones | The code that the story changes. |
+| Node.js 24.12 or newer (26 LTS recommended) | Runs `railhand`. |
+| `git` | Clones repositories, creates branches and pushes commits. |
+| `gitleaks` 8.19 or newer | Scans every diff for secrets. `railhand doctor` checks it. |
+| Claude Code (`claude`), installed and logged in | Runs the AI agent tasks in this guide. |
+| A GitHub personal access token | Lets `railhand` read code and open draft pull requests. |
+| A test GitHub repository and a local clone folder | Target repository that the story will change. |
 
-Figure: the first story from your file to a draft pull request.
+Figure: your first local story across three stages, from a Markdown file to a draft pull request.
 
 ```mermaid
-flowchart LR
-  A[you write a story file]:::person --> B[railhand reads it]:::core
-  B --> C[Claude asks questions]:::agent
-  C --> D[you answer]:::person
-  D --> E[Claude writes the spec]:::agent
-  E --> F[you approve it]:::person
-  F --> G[Claude writes the code]:::agent
-  G --> H[draft pull request on GitHub]:::external
-  H --> I[you review]:::person
+flowchart TB
+  subgraph S1["1. Setup and Intake"]
+    direction LR
+    FILE["Write story file<br/>add-discount.md"]:::person --> START["railhand start + serve<br/>stories/TASK-0001"]:::core
+    START --> ANALYZE["Claude analyzes repo<br/>Gate 0 readiness"]:::agent
+  end
+
+  subgraph S2["2. Questions and Spec Approval"]
+    direction LR
+    ANS["Answer round-01.md<br/>status: answered"]:::person --> SPEC["Claude writes spec<br/>Gate 1 cold review"]:::agent
+    SPEC --> APPROVE["Review spec-review.md<br/>decision: approved"]:::person
+  end
+
+  subgraph S3["3. Code, Gates and Draft PR"]
+    direction LR
+    CODE["Claude codes each part<br/>isolated checkout"]:::agent --> GATES["railhand runs Gates 2 to 6<br/>lint, tests, gitleaks, AI review"]:::core
+    GATES --> PR["Draft PR on GitHub<br/>you review and merge"]:::external
+  end
+
+  S1 -->|open questions| S2
+  S2 -->|approved| S3
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S3 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef person fill:#EBDDFB,stroke:#7B3FC4,color:#1A1A1A
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef agent fill:#FFD9E6,stroke:#D6336C,color:#1A1A1A
   classDef external fill:#E6E6E6,stroke:#666666,color:#1A1A1A
 ```
 
-Legend: purple is you, blue is `railhand`, pink is an agent run and gray is GitHub.
+Legend: purple is your action, blue is `railhand`, pink is a Claude run and gray is GitHub.
 
 ## Install
 
-1. Check the tools. Run these commands in a terminal. On Windows use PowerShell:
+1. Check the required tools in a terminal (PowerShell on Windows):
 
    ```bash
    node --version
@@ -48,26 +65,49 @@ Legend: purple is you, blue is `railhand`, pink is an agent run and gray is GitH
    claude --version
    ```
 
-2. Install what is missing.
-   - Node.js and `git`: use the installer of your system or a version manager.
-   - `gitleaks`: on macOS run `brew install gitleaks`. On Linux and Windows, download the archive of the newest release from [the gitleaks releases](https://github.com/gitleaks/gitleaks/releases) and put the program in a folder of your `PATH`.
-   - Claude Code: install it as Anthropic describes. The package is `@anthropic-ai/claude-code`.
-3. Check if `railhand` has a release in the npm registry:
+2. Install any missing tool:
+   - **Node.js and `git`:** install with your OS package manager or a version manager.
+   - **Claude Code:** install `@anthropic-ai/claude-code` as Anthropic describes.
+   - **`gitleaks`:** install for your OS.
+
+   macOS:
+
+   ```bash
+   brew install gitleaks
+   ```
+
+   Linux:
+
+   ```bash
+   # Download the Linux archive from https://github.com/gitleaks/gitleaks/releases
+   # Extract the gitleaks binary into a folder on your PATH, for example ~/.local/bin
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
+   # Download the Windows zip from https://github.com/gitleaks/gitleaks/releases
+   # Extract gitleaks.exe into a folder on your PATH
+   ```
+
+3. Check if `@railhand/cli` is published on npm:
 
    ```bash
    npm view @railhand/cli version
    ```
 
-   The command prints a version number when a release exists. It stops with the error `E404` when there is no release yet. Then choose one of the two ways.
-4. **A release exists.** Install the command from npm:
+   If npm prints a version, follow step 4. If npm returns `E404`, follow step 5.
+
+4. **Option A: install from npm.**
 
    ```bash
    npm install --global @railhand/cli
    railhand --help
    ```
 
-   Use `railhand` in every command of this guide as it is written.
-5. **There is no release.** Work from a clone of the repository. Run these commands in the folder where you keep your projects:
+   Use `railhand` directly in all commands below.
+
+5. **Option B: run from a repository clone.**
 
    ```bash
    git clone https://github.com/railhand/railhand.git
@@ -76,11 +116,20 @@ Legend: purple is you, blue is `railhand`, pink is an agent run and gray is GitH
    node --conditions=source packages/cli/src/bin.ts --help
    ```
 
-   Run each `railhand` command of this guide as `node --conditions=source packages/cli/src/bin.ts`, from the root of the clone. For example, `railhand doctor` becomes `node --conditions=source packages/cli/src/bin.ts doctor`. Do not use `npm install`. It changes the lock file.
+   Run every `railhand` command below as `node --conditions=source packages/cli/src/bin.ts` from the clone root. Never run `npm install`, because it changes `package-lock.json`.
 
 ## Create the configuration YAML
 
-1. Create the folder and copy the example. The example file is `local-markdown.yaml` in `examples/config/` of the package `@railhand/cli`. After an install from npm, that folder is in the global `node_modules`. In a clone, it is `packages/cli/examples/config/`. These commands are for an install from npm. macOS and Linux:
+1. Create `~/.railhand` and copy the `local-markdown.yaml` example from `@railhand/cli`. In a clone, use `packages/cli/examples/config/local-markdown.yaml` as the source path.
+
+   macOS:
+
+   ```bash
+   mkdir -p ~/.railhand
+   cp "$(npm root --global)/@railhand/cli/examples/config/local-markdown.yaml" ~/.railhand/config.yaml
+   ```
+
+   Linux:
 
    ```bash
    mkdir -p ~/.railhand
@@ -94,24 +143,33 @@ Legend: purple is you, blue is `railhand`, pink is an agent run and gray is GitH
    Copy-Item "$(npm root --global)\@railhand\cli\examples\config\local-markdown.yaml" "$HOME\.railhand\config.yaml"
    ```
 
-   In a clone, use `packages/cli/examples/config/local-markdown.yaml` as the source of the copy.
+2. Open `~/.railhand/config.yaml` and update these keys:
 
-2. Open `~/.railhand/config.yaml` and change these values:
-   - `user.name` and `user.githubLogin`: your name and your GitHub login.
-   - `user.email`: the e-mail of the git author. The history of the repository shows it. Use your GitHub no-reply address.
-   - `codeHosts[0].orgs`: your GitHub user or organization.
-   - `repositories.roots`: the folder with your clones. `railhand` also makes the folder `railhand-checkouts` in the first root.
-   - `markdown.dir`: the folder for your story files. The default is `~/railhand`.
-3. Optional: remove the line `notifiers: [desktop]` when you do not want desktop messages.
+   | Key | What to set |
+   |---|---|
+   | `user.name` | Your display name. |
+   | `user.githubLogin` | Your GitHub username. |
+   | `user.email` | Git author email (use your GitHub no-reply address). |
+   | `codeHosts[0].orgs` | Your GitHub user or organization name. |
+   | `repositories.roots` | Local folder with your clones. `railhand` creates `railhand-checkouts` in the first root. |
+   | `markdown.dir` | Folder for stories and boards (default `~/railhand`). |
 
-On the first start, the `markdown` module makes these files and folders in `markdown.dir`: `README.md`, `templates/`, `inbox/`, `stories/` and `archive/`. It also writes `BOARD.md` and `ATTENTION.md`.
+3. Optional: remove `notifiers: [desktop]` if you prefer console logs only.
+
+On first start, the `markdown` module builds `README.md`, `templates/`, `inbox/`, `stories/`, `archive/`, `BOARD.md` and `ATTENTION.md` inside `markdown.dir`.
 
 ## Provide the GitHub and Claude Code tokens
 
-1. Create a GitHub token for your test repository. A fine-grained token needs the permissions Contents, Pull requests, Issues, Commit statuses, Actions and Metadata. See the [README of the `github` module](../../../modules/github/README.md) for the access level of each.
-2. Set the variable that `codeHosts[0].auth.tokenEnv` names. Replace the placeholder with your token.
+1. Create a fine-grained GitHub token for your test repository. Grant Contents, Pull requests, Issues, Commit statuses, Actions and Metadata. See the [README of the `github` module](../../../modules/github/README.md) for exact access levels.
+2. Export the variable named in `codeHosts[0].auth.tokenEnv`:
 
-   macOS and Linux:
+   macOS:
+
+   ```bash
+   export RAILHAND_GITHUB_TOKEN=<your GitHub token>
+   ```
+
+   Linux:
 
    ```bash
    export RAILHAND_GITHUB_TOKEN=<your GitHub token>
@@ -123,24 +181,31 @@ On the first start, the `markdown` module makes these files and folders in `mark
    $env:RAILHAND_GITHUB_TOKEN = "<your GitHub token>"
    ```
 
-   The variable lives only in this terminal. To keep it, add the line to your shell profile. On Windows, run `setx RAILHAND_GITHUB_TOKEN "<your GitHub token>"` and open a new terminal.
-3. Log in to Claude Code once. Run `claude` and follow the login in the browser. In local mode, `railhand` then uses this login, and you set no variable. Claude Code keeps the login in the macOS Keychain, in `~/.claude/.credentials.json` on Linux, and in `%USERPROFILE%\.claude\.credentials.json` on Windows.
-4. If you prefer a token over the login, set `claudeCode.authEnv`. The next section shows how to get the token.
+   To persist the variable, add the `export` line to your shell profile on macOS or Linux. On Windows, run `setx RAILHAND_GITHUB_TOKEN "<your GitHub token>"` and open a new terminal.
+
+3. Log in to Claude Code once by running `claude` and completing browser login. In local mode, `railhand` reuses that login without extra variables. Claude Code stores credentials in the macOS Keychain, `~/.claude/.credentials.json` on Linux, and `%USERPROFILE%\.claude\.credentials.json` on Windows.
+4. Prefer an explicit token instead of your personal login? Set `claudeCode.authEnv` as shown next.
 
 ## Get a Claude Code OAuth token
 
-An OAuth token is useful when the agent must not use your login, and it is required in GitHub Actions and service mode. It needs a Claude Pro, Max, Team or Enterprise plan. The command `claude setup-token` makes a token that lasts one year. It prints the token and does not save it.
+An OAuth token keeps agent runs separate from your interactive login. It is required for GitHub Actions and service mode, and needs a Claude Pro, Max, Team or Enterprise plan.
 
-1. Run the command. A browser window opens. Approve the access.
+1. Generate a one-year token in a terminal. A browser window opens to approve access:
 
    ```bash
    claude setup-token
    ```
 
-2. Copy the token from the terminal. Do not write it in a file of the repository.
-3. Set the variable, in the same way on each system.
+2. Copy the printed token. Never commit it into any repository file.
+3. Export the variable in your terminal:
 
-   macOS and Linux:
+   macOS:
+
+   ```bash
+   export CLAUDE_CODE_OAUTH_TOKEN=<your Claude Code token>
+   ```
+
+   Linux:
 
    ```bash
    export CLAUDE_CODE_OAUTH_TOKEN=<your Claude Code token>
@@ -152,34 +217,35 @@ An OAuth token is useful when the agent must not use your login, and it is requi
    $env:CLAUDE_CODE_OAUTH_TOKEN = "<your Claude Code token>"
    ```
 
-4. Name the variable in your config:
+4. Reference the variable name in `~/.railhand/config.yaml`:
 
    ```yaml
    # example-config
    claudeCode: { authEnv: CLAUDE_CODE_OAUTH_TOKEN }
    ```
 
-The sandbox keeps only the variable that `authEnv` names. See [Configuration](configuration.md#provide-github-and-claude-code-tokens).
+> [!TIP]
+> The agent sandbox strips unrelated environment variables and passes only the variable named by `authEnv`. See [Configuration](configuration.md#provide-github-and-claude-code-tokens).
 
 ## Check the setup
 
-1. Print the config and look at the source of each value:
+1. Inspect the resolved configuration and see where every value came from:
 
    ```bash
    railhand config show
    ```
 
-2. Run the doctor:
+2. Run `doctor` to verify plugins, modules, `git`, `gitleaks` and credentials:
 
    ```bash
    railhand doctor
    ```
 
-   It lists the loaded modules and checks `git`, `gitleaks` and the module checks. Fix each line that fails. See [Troubleshooting](troubleshooting.md). Do not go on while the doctor fails.
+   Fix every failing check before you continue. See [Troubleshooting](troubleshooting.md) if a check fails.
 
 ## Run your first story
 
-1. Write a story file. Name it `add-discount.md`:
+1. Create a story file named `add-discount.md`:
 
    ```markdown
    ---
@@ -196,77 +262,117 @@ The sandbox keeps only the variable that `authEnv` names. See [Configuration](co
    - An unknown order ID returns an error with the status 404.
    ```
 
-   The value of `repository` has the form `host:owner/name`. The host is the `id` of your `codeHosts` entry.
-2. Give the file to `railhand`. This copies it to `inbox/` of `markdown.dir`:
+   Format `repository` as `<host-id>:<owner>/<repo>`, matching the `id` in `codeHosts`.
+
+2. Submit the file into `inbox/` inside `markdown.dir`:
 
    ```bash
    railhand start add-discount.md
    ```
 
-3. Start the loop in a terminal that has the variables:
+3. Start the orchestrator loop in the terminal that has your environment variables:
 
    ```bash
    railhand serve
    ```
 
-   The first poll moves the file to `stories/TASK-0001/` and starts the analysis. `serve` runs until you press `Ctrl+C`.
+   On the first poll, `railhand` moves the story into `stories/TASK-0001/` and begins analysis. Press `Ctrl+C` whenever you want to stop cleanly.
 
 ## Answer questions
 
-The agent usually asks questions first. The story is then in the state `NEEDS_REFINEMENT`.
+When requirements have open gaps, the story enters `NEEDS_REFINEMENT` and waits for your answers.
 
-1. Open `ATTENTION.md` in `markdown.dir`. It names the file to open.
-2. Open `stories/TASK-0001/questions/round-01.md`. Each question has options with letters.
-3. Write the letter of your choice after each `Answer:`. For "other", write your own text.
-4. Set `status: answered` in the front matter at the top of the file. Save the file.
+1. Open `ATTENTION.md` in `markdown.dir` to see which file waits for you.
+2. Open `stories/TASK-0001/questions/round-01.md`.
+3. Fill in each `Answer:` line with a choice letter (or your own text for "other"), then set `status: answered` in the front matter:
 
-At the next poll, the answers go to `stories/TASK-0001/files/decisions.md` and the analysis goes on. A second round can follow. After `limits.maxRefinementRounds` rounds, the story is `BLOCKED`.
+   ```markdown
+   ---
+   round: 1
+   status: answered
+   ---
+   ### Q1: Should discounts return an integer or decimal percent?
+   - A: Integer percent (0 to 100)
+   - B: Decimal with two places
+   Answer: A
+   ```
+
+4. Save the file. On the next poll, `railhand` records your choices in `files/decisions.md` and resumes analysis. After `limits.maxRefinementRounds` rounds, the story becomes `BLOCKED`.
 
 ## Approve the specification
 
-1. Wait until `ATTENTION.md` asks for a spec review. The state is `SPEC_REVIEW`.
-2. Read `stories/TASK-0001/spec/index.md` and the part files `spec/01-<slug>.md`.
-3. Open `stories/TASK-0001/spec-review.md`. Write one comment on each line under `## Comments`. Start a line with a file name to comment on that file.
-4. Set `decision: approved` in the front matter. Use `decision: changes-requested` when the spec needs work. After a change request, the agent writes a new spec and you review it again.
+> [!IMPORTANT]
+> No code changes happen until you approve the specification.
 
-Approval is the point where real work starts. After it, the agent writes code and opens a draft pull request.
+1. Wait until `ATTENTION.md` shows `SPEC_REVIEW`.
+2. Read `stories/TASK-0001/spec/index.md` and every part file (`spec/01-<slug>.md`).
+3. Open `stories/TASK-0001/spec-review.md`, add optional line comments under `## Comments` (prefix a line with a file name to target that file), and set your decision:
+
+   ```markdown
+   ---
+   decision: approved
+   ---
+   ## Comments
+   ```
+
+4. Save the file. Use `decision: changes-requested` if the specification needs edits. The agent then revises the specification for another review round.
 
 ## Monitor the story
 
-1. `BOARD.md` has one row for each story with the state and who acts next.
-2. `ATTENTION.md` lists what waits for you.
-3. `stories/TASK-0001/status.md` has the state of one story and the history of its changes.
-4. Run this command in another terminal for the view of the Team Lead:
+Keep track of progress through the generated Markdown files or the CLI:
 
-   ```bash
-   railhand lead status
-   ```
+| View | What it shows |
+|---|---|
+| `BOARD.md` | Every story, its current state, who acts next and pull request links. |
+| `ATTENTION.md` | Everything waiting for you (questions, spec reviews, blocked units, PRs). |
+| `stories/TASK-0001/status.md` | Detailed state and full transition history for one story. |
+| `railhand lead status` | Live Team Lead view: running units, queue order, breakers and recent failures. |
 
-A part that waits for your review has the state `HUMAN_REVIEW`. A finished part is `DONE`.
+Run the CLI view in a second terminal at any time:
+
+```bash
+railhand lead status
+```
+
+A part waiting for your code review shows `HUMAN_REVIEW`. A merged part shows `DONE`.
 
 ## What happened
 
-After the approval, `railhand` made these things:
+After approval, `railhand` organized all outputs cleanly on disk and on GitHub:
 
-- One record for each part in `stories/TASK-0001/subtasks/`, for example `TASK-0001-01.md`.
-- A new clone for each part in `railhand-checkouts/TASK-0001-01/` under your first root.
-- A branch with the name `ai/<sub-task key>-<slug>` in lower case and a draft pull request on GitHub.
-- A gate report in the body of the pull request.
+```text
+~/railhand/
+├── BOARD.md
+├── ATTENTION.md
+└── stories/TASK-0001/
+    ├── status.md
+    ├── files/decisions.md
+    ├── questions/round-01.md
+    ├── spec/index.md
+    ├── spec-review.md
+    └── subtasks/TASK-0001-01.md
+```
 
-Open the pull request, review it and merge it yourself. `railhand` never merges. When all parts are done, the story is `DONE`. A finished story moves to `archive/` after 30 days.
+For each part, `railhand` also created:
+
+- An isolated checkout in `<first-root>/railhand-checkouts/TASK-0001-01/`.
+- A lowercase branch `ai/<sub-task-key>-<slug>` and a **draft pull request** on GitHub.
+- A full quality-gate report inside the pull request description.
+
+Review the draft pull request and merge it yourself. `railhand` never merges. Once all parts are merged, the story reaches `DONE` and moves to `archive/` after 30 days.
 
 ## macOS Linux and Windows
 
 | Topic | macOS | Linux | Windows |
 |---|---|---|---|
-| Terminal | Terminal, zsh | Any shell | PowerShell |
-| Set a variable | `export NAME=value` | `export NAME=value` | `$env:NAME = "value"` |
-| Keep a variable | Shell profile | Shell profile | `setx NAME "value"` |
-| Claude Code login | Keychain | `~/.claude/.credentials.json` | `%USERPROFILE%\.claude\.credentials.json` |
+| Terminal | Terminal (`zsh`) | Any shell | PowerShell |
+| Set env variable | `export NAME=value` | `export NAME=value` | `$env:NAME = "value"` |
+| Persist env variable | Shell profile | Shell profile | `setx NAME "value"` |
+| Claude Code login | macOS Keychain | `~/.claude/.credentials.json` | `%USERPROFILE%\.claude\.credentials.json` |
 | `gitleaks` | `brew install gitleaks` | Release archive | Release archive |
 | Config path | `~/.railhand/config.yaml` | `~/.railhand/config.yaml` | `%USERPROFILE%\.railhand\config.yaml` |
 
-Write paths in the config with `~` and `/`. `railhand` turns them into the paths of your system. Keychain entries of `railhand` itself are not supported on Windows, so use environment variables there. Close editors that hold a story file open when a move to `archive/` fails on Windows. `railhand` tries again at the next poll.
+Always write config paths with `~` and `/`. `railhand` converts them for your operating system automatically. Windows does not support `railhand` keychain entries, so use environment variables there. If a move to `archive/` fails on Windows because an editor holds a file open, close the editor and `railhand` will retry on the next poll.
 
 ## Next steps
 

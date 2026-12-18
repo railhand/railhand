@@ -91,17 +91,24 @@ Figure: the steps of one tick.
 
 ```mermaid
 flowchart TB
-  A[drain the request files]:::data --> B[handle new starts]:::core
-  B --> C[observe each active story]:::core
-  C --> D[decide: a pure function]:::core
-  D --> E[run the instant actions]:::core
-  D --> F[unit starts become ready units]:::core
-  E --> G[snapshot for the Team Lead]:::core
-  F --> G
-  G --> H[decideLead: a pure function]:::core
-  H --> I[run the Team Lead actions]:::core
-  H --> J[start the chosen units in the background]:::agent
-  J --> K[a unit ends and wakes the next tick]:::done
+  subgraph S1["1. Drain, Observe and Decide"]
+    direction LR
+    REQ["Drain requests/ +<br/>accept new starts"]:::data --> OBS["Observe active stories<br/>read ports (no writes)"]:::core
+    OBS --> DEC["decide() (pure)<br/>split instant vs unit starts"]:::core
+    DEC --> INST["Run instant actions<br/>collect ready units"]:::core
+  end
+
+  subgraph S2["2. Team Lead Schedule and Background Runs"]
+    direction LR
+    SNAP["Build LeadSnapshot"]:::core --> LEAD["decideLead() (pure)<br/>failures, breakers, priority"]:::core
+    LEAD --> BG["Run Lead actions +<br/>start background units"]:::agent
+    BG --> WAKE(["Unit saves outcome<br/>and calls wake()"]):::done
+  end
+
+  S1 -->|ready units| S2
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A
   classDef agent fill:#FFD9E6,stroke:#D6336C,color:#1A1A1A

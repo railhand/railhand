@@ -10,20 +10,33 @@ Figure: the steps of one login with the module, from the form to the user or to 
 
 ```mermaid
 flowchart TB
-  A[person sends user name and password]:::person --> B[web-ui calls complete]:::module
-  B --> C[check the input]:::module
-  C -->|empty, too long or bad characters| X1[refused with a plain message]:::blocked
-  C --> D[ask the three limit tables]:::module
-  D -->|a table has a lock| X2[refused, no directory call]:::blocked
-  D --> E[bind with the service account]:::module
-  E -->|refused or no password variable| X3[setup error]:::blocked
-  E --> F[search the user, exactly one entry]:::module
-  F -->|none or more than one| X4[Wrong user name or password]:::blocked
-  F --> G[bind with the DN of the user on a second connection]:::module
-  G -->|refused| X4
-  G --> H[search the groups and check allowedGroups]:::module
-  H -->|no allowed group| X5[Access denied]:::blocked
-  H --> I[return id, name, email and groups]:::done
+  subgraph S1["1. Input Validation and Rate Limits"]
+    direction LR
+    IN["Browser submits form<br/>web-ui calls complete()"]:::person --> LIM["Check input format +<br/>3 rate-limit tables"]:::module
+    LIM -->|bad input or locked| FAIL1["Refused immediately<br/>no directory call"]:::blocked
+  end
+
+  subgraph S2["2. Service Bind and User Lookup (conn 1)"]
+    direction LR
+    SBIND["Service account bind<br/>ldaps:// TLS"]:::module --> SEARCH["Search user (RFC 4515)<br/>require exactly 1 DN"]:::module
+    SBIND -->|bind error| FAIL2["Setup error"]:::blocked
+    SEARCH -->|0 or >1 entries| FAIL2
+  end
+
+  subgraph S3["3. User Bind and Group Check (conn 2)"]
+    direction LR
+    UBIND["User bind on conn 2<br/>found DN + password"]:::module --> GRP["Search groups +<br/>check allowedGroups"]:::module
+    GRP -->|allowed| OK(["Return id, name,<br/>email and groups"]):::done
+    UBIND -->|wrong password| FAIL3["Wrong credentials or<br/>Access denied"]:::blocked
+    GRP -->|not in group| FAIL3
+  end
+
+  S1 -->|allowed| S2
+  S2 -->|unique DN found| S3
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S3 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef person fill:#EBDDFB,stroke:#7B3FC4,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef blocked fill:#FFD6D6,stroke:#CC2222,color:#1A1A1A
@@ -110,8 +123,6 @@ The module maps groups in three steps.
 3. The names go to `web-ui` as the field `groups` of the user. The module `web-ui` keeps at most 20 groups in the session and cuts each name to 100 characters.
 
 The module `auth-ldap` has no roles. The roles come from `web.roles` of `web-ui`. A user is `admin` when one group name equals an entry of `web.roles.admin`. Else the user is `operator` when a name equals an entry of `web.roles.operator`. Else the user is `viewer`. The comparison is exact, so the letter case counts. Without the key `web.roles`, every logged-in user is `admin`. A viewer reads the page, an operator changes stories and an admin also uses the kill switch and the settings. In the AND form of `ldap.groupFilter` the user has no groups, so with `web.roles` set every user is a `viewer`. Use the group search form when you need `admin` or `operator`.
-
-In the AND form the user has no groups. With `web.roles` set, all these users are viewers. Use the group search form when you need roles.
 
 ## Files and data
 
