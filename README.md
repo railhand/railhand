@@ -5,6 +5,8 @@
 Turn a local Markdown file or a Jira issue into reviewed draft pull requests. Code controls every state and quality gate. People answer open questions, approve the specification, and review and merge every pull request.
 
 [![CI](https://github.com/railhand/railhand/actions/workflows/ci.yml/badge.svg)](https://github.com/railhand/railhand/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/%40railhand%2Fcli.svg)](https://www.npmjs.com/package/@railhand/cli)
+[![GHCR](https://img.shields.io/badge/GHCR-railhand%2Frailhand-2496ED.svg)](https://github.com/railhand/railhand/pkgs/container/railhand)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-24.12%2B%20%7C%2026%20LTS-339933.svg)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-ESM-3178C6.svg)](tsconfig.base.json)
@@ -19,7 +21,7 @@ Turn a local Markdown file or a Jira issue into reviewed draft pull requests. Co
 **[All Docs](#documentation)**
 
 > [!NOTE]
-> **Pre-release (`0.1.0`).** All 20 packages are built and verified in CI on Linux, macOS and Windows (`3,128` package tests and `198` script tests). Live end-to-end runs passed for local Markdown, GitHub, Jira and Confluence, cloud agents, `pi`, and mixed local-model mode. Packages are not published on npm yet. See [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) and [e2e/SMOKE.md](e2e/SMOKE.md).
+> **Release `0.1.0` is live.** All 20 `@railhand/*` packages are published on [npm](https://www.npmjs.com/package/@railhand/cli) with Sigstore provenance, and the Docker image is published on [GHCR](https://github.com/railhand/railhand/pkgs/container/railhand) (`ghcr.io/railhand/railhand:0.1.0`). Verified in CI on Linux, macOS and Windows (`3,128` package tests and `198` script tests), with live end-to-end runs for local Markdown, GitHub, Jira and Confluence, cloud agents, `pi`, and mixed local-model mode. See [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) and [e2e/SMOKE.md](e2e/SMOKE.md).
 
 ## Why Railhand
 
@@ -139,18 +141,42 @@ Start with the [Guide Index](packages/core-engine/docs/guide/README.md). Every p
 | Content packs | [`prompts` overview](packages/packs/prompts/docs/overview.md) · [`best-practices` overview](packages/packs/best-practices/docs/overview.md) |
 | Identities and style rules | [Git and tracker identities](docs/identities.md) · [Documentation style guide](packages/core-engine/docs/STYLE.md) |
 
-## Quick start: try it from this repository
-
-The packages are not published on npm yet, so build the command from this repository.
+## Quick start
 
 **Prerequisites:**
 
 - Node.js 24.12 or newer (Node.js 26 LTS is the target) and npm 11.10 or newer
-- `git` and `gitleaks` 8.19 or newer (installed in the next block)
+- `git` and `gitleaks` 8.19 or newer
 - An installed agent CLI, for example `claude` (Claude Code) or `pi`
 - A GitHub token for the test repositories that agents change
 
-**1. Build the CLI and install `gitleaks`:**
+**1. Install `railhand` from npm:**
+
+```bash
+npm install --global @railhand/cli
+railhand --help
+```
+
+**2. Configure and start local Markdown mode:**
+
+```bash
+mkdir -p ~/.railhand
+cp "$(npm root --global)/@railhand/cli/examples/config/local-markdown.yaml" ~/.railhand/config.yaml
+# Edit user.name, user.githubLogin, user.email, codeHosts and repositories.roots.
+export RAILHAND_GITHUB_TOKEN=<your GitHub token>
+railhand config show     # prints each value and where it comes from
+railhand doctor          # checks plugins, modules, git and gitleaks
+railhand serve           # polls ~/railhand
+```
+
+For container deployments, pull the base image from GitHub Container Registry:
+
+```bash
+docker pull ghcr.io/railhand/railhand:0.1.0
+```
+
+<details>
+<summary>Or run from a local repository clone</summary>
 
 ```bash
 npm ci --ignore-scripts
@@ -160,17 +186,7 @@ alias railhand="node $PWD/packages/cli/dist/bin.js"
 railhand --help
 ```
 
-**2. Configure and start local Markdown mode:**
-
-```bash
-mkdir -p ~/.railhand
-cp packages/cli/examples/config/local-markdown.yaml ~/.railhand/config.yaml
-# Edit user.name, user.githubLogin, user.email, codeHosts and repositories.roots.
-export RAILHAND_GITHUB_TOKEN=<your GitHub token>
-railhand config show     # prints each value and where it comes from
-railhand doctor          # checks plugins, modules, git and gitleaks
-railhand serve           # polls ~/railhand
-```
+</details>
 
 Put a story file in `~/railhand/inbox/`, or run `railhand start <file>`. Follow the full walkthrough in [Getting started in local mode](packages/core-engine/docs/guide/getting-started-local.md). For Jira, Docker and GitHub Actions, see [Run modes](packages/core-engine/docs/guide/run-modes.md) and the [CLI package README](packages/cli/README.md).
 
