@@ -19,11 +19,22 @@ Figure: the six levels as layers. Each layer below needs more work than the laye
 
 ```mermaid
 flowchart TB
-  L1[1 settings]:::done --> L2[2 extraContext]:::done
-  L2 --> L3[3 override folders]:::pack
-  L3 --> L4[4 plugins]:::module
-  L4 --> L5[5 team preset]:::data
-  L5 --> L6[6 change the code]:::blocked
+  subgraph S1["Start Here: Config and Local Files (no code)"]
+    direction LR
+    L1["1. Settings<br/>limits, gates, review"]:::done --> L2["2. extraContext<br/>global prompt rules"]:::done
+    L2 --> L3["3. Override folders<br/>prompts, skills, roles"]:::pack
+  end
+
+  subgraph S2["Scale Up: Packages and Core Changes"]
+    direction LR
+    L4["4. Plugins<br/>replaces + reviewChecks"]:::module --> L5["5. Team preset<br/>share via extends"]:::data
+    L5 --> L6["6. Core code<br/>src/workflow/"]:::blocked
+  end
+
+  S1 -->|need shared or deeper change| S2
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef done fill:#D4F5F0,stroke:#0F9D8A,color:#1A1A1A
   classDef pack fill:#FFE8CC,stroke:#E07B00,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
