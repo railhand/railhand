@@ -2,14 +2,15 @@
 #
 #   guard          the tagged commit is on main and the tag matches the version of every package
 #   ci             the jobs of ci.yml run again for the tagged commit (the release needs all of them)
-#   publish-npm    npm publish with provenance (trusted publishing, no npm token)
-#   publish-image  builds and checks the Docker image, then pushes it to a registry
+#   publish-npm    npm publish with provenance (trusted publishing, or temporary NPM_TOKEN for the first 0.1.0 publish)
+#   publish-image  builds and checks the Docker image, then pushes it to GitHub Container Registry (ghcr.io)
 #
-# Prerequisites that a person must do once (this file was written and has NEVER been run):
-#   - Add each public package as a trusted publisher for this repository and workflow file on npmjs.com.
-#   - Create the environment `npm-release` (and maybe `image-release`) with required reviewers.
-#   - Replace DOCKER_REGISTRY and IMAGE_NAME below, and add the secrets DOCKER_REGISTRY_USER and DOCKER_REGISTRY_TOKEN.
-#   - Pin the SHA-256 of the gitleaks linux x64 archive in scripts/gitleaks-checksums.json.
+# Prerequisites that a person must do once:
+#   - Create the GitHub environments `npm-release` and `image-release` with required reviewers.
+#   - Create the `@railhand` organization on npmjs.com. For the very first publish of new packages, add a temporary
+#     granular access token as the secret `NPM_TOKEN` in the `npm-release` environment. After the first publish,
+#     add each package as a Trusted Publisher (railhand/railhand, release.yml, environment npm-release) and delete NPM_TOKEN.
+#   - Pin the SHA-256 of the gitleaks linux x64 archive in scripts/gitleaks-checksums.json (done for 8.28.0).
 #   - Each `uses:` line is pinned to a full commit SHA. The comment after it names the version. Change both together when you update an action.
 # The image is built for linux/amd64 only, because the Dockerfile takes one gitleaks SHA-256 for one CPU.
 name: release
@@ -79,12 +80,20 @@ jobs:
         with:
           node-version: '26'
           registry-url: https://registry.npmjs.org
+      - name: Update npm (the repository needs npm 11.10 or newer)
+        run: npm install --global npm@11
       - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Publish all public packages to the public registry
         env:
           TAG_NAME: ${{ github.ref_name }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            export NODE_AUTH_TOKEN="$NPM_TOKEN"
+          elif [ -n "${NPM_CONFIG_USERCONFIG:-}" ] && [ -f "$NPM_CONFIG_USERCONFIG" ]; then
+            sed -i '/_authToken=/d' "$NPM_CONFIG_USERCONFIG"
+          fi
           dist_tag=latest
           case "$TAG_NAME" in *-*) dist_tag=next ;; esac
           npm publish --workspaces --provenance --access public --ignore-scripts --tag "$dist_tag"
@@ -95,10 +104,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: image-release
+    permissions:
+      contents: read
+      packages: write
     env:
-      # Placeholders. Replace them before the first release. The job stops while they are still placeholders.
-      DOCKER_REGISTRY: registry.yourcompany.example
-      IMAGE_NAME: yourcompany/railhand
+      DOCKER_REGISTRY: ghcr.io
+      IMAGE_NAME: railhand/railhand
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: The registry and the image name must not be placeholders
@@ -110,6 +121,8 @@ jobs:
         with:
           node-version: '26'
           cache: npm
+      - name: Update npm (the repository needs npm 11.10 or newer)
+        run: npm install --global npm@11
       - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Build the image and check it (the same check as the CI job docker)
@@ -117,8 +130,8 @@ jobs:
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.DOCKER_REGISTRY }}
-          username: ${{ secrets.DOCKER_REGISTRY_USER }}
-          password: ${{ secrets.DOCKER_REGISTRY_TOKEN }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Tag and push the image
         env:
           TAG_NAME: ${{ github.ref_name }}
