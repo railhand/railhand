@@ -1,6 +1,6 @@
 # pi: overview
 
-The module `pi` lets `railhand` run its coding tasks with the open source agent `pi`. It works with a cloud provider and with a local model. After this page you know what the module does, which ports and modes it has and what you need before you use it.
+The module `pi` lets `railhand` run its coding tasks with the open source agent [`pi`](https://github.com/earendil-works/pi). It works with a cloud provider and with a local model. After this page you know what the module does, which ports and modes it has and what you need before you use it.
 
 ## What it does
 
@@ -67,7 +67,7 @@ Legend: blue is the engine, green is the module, pink is the `pi` run, yellow is
 Before you start, you need these things:
 
 - Node.js 24.12 or newer for the `railhand` command.
-- The `pi` program on your `PATH`. It is not part of this repository. Install it as the `pi` project describes.
+- The `pi` program on your `PATH`. It is not part of this repository. Install it from the [`pi` project](https://github.com/earendil-works/pi).
 - For a local model: a server that you start yourself, and the core block `localModel`. For example, start Splash with `splash serve --model <Hugging Face repo ID>`.
 - For a cloud run in `github-actions` or `service` mode: a key of the provider in an environment variable, and the keys `pi.authEnv` and `pi.provider`.
 - A test repository for your first run.
@@ -76,7 +76,7 @@ Warning: a cloud run calls the provider with your key. It can cost money. The ke
 
 ## What was checked
 
-The code was checked with `pi` 1.10.0 and Splash 1.8.0 on 2026-12-13. A real local run completed, and the model wrote the result file with the `write` tool. One real cloud run was recorded on 2026-12-15 with the provider `github-copilot` and the own login of `pi`. A stopped local server and a local server that answered 429, 503 or 504 were also tried with the real `pi` on 2026-12-15, and they give `transient` errors. A run with a real API key is not checked. See the [README](../README.md#what-was-checked).
+The code was checked with `pi` 1.10.0 and Splash 1.8.0 in full end-to-end story runs. Real runs passed with a local model, with the own `github-copilot` login of `pi`, with mixed mode (`localModel.roles`) and with `pi.authEnv` (`ANTHROPIC_OAUTH_TOKEN`) in an isolated `<runDir>/pi-agent` folder. A stopped local server and 429, 503 or 504 answers were also tested and give `transient` errors. See the [README](../README.md#what-was-checked).
 
 ## Next steps
 

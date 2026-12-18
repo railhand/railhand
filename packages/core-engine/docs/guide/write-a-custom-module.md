@@ -9,13 +9,25 @@ A module is an npm package that gives one or more adapters to `railhand`. An ada
 Figure: the path from an idea to a loaded module.
 
 ```mermaid
-flowchart LR
-  A[idea]:::person --> B[choose a port]:::core
-  B --> C[package.json with the manifest]:::data
-  C --> D[provider: configSchema, create, check]:::module
-  D --> E[tests with core-testkit]:::core
-  E --> F[plugin add or plugins.dir]:::core
-  F --> G[doctor lists the module]:::done
+flowchart TB
+  subgraph S1["1. Author and Test"]
+    direction LR
+    IDEA(["Idea"]):::person --> PORT["Choose a port<br/>core-api interface"]:::core
+    PORT --> MANIFEST["package.json<br/>railhand manifest"]:::data
+    MANIFEST --> PROV["index.ts provider<br/>configSchema, create, check"]:::module
+    PROV --> TEST["Contract tests<br/>core-testkit"]:::core
+  end
+
+  subgraph S2["2. Install and Verify"]
+    direction LR
+    INST["Install plugin<br/>plugins.dir or plugin add"]:::core --> CFG["Select in config.yaml<br/>modules block"]:::data
+    CFG --> DOC(["railhand doctor: ok"]):::done
+  end
+
+  S1 -->|tests pass| S2
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef person fill:#EBDDFB,stroke:#7B3FC4,color:#1A1A1A
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A
@@ -111,12 +123,24 @@ Figure: the inside of a module. The engine calls the provider, and the provider 
 
 ```mermaid
 flowchart LR
-  E[engine]:::core -->|reads| M[manifest in package.json]:::data
-  E -->|validates the block| S[configSchema]:::module
-  E -->|calls create| C[create config and ctx]:::module
-  C --> A[adapter: the Notifier]:::module
-  E -->|calls port methods| A
-  E -->|doctor calls| K[check]:::module
+  ENG["core-engine<br/>plugin loader + runtime"]:::core
+
+  subgraph MOD["Your module package"]
+    M["package.json<br/>railhand manifest"]:::data
+    S["configSchema<br/>strict Zod validation"]:::module
+    C["create(config, ctx)<br/>builds adapters"]:::module
+    A["Adapter<br/>implements Notifier"]:::module
+    K["check(instance)<br/>read-only health check"]:::module
+    C --> A
+  end
+
+  ENG -->|1. discover| M
+  ENG -->|2. validate config| S
+  ENG -->|3. instantiate| C
+  ENG -->|4. call notify| A
+  ENG -->|doctor / serve| K
+
+  style MOD fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
@@ -198,12 +222,21 @@ Figure: where `ModuleContext` fits between the engine and your module.
 
 ```mermaid
 flowchart LR
-  E[engine]:::core --> X[ModuleContext]:::core
-  X --> M[your module]:::module
-  M -->|ctx.http| H[HTTP with timeout and retries]:::external
-  M -->|ctx.secrets.get| V[environment variables]:::data
-  M -->|ctx.exec| P[programs, no shell]:::external
-  M -->|ctx.error| R[OrchError for the Team Lead]:::blocked
+  ENG["core-engine<br/>creates context"]:::core --> MOD["Your module<br/>adapter code"]:::module
+
+  subgraph OUT["Mediated through ModuleContext"]
+    H["ctx.http<br/>timeout + retries"]:::external
+    V["ctx.secrets + ctx.logger<br/>env vars, masked logs"]:::data
+    P["ctx.exec + ctx.fs<br/>spawn, atomic writes, dataDir"]:::external
+    R["ctx.error<br/>typed OrchError to Team Lead"]:::blocked
+  end
+
+  MOD --> H
+  MOD --> V
+  MOD --> P
+  MOD --> R
+
+  style OUT fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A

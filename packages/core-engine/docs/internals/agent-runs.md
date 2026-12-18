@@ -21,18 +21,26 @@ Figure: the steps of one run, with the repair run.
 
 ```mermaid
 flowchart TB
-  U[unit input: prompt ID, variables, context files]:::core --> P[prepareRun: run directory, prompt.md, skills]:::core
-  P --> S[sandbox env and the git wrapper on PATH]:::core
-  S --> SN[snapshot of the checkout and the git settings]:::core
-  SN --> A[agent module run with the watchdog]:::agent
-  A --> G[restore the git settings, run the read-only guard]:::core
-  G --> R{result.json valid}:::core
-  R -->|yes| OK[typed result]:::done
-  R -->|invalid| RP[one repair-result run]:::agent
-  RP --> R2{valid now}:::core
-  R2 -->|yes| OK
-  R2 -->|no| F[failure of kind agent]:::blocked
-  R -->|missing or the run failed| F
+  subgraph S1["1. Prepare, Sandbox and Execute"]
+    direction LR
+    PREP["prepareRun<br/>runDir, prompt.md, skills"]:::core --> SANDBOX["Sandbox setup<br/>allowlist env, git/gh wrappers,<br/>checkout + .git snapshot"]:::core
+    SANDBOX --> AGENT["AgentRunner.run<br/>with timeout + stall watchdog"]:::agent
+  end
+
+  subgraph S2["2. Guard, Validate and Repair"]
+    direction LR
+    GUARD["Restore .git state +<br/>run read-only guard"]:::core --> CHECK{"result.json<br/>valid?"}:::core
+    CHECK -->|yes| OK(["Typed result"]):::done
+    CHECK -->|invalid| REPAIR["One repair-result run"]:::agent
+    REPAIR -->|valid| OK
+    REPAIR -->|still invalid| FAIL["Failure (kind: agent)"]:::blocked
+    CHECK -->|missing or failed| FAIL
+  end
+
+  S1 -->|process exits| S2
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef agent fill:#FFD9E6,stroke:#D6336C,color:#1A1A1A
   classDef done fill:#D4F5F0,stroke:#0F9D8A,color:#1A1A1A
@@ -105,7 +113,7 @@ Some risk stays. An agent keeps the real `HOME`, and it can call the real `git` 
 
 ## Runs with a local model
 
-While the config has the block `localModel`, every run goes to the local server. This holds for the workflow units, the gates, the knowledge step, the Team Lead advisor, the review checks and the repair run. The engine gives each `AgentRunner.run` the target (`AgentRunInput.localModel`) and the model of its role. Only the context of the module named in `modules.agent` has `localModel`.
+When `localModel` is set without `localModel.roles`, every run goes to the local server. When `localModel.roles` is set (mixed mode), only runs whose role is in that list go to the local server, and other roles use the cloud provider. For local runs, the engine gives `AgentRunner.run` the target (`AgentRunInput.localModel`) and the role model. Only the context of `modules.agent` receives `localModel`.
 
 - The sandbox drops the cloud credentials: the variable named in `authEnv` of the agent module, `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN`. It passes the variable of `localModel.apiKeyEnv` as the model credential. A module refuses a run without a target.
 - When the run env has a proxy variable, `withLocalNoProxy` adds the host of the server to `NO_PROXY` and `no_proxy`. Proxy variables are not in the fixed list of the sandbox, so they reach a run only through `agent.buildCredentials` or the profile env.

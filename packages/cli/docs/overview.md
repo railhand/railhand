@@ -24,15 +24,26 @@ The plugin loader reads the `dependencies` of this folder. That is why each bund
 Figure: what happens when you run the command.
 
 ```mermaid
-flowchart LR
-  U[you run railhand]:::person --> B[bin of the cli package]:::core
-  B --> E[core-engine]:::core
-  E --> D[dependencies of the cli package]:::data
-  D --> M[bundled modules]:::module
-  D --> P[bundled packs]:::pack
-  E --> L[plugins dir]:::data
-  L --> A[auth-oidc and auth-ldap]:::module
-  E --> X[Jira GitHub and agents]:::external
+flowchart TB
+  U["Person runs railhand"]:::person --> B["@railhand/cli<br/>dist/bin.js -> runMain()"]:::core
+
+  subgraph DIST["Bundled inside @railhand/cli"]
+    direction LR
+    E["core-engine<br/>plugin loader + runtime"]:::core --> M["Bundled modules (12)<br/>trackers, agents, host, UI"]:::module
+    E --> P["Bundled packs (2)<br/>prompts + best practices"]:::pack
+  end
+
+  subgraph EXT_PLUGINS["Optional plugins (plugins.dir)"]
+    direction LR
+    L["plugins.dir"]:::data --> A["auth-oidc, auth-ldap<br/>or custom plugins"]:::module
+  end
+
+  B --> DIST
+  DIST -.->|loads external| EXT_PLUGINS
+  DIST --> X["Jira, GitHub, Slack, agent CLIs"]:::external
+
+  style DIST fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style EXT_PLUGINS fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef pack fill:#FFE8CC,stroke:#E07B00,color:#1A1A1A
@@ -50,7 +61,7 @@ Legend: purple is you, blue is the core, yellow is a list or a folder, green is 
 | Core | `core-api`, `core-engine` |
 | Trackers and docs | `markdown`, `atlassian` (Jira and Confluence) |
 | Code host | `github` |
-| Agents | `claude-code`, `cursor-cli`, `copilot-cli` |
+| Agents | `claude-code`, `cursor-cli`, `copilot-cli`, `pi` |
 | Knowledge and checks | `best-practices-library`, `coverage-jacoco` |
 | Notifiers and web | `desktop`, `slack-webhook`, `web-ui` |
 | Packs | `@railhand/prompts`, `@railhand/best-practices` |

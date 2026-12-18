@@ -10,7 +10,7 @@ The key `mode` (or the option `--mode`) selects one of three modes. One run uses
 |---|---|---|---|
 | Where | Your computer: macOS, Linux or Windows | One GitHub Actions job for each event or schedule | A Linux Docker image, one instance, for example in Kubernetes |
 | Command | `railhand serve`, or `railhand run-once` from cron or Task Scheduler | `railhand run-once`, then the job ends | `railhand serve` |
-| Agent | `claude-code`, `cursor-cli` or `copilot-cli` with your own login | `claude-code` with an API key from the secrets | `claude-code` with an API key |
+| Agent | `claude-code`, `cursor-cli`, `copilot-cli` or `pi` (cloud or local model) | `claude-code` or `pi` with an API key or OAuth token from secrets | `claude-code` or `pi` (API key, OAuth token or local model) |
 | Tracker | `markdown` or `atlassian` | `atlassian` only | `atlassian` only |
 | Web page | Optional, no login, only on `127.0.0.1` | No | Optional, only with a login plugin |
 | Identity | Your own logins | A GitHub App and repository secrets | Service identities |
@@ -45,6 +45,7 @@ Each module names its modes in its manifest. The start stops with a message when
 |---|---|---|---|
 | `markdown` | yes | - | - |
 | `claude-code` | yes | yes | yes |
+| `pi` | yes | yes | yes |
 | `github` | yes | yes | yes |
 | `best-practices-library` | yes | yes | yes |
 | `coverage-jacoco` | yes | yes | yes |

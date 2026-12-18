@@ -17,7 +17,7 @@ flowchart LR
   ENG[core-engine]:::core -->|calls| API[13 ports of core-api]:::core
   TRK[markdown or atlassian: IssueTracker, StateStore, DocsStore]:::module -->|implement| API
   GH[github: CodeHost]:::module -->|implements| API
-  AGT[claude-code, cursor-cli, copilot-cli: AgentRunner]:::module -->|implement| API
+  AGT[claude-code, cursor-cli, copilot-cli, pi: AgentRunner]:::module -->|implement| API
   NTF[desktop, slack-webhook: Notifier]:::module -->|implement| API
   UI[web-ui: WebUi]:::module -->|implements| API
   LOGIN[auth-oidc, auth-ldap: AuthProvider]:::module -->|implement| API
@@ -41,7 +41,7 @@ The column "Implemented by" names the module, and the adapter ID in brackets whe
 | `DocsStore` | Publishes the spec and reads the review of a person. | `markdown` (`markdown`), `atlassian` (`confluence`) |
 | `CodeHost` | Repositories, pull requests, checks and review threads. | `github` |
 | `RepoLocator` | Finds the folder of a related repository. | `core-engine` |
-| `AgentRunner` | Runs one AI coding agent for one unit of work. | `claude-code`, `cursor-cli`, `copilot-cli`, or a company module |
+| `AgentRunner` | Runs one AI coding agent for one unit of work. | `claude-code`, `cursor-cli`, `copilot-cli`, `pi`, or a company module |
 | `Notifier` | Tells a person to act. | `core-engine` (`console`), `markdown` (`markdown-attention`), `desktop`, `slack-webhook`, `atlassian` (`jira-mention`), `web-ui` |
 | `WebUi` | The optional web page. | `web-ui` |
 | `AuthProvider` | The login of the web page. | `web-ui` (`none`), `auth-oidc` (`oidc`), `auth-ldap` (`ldap`) |
@@ -145,7 +145,7 @@ An `AgentRunner` runs one AI coding agent CLI. The engine gives it an `AgentRunI
 | `env` | The full allowed environment. The module never uses `process.env`. |
 | `untrustedCheckout?` | `true` when the checkout holds code of another person. The module must not load settings, rules or skills from it. |
 | `onOutput(line)` | Called for each output line, so the engine sees that the run is alive. |
-| `localModel?` | The local server of the run (`LocalModelTarget`). It is set for every run while the config block `localModel` is set, and then `model` is set too. |
+| `localModel?` | The local server of the run (`LocalModelTarget`). Set for every run when `localModel` has no `roles` list, or only for runs whose role is in `localModel.roles`. |
 
 The `status` of the outcome is `completed`, `failed`, `stalled`, `timeout`, `waiting-for-input` or `crashed`. The optional field `usage` has the tokens of the run (`inputTokens`, `outputTokens`, `cacheReadTokens?`, `cacheWriteTokens?`). A module sets it only when the CLI reports the numbers.
 

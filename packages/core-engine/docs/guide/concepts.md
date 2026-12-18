@@ -67,7 +67,7 @@ flowchart LR
   E --> P4[Notifier]:::core
   P1 --> M1[markdown or atlassian]:::module
   P2 --> M2[github]:::module
-  P3 --> M3[claude-code, cursor-cli or copilot-cli]:::module
+  P3 --> M3[claude-code, cursor-cli, copilot-cli or pi]:::module
   P4 --> M4[desktop, slack-webhook and more]:::module
   M1 --> X1[story files or Jira]:::external
   M2 --> X2[GitHub]:::external
@@ -87,7 +87,7 @@ This is why you can replace Jira with Markdown files and change nothing else. Th
 | `IssueTracker`, `StateStore`, `DocsStore` | Stories, saved state and documents. One module gives all three. | `markdown`, `atlassian` |
 | `CodeHost` | Repositories, branches and pull requests. | `github` |
 | `RepoLocator` | Finds and clones repositories. | built into `core-engine` |
-| `AgentRunner` | Runs one AI coding agent for one task. | `claude-code`, `cursor-cli`, `copilot-cli` |
+| `AgentRunner` | Runs one AI coding agent for one task. | `claude-code`, `cursor-cli`, `copilot-cli`, `pi` |
 | `Notifier` | Tells a person that they must act. | `console` (built in), `markdown-attention`, `desktop`, `slack-webhook`, `jira-mention` |
 | `WebUi`, `AuthProvider` | The web page and the login. | `web-ui`, `auth-oidc`, `auth-ldap` |
 | `PromptStore` | Prompts, roles and skills. | built into `core-engine` |

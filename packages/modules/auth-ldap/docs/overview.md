@@ -1,52 +1,85 @@
 # auth-ldap: overview
 
-The module `auth-ldap` lets people log in to the web page of `railhand` with the user name and password of an LDAP directory. After this page you know what the module does, where it fits and what you need before you install it.
+The module `auth-ldap` lets people sign in to the `railhand` web page with an LDAP directory account. After this page you know what LDAP and LDAPS are, how `auth-ldap` fits into `railhand`, which modes it supports and what you need before setup.
 
 ## What it does
 
-The module `auth-ldap` is a login method for the web page. It shows a login form and checks the user name and the password against an LDAP directory such as Active Directory or OpenLDAP. It returns the ID, the name, the email address and the groups of the user to the module `web-ui`, which keeps the session. It works in `service` mode only, accepts `ldaps://` only and limits failed logins. It is not part of the `railhand` command, so you install it with `railhand plugin add`.
+The module `auth-ldap` is an external login plugin for `web-ui`. It shows a sign-in form and checks the user name and password against an LDAP directory such as Active Directory or OpenLDAP. It returns the user ID, display name, e-mail address and groups to `web-ui`, which manages the session cookie and role checks.
+
+The module works in `service` mode only, enforces encrypted `ldaps://` connections and rate-limits failed login attempts. It is not bundled inside `@railhand/cli`, so you install it with `railhand plugin add`.
+
+### What LDAP and LDAPS are
+
+LDAP (Lightweight Directory Access Protocol) is a standard protocol for reading company user and group directories, such as Microsoft Active Directory or OpenLDAP. LDAPS (`ldaps://`) runs LDAP over TLS so passwords and user data stay encrypted in transit.
+
+When a person submits the `railhand` login form, `auth-ldap` checks their credentials with a two-bind flow. First, it connects with a read-only service account to locate the exact user entry. Next, it opens a second connection and binds with that user's Distinguished Name (DN) and typed password. If the directory accepts the bind, the module checks group membership and returns the verified user to `web-ui`.
+
+### Core LDAP terms used by this module
+
+| Term | Plain meaning | How `auth-ldap` uses it |
+|---|---|---|
+| **LDAPS (`ldaps://`)** | LDAP over TLS (typically port 636). | Required. Plain `ldap://` and StartTLS are refused. |
+| **Distinguished Name (DN)** | Unique path of an entry, for example `uid=alice,ou=people,dc=yourcompany,dc=example`. | Used for `ldap.bindDn`, `ldap.baseDn` and the user bind. |
+| **Bind** | Authenticating an LDAP connection with a DN and password. | Two binds per login: service account first, then the user. |
+| **Search filter** | Query expression such as `(uid={username})` or `(sAMAccountName={username})`. | Typed input is escaped by RFC 4515 before search. |
+| **Groups and roles** | Directory groups returned for the user. | Checked against `ldap.allowedGroups` and mapped by `web.roles`. |
+
+### When to choose `auth-ldap` vs `auth-oidc`
+
+- **Use `auth-ldap`** when your organization authenticates internal tools directly against Active Directory or OpenLDAP without an OIDC server.
+- **Use [`auth-oidc`](../../auth-oidc/docs/overview.md)** when your company has an OpenID Connect SSO provider (Keycloak, Okta, Entra ID) with browser redirect and MFA.
 
 ## Ports and modes
 
-The module has one config block, `ldap`. It makes one adapter for the `AuthProvider` port.
+The module owns one config block, `ldap`, and provides one adapter for the `AuthProvider` port.
 
 | Item | Value |
 |---|---|
 | Package | `@railhand/auth-ldap` |
 | Module ID | `ldap` |
-| Kind | module, not bundled in the `railhand` command |
+| Kind | External module, not bundled in `@railhand/cli` |
 | Port | `AuthProvider` |
 | Adapter ID | `ldap` |
-| Login kind | `form` (a user name field and a password field) |
+| Login kind | `form` (user name and password fields) |
 | Config key | `ldap` |
 | Library | `ldapts` 9.2.0 |
 | Core API | 1 |
 
 | Run mode | Works | Note |
 |---|---|---|
-| `local` | no | The start stops with `Module ldap does not support the mode local (it supports service)`. Use `web.auth: none` in `local` mode. |
-| `github-actions` | no | The same start error. |
-| `service` | yes | The web page needs a login plugin in this mode. |
+| `local` | no | Start stops with `Module ldap does not support the mode local (it supports service)`. Use `web.auth: none` in `local` mode. |
+| `github-actions` | no | Same start error. |
+| `service` | yes | Required mode, because `web-ui` needs a login plugin in `service` mode. |
 
-The engine selects the module only when `web.auth` is `ldap`. The other values are `none` and `oidc`. The module needs the module `web-ui`, because `web-ui` serves the form, keeps the session and checks the roles.
+The engine activates this module only when `web.auth` is `ldap`. The module depends on `web-ui`, which serves the login form, signs session cookies and enforces `web.roles`.
 
 ## Where it fits
 
-The engine loads the plugin from `plugins.dir` and gives it to `web-ui` as the `AuthProvider` named by `web.auth`. The browser talks only to `web-ui`. For each login, `web-ui` calls `begin` to get the form and `complete` to check the typed values. The module `auth-ldap` talks to the directory over TLS and never calls a tracker, a code host or an agent.
+The engine loads `auth-ldap` from `plugins.dir` and passes it to `web-ui` as the `AuthProvider`. The browser talks only to `web-ui`. For each login, `web-ui` calls `begin()` to render the form and `complete()` to verify the credentials. The `auth-ldap` module talks only to the LDAP directory over TLS and never calls a tracker, code host or agent.
 
-Figure: the module `auth-ldap` between the browser, `web-ui` and the LDAP directory.
+Figure: how the browser, `web-ui`, `auth-ldap`, `core-engine` and the LDAP directory interact during one login.
 
 ```mermaid
-flowchart LR
-  P[person in a browser]:::person -->|form login| W[web-ui]:::module
-  W -->|begin and complete| L[auth-ldap]:::module
-  L -->|ldaps bind and search| D[LDAP directory]:::external
-  L -->|id, name, email, groups| W
-  W -->|session cookie| P
-  CFG[config block ldap]:::data --> L
-  ENV[variable of bindPasswordEnv]:::data --> L
-  PD[plugins.dir]:::data -->|plugin is loaded from| E[core-engine]:::core
-  E -->|gives the AuthProvider named by web.auth| W
+flowchart TB
+  USER["Person + Browser<br/>submits username + password"]:::person
+
+  subgraph RH["railhand server (service mode)"]
+    WEB["web-ui<br/>GET/POST /login<br/>session cookie + web.roles"]:::module
+    LDAP["auth-ldap (AuthProvider)<br/>begin() / complete()<br/>rate limits + RFC 4515 escape"]:::module
+    CFG["Config + Secret<br/>ldap block + bindPasswordEnv<br/>plugins.dir"]:::data
+    ENG["core-engine<br/>plugin loader + Control API"]:::core
+    WEB <-->|begin / complete| LDAP
+    CFG --> LDAP
+    ENG -.->|loads plugin| LDAP
+    WEB -->|authenticated actions| ENG
+  end
+
+  DIR["LDAP Directory (Active Directory / OpenLDAP)<br/>ldaps:// TLS only<br/>1. service bind + search, 2. user bind"]:::external
+
+  USER <-->|1. form + 4. session cookie| WEB
+  LDAP <-->|2. service bind, search, 3. user bind| DIR
+
+  style RH fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef person fill:#EBDDFB,stroke:#7B3FC4,color:#1A1A1A
@@ -54,27 +87,25 @@ flowchart LR
   classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A
 ```
 
-Legend: blue is the engine, green is a module, purple is a person, gray is the directory and yellow is a config block, a variable or a folder.
+Legend: purple is the person and browser, green is `web-ui` or `auth-ldap`, yellow is config and secrets, blue is `core-engine` and gray is the LDAP directory.
 
-Two LDAP words help with the other pages:
-
-- A DN (distinguished name) is the full name of an entry, for example `uid=alice,ou=people,dc=yourcompany,dc=example`.
-- A bind is a login on a connection. The module binds twice for each login: first with the service account and then with the user.
+See [How it works](how-it-works.md) for the full login steps, filter escaping, rate limits and error messages.
 
 ## What you need
 
-Before you start, you need these things:
+Before you configure `auth-ldap`, prepare these items:
 
-- Node.js 24.12 or newer, and the `railhand` command in `service` mode.
-- A directory that you reach with `ldaps://`. Its certificate must come from a CA that Node.js trusts, or you need the PEM file of the CA for `ldap.caFile`. The module has no `ldap://` and no StartTLS, and it cannot switch off the certificate check.
-- A service account in the directory with read rights on user and group entries below `ldap.baseDn`. It needs no write right. You need its DN and its password.
-- A place for the password of the service account. It is an environment variable that `ldap.bindPasswordEnv` names. The config never holds the value.
-- The `web` block with `web.auth: ldap`, an `https` `web.publicUrl` and a session secret of at least 32 characters in the variable that `web.sessionSecretEnv` names. See the [README of web-ui](../../web-ui/README.md).
-- The package installed with `railhand plugin add`. The command needs `npm` and `tar`. At the time of writing, the command stops with exit code 2, because the package has no `npm-shrinkwrap.json`. See [Troubleshooting](troubleshooting.md#plugin-add-stops-with-exit-code-2).
+- **Node.js 24.12 or newer** and `railhand` running in `service` mode.
+- **An `ldaps://` directory endpoint** with a valid TLS certificate trusted by Node.js, or a PEM CA file set in `ldap.caFile`. Plain `ldap://`, StartTLS and disabled certificate checks are not supported.
+- **A read-only service account** in the directory that can read users and groups under `ldap.baseDn`. No write permission is needed.
+- **An environment variable for the bind password** named by `ldap.bindPasswordEnv`. Never place passwords in YAML.
+- **`web-ui` service configuration:** `web.auth: ldap`, an `https` `web.publicUrl` and a secret of at least 32 characters in `web.sessionSecretEnv`. See the [README of web-ui](../../web-ui/README.md).
+- **Plugin installation:** `railhand plugin add` requires `npm` and `tar`. Before the first npm release, `auth-ldap` has no `npm-shrinkwrap.json`, so `plugin add` exits with code 2. See [Troubleshooting](troubleshooting.md#plugin-add-stops-with-exit-code-2).
 
-Warning: this module decides who may open an admin page. Without `ldap.groupFilter`, every user that `ldap.userFilter` finds can log in. The tests use a fake directory only. Run the manual check of the [README](../README.md#manual-check-a-person-with-a-real-directory) with your real directory before you trust the login.
+> [!WARNING]
+> This module controls access to an admin web interface. Without `ldap.groupFilter` or `ldap.allowedGroups`, every user matched by `ldap.userFilter` can sign in. Automated tests use a fake directory only, so run the manual check in the [README](../README.md#manual-check-a-person-with-a-real-directory) against your real directory before production use.
 
-Run `railhand doctor` to check the setup. The page [Troubleshooting](troubleshooting.md) shows what the check prints.
+Run `railhand doctor` to verify the service account bind. See [Troubleshooting](troubleshooting.md) for expected output.
 
 ## Next steps
 

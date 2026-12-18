@@ -10,20 +10,32 @@ Figure: the steps of one login, from the first request of the browser to the ses
 
 ```mermaid
 flowchart TB
-  A[browser opens GET /login]:::person --> B[web-ui calls begin]:::module
-  B --> C[module reads discovery and makes state, nonce and verifier]:::module
-  C --> D[web-ui saves them in the login cookie and redirects]:::module
-  D --> E[person signs in at the provider]:::external
-  E --> F[provider redirects to /login/callback with code and state]:::external
-  F --> G[web-ui calls complete]:::module
-  G --> H[module checks the saved data, the state and the code]:::module
-  H --> I[module sends the code and the verifier to the token endpoint]:::module
-  I --> J[module checks the signature and then the claims]:::module
-  J --> K[module checks the groups]:::module
-  K --> L[web-ui makes the session cookie]:::done
-  H -->|a check fails| X[Login failed page]:::blocked
-  J -->|a check fails| X
-  K -->|no allowed group| X
+  subgraph S1["1. Start Login (GET /login)"]
+    direction LR
+    REQ["Browser opens<br/>GET /login"]:::person --> BEGIN["auth-oidc begin()<br/>discovery cache + 32B<br/>state, nonce, PKCE S256"]:::module
+    BEGIN --> COOKIE["web-ui saves aio_login<br/>signed 10m cookie,<br/>302 to IdP"]:::module
+  end
+
+  subgraph S2["2. Sign In at Identity Provider"]
+    direction LR
+    SIGNIN["Person signs in at IdP<br/>company SSO + MFA"]:::external --> CB["IdP redirects browser<br/>/login/callback?code&state"]:::external
+  end
+
+  subgraph S3["3. Verify and Issue Session (complete)"]
+    direction LR
+    PRE["Check cookie + state<br/>constant-time, 10m TTL"]:::module -->|valid| EXCH["POST token endpoint<br/>code + PKCE verifier<br/>+ client secret"]:::module
+    EXCH --> JWT["Verify ID token + groups<br/>RS256/ES256 JWKS, claims,<br/>nonce, oidc.groups"]:::module
+    JWT -->|allowed| SESS(["Set aio_session cookie<br/>HttpOnly, SameSite=Strict"]):::done
+    PRE -->|invalid| FAIL["Login failed page<br/>fixed error message"]:::blocked
+    JWT -->|bad token or denied| FAIL
+  end
+
+  S1 -->|302 redirect| S2
+  S2 -->|callback to web-ui| S3
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S3 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef person fill:#EBDDFB,stroke:#7B3FC4,color:#1A1A1A
   classDef external fill:#E6E6E6,stroke:#666666,color:#1A1A1A

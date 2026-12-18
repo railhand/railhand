@@ -10,13 +10,36 @@ Figure: the parts and who calls whom.
 
 ```mermaid
 flowchart TB
-  P[person]:::person --> CLI[cli: the command railhand]:::core
-  CLI --> ENG[engine in core-engine]:::core
-  ENG -->|calls ports| PORTS[ports in core-api]:::core
-  PORTS --> MOD[modules]:::module
-  ENG -.->|reads files| PACK[packs]:::pack
-  MOD --> EXT[Jira, GitHub, Slack, agent CLIs]:::external
-  ENG --> WORK[work folder with state and logs]:::data
+  P["Person<br/>starts, answers, approves, merges"]:::person
+
+  subgraph CORE["Core (owns control flow)"]
+    CLI["@railhand/cli<br/>railhand command + Docker"]:::core
+    ENG["@railhand/core-engine<br/>state machines, gates, Team Lead"]:::core
+    API["@railhand/core-api<br/>13 typed ports, schemas, errors"]:::core
+  end
+
+  subgraph PLUGINS["Plugins (swappable via config)"]
+    MOD["Modules (14 adapters)<br/>trackers, agents, host, notifiers, auth"]:::module
+    PACK["Content packs (no code)<br/>prompts, roles, skills, best practices"]:::pack
+  end
+
+  subgraph ENV["Outside systems and local storage"]
+    EXT["Outside systems<br/>Jira, Confluence, GitHub, Slack, CLIs"]:::external
+    WORK["Work folder (workDir)<br/>state, logs, checkouts, kill switch"]:::data
+  end
+
+  P --> CLI
+  CLI --> ENG
+  ENG -->|calls ports only| API
+  MOD -->|implements| API
+  ENG -.->|loads via manifest| MOD
+  ENG -.->|reads Markdown| PACK
+  ENG -->|persists state| WORK
+  MOD -->|HTTP, CLI or files| EXT
+
+  style CORE fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style PLUGINS fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style ENV fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef pack fill:#FFE8CC,stroke:#E07B00,color:#1A1A1A
@@ -67,16 +90,29 @@ One work step of a story follows the same path every time. A person acts at the 
 Figure: one work step from the saved state to the result.
 
 ```mermaid
-flowchart LR
-  S[saved state]:::data --> O[observe: read tracker and code host]:::core
-  O --> D[state machine decides actions]:::core
-  D --> L[Team Lead orders the work]:::core
-  L --> R[agent run through the agent module]:::agent
-  R --> G[gates check the result]:::core
-  G --> W[write to tracker, documents and code host]:::module
-  W --> N[save state and run log]:::data
-  W --> H[a person answers, approves or reviews]:::person
-  H --> O
+flowchart TB
+  subgraph LOOP1["1. Observe, Decide and Schedule (pure core logic)"]
+    direction LR
+    STATE["Saved state<br/>state.json or Jira props"]:::data --> OBS["Observe<br/>read tracker + code host"]:::core
+    OBS --> DEC["Pure state machine<br/>decide next actions"]:::core
+    DEC --> LEAD["Team Lead tick<br/>priority, slots, breakers, budget"]:::core
+  end
+
+  subgraph LOOP2["2. Execute, Verify and Persist (side effects)"]
+    direction LR
+    RUN["Agent run (sandbox)<br/>1 bounded prompt -> 1 JSON"]:::agent --> GATE["Quality gates (code)<br/>lint, tests, coverage, gitleaks"]:::core
+    GATE --> WRITE["Module adapters<br/>write tracker, docs, PR, notices"]:::module
+    WRITE --> SAVE["Persist state + logs<br/>safe restart point"]:::data
+  end
+
+  HUMAN["Person acts<br/>answers, approves spec, reviews PR"]:::person
+
+  LOOP1 -->|ready work unit| LOOP2
+  LOOP2 -->|needs input or review| HUMAN
+  HUMAN -->|next poll| LOOP1
+
+  style LOOP1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style LOOP2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef agent fill:#FFD9E6,stroke:#D6336C,color:#1A1A1A
@@ -128,11 +164,30 @@ Figure: the same engine with the `markdown` setup and with the `atlassian` setup
 
 ```mermaid
 flowchart LR
-  E[engine, agent, code host, gates]:::core --> T{modules.tracker}:::core
-  T -->|markdown| M[markdown module]:::module
-  T -->|atlassian| A[atlassian module]:::module
-  M --> F[story files, round files and spec-review.md in markdown.dir]:::data
-  A --> J[Jira issues, comments, sub-tasks and Confluence pages]:::external
+  subgraph UNCHANGED["Unchanged across swap"]
+    E["core-engine<br/>state machines, gates,<br/>Team Lead, prompts"]:::core
+    P["3 Tracker Ports (core-api)<br/>IssueTracker<br/>StateStore<br/>DocsStore"]:::core
+    E -->|calls ports| P
+  end
+
+  CFG{"modules.tracker<br/>in config.yaml"}:::core
+  P --> CFG
+
+  subgraph MD["Option A: markdown (local mode)"]
+    M["@railhand/markdown"]:::module --> F["Local files in markdown.dir<br/>inbox/, stories/, round-NN.md,<br/>spec-review.md, state.json"]:::data
+  end
+
+  subgraph ATL["Option B: atlassian (all 3 modes)"]
+    A["@railhand/atlassian"]:::module --> J["Jira<br/>issues, comments, sub-tasks,<br/>issue properties"]:::external
+    A --> C["Confluence<br/>spec pages + page status"]:::external
+  end
+
+  CFG -->|markdown| M
+  CFG -->|atlassian| A
+
+  style UNCHANGED fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style MD fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style ATL fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A
