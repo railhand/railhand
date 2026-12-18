@@ -46,7 +46,7 @@ flowchart LR
   ENG --> S6[web login]:::core
   ENG --> S7[prompts, roles and skills]:::core
   S1 --> M1[markdown or atlassian]:::module
-  S2 --> M2[claude-code, cursor-cli or copilot-cli]:::module
+  S2 --> M2[claude-code, cursor-cli, copilot-cli or pi]:::module
   S3 --> M3[github]:::module
   S4 --> M4[desktop, slack-webhook and more]:::module
   S5 --> M5[coverage-jacoco and library]:::module
@@ -62,9 +62,9 @@ Legend: blue is a slot of the engine, green is a module and orange is a pack.
 | Slot | Key | Allowed values | Modes that work |
 |---|---|---|---|
 | Tracker setup | `modules.tracker` | `markdown`, `atlassian` | `markdown`: `local`. `atlassian`: all |
-| Agent | `modules.agent` | `claude-code`, `cursor-cli`, `copilot-cli` | `claude-code`: all. The others: `local` |
+| Agent | `modules.agent` | `claude-code`, `cursor-cli`, `copilot-cli`, `pi` | `claude-code` and `pi`: all. `cursor-cli` and `copilot-cli`: `local` |
 | Code host | `codeHosts[].type` | `github` | all |
-| Notifiers | `modules.notifiers` | `desktop`, `slack-webhook`, custom IDs | `desktop`: `local`. `slack-webhook`: all |
+| Notifiers | `modules.notifiers` | `desktop`, `slack-webhook`, `web-ui`, custom IDs | `desktop`: `local`. `slack-webhook`: all. `web-ui`: `local` and `service` |
 | Coverage | `modules.coverage` | `coverage-jacoco` | all |
 | Best practices | `modules.bestPractices` | `library`, `none` | all |
 | Web login | `web.auth` | `none`, `oidc`, `ldap` | `none`: `local` only (`web-ui` refuses `none` in `service` mode). `oidc`: `local` and `service`. `ldap`: `service` |

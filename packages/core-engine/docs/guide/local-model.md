@@ -26,14 +26,25 @@ The tool does not call `splash claude` or `splash pi`. Those wrappers print a ba
 Figure: the config, the probe, the target and the two agent modules.
 
 ```mermaid
-flowchart LR
-  CFG[config block localModel]:::data --> PROBE[probe with GET requests]:::core
-  PROBE --> SRV[local server, started by you]:::external
-  PROBE --> TGT[target: address, model, context size]:::core
-  TGT --> CC[claude-code: ANTHROPIC variables]:::module
-  TGT --> PI[pi: pi-agent/models.json]:::module
+flowchart TB
+  CFG["config block localModel<br/>provider, baseUrl, optional roles"]:::data --> PROBE["Start probe (GET)<br/>/health, /v1/models, /status"]:::core
+  PROBE -->|checks served models| SRV["Local inference server<br/>Splash, OpenAI or Anthropic API"]:::external
+  PROBE --> ROUTE{"Role in<br/>localModel.roles?"}:::core
+
+  subgraph AGENTS["Agent execution"]
+    CC["claude-code<br/>ANTHROPIC_BASE_URL + auth token"]:::module
+    PI["pi<br/>private pi-agent/models.json"]:::module
+  end
+
+  CLOUD["Cloud provider<br/>mixed mode only"]:::external
+
+  ROUTE -->|yes, or roles omitted| CC
+  ROUTE -->|yes, or roles omitted| PI
+  ROUTE -->|no: cloud role| CLOUD
   CC -->|Messages API| SRV
   PI -->|OpenAI API| SRV
+
+  style AGENTS fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef external fill:#E6E6E6,stroke:#666666,color:#1A1A1A
@@ -142,10 +153,12 @@ To run stories with a local model, use `serve` or `run-once`. A failed probe in 
 
 ## Cost and budgets
 
-- The cost of every run is 0, also when the agent program reports a number. `claude` prints a `costUSD` of about 0.2 in its own log for a local run. The orchestrator still writes 0.
-- `agent.maxCostUsd` and `limits.maxStoryCostUsd` are ignored. `claude-code` does not pass `--max-budget-usd`.
-- The block `LEAD-BUDGET` never fires, and no note `budget-not-verified` is written.
-- Other limits stay: `agent.maxTurns`, `agent.timeoutMinutes` and `agent.stallMinutes`.
+These rules apply to local runs (every run when `localModel.roles` is omitted, or runs of listed roles in mixed mode):
+
+- The cost of each local run is 0, even when the agent CLI prints a number. The `claude` CLI prints about 0.2 in its own log, and the orchestrator still records 0.
+- `agent.maxCostUsd` and `limits.maxStoryCostUsd` do not block local runs. `claude-code` does not pass `--max-budget-usd`.
+- In mixed mode (`localModel.roles`), cloud roles keep their normal cost tracking and budget limits (`LEAD-BUDGET`).
+- Non-cost limits stay active for every run: `agent.maxTurns`, `agent.timeoutMinutes` and `agent.stallMinutes`.
 
 ## Slow runs
 
@@ -192,6 +205,8 @@ These facts were also seen:
 - The model left the section `## Change log` out of `profile.md` in 2 of 8 analysis runs, and one story was blocked. `railhand` now starts one repair run with the problem as feedback. It fixed the file in 5 of 5 tries. The sample is small.
 - The model wrote a phrase, not a number, as the version of a technology. `railhand` now checks this and reads the first number of a phrase.
 - `config show`, `plugin list` and `serve --setup` sent no request to the server. The file `~/.pi/agent/models.json` did not change.
+- Mixed mode (`localModel.roles: [developer]` on Splash with other roles in the cloud through `pi`) passed a full live story run to `HUMAN_REVIEW`.
+- A stopped or failing local server (`ECONNREFUSED`, closed socket, 429, 503, 504) was recorded with real `claude` and `pi` runs and classified as `transient`.
 
 Not checked with a real model: a bug story, the providers `openai-compatible` and `anthropic-compatible`, the mode `service`, a server on another computer, a proxy, and Windows. The details are in `e2e/SMOKE.md` of the repository.
 
@@ -230,9 +245,9 @@ See [Slow runs](#slow-runs). A run that ends as `stalled` or `timeout` is a sign
 
 ### The server stops during a run
 
-`railhand` does not watch the server after the start. If the server stops while a run works, the agent program ends the run with its own error text. The agent modules treat only HTTP 429, a 5xx status or a text from `transientPatterns` as a short problem that is retried. The code has no special rule for a refused connection, so the run is not retried as a short problem unless your pattern matches.
+`railhand` does not watch the server after the start. When the server stops or restarts during a run, both `claude-code` and `pi` classify network errors (`ECONNREFUSED`, closed sockets, unknown hosts, timeouts) as `transient`. HTTP 429 and 5xx answers are also `transient`.
 
-The Team Lead then asks its advisor, and the advisor needs the same server. A failed advisor blocks the story. After you start the server again, run `railhand resume <key>`. The exact texts of a dead server were not recorded. See the troubleshooting page of the agent module: [claude-code](../../../modules/claude-code/docs/troubleshooting.md) or [pi](../../../modules/pi/docs/troubleshooting.md).
+The Team Lead waits and retries up to `teamLead.maxTransientRetries` times before opening a breaker or blocking the story. If the story becomes `BLOCKED`, start the server again and run `railhand resume <key>`. See [claude-code troubleshooting](../../../modules/claude-code/docs/troubleshooting.md) or [pi troubleshooting](../../../modules/pi/docs/troubleshooting.md).
 
 ## Next steps
 

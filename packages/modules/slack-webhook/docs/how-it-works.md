@@ -10,18 +10,26 @@ Figure: the steps of one call of `notify`, from the notification to Slack or to 
 
 ```mermaid
 flowchart TB
-  A[engine sends a Notification, secrets masked]:::core --> B[module takes the project key]:::module
-  B --> C{entry for the project or default?}:::module
-  C -->|no| D[debug line, nothing sent]:::done
-  C -->|yes| E[read the variable with ctx.secrets]:::module
-  E -->|empty, or not an https URL| F[permanent error]:::blocked
-  E -->|valid URL| G[POST the JSON text, timeout 10 s]:::module
-  G --> H[Slack webhook]:::external
-  H -->|HTTP 200| I[message in the channel]:::done
-  H -->|HTTP error or no answer| J[module keeps kind, status and wait time]:::module
-  J -->|transient, first try| G
-  J -->|after the retry, or permanent| K[error to the dispatcher]:::blocked
-  K --> L[warning in the log, the step goes on]:::core
+  subgraph S1["1. Select Webhook and Validate URL"]
+    direction LR
+    KEY["Extract project key<br/>from masked Notification"]:::core --> SEL{"Webhook in<br/>slackWebhook?"}:::module
+    SEL -->|none| SKIP(["Debug log only<br/>nothing sent"]):::done
+    SEL -->|project or default| SEC["Read URL via ctx.secrets<br/>require https://"]:::module
+    SEC -->|missing or plain http| BAD["Permanent error<br/>URL never logged"]:::blocked
+  end
+
+  subgraph S2["2. Escape, POST to Slack and Retry Once"]
+    direction LR
+    POST["Escape &, <, ><br/>POST JSON (10 s timeout)"]:::module --> SLACK["Slack incoming<br/>webhook"]:::external
+    SLACK -->|HTTP 200| OK(["Message posted<br/>in channel"]):::done
+    SLACK -->|transient, try 1| POST
+    SLACK -->|permanent or retry failed| FAIL["Dispatcher logs warning<br/>story step continues"]:::blocked
+  end
+
+  S1 -->|valid https URL| S2
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef external fill:#E6E6E6,stroke:#666666,color:#1A1A1A

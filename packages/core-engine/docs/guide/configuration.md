@@ -34,12 +34,18 @@ The loader works in two steps. It first checks the core keys. Then it loads the 
 Figure: the start reads the config in nine steps, with the plugin loading in the middle.
 
 ```mermaid
-flowchart LR
-  S1[1 arguments and RAILHAND_CONFIG]:::core --> S2[2 file and path presets]:::core
-  S2 --> S3[3 variables of core keys]:::core --> S4[4 check core keys]:::core
-  S4 --> S5[5 load plugins]:::module --> S6[6 presets by ID]:::core
-  S6 --> S7[7 build registry]:::module --> S8[8 variables of module blocks]:::core
-  S8 --> S9[9 check the full config]:::done
+flowchart TB
+  subgraph S1["Stage 1: Core Config (steps 1 to 4)"]
+    direction LR
+    C1["1. CLI args + RAILHAND_CONFIG"]:::core --> C2["2. YAML + path presets"]:::core --> C3["3. Core env vars"]:::core --> C4["4. Validate core"]:::core
+  end
+  subgraph S2["Stage 2: Plugins and Full Config (steps 5 to 9)"]
+    direction LR
+    P5["5. Load plugins"]:::module --> P6["6. Presets by ID"]:::core --> P7["7. Registry"]:::module --> P8["8. Module env vars"]:::core --> P9(["9. Full config"]):::done
+  end
+  S1 --> S2
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef done fill:#D4F5F0,stroke:#0F9D8A,color:#1A1A1A
@@ -200,7 +206,7 @@ If you paste a real token in an `Env` key, the start stops. The message names th
 The sandbox builds the environment of an agent process from a list. The agent gets only these values:
 
 - the basic names such as `PATH`, `HOME`, `TEMP` and `LANG`
-- the variable that `claudeCode.authEnv` names
+- the variable that `claudeCode.authEnv` or `pi.authEnv` names
 - the variables that `agent.buildCredentials` names, for example a token of a package registry
 - the `env` of the repository profile, without names that look like a secret
 
@@ -372,22 +378,15 @@ The page `configuration.md` of a module lists its keys. See [`markdown`](../../.
 
 Use these commands before you run a story. Both are read only.
 
-1. Print the merged config with the source of each value:
-
+1. Print the merged config with the source of each value (`argument`, `env:<NAME>`, `file:<path>` or `default`):
    ```bash
    railhand config show
    ```
-
-   Each line has the form `path: value  # source`. The source is `argument`, `env:<NAME>`, `file:<path>` or `default`. For example, with `RAILHAND__LIMITS__MAX_FIX_ROUNDS=2` the line is `limits.maxFixRounds: 2  # env:RAILHAND__LIMITS__MAX_FIX_ROUNDS`. A list is one value, so the items of a list of objects show the source of the list.
-
-2. Print the JSON Schema of the config, including the keys of the installed modules. An editor can use it to complete and check your file:
-
+2. Print the JSON Schema (including installed module keys) for editor validation:
    ```bash
    railhand config schema > railhand.schema.json
    ```
-
-3. Check the whole setup, including the modules and the tools:
-
+3. Check the full setup, including modules, `git` and `gitleaks`:
    ```bash
    railhand doctor
    ```

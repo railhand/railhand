@@ -10,19 +10,31 @@ Figure: one story from the Jira label to the sub-tasks. Green steps are code of 
 
 ```mermaid
 flowchart TB
-  A[person adds the label]:::person --> B[findStarts finds the issue]:::module
-  B --> C[acceptStart writes the property railhand]:::data
-  C --> D[postQuestions writes the comment Q1 to Qn]:::module
-  D --> N[jira-mention comment mentions the person]:::module
-  N --> E[person answers and sets the status Refined]:::person
-  E --> F[readSignals and readAnswers read the answers]:::module
-  F --> G[publishSpec writes the pages]:::module
-  G --> H[Confluence pages with the status Ready for review]:::external
-  H --> I[person sets Approved or Changes requested]:::person
-  I --> J[readReview reads the status and the comments]:::module
-  J -->|approved| K[upsertSubTask and setBlockedBy]:::module
-  K --> L[sub-tasks in Jira]:::external
-  J -->|changes requested| G
+  subgraph S1["1. Jira Intake and Question Round"]
+    direction LR
+    LBL["Person adds<br/>railhand label"]:::person --> FIND["findStarts + acceptStart<br/>writes property railhand"]:::data
+    FIND --> Q["postQuestions +<br/>jira-mention comment"]:::module
+    Q --> ANS["Person replies Q1..Qn<br/>and sets status Refined"]:::person
+  end
+
+  subgraph S2["2. Confluence Spec Review"]
+    direction LR
+    PUB["publishSpec<br/>root + part + log pages"]:::module --> CONF["Confluence root page<br/>status: Ready for review"]:::external
+    CONF --> REV["Person sets Approved<br/>or Changes requested"]:::person
+    REV -->|changes requested| PUB
+  end
+
+  subgraph S3["3. Jira Sub-Tasks and Delivery"]
+    direction LR
+    SUB["upsertSubTask +<br/>setBlockedBy links"]:::module --> JIRA["Sub-tasks track each part<br/>to HUMAN_REVIEW and DONE"]:::external
+  end
+
+  S1 -->|readSignals + readAnswers| S2
+  S2 -->|readReview: approved| S3
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S3 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef person fill:#EBDDFB,stroke:#7B3FC4,color:#1A1A1A
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A

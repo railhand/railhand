@@ -10,19 +10,24 @@ Figure: the path of one agent run through the module `pi`.
 
 ```mermaid
 flowchart TB
-  A[engine calls run]:::core --> B{checks}:::module
-  B -->|no target, web-research or no model| X[error of kind permanent, no process]:::blocked
-  B --> C[make pi-agent folder and models.json]:::module
-  C --> D[start pi --mode json in the checkout]:::agent
-  D --> E[each line goes to agent.log and the parser]:::data
-  E -->|limit of turns or cost| S[stop the process]:::blocked
-  E --> F[process ends, stalls, times out or is stopped]:::module
-  S --> G
-  F --> G[decideOutcome]:::module
-  G -->|exit code 0 and agent_end| H[completed with session, turns and cost]:::done
-  G -->|429, 5xx, network, 401 or 403 text| I[error of kind transient or permanent]:::blocked
-  G -->|other cases| J[failed, crashed, stalled or timeout]:::blocked
-  classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
+  subgraph S1["1. Validate, Prepare and Start pi"]
+    direction LR
+    CHK["checkInput()<br/>verify target, model, tools"]:::module -->|valid| DIR["Prepare pi-agent/ (700)<br/>+ models.json if local"]:::data
+    DIR --> RUN["Spawn pi --mode json<br/>isolated flags, prompt on stdin"]:::agent
+    CHK -->|invalid| ERR1["Permanent error<br/>no process started"]:::blocked
+  end
+
+  subgraph S2["2. Stream Parser, Limits and Outcome"]
+    direction LR
+    LOG["Stream JSON lines to<br/>agent.log + turn/cost guard"]:::data --> DEC["decideOutcome()<br/>classify exit and errors"]:::module
+    DEC -->|exit 0 + agent_end| OK(["completed:<br/>session, turns, tokens, cost"]):::done
+    DEC -->|429/5xx/net, auth, limit| ERR2["transient, permanent,<br/>failed, crashed, stalled, timeout"]:::blocked
+  end
+
+  S1 -->|stdout / stderr| S2
+
+  style S1 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
+  style S2 fill:none,stroke:#8B949E,stroke-width:1.5px,stroke-dasharray:5 5
   classDef module fill:#D9F2D9,stroke:#2E8B2E,color:#1A1A1A
   classDef agent fill:#FFD9E6,stroke:#D6336C,color:#1A1A1A
   classDef data fill:#FFF6B3,stroke:#B39B00,color:#1A1A1A
@@ -30,7 +35,7 @@ flowchart TB
   classDef done fill:#D4F5F0,stroke:#0F9D8A,color:#1A1A1A
 ```
 
-Legend: blue is the engine, green is the module, pink is the `pi` run, yellow is a file, red is an error or a stop and teal is success.
+Legend: green is the module, yellow is files and logs, pink is the `pi` run, red is an error or stop and teal is success.
 
 1. The engine gives the module the run directory, the prompt file, the checkout folder, the model, the limits and a short environment. For a local model it also gives the target of the server.
 2. The module checks the input. It starts no process for a run that cannot work.
@@ -120,7 +125,7 @@ The module writes nothing outside the run directory.
 - **No web search.** `pi` has no such tool, so a run with the profile `web-research` does not start.
 - **Turn limit.** The module stops the process when a turn would start after `agent.maxTurns` turns. A run that ends in exactly `agent.maxTurns` turns is completed.
 - **Cost limit.** A cloud run stops when its cost is over `agent.maxCostUsd`. A local run has no cost limit and reports 0.
-- **Fail closed.** When the module has a local model in its context and a run brings no target or no model, the module throws an error and starts no process. A call to a cloud provider cannot happen by mistake.
+- **Fail closed.** When `localModel` is set without `localModel.roles`, a run with no target or no model throws an error and starts no process, so a cloud call cannot happen by mistake. In mixed mode (`localModel.roles`), local runs still require a model while cloud roles run without a local target.
 - **Secrets.** The module reads no `process.env`. The file `models.json` holds a variable name or the word `local`. The key reaches `pi` through the environment of the run.
 - **Refused arguments.** `pi.extraArgs` cannot hold a flag that changes the isolation. See [Configuration](configuration.md#refused-arguments).
 - **No shell.** The module starts the program with an argument list and never builds a command text.

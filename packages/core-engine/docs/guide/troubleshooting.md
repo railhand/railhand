@@ -10,9 +10,9 @@ Figure: which check to run first.
 
 ```mermaid
 flowchart TD
-  S[something is wrong]:::blocked --> D{railhand doctor passes}
+  S[something is wrong]:::blocked --> D{railhand doctor passes}:::core
   D -->|no| F1[fix the start error, see Start errors]:::core
-  D -->|yes| L{railhand lead status shows the story}
+  D -->|yes| L{railhand lead status shows the story}:::core
   L -->|blocked| F2[read the block report, then resume or cancel]:::person
   L -->|queued or running| F3[read the reason of the queue place, see Stories that wait]:::core
   L -->|not listed| F4[check the tracker and railhand config show]:::core
@@ -99,8 +99,8 @@ Only one process can use a work folder. The file `<workDir>/.lock` holds the pro
 
 ## Agent runs fail
 
-1. **The login is missing.** The error says to run `claude` once and log in, or to set `claudeCode.authEnv`. In `github-actions` and `service` mode, `claudeCode.authEnv` is required and its variable must not be empty. See [Configuration](configuration.md).
-2. **The program is not found.** `Cannot start <program>: not found on PATH`. Install the agent CLI, or set `claudeCode.command`. The Docker image has no agent CLI. Build your own image.
+1. **The login is missing.** The error says to run `claude` (or `pi`) once and log in, or to set `claudeCode.authEnv` (or `pi.authEnv`). In `github-actions` and `service` mode, `authEnv` is required for cloud runs and its variable must not be empty. See [Configuration](configuration.md).
+2. **The program is not found.** `Cannot start <program>: not found on PATH`. Install the agent CLI, or set `claudeCode.command` (or `pi.command`). The Docker image has no agent CLI. Build your own image.
 3. **A limit stopped the run.** A run stops at `agent.maxTurns`, `agent.maxCostUsd` or `agent.timeoutMinutes`. A run that writes no output for `agent.stallMinutes` is stopped as stalled. A story stops at `limits.maxStoryCostUsd`. Raise the limit only after you read the log.
 4. **A credential is missing in the run.** The agent gets only a short list of variables. A build token must be named in `agent.buildCredentials`. A name that starts with `RAILHAND_` never reaches the agent. See [Secrets](configuration.md#secrets).
 5. **The gates fail again and again.** After `limits.maxFixRounds` rounds the part is `BLOCKED`. Read the gate report in the pull request or in the tracker message. A gate with the status `NOT_VERIFIED` means that the repository profile has no command for it.
