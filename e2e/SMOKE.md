@@ -52,7 +52,7 @@ All checkboxes of the sections below are checked. The result tables have the det
 | TC-2220 settings page with the real Jira | pass (after 7 fixes) | 2026-12-09 | none |
 | TC-1725 settings page on the demo | pass (after 1 fix) | 2026-12-10 | none |
 | TC-2221 local models with `claude-code` and `pi` (M7, T-58) | pass (runs 1 and 2 on a local model, run 3 on `pi` with `github-copilot` and with `pi.authEnv` on `anthropic`) | 2026-12-17 | none (Windows run not checked). The cloud fixture `success-cloud.jsonl` is recorded (see the section on the cloud fixture). See the section TC-2221 |
-| TC-2312 to TC-2314 documentation read by a person (T-45) | not done | none | a person must do all three, see the last section |
+| TC-2312 to TC-2314 documentation read by a person (T-45) | pass with findings | 2026-12-19 | TC-2314 reviewed on GitHub (README, all guide pages, STYLE.md, and all four module groups) and updated in PR 108. TC-2313 verified with `npm pack` + `railhand plugin add` + `railhand doctor`. Open: clean Linux and Windows walks of TC-2312 and Obsidian render |
 
 The automated end-to-end tests were run on 2026-11-28 and 2026-11-29 (macOS, Node.js 26): `e2e:fast` 6 passed and TC-2216 was skipped (Linux only), `e2e:jvm` 2 passed, `docker:smoke` passed.
 
@@ -702,3 +702,4 @@ TC-2314 (AC-2303.10, AC-2306.2, AC-2306.3, AC-2307.1), a person who does not kno
 
 | date | CLI versions | cost USD | pass/fail | notes | person |
 |---|---|---|---|---|---|
+| 2026-12-19 | Node.js 26, `railhand` 0.1.0 | 0 | pass with findings | TC-2314: reviewed root `README.md`, all guide pages (`getting-started-local.md`, `write-a-custom-module.md`, `architecture.md`, `processing-workflow.md`, `replace-modules.md`, `concepts.md`, `local-model.md`, `guide/README.md`, `configuration.md`, `customize-workflow.md`, `run-modes.md`, `cli-reference.md`, `troubleshooting.md`, `STYLE.md`) and all four module groups (`atlassian`, `pi`, `slack-webhook`, `auth-oidc`) on GitHub, plus full audit of remaining pages. Redesigned README, `getting-started-local.md`, `auth-oidc`/`auth-ldap` overviews and 18 Mermaid charts, and fixed outdated `pi`, `localModel.roles` and T-64 facts in PR 108. TC-2313: `custom-notifier-example@0.0.0` packed, installed via `railhand plugin add`, and confirmed `ok` in `railhand doctor`. Open: clean-machine Linux and Windows walks for TC-2312 and Obsidian light/dark render check. | Kiryl |
