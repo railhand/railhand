@@ -41,8 +41,17 @@ async function writeFixRounds(dir: string, fixRounds: number): Promise<void> {
   await atomicWrite(join(dir, 'profile-check.json'), `${JSON.stringify({ schemaVersion: 1, fixRounds })}\n`);
 }
 
-function blockedForOverrides(store: KnowledgeStore, why: string): ProfileGateOutcome {
-  return { status: 'blocked', reason: `${why}. Complete overrides.md: ${store.path('overrides.md')}` };
+function blockedForProfile(ctx: KnowledgeContext, store: KnowledgeStore, why: string): ProfileGateOutcome {
+  const resume = `railhand resume ${ctx.story.key}`;
+  return {
+    status: 'blocked',
+    reason:
+      `The profile check for ${ctx.repo.name} is blocked: ${why}\n` +
+      `Fix the cause above, then resume the story in the web page or run: ${resume}\n` +
+      `The file ${store.path('overrides.md')} is optional. Railhand never creates or edits it. ` +
+      'Create or update it yourself only when agents need extra facts or rules, for example "Use JDK 21 for builds" or "Do not change files under docs/spec". ' +
+      'Write plain Markdown. This file cannot repair a failed command by itself.',
+  };
 }
 
 /** Runs the check of each tool of the profile (AC-504.1). Returns the name of the first tool that fails. */
@@ -88,7 +97,7 @@ async function fixRound(ctx: KnowledgeContext, store: KnowledgeStore, file: Know
   const used = await readFixRounds(store.dir);
   if (used >= MAX_FIX_ROUNDS) {
     await writeFixRounds(store.dir, 0);
-    return blockedForOverrides(store, `The profile check still fails after ${String(MAX_FIX_ROUNDS)} fix rounds`);
+    return blockedForProfile(ctx, store, `The profile check still fails after ${String(MAX_FIX_ROUNDS)} fix rounds`);
   }
   await writeFixRounds(store.dir, used + 1);
   const run = await ctx.units.fixProfile({
@@ -101,15 +110,24 @@ async function fixRound(ctx: KnowledgeContext, store: KnowledgeStore, file: Know
     ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),
   });
   if (stopped(ctx)) return STOPPED;
-  if (!run.ok || !run.result.changed || run.result.content === undefined) {
+  if (!run.ok) {
     await writeFixRounds(store.dir, 0);
-    return blockedForOverrides(store, `fix-profile gave no new profile (${run.ok ? 'no change' : run.message})`);
+    return blockedForProfile(ctx, store, `fix-profile failed: ${run.message}`);
+  }
+  if (!run.result.changed) {
+    await writeFixRounds(store.dir, 0);
+    const detail = run.result.changeLogLine?.trim();
+    return blockedForProfile(ctx, store, `fix-profile did not change the profile${detail === undefined || detail === '' ? '' : `: ${detail}`}`);
+  }
+  if (run.result.content === undefined) {
+    await writeFixRounds(store.dir, 0);
+    return blockedForProfile(ctx, store, 'fix-profile said it changed the profile but returned no content');
   }
   const content = prepareProfile(withChangeLog(run.result.content, ctx, run.result.changeLogLine), []);
   const saved = await saveCoreFile(ctx, store, 'profile', content, file);
   if (!saved.ok) {
     await writeFixRounds(store.dir, 0);
-    return blockedForOverrides(store, saved.message);
+    return blockedForProfile(ctx, store, saved.message);
   }
   return undefined;
 }
@@ -132,7 +150,7 @@ export async function gateProfile(ctx: KnowledgeContext, store: KnowledgeStore):
     const file = await store.read('profile.md');
     if (file === undefined) return { status: 'blocked', reason: 'profile.md is missing' };
     const read = readProfile(file.text);
-    if (!read.ok) return blockedForOverrides(store, read.reason);
+    if (!read.ok) return blockedForProfile(ctx, store, read.reason);
     const { profile } = read;
     const problems = checkProfileCommands(profile);
     if (problems.length > 0) {
