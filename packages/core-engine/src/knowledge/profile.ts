@@ -22,7 +22,7 @@ export type CommandValue = z.infer<typeof CommandValue>;
 export type Profile = z.infer<typeof ProfileSchema>;
 
 /** The names of the profile commands that a person may change (section 3.1 of the spec). */
-export const COMMAND_NAMES = ['format', 'lint', 'fastTest', 'fullCheck', 'architecture', 'complexity', 'licenses'] as const;
+export const COMMAND_NAMES = ['install', 'format', 'lint', 'fastTest', 'fullCheck', 'architecture', 'complexity', 'licenses'] as const;
 
 /** Reads the front matter of `profile.md`. */
 export function readProfile(text: string): { ok: true; profile: Profile } | { ok: false; reason: string } {

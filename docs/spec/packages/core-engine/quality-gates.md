@@ -97,7 +97,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 
 ### 3.1 Profile commands
 
-`profile.md` front matter `commands`: `format`, `lint`, `build`, `fastTest` (with `{module}`), `fullCheck`, `architecture`, `complexity`, `licenses`. Other keys: `coverageReport`, `coverageFormat`, `testResults[]`, `skipTests[]`, `protectedPaths[]`, `generatedPaths[]`, `commitFormat`, `autonomy`, `timeouts` (minutes per command, default 30, `fullCheck` 60).
+`profile.md` front matter `commands`: `install`, `format`, `lint`, `build`, `fastTest` (with `{module}`), `fullCheck`, `architecture`, `complexity`, `licenses`. The optional `install` command installs the dependencies before the profile check of AC-504.5. Other keys: `coverageReport`, `coverageFormat`, `testResults[]`, `skipTests[]`, `protectedPaths[]`, `generatedPaths[]`, `commitFormat`, `autonomy`, `timeouts` (minutes per command, default 30, `fullCheck` 60).
 
 ### 3.2 File layout
 

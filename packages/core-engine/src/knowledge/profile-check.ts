@@ -150,6 +150,19 @@ export async function gateProfile(ctx: KnowledgeContext, store: KnowledgeStore):
   }
 }
 
+/** Runs `commands.install` once for an unverified profile. A failure gives the profile to `fix-profile`, like a failed `fullCheck`. */
+async function installDependencies(ctx: KnowledgeContext, store: KnowledgeStore, file: KnowledgeFile, profile: Profile): Promise<ProfileGateOutcome | 'retry' | 'continue'> {
+  const line = profile.commands.install;
+  const parsed = line === undefined ? undefined : parseCommand(line);
+  if (!parsed?.ok) return 'continue';
+  const result = await runProfileCommand(ctx, profile, parsed.argv);
+  if (stopped(ctx)) return STOPPED;
+  if (result.timedOut || result.exitCode === -1) return { status: 'blocked', reason: `The command ${parsed.argv.join(' ')} timed out or was stopped, so it is not a fault of the profile. Run it again` };
+  if (result.exitCode === 0) return 'continue';
+  const blocked = await fixRound(ctx, store, file, parsed.argv.join(' '), excerptOf(ctx, result.output));
+  return blocked ?? 'retry';
+}
+
 async function verify(ctx: KnowledgeContext, store: KnowledgeStore, file: KnowledgeFile, profile: Profile): Promise<ProfileGateOutcome | 'retry'> {
   if (profile.verified === true) {
     await writeFixRounds(store.dir, 0);
@@ -162,6 +175,8 @@ async function verify(ctx: KnowledgeContext, store: KnowledgeStore, file: Knowle
     ctx.warnings.push('The profile has no fullCheck command and is not verified');
     return { status: 'ok' };
   }
+  const installed = await installDependencies(ctx, store, file, profile);
+  if (installed !== 'continue') return installed;
   const result = await runProfileCommand(ctx, profile, parsed.argv);
   if (stopped(ctx)) return STOPPED;
   if (result.exitCode === 0) {

@@ -53,6 +53,8 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 - AC-504.2 AFTER the approval of FR-512 THE orchestrator SHALL run `commands.fullCheck` once with the `env` of the profile (for example `JAVA_HOME`) and SHALL set `verified: true` WHEN it exits 0.
 - AC-504.3 WHEN the check fails THE orchestrator SHALL run `fix-profile` with the log excerpt, at most 2 rounds, and IF it still fails THEN the story SHALL become `BLOCKED` with the message "complete overrides.md" and the path of the file.
 - AC-504.4 WHEN `fullCheck` times out or is stopped (it is not a fault of the profile) THE story SHALL become `BLOCKED` at once with a message that says so, and `fix-profile` SHALL NOT run.
+- AC-504.5 WHEN the profile is not verified, `commands.fullCheck` is set and `commands.install` is not empty, THE orchestrator SHALL run `commands.install` once with the `env` of the profile and the approved commands, AFTER the approval of FR-512 and the tool checks and BEFORE the first `fullCheck`. A zero exit code continues to `fullCheck`. A missing or empty `commands.install` runs nothing. An already verified profile runs no install command.
+- AC-504.6 WHEN `commands.install` exits with a non-zero code THE orchestrator SHALL run `fix-profile` with that command and its log excerpt, as in AC-504.3. A new profile needs approval before the check runs again. WHEN `commands.install` times out or is stopped THE story SHALL become `BLOCKED` with the message of AC-504.4 and `fix-profile` SHALL NOT run.
 
 #### FR-505 File format and checks before save
 - AC-505.1 EACH knowledge file SHALL start with YAML front matter: `type: repo-knowledge`, `kind`, `repository`, `created`, `updated`, `validated`, `sourceCommit`, `inputsHash`, and for best practices `technology`, `technologyVersion`, `provider`, `libraryFiles[]`.
@@ -128,6 +130,7 @@ tools:
   - { name: java, command: [java, -version], expect: "version \"21" }
 env: { JAVA_HOME: "" }          # empty means use the current value
 commands:
+  install: mvn -B dependency:go-offline
   format: mvn ktlint:check
   lint: ""
   fastTest: mvn -pl {module} -am test
@@ -205,6 +208,8 @@ verified: true
 | TC-530 | AC-509.6, AC-509.7 | the phrases `Node.js 24.12 or newer (...)`, `Java 21 (the README says 17)`, `latest stable`, an empty text, the real versions of TC-529, and an index with `lines` `["20", "24", "22"]`, then `["4.1", "4.10", "4.2"]`, then none | `cleanVersion`, `versionLine` and `newestLine` | `24.12`, `21`, no version, no version, the real versions unchanged, and the newest line `24`, `4.10`, none. `versionLine` gives the same lines as before for real versions |
 | TC-531 | AC-509.6, AC-509.7 | a profile with the version `Spring Boot 4.1 or newer (...)`, then `Spring Boot 4.3 or newer (...)`, then `the version is in the README only`, then an empty text, and a library with the lines `4.1` and `4.2`, then a library with no line | service run | the first uses `4.1.md`, `technologyVersion: 4.1` and sends no notification. The second sends the command `railhand best-practices update spring-boot --version 4.3`. The third uses `common.md` and `4.2.md`, `technologyVersion: 4.2`, sends no notification and gives the warning in the log and in the warnings of the result, and a second run writes no new file. The fourth (empty text) uses `common.md` and `4.2.md`, `technologyVersion: 4.2`, sends no notification and gives no warning. With no line in the library, a non-empty text without a number uses only `common.md` and warns, and an empty text does so quietly |
 | TC-532 | AC-511.2 | `analyze-repository` fails with a `transient` `OrchError` (HTTP 503 or socket drop) while `profile.md` is missing, then with an `agent` error, then with a `transient` error while `profile.md` exists, plus `knowledge refresh` and an orchestrator tick with Team Lead | `createKnowledgeUnits`, `KnowledgeService.prepare`, `knowledgeCommand` and `Orchestrator` | throws the `transient` `OrchError` when `profile.md` is missing, returns `blocked` for an `agent` error, returns `ready` when `profile.md` exists, `knowledge refresh` prints the error and exits with 1, and the Team Lead schedules `LEAD-TRANSIENT` and retries without consuming a fix round |
+| TC-533 | AC-504.5, AC-512.1 | profiles with `commands.install` `npm ci --ignore-scripts`, without it, and with the owner adding it in a `change` answer | the knowledge step | after approval the install command runs before `fullCheck` and only once for the verified profile, a profile without it keeps the old order, and `change` accepts the name `install` |
+| TC-534 | AC-504.6 | a failing `commands.install`, then a `fix-profile` result with another install command, a failed install with no profile change, and an install that times out or is stopped | the knowledge step | the failure goes to `fix-profile` with the command and excerpt, `fullCheck` does not run, a changed command needs a new approval, a timeout or stop blocks without a fix round |
 
 ## 5. Traceability
 
@@ -213,7 +218,7 @@ verified: true
 | FR-501 | TC-501, TC-502, TC-526 | T-09 |
 | FR-502 | TC-503, TC-504 | T-09 |
 | FR-503 | TC-501, TC-505, TC-527, TC-529 | T-09, T-59, T-61 |
-| FR-504 | TC-506, TC-507 | T-09 |
+| FR-504 | TC-506, TC-507, TC-533, TC-534 | T-09, T-75 |
 | FR-505 | TC-508 to TC-510 | T-09 |
 | FR-506 | TC-511, TC-512 | T-09 |
 | FR-507 | TC-513, TC-514 | T-09 |

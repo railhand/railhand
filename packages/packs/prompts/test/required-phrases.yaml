@@ -123,3 +123,6 @@
 
 # AC-503.4 analyze-repository JavaScript edition year (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: 'ECMAScript edition year' }
+
+# T-75 commands.install (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`install` installs the dependencies needed before the checks' }
