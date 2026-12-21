@@ -12,6 +12,8 @@ export interface ReviewRunner {
 
 /** The commands of `profile.md` (quality-gates section 3.1). An empty or missing command means "not set". */
 export interface ProfileCommands {
+  /** Installs the dependencies of the repository before the profile check. */
+  install?: string;
   format?: string;
   lint?: string;
   build?: string;

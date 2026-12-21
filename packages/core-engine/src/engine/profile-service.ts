@@ -7,7 +7,7 @@ import type { GateProfile, ProfileCommands } from '../gates/types.ts';
 import { parseAutonomy } from '../workflow/autonomy.ts';
 import type { ProfileService, RepoSettings } from './services.ts';
 
-const COMMAND_KEYS = ['format', 'lint', 'build', 'fastTest', 'fullCheck', 'architecture', 'complexity', 'licenses'] as const;
+const COMMAND_KEYS = ['install', 'format', 'lint', 'build', 'fastTest', 'fullCheck', 'architecture', 'complexity', 'licenses'] as const;
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
