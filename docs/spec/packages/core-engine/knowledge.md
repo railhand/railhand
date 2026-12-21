@@ -51,10 +51,11 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 #### FR-504 Profile check
 - AC-504.1 AFTER the analysis and the approval of FR-512 THE orchestrator SHALL run each `tools[]` check of the profile (`command` and an expected version pattern) and IF a tool is missing THEN the story SHALL become `BLOCKED` with the tool name.
 - AC-504.2 AFTER the approval of FR-512 THE orchestrator SHALL run `commands.fullCheck` once with the `env` of the profile (for example `JAVA_HOME`) and SHALL set `verified: true` WHEN it exits 0.
-- AC-504.3 WHEN the check fails THE orchestrator SHALL run `fix-profile` with the log excerpt, at most 2 rounds, and IF it still fails THEN the story SHALL become `BLOCKED` with the message "complete overrides.md" and the path of the file.
+- AC-504.3 WHEN the check fails THE orchestrator SHALL run `fix-profile` with the log excerpt, at most 2 rounds, and IF it still fails THEN the story SHALL become `BLOCKED` with the reason of AC-504.7.
 - AC-504.4 WHEN `fullCheck` times out or is stopped (it is not a fault of the profile) THE story SHALL become `BLOCKED` at once with a message that says so, and `fix-profile` SHALL NOT run.
 - AC-504.5 WHEN the profile is not verified, `commands.fullCheck` is set and `commands.install` is not empty, THE orchestrator SHALL run `commands.install` once with the `env` of the profile and the approved commands, AFTER the approval of FR-512 and the tool checks and BEFORE the first `fullCheck`. A zero exit code continues to `fullCheck`. A missing or empty `commands.install` runs nothing. An already verified profile runs no install command.
 - AC-504.6 WHEN `commands.install` exits with a non-zero code THE orchestrator SHALL run `fix-profile` with that command and its log excerpt, as in AC-504.3. A new profile needs approval before the check runs again. WHEN `commands.install` times out or is stopped THE story SHALL become `BLOCKED` with the message of AC-504.4 and `fix-profile` SHALL NOT run.
+- AC-504.7 WHEN the profile gate blocks THE reason SHALL contain the cause, the instruction to fix the cause and resume the story in the web page or with `railhand resume <story-key>`, the absolute path of `overrides.md`, and a clear explanation that the file is optional, is never created or edited by railhand, holds plain Markdown facts or rules for agents, and cannot repair a failed profile command by itself. WHEN `fix-profile` returns `changed: false` and a non-empty `changeLogLine`, the reason SHALL include that text as the cause.
 
 #### FR-505 File format and checks before save
 - AC-505.1 EACH knowledge file SHALL start with YAML front matter: `type: repo-knowledge`, `kind`, `repository`, `created`, `updated`, `validated`, `sourceCommit`, `inputsHash`, and for best practices `technology`, `technologyVersion`, `provider`, `libraryFiles[]`.
@@ -210,6 +211,7 @@ verified: true
 | TC-532 | AC-511.2 | `analyze-repository` fails with a `transient` `OrchError` (HTTP 503 or socket drop) while `profile.md` is missing, then with an `agent` error, then with a `transient` error while `profile.md` exists, plus `knowledge refresh` and an orchestrator tick with Team Lead | `createKnowledgeUnits`, `KnowledgeService.prepare`, `knowledgeCommand` and `Orchestrator` | throws the `transient` `OrchError` when `profile.md` is missing, returns `blocked` for an `agent` error, returns `ready` when `profile.md` exists, `knowledge refresh` prints the error and exits with 1, and the Team Lead schedules `LEAD-TRANSIENT` and retries without consuming a fix round |
 | TC-533 | AC-504.5, AC-512.1 | profiles with `commands.install` `npm ci --ignore-scripts`, without it, and with the owner adding it in a `change` answer | the knowledge step | after approval the install command runs before `fullCheck` and only once for the verified profile, a profile without it keeps the old order, and `change` accepts the name `install` |
 | TC-534 | AC-504.6 | a failing `commands.install`, then a `fix-profile` result with another install command, a failed install with no profile change, and an install that times out or is stopped | the knowledge step | the failure goes to `fix-profile` with the command and excerpt, `fullCheck` does not run, a changed command needs a new approval, a timeout or stop blocks without a fix round |
+| TC-535 | AC-504.7 | a failed profile check and a `fix-profile` result with `changed: false` and a `changeLogLine` | the knowledge step | the blocked reason explains how to resume, calls `overrides.md` optional and never written by railhand, explains what a person may write there and includes the change-log explanation |
 
 ## 5. Traceability
 
@@ -218,7 +220,7 @@ verified: true
 | FR-501 | TC-501, TC-502, TC-526 | T-09 |
 | FR-502 | TC-503, TC-504 | T-09 |
 | FR-503 | TC-501, TC-505, TC-527, TC-529 | T-09, T-59, T-61 |
-| FR-504 | TC-506, TC-507, TC-533, TC-534 | T-09, T-75 |
+| FR-504 | TC-506, TC-507, TC-533, TC-534, TC-535 | T-09, T-75, T-76 |
 | FR-505 | TC-508 to TC-510 | T-09 |
 | FR-506 | TC-511, TC-512 | T-09 |
 | FR-507 | TC-513, TC-514 | T-09 |

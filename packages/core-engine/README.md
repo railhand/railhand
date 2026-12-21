@@ -747,7 +747,7 @@ const result = await service.prepare(repo, { key, owner });
 **Limits per system.** `git` is the only program that the service starts itself. Profile commands run with `exec` (no shell), so a `.cmd` wrapper on Windows works. Their env is the sandbox allowlist plus the `env` of the profile.
 
 **Troubleshooting.**
-- "complete overrides.md" in a BLOCKED story: the profile check failed after 2 fix rounds. Write the facts into the named `overrides.md` (for example the right JDK) and resume the story.
+- A BLOCKED profile check names the cause and the command to resume the story. `overrides.md` in that message is optional and is never created or edited by railhand. Create or update it only when agents need extra facts or rules that are not in the repository. Write plain Markdown, for example "Use JDK 21 for builds" or "Do not change files under docs/spec". It does not repair a failed profile command. A `fix-profile` result with `changed: false` can give the cause in its `changeLogLine`; the blocked reason includes it.
 - A knowledge file stays old and the log has "was not refreshed, the old file stays": the new text failed a check (missing `## Change log`, a link, a secret, too large). The reason is in the log line.
 - "needs the approval of the owner": the profile commands are new or changed. Answer "approve" or "change" in the tracker.
 - `knowledge clear <repository>` and then the next story analyses the repository again. `overrides.md` stays.
