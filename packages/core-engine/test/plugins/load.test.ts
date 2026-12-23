@@ -114,7 +114,7 @@ test('a plugin folder that is a link to a folder is found', async (t) => {
   const root = await tempDir(t);
   const real = await writePlugin(`${root}/dev`, 'linked', { name: 'linked', manifest: moduleManifest('linked') });
   await mkdir(`${root}/plugins`);
-  await symlink(real, `${root}/plugins/linked`, 'dir');
+  await symlink(real, `${root}/plugins/linked`, process.platform === 'win32' ? 'junction' : 'dir');
   const { plugins, errors } = await loadPlugins({ pluginsDir: `${root}/plugins` });
   assert.deepEqual(errors, []);
   assert.deepEqual(plugins.map((plugin) => plugin.packageName), ['linked']);

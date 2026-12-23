@@ -8,20 +8,25 @@ import { readResult } from '../../src/runs/result.ts';
 import { makeRunner, VALID_AGENT_RESULT } from './helpers.ts';
 import type { Behavior } from './helpers.ts';
 
-test('TC-602 a result.json that is a link to a file is missing, and a result over the size cap is invalid', async (t) => {
+const windows = process.platform === 'win32';
+
+test('TC-602 a result.json that is a link to a file is missing', { skip: windows && 'a symlink needs a privilege on Windows' }, async (t) => {
   const dir = await tempDir(t);
   const outside = await tempDir(t);
   await writeFile(join(outside, 'secret.json'), '{"secret":"top"}');
   await symlink(join(outside, 'secret.json'), join(dir, 'result.json'));
   const linked = await readResult(dir, z.object({ secret: z.string() }));
   assert.deepEqual(linked, { ok: false, reason: 'missing', errors: ['The file result.json does not exist in the run directory'], text: '' });
+});
+
+test('TC-602 a result over the size cap is invalid', async (t) => {
   const big = await tempDir(t);
   await writeFile(join(big, 'result.json'), `{"a":"${'x'.repeat(5_100_000)}"}`);
   const result = await readResult(big, z.object({ a: z.string() }));
   assert.deepEqual(result, { ok: false, reason: 'invalid', errors: ['result.json is bigger than 5000000 bytes'], text: '' });
 });
 
-test('TC-610 agent.log that is a link is replaced, and the target of the link is never written', async (t) => {
+test('TC-610 agent.log that is a link is replaced, and the target of the link is never written', { skip: windows && 'a symlink needs a privilege on Windows' }, async (t) => {
   const outside = await tempDir(t);
   const target = join(outside, 'target.txt');
   await writeFile(target, 'keep supersecretvalue');

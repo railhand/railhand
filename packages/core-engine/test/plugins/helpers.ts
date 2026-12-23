@@ -40,7 +40,7 @@ export async function writePlugin(root: string, folder: string, plugin: FakePlug
   if (plugin.zod !== undefined) await write(join(dir, 'node_modules', 'zod', 'package.json'), JSON.stringify({ name: 'zod', version: plugin.zod }));
   if (plugin.linkZod === true) {
     await mkdir(join(dir, 'node_modules'), { recursive: true });
-    await symlink(dirname(createRequire(import.meta.url).resolve('zod/package.json')), join(dir, 'node_modules', 'zod'), 'dir');
+    await symlink(dirname(createRequire(import.meta.url).resolve('zod/package.json')), join(dir, 'node_modules', 'zod'), process.platform === 'win32' ? 'junction' : 'dir');
   }
   for (const [path, text] of Object.entries(plugin.files ?? {})) await write(join(dir, path), text);
   return dir;

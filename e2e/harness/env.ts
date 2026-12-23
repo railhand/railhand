@@ -96,7 +96,7 @@ export class E2eEnv {
     for (const name of BUILD_CACHES) {
       const real = join(homedir(), name);
       await mkdir(real, { recursive: true });
-      await symlink(real, join(this.homeDir, name), 'dir');
+      await symlink(real, join(this.homeDir, name), process.platform === 'win32' ? 'junction' : 'dir');
     }
   }
 
