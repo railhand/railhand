@@ -157,7 +157,18 @@ npm install --global @railhand/cli
 railhand --help
 ```
 
+PowerShell on Windows uses the same command:
+
+```powershell
+npm install --global @railhand/cli
+railhand --help
+```
+
+If PowerShell blocks the `railhand` script, use `railhand.cmd` in place of `railhand`.
+
 **2. Configure and start local Markdown mode:**
+
+On macOS and Linux:
 
 ```bash
 mkdir -p ~/.railhand
@@ -169,6 +180,18 @@ railhand doctor          # checks plugins, modules, git and gitleaks
 railhand serve           # polls ~/railhand
 ```
 
+On Windows (PowerShell):
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.railhand"
+Copy-Item "$(npm root --global)\@railhand\cli\examples\config\local-markdown.yaml" "$HOME\.railhand\config.yaml"
+# Edit user.name, user.githubLogin, user.email, codeHosts and repositories.roots.
+$env:RAILHAND_GITHUB_TOKEN = "<your GitHub token>"
+railhand config show     # prints each value and where it comes from
+railhand doctor          # checks plugins, modules, git and gitleaks
+railhand serve           # polls $HOME\railhand
+```
+
 For container deployments, pull the base image from GitHub Container Registry:
 
 ```bash
@@ -178,6 +201,8 @@ docker pull ghcr.io/railhand/railhand:0.1.0
 <details>
 <summary>Or run from a local repository clone</summary>
 
+On macOS and Linux:
+
 ```bash
 npm ci --ignore-scripts
 npm run build
@@ -186,9 +211,21 @@ alias railhand="node $PWD/packages/cli/dist/bin.js"
 railhand --help
 ```
 
+On Windows (PowerShell):
+
+```powershell
+npm ci --ignore-scripts
+npm run build
+npm run install-gitleaks -- --dest "$HOME\.local\bin"   # keep this folder on your PATH
+function railhand { node .\packages\cli\dist\bin.js @args }
+railhand --help
+```
+
 </details>
 
 Put a story file in `~/railhand/inbox/`, or run `railhand start <file>`. Follow the full walkthrough in [Getting started in local mode](packages/core-engine/docs/guide/getting-started-local.md). For Jira, Docker and GitHub Actions, see [Run modes](packages/core-engine/docs/guide/run-modes.md) and the [CLI package README](packages/cli/README.md).
+
+On Windows, the default story folder is `%USERPROFILE%\railhand\inbox\`.
 
 ## Packages
 
