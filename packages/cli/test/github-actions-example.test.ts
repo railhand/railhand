@@ -136,6 +136,12 @@ test('TC-1003 secrets are used by name only, and input and matrix values go thro
   }
 });
 
+test('TC-1003 the example workflow calls no external jq program', () => {
+  for (const step of Object.values(workflow.jobs).flatMap((entry) => entry.steps)) {
+    assert.doesNotMatch(step.run ?? '', /(^|\s)jq(\s|$)/);
+  }
+});
+
 test('TC-1005 the core guide has the section "Debug GitHub Actions mode locally" with the three ways', () => {
   const guide = readFileSync(join(packageDir, '..', 'core-engine', 'README.md'), 'utf8');
   const heading = '## Debug GitHub Actions mode locally';
@@ -147,22 +153,44 @@ test('TC-1005 the core guide has the section "Debug GitHub Actions mode locally"
   assert.match(section, /\bact\b/);
 });
 
-// The fake `gh` answers `run list` and `run view` from JSON files. It applies the `--jq` filter of the workflow with the real `jq`,
-// so a wrong filter in the workflow fails here. `gh workflow run` writes a line to `calls.txt`.
-const FAKE_GH = `#!/bin/bash
-set -euo pipefail
-jq_filter=""
-args=("$@")
-for ((i = 0; i < \${#args[@]}; i++)); do
-  if [ "\${args[$i]}" = "--jq" ]; then jq_filter="\${args[$((i + 1))]}"; fi
-done
-case "$1 $2" in
-  "run list") jq -r "\${jq_filter}" "\${FAKE_DIR}/runs.json" ;;
-  "run view") jq -r "\${jq_filter}" "\${FAKE_DIR}/jobs-$3.json" ;;
-  "workflow run") echo "dispatch $3" >> "\${FAKE_DIR}/calls.txt" ;;
-  *) echo "unexpected gh call: $*" >&2; exit 1 ;;
-esac
-`;
+const LIST_FILTER = String.raw`.[] | "\(.databaseId) \(.createdAt | fromdateiso8601)"`;
+const VIEW_FILTER = '[.jobs[] | select(.name == "list-due" and .conclusion == "success")] | length';
+
+// The fake `gh` answers `run list` and `run view` from JSON files with Node.js, so the test needs no external `jq`.
+// It accepts only the two `--jq` filters of the workflow, so a changed filter fails here too. `gh workflow run` writes a line to `calls.txt`.
+const FAKE_GH = [
+  '#!/usr/bin/env node',
+  "import { appendFileSync, readFileSync } from 'node:fs';",
+  "import { join } from 'node:path';",
+  'const args = process.argv.slice(2);',
+  "const dir = process.env.FAKE_DIR ?? '';",
+  "const at = args.indexOf('--jq');",
+  "const filter = at === -1 ? '' : (args[at + 1] ?? '');",
+  `const listFilter = ${JSON.stringify(LIST_FILTER)};`,
+  `const viewFilter = ${JSON.stringify(VIEW_FILTER)};`,
+  "if (args[0] === 'run' && args[1] === 'list') {",
+  "  if (filter !== listFilter) throw new Error('unexpected --jq filter: ' + filter);",
+  "  for (const run of JSON.parse(readFileSync(join(dir, 'runs.json'), 'utf8'))) {",
+  "    console.log(run.databaseId + ' ' + Math.floor(Date.parse(run.createdAt) / 1000));",
+  '  }',
+  "} else if (args[0] === 'run' && args[1] === 'view') {",
+  "  if (filter !== viewFilter) throw new Error('unexpected --jq filter: ' + filter);",
+  "  const jobs = JSON.parse(readFileSync(join(dir, 'jobs-' + args[2] + '.json'), 'utf8')).jobs;",
+  "  console.log(jobs.filter((job) => job.name === 'list-due' && job.conclusion === 'success').length);",
+  "} else if (args[0] === 'workflow' && args[1] === 'run') {",
+  "  appendFileSync(join(dir, 'calls.txt'), 'dispatch ' + args[2] + '\\n');",
+  '} else {',
+  "  console.error('unexpected gh call: ' + args.join(' '));",
+  '  process.exit(1);',
+  '}',
+].join('\n');
+
+/** The bash of Git for Windows, because the `bash` on PATH can be the WSL stub. */
+function bashPath(): string {
+  if (process.platform !== 'win32') return 'bash';
+  const gitBash = join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'bin', 'bash.exe');
+  return existsSync(gitBash) ? gitBash : 'bash';
+}
 
 interface FakeRun {
   id: number;
@@ -191,7 +219,7 @@ function watchdogStarts(runs: FakeRun[]): boolean {
     writeFileSync(join(bin, 'gh'), FAKE_GH);
     chmodSync(join(bin, 'gh'), 0o755);
     const script = job('watchdog').steps[0]?.run ?? '';
-    const result = spawnSync('bash', ['-c', script], { env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, FAKE_DIR: dir }, encoding: 'utf8' });
+    const result = spawnSync(bashPath(), ['-c', script], { env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, FAKE_DIR: dir }, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const calls = join(dir, 'calls.txt');
     return existsSync(calls) && readFileSync(calls, 'utf8').trim() === 'dispatch railhand.yml';
@@ -201,7 +229,6 @@ function watchdogStarts(runs: FakeRun[]): boolean {
 }
 
 test('TC-1003 the watchdog ignores its own successful runs and counts only runs where list-due ended with success', () => {
-  assert.equal(spawnSync('jq', ['--version']).status, 0, 'This test needs the program jq. Install it and run the test again');
   // The last work run is 3 hours old. The runs of the watchdog are newer, and they also ended with success.
   assert.equal(
     watchdogStarts([

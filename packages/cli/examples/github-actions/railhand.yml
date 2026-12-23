@@ -105,7 +105,7 @@ jobs:
               echo "The input issue must look like PAY-123." >&2
               exit 1
             fi
-            keys=$(jq -cn --arg key "${ISSUE_INPUT}" '[$key]')
+            keys="[\"${ISSUE_INPUT}\"]"
           else
             keys=$(railhand run-once --list-due --json)
           fi
