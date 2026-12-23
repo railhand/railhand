@@ -12,4 +12,7 @@ build/
 .railhand/
 
 # pi harness session
-pi-session*.html
+/*.html
+
+# DeepSeek temporary files
+/*.txt
