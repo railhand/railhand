@@ -192,6 +192,16 @@ railhand doctor          # checks plugins, modules, git and gitleaks
 railhand serve           # polls $HOME\railhand
 ```
 
+**3. (Optional) Turn on the Web UI in local mode:**
+
+The Web UI is off by default. Add an empty `web` block to the config file from step 2 (`~/.railhand/config.yaml`, or `$HOME\.railhand\config.yaml` in PowerShell):
+
+```yaml
+web: {}
+```
+
+Restart `railhand serve` and open the address that the process prints, for example `http://127.0.0.1:8787`. The page listens only on `127.0.0.1` and needs no login in local mode. To use another port, set `web.port`. See [Web UI configuration](packages/modules/web-ui/docs/configuration.md) for all options and service mode.
+
 For container deployments, pull the base image from GitHub Container Registry:
 
 ```bash
