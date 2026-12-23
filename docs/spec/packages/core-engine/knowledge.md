@@ -47,6 +47,7 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 - AC-503.2 WHEN the result lists differences between build files and Markdown files THE orchestrator SHALL write them to the section `## Differences` of `profile.md`.
 - AC-503.3 THE `analyze-repository` unit SHALL get the checks of AC-505.2 for each kind that is missing, without the secret scan and on the same text that a save writes, as the extra check of its result (AC-601.3). A problem SHALL give one `repair-result` run with the lines `<kind>: <problem>` as errors, before AC-505.3 applies. The secret scan stays at the save.
 - AC-503.4 THE checks of AC-503.3 SHALL also list each entry of `technologies[]` in the new `profile` whose `version` is not a version. A version is an empty text (the version is unknown), or a number with dots, with an optional `v` before it, a part that is `x` or `*`, and an optional suffix after `-` or `+` (`21`, `v22`, `3.12`, `4.1.3`, `2.0.0-rc1`, `3.5.x`). A problem SHALL say that `version` must hold only the version number, or an empty text when the version is unknown, and that the source of the version belongs in the body of the file. It gives the same one `repair-result` run as AC-503.3. A save does not refuse the profile for this reason, because AC-509.6 and AC-509.7 handle a version that is still not a version.
+- AC-503.5 THE `analyze-repository` unit SHALL receive the configured `knowledge.maxFileKb` as the prompt variable `maxFileKb`. THE prompt SHALL require each generated file to stay within that value.
 
 #### FR-504 Profile check
 - AC-504.1 AFTER the analysis and the approval of FR-512 THE orchestrator SHALL run each `tools[]` check of the profile (`command` and an expected version pattern) and IF a tool is missing THEN the story SHALL become `BLOCKED` with the tool name.
@@ -77,6 +78,7 @@ Additional rules (D-42):
 - AC-507.1 WHEN a file is expired THE orchestrator SHALL run `refresh-knowledge` with the current file, `git log` and `git diff` of its input files between `sourceCommit` and the current commit, and the added and deleted input files.
 - AC-507.2 WHEN the result is `changed: false` THE orchestrator SHALL set only `validated` and `sourceCommit`.
 - AC-507.3 WHEN the result is `changed: true` THE orchestrator SHALL move the old file to `history/<name>-<updated>.md` with `:` replaced by `-` (for example `profile-2026-10-18T09-12-00Z.md`), save the new content, set `updated`, and add the `changeLogLine`.
+- AC-507.4 THE `refresh-knowledge` unit SHALL receive the configured `knowledge.maxFileKb` as the prompt variable `maxFileKb`. THE prompt SHALL require updated content to stay within that value.
 
 #### FR-508 Knowledge version per mode
 - AC-508.1 WHILE the mode is `local` or `service` A refresh SHALL NOT change the rules used by a running story (the story keeps its `knowledgeVersions`).
@@ -179,6 +181,8 @@ verified: true
 |---|---|---|---|---|
 | TC-501 | AC-501.1, AC-503.1 | no knowledge, fake `analyze-repository` result | service run | four files written, then best practices merged |
 | TC-527 | AC-503.3 | an analysis result whose profile has no `## Change log`, one with two such files and a link, and a valid one | the extra check of `analyze-repository` | no problem for the valid one, and the lines `profile: The file has no section "## Change log"`, then `standards: ...` and `glossary: The file has an http or https link` for the others. The knowledge units hand the check of the call to the runner |
+| TC-536 | AC-503.5 | `knowledge.maxFileKb` is set to 32 | analysis unit | `analyze-repository` receives `maxFileKb: "32"` so its size rule uses the configured limit |
+| TC-537 | AC-507.4 | `knowledge.maxFileKb` is set to 32 and a knowledge file is expired | refresh unit | `refresh-knowledge` receives `maxFileKb: "32"` so its size rule uses the configured limit |
 | TC-526 | AC-501.3 | the source of the step is a repository on a feature branch with changes | knowledge step | `source/` is a full clone on the default branch with `origin` = the real remote, the user's checkout unchanged |
 | TC-502 | AC-501.2, AC-508.1 | story started with `profile.md` updated T1, refresh during the story sets T2 | a unit run and Gate 1 of the story | both read T1 (from `history/`) |
 | TC-503 | AC-502.1, AC-502.2 | file list with `pom.xml`, `README.md`, `src/A.kt`, `.editorconfig` | inventory | three inputs with hashes, `kt: 1` count |
@@ -219,11 +223,11 @@ verified: true
 |---|---|---|
 | FR-501 | TC-501, TC-502, TC-526 | T-09 |
 | FR-502 | TC-503, TC-504 | T-09 |
-| FR-503 | TC-501, TC-505, TC-527, TC-529 | T-09, T-59, T-61 |
+| FR-503 | TC-501, TC-505, TC-527, TC-529, TC-536 (T-77) | T-09, T-59, T-61, T-77 |
 | FR-504 | TC-506, TC-507, TC-533, TC-534, TC-535 | T-09, T-75, T-76 |
 | FR-505 | TC-508 to TC-510 | T-09 |
 | FR-506 | TC-511, TC-512 | T-09 |
-| FR-507 | TC-513, TC-514 | T-09 |
+| FR-507 | TC-513, TC-514, TC-537 (T-77) | T-09, T-77 |
 | FR-508 | TC-502, TC-515 | T-09 |
 | FR-509 | TC-516 to TC-519, TC-530, TC-531 | T-09, T-61 |
 | FR-510 | TC-520 to TC-522, TC-528 | T-09, T-60 |

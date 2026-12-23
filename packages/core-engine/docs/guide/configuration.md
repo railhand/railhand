@@ -352,7 +352,7 @@ Durations are text such as `30m`, `12h` or `7d`.
 |---|---|---|
 | `knowledge` | block | The knowledge about a repository. |
 | `knowledge.ttl` | `7d` | How long knowledge stays fresh. |
-| `knowledge.maxFileKb` | `20` | The most size of a knowledge file in KB. |
+| `knowledge.maxFileKb` | `20` | Maximum size of each knowledge file in KB. The analysis and refresh prompts use this value. |
 | `knowledge.knownFiles` | not set | A path to an extra YAML file with patterns of known tools. |
 | `bestPractices` | block | The best practices library. |
 | `bestPractices.maxAge` | `90d` | The age after which a library file is old. |

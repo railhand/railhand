@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CoreConfigSchema } from '../../src/config/core-schema.ts';
 import { knowledgeDirOf } from '../../src/knowledge/kinds.ts';
 import { approveAndPrepare, knowledge, makeRig, REPO, rulesText, STORY } from './service-helpers.ts';
 import type { Rig } from './service-helpers.ts';
@@ -20,6 +21,25 @@ function standardsChange(text: string): Rig['units']['refreshQueue'] {
   const content = rulesText('standards', 'STD-001').replace('The rule text.', text);
   return [(call) => ({ ok: true, result: call.variables.currentFile?.includes('# standards') === true ? { changed: true, content, changeLogLine: 'Rule text changed' } : { changed: false } })];
 }
+
+test('TC-537 refresh-knowledge receives the configured knowledge file size limit', async (t) => {
+  const config = CoreConfigSchema.parse({ knowledge: { maxFileKb: 32 } });
+  const rig = await makeRig(t, { config });
+  await rig.service.prepare(REPO, STORY);
+  await approveAndPrepare(rig);
+  rig.clock.advance(8 * 86_400_000);
+  const limits: string[] = [];
+  rig.units.refreshQueue = [
+    (call) => {
+      limits.push(call.variables.maxFileKb ?? '');
+      return { ok: true, result: { changed: false } };
+    },
+  ];
+  const result = await rig.service.prepare(REPO, STORY);
+  assert.equal(result.status, 'ready');
+  assert.ok(limits.length > 0);
+  assert.ok(limits.every((limit) => limit === '32'));
+});
 
 test('TC-514 changed true moves the old file to history, sets updated and adds the change log line', async (t) => {
   const rig = await readyRig(t);

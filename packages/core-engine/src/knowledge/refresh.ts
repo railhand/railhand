@@ -38,7 +38,7 @@ export async function refreshFile(ctx: KnowledgeContext, store: KnowledgeStore, 
     repository: ctx.repo.name,
     round: 1,
     sourceDir: ctx.sourceDir,
-    variables: { currentFile: file.text, gitLog: history.log, diff: history.diff },
+    variables: { currentFile: file.text, gitLog: history.log, diff: history.diff, maxFileKb: String(ctx.options.config.knowledge.maxFileKb) },
     contextFiles: [{ name: 'input-file-changes.txt', content: `${changes}\n` }, ...(await overridesContext(store))],
     ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),
   });
