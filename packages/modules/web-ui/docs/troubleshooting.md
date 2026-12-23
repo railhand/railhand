@@ -84,7 +84,7 @@ Select-String '"module":"web-ui"' $HOME\.railhand\work\logs\railhand.log
 | Add issue refused | `No permission to edit PROJ-1234` and similar texts of the tracker | The control API or the tracker refused the issue. | Read the text. It comes from the tracker module. |
 | Buttons are off | The bar says `Setup mode: no story is handled`. | `railhand serve --setup` runs. | Stop it and start `railhand serve`. |
 | No tab "Settings" | The top bar has only Stories and Problems. | The role is not `admin`. With `auth: none`, any `web.roles` makes a `viewer`. | Remove `web.roles` in `local` mode, or add the group to `web.roles.admin`. |
-| Empty "Settings" | `No settings sections are available.` | No running module gives a settings section. For example `atlassian` gives one only when you select it. | Select a module that has settings. |
+| Empty "Settings" | `No settings sections are available.` | Settings sections come from selected modules, not from `web-ui`. | To see Jira workflow settings, install and configure `@railhand/atlassian`, set `modules: { tracker: atlassian }` in your config, and restart `railhand serve`. |
 | Save is off | `Save is not available: <reason>` | The engine says why, for example that Save works only in `local` mode, or that a variable sets a value of the block. | Use Generate and copy the YAML into the file yourself. |
 | Save refused | `The file changed after you opened this section. Open the section again.` | The config file changed after you opened the section. | Choose "Open again" and make the change again. |
 | Field not drawn | `This field type is not supported: <type>`, or the card `This section uses format <n>` | A module gives a view that this page version cannot draw. | Update `web-ui` and the module together. |
