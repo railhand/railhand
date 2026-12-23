@@ -192,6 +192,26 @@ function bashPath(): string {
   return existsSync(gitBash) ? gitBash : 'bash';
 }
 
+interface BashResult {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+/** Runs a workflow script from a file, so no command text goes through `bash -c`. */
+function runBash(script: string, env: Record<string, string>): BashResult {
+  const dir = mkdtempSync(join(tmpdir(), 'railhand-bash-'));
+  try {
+    const file = join(dir, 'script.sh');
+    writeFileSync(file, script);
+    const result = spawnSync(bashPath(), [file.replaceAll('\\', '/')], { env: { PATH: process.env.PATH ?? '', ...env }, encoding: 'utf8' });
+    if (result.error !== undefined) return { status: null, stdout: '', stderr: result.error.message };
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 interface FakeRun {
   id: number;
   minutesAgo: number;
@@ -219,7 +239,7 @@ function watchdogStarts(runs: FakeRun[]): boolean {
     writeFileSync(join(bin, 'gh'), FAKE_GH);
     chmodSync(join(bin, 'gh'), 0o755);
     const script = job('watchdog').steps[0]?.run ?? '';
-    const result = spawnSync(bashPath(), ['-c', script], { env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, FAKE_DIR: dir }, encoding: 'utf8' });
+    const result = runBash(script, { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, FAKE_DIR: dir });
     assert.equal(result.status, 0, result.stderr);
     const calls = join(dir, 'calls.txt');
     return existsSync(calls) && readFileSync(calls, 'utf8').trim() === 'dispatch railhand.yml';
@@ -249,6 +269,34 @@ test('TC-1003 the watchdog ignores its own successful runs and counts only runs 
   // Only watchdog runs, or no run at all: start the workflow.
   assert.equal(watchdogStarts([{ id: 7, minutesAgo: 3, listDue: 'skipped' }]), true);
   assert.equal(watchdogStarts([]), true);
+});
+
+/** Runs the `list-due` script for one issue input and returns its result and `GITHUB_OUTPUT` text. */
+function listDueWith(issue: string): BashResult & { output: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'railhand-list-due-'));
+  try {
+    const output = join(dir, 'github-output.txt');
+    writeFileSync(output, '');
+    const script = stepsOf('list-due').find((step) => step.name === 'List the stories that are due')?.run;
+    assert.ok(script !== undefined);
+    const result = runBash(script, { GITHUB_OUTPUT: output, ISSUE_INPUT: issue, ACTION: 'run' });
+    return { ...result, output: readFileSync(output, 'utf8') };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('TC-1003 the issue input check accepts one issue key only', () => {
+  const valid = listDueWith('PAY-123');
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.match(valid.output, /^keys=\["PAY-123"\]$/m);
+  assert.match(valid.output, /^has-work=true$/m);
+  for (const issue of ['PAY-123\nanything', 'PAY-123\n', 'PAY-123\r']) {
+    const rejected = listDueWith(issue);
+    assert.notEqual(rejected.status, 0, JSON.stringify(issue));
+    assert.match(rejected.stderr, /The input issue must look like PAY-123\./);
+    assert.equal(rejected.output, '');
+  }
 });
 
 test('TC-1006 the manual start has the input action (run, resume, cancel) that runs the CLI command of the block report', () => {

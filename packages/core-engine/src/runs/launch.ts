@@ -169,7 +169,8 @@ async function saveLog(runDir: string, outcome: AgentRunOutcome, masker: Masker)
   const own = join(runDir, 'agent.log');
   const logFile = outcome.logFile === '' ? own : outcome.logFile;
   if (!(await isRegularFileInside(runDir, logFile))) {
-    await rm(own, { force: true });
+    // A junction to a folder is a link too. `rm` removes the link and never its target.
+    await rm(own, { recursive: true, force: true });
     await writeFile(own, `${masker.mask(outcome.message ?? `The agent run ended with the status ${outcome.status}`)}\n`);
     return { ...outcome, logFile: own };
   }

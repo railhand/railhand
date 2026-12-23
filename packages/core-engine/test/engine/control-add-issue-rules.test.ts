@@ -3,7 +3,7 @@ import { mkdir, readdir, symlink, truncate, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import type { AuthUser } from '@railhand/core-api';
-import { buildStartRequest } from '@railhand/core-testkit';
+import { buildStartRequest, directoryLinkType } from '@railhand/core-testkit';
 import { createControlApi } from '../../src/engine/control.ts';
 import { buildRecord, makeEngine } from './helpers.ts';
 import type { EngineHarness } from './helpers.ts';
@@ -77,12 +77,14 @@ test('addIssue takes only a regular .md file of at most 1 MB', async (t) => {
   await h.orch.stop();
 });
 
-test('addIssue refuses a story file that is a symlink', { skip: process.platform === 'win32' && 'a symlink needs a privilege on Windows' }, async (t) => {
+test('addIssue refuses a story file that is a link', async (t) => {
   const h = await makeEngine(t);
   const control = createControlApi(h.orch);
   const secret = join(h.workDir, 'token.txt');
   await writeFile(secret, 'a secret');
-  await symlink(secret, join(h.workDir, 'link.md'));
+  const folder = join(h.workDir, 'story-folder');
+  await mkdir(folder);
+  await symlink(process.platform === 'win32' ? folder : secret, join(h.workDir, 'link.md'), process.platform === 'win32' ? directoryLinkType() : 'file');
   await assert.rejects(() => control.addIssue(join(h.workDir, 'link.md'), LOCAL), /not a regular file/);
   await h.orch.stop();
 });

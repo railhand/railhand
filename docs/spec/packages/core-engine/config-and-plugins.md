@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-13
+updated: 2026-12-23
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -75,7 +75,7 @@ The values come from command-line arguments, environment variables, one YAML fil
 - AC-211.4 WHEN a step after the copy fails (`npm ci`, the peer links or another error) THE command SHALL remove the half made folder in `plugins.dir`.
 
 Additional rules (D-36, NFR-05):
-- After the unpack (and after `npm ci`) `plugin add` links the host copies of `zod` and `@railhand/core-api` into `<plugin>/node_modules` (a symlink of type `dir`, a junction on Windows). The plugin loader does the same at load for each module in `plugins.dir` that has no copy. An existing folder or link is never replaced (a broken link is replaced). A plugin that brings its own `zod` through its shrinkwrap keeps it, and FR-208 applies.
+- After the unpack (and after `npm ci`) `plugin add` links the host copies of `zod` and `@railhand/core-api` into `<plugin>/node_modules` (a symlink of type `dir`, a junction on Windows). On Windows the link SHALL be a junction, not a symbolic link, because a symbolic link needs Developer Mode or an elevated terminal. The plugin loader does the same at load for each module in `plugins.dir` that has no copy. An existing folder or link is never replaced (a broken link is replaced). A plugin that brings its own `zod` through its shrinkwrap keeps it, and FR-208 applies.
 - Time limits: `npm pack` 5 minutes, `tar` 2 minutes, `npm ci` 10 minutes. The `git` calls of the orchestrator have a default limit of 10 minutes for `clone`, `fetch`, `pull`, `push`, `ls-remote`, `remote` and `submodule`, and 1 minute for other commands. A limit given by the caller wins.
 
 #### FR-213 Identities: git author and tracker account

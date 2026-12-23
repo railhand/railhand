@@ -1,6 +1,7 @@
 // The public entry of core-testkit. It only re-exports.
 export * from './util/clock.ts';
 export * from './util/temp.ts';
+export * from './util/link.ts';
 export * from './util/no-network.ts';
 export * from './util/call-log.ts';
 export * from './util/git.ts';

@@ -2,7 +2,7 @@ import { cp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
-import { runGit, tempDir } from '@railhand/core-testkit';
+import { directoryLinkType, runGit, tempDir } from '@railhand/core-testkit';
 import { stringify } from 'yaml';
 import { writeFakeGitleaks } from './fake-gitleaks.ts';
 import { PLUGINS_DIR, repoFixture, scenarioDir } from './paths.ts';
@@ -96,7 +96,7 @@ export class E2eEnv {
     for (const name of BUILD_CACHES) {
       const real = join(homedir(), name);
       await mkdir(real, { recursive: true });
-      await symlink(real, join(this.homeDir, name), process.platform === 'win32' ? 'junction' : 'dir');
+      await symlink(real, join(this.homeDir, name), directoryLinkType());
     }
   }
 
