@@ -158,6 +158,7 @@ test('retries after a 429', async (t) => {
 | `fixedClock(iso): FixedClock` | A `Clock` with a fixed start time. `advance(ms)` moves `now()` and ends all pending `sleep` calls. `pendingSleeps()` counts them. `sleep` rejects when its signal aborts. `sleep(0)` ends at once. |
 | `systemClock` | The real `Clock`. |
 | `tempDir(t?)` | Makes a temp folder (real path). With a test context `t` it is removed when that test ends. Without `t` it is removed when the process ends. |
+| `directoryLinkType(platform?)` | The `type` for `symlink` of a folder: `junction` on Windows and `dir` on other systems. A symbolic link on Windows needs Developer Mode or an elevated terminal. |
 | `blockExternalFetch(): () => void` | Wraps global `fetch`. A call to a host other than `127.0.0.1` throws. Returns a function that puts the old `fetch` back (test-strategy section 2). |
 | `ALLOWED_TEST_HOST` | The text `127.0.0.1`. |
 | `runGit(args, { cwd?, input? })` | Runs `git` with an argument list and no shell, with a clean environment (no user config). Failure is an `OrchError`. |

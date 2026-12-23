@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, symlink } from 'node:fs/promises';
 import { test } from 'node:test';
-import { tempDir } from '@railhand/core-testkit';
+import { directoryLinkType, tempDir } from '@railhand/core-testkit';
 import { loadPlugins, coreZodVersion } from '../../src/plugins/load.ts';
 import { hashPackageDir } from '../../src/plugins/package-info.ts';
 import { moduleManifest, providerCode, write, writePlugin } from './helpers.ts';
@@ -114,7 +114,7 @@ test('a plugin folder that is a link to a folder is found', async (t) => {
   const root = await tempDir(t);
   const real = await writePlugin(`${root}/dev`, 'linked', { name: 'linked', manifest: moduleManifest('linked') });
   await mkdir(`${root}/plugins`);
-  await symlink(real, `${root}/plugins/linked`, process.platform === 'win32' ? 'junction' : 'dir');
+  await symlink(real, `${root}/plugins/linked`, directoryLinkType());
   const { plugins, errors } = await loadPlugins({ pluginsDir: `${root}/plugins` });
   assert.deepEqual(errors, []);
   assert.deepEqual(plugins.map((plugin) => plugin.packageName), ['linked']);

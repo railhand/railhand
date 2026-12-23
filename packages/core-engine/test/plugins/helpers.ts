@@ -1,6 +1,7 @@
 import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { directoryLinkType } from '@railhand/core-testkit';
 
 /** What a fake plugin folder has. */
 export interface FakePlugin {
@@ -40,7 +41,7 @@ export async function writePlugin(root: string, folder: string, plugin: FakePlug
   if (plugin.zod !== undefined) await write(join(dir, 'node_modules', 'zod', 'package.json'), JSON.stringify({ name: 'zod', version: plugin.zod }));
   if (plugin.linkZod === true) {
     await mkdir(join(dir, 'node_modules'), { recursive: true });
-    await symlink(dirname(createRequire(import.meta.url).resolve('zod/package.json')), join(dir, 'node_modules', 'zod'), process.platform === 'win32' ? 'junction' : 'dir');
+    await symlink(dirname(createRequire(import.meta.url).resolve('zod/package.json')), join(dir, 'node_modules', 'zod'), directoryLinkType());
   }
   for (const [path, text] of Object.entries(plugin.files ?? {})) await write(join(dir, path), text);
   return dir;
