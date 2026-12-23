@@ -38,3 +38,10 @@ test('TC-1724 the page has the view #settings, and its link is hidden until the 
   assert.match(html, /<section id="view-settings"[^>]* hidden>/);
   assert.match(html, /id="setup-mode"[^>]* hidden>Setup mode: no story is handled</);
 });
+
+test('TC-1725 the empty settings state explains how to enable Jira workflow settings', async () => {
+  const settings = await readFile(join(STATIC_DIR, 'js', 'settings.js'), 'utf8');
+  assert.ok(settings.includes('Settings sections come from selected modules that provide settings.'));
+  assert.ok(settings.includes('For Jira workflow settings, install and configure @railhand/atlassian, add this to your config, and restart railhand serve:'));
+  assert.ok(settings.includes('modules:\\n  tracker: atlassian'));
+});

@@ -324,7 +324,16 @@
     const info = sectionInfo(view.current);
     if (view.listProblem) body.appendChild(el('p', { text: view.listProblem, className: 'note note-error', attrs: { role: 'alert' } }));
     if (!info) {
-      if (view.loaded && !view.listProblem) body.appendChild(el('p', { text: 'No settings sections are available.', className: 'muted' }));
+      if (view.loaded && !view.listProblem) {
+        body.appendChild(el('p', {
+          text: 'No settings sections are available. Settings sections come from selected modules that provide settings.',
+          className: 'muted',
+        }));
+        body.appendChild(el('p', {
+          text: 'For Jira workflow settings, install and configure @railhand/atlassian, add this to your config, and restart railhand serve:',
+        }));
+        body.appendChild(el('pre', { text: 'modules:\n  tracker: atlassian' }));
+      }
       return;
     }
     const state = view.states[info.id];

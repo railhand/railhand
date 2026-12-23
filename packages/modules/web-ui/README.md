@@ -200,6 +200,7 @@ The config key list of the module is `web`. A config without the `web` block mak
 | `403 forbidden` on every request | The `Host` header is not accepted. Use `http://127.0.0.1:<port>` or `http://localhost:<port>` in local mode. In service mode the proxy must pass the `Host` header of `publicUrl`. |
 | A button gives 403 | The `Origin` or the CSRF token is wrong. Reload the page. A proxy that changes the `Origin` header breaks this. |
 | `EADDRINUSE` | Another program uses the port. Change `web.port`. |
+| No settings sections are available | Settings come from selected modules, not from `web-ui`. To see Jira workflow settings, install and configure `@railhand/atlassian`, select it with `modules: { tracker: atlassian }`, and restart `railhand serve`. |
 | The page says "The orchestrator does not answer" | A call to the core failed. The last data stays visible and is marked as old. |
 | After a restart the page asks for a login | In local mode the key is random for each process. Set `sessionSecretEnv` to keep sessions. |
 

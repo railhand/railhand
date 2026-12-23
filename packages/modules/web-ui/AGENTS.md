@@ -17,7 +17,7 @@ Milestone: M2, settings M5.1. Spec: `../../../docs/spec/packages/web-ui.md`. Rea
 ## Layout
 
 - `src/index.ts` (module provider), `src/web-ui.ts` (the `WebUi`), `src/server.ts` (request flow), `src/routes.ts` (API route table), `src/api.ts` (API handlers), `src/settings-api.ts` (settings routes, role `admin`), `src/login.ts` and `src/login-page.ts` (login routes), `src/session.ts` (signed cookies, CSRF token), `src/client-address.ts` (client address and `X-Forwarded-For` from listed proxies), `src/csrf.ts` (Host and Origin checks), `src/headers.ts`, `src/body.ts`, `src/static.ts` (fixed file list), `src/config.ts`, `src/auth-none.ts`, `src/notifier.ts`
-- `static/` plain HTML, CSS, JS and SVG (no library, no build step). The scripts share one object `window.AO`. The page "Settings" is `js/settings-model.js` (no DOM, tested with `node:vm`), `js/settings-fields.js` and `js/settings.js`.
+- `static/` plain HTML, CSS, JS and SVG (no library, no build step). The scripts share one object `window.AO`. The page "Settings" is `js/settings-model.js` (no DOM, tested with `node:vm`), `js/settings-fields.js` and `js/settings.js`. Its sections come from selected modules; the empty state shows how to enable Atlassian Jira workflow settings.
 - `test/` real `node:http` tests on random ports with `FakeControlApi`. `test/demo.ts`, `test/demo-control.ts` and `test/settings-demo.ts` are for `npm run demo` (sample data, port 8787, `DEMO_SETUP=1` for the setup mode)
 
 ## Security rules for this package
