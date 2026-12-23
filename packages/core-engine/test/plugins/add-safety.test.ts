@@ -30,7 +30,7 @@ async function run(root: string, source: string, exec: ExecFn = fakeExec([])): P
   return { code, err };
 }
 
-test('plugin add refuses a tarball with an absolute symlink and writes nothing', async (t) => {
+test('plugin add refuses a tarball with an absolute symlink and writes nothing', { skip: process.platform === 'win32' && 'a symlink needs a privilege on Windows' }, async (t) => {
   const root = await tempDir(t);
   const src = await sourceOf(root, (dir) => symlink('/etc', `${dir}/link`));
   tar(['-czf', `${root}/bad.tgz`, '-C', src, 'package']);

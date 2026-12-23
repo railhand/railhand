@@ -68,13 +68,21 @@ test('addIssue takes only a regular .md file of at most 1 MB', async (t) => {
   const secret = join(h.workDir, 'token.txt');
   await writeFile(secret, 'a secret');
   await mkdir(join(h.workDir, 'folder.md'));
-  await symlink(secret, join(h.workDir, 'link.md'));
   await assert.rejects(() => control.addIssue(secret, LOCAL), /path of a story file that ends with \.md/);
   await assert.rejects(() => control.addIssue('/etc/hosts', LOCAL), /path of a story file that ends with \.md/);
   await assert.rejects(() => control.addIssue(join(h.workDir, 'folder.md'), LOCAL), /not a regular file/);
-  await assert.rejects(() => control.addIssue(join(h.workDir, 'link.md'), LOCAL), /not a regular file/);
   await assert.rejects(() => control.addIssue(join(h.workDir, 'missing.md'), LOCAL), /not a regular file/);
   await assert.rejects(() => control.addIssue(big, LOCAL), /larger than 1 MB/);
   assert.match((await control.addIssue(exact, LOCAL)).message, /Story file saved: inbox\/exact\.md/);
+  await h.orch.stop();
+});
+
+test('addIssue refuses a story file that is a symlink', { skip: process.platform === 'win32' && 'a symlink needs a privilege on Windows' }, async (t) => {
+  const h = await makeEngine(t);
+  const control = createControlApi(h.orch);
+  const secret = join(h.workDir, 'token.txt');
+  await writeFile(secret, 'a secret');
+  await symlink(secret, join(h.workDir, 'link.md'));
+  await assert.rejects(() => control.addIssue(join(h.workDir, 'link.md'), LOCAL), /not a regular file/);
   await h.orch.stop();
 });

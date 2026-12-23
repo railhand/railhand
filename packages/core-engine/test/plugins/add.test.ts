@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { copyFileSync, existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { tempDir } from '@railhand/core-testkit';
 import { addPlugin, pluginFolderName, type ExecFn } from '../../src/plugins/add.ts';
@@ -82,14 +82,13 @@ test('TC-224 name@version is fetched with npm pack, and failures of npm pack and
   const root = await tempDir(t);
   const real = await tarball(root, pkg());
   const calls: Call[] = [];
-  const copy = spawnSync('cp', [real, `${root}/fetched.tgz`]);
-  assert.equal(copy.status, 0);
+  copyFileSync(real, `${root}/fetched.tgz`);
   const { io } = makeIo();
   const exec: ExecFn = (command, args, options) => {
     if (command === 'npm') {
       calls.push({ command, args });
       const destination = args[args.indexOf('--pack-destination') + 1] ?? '';
-      spawnSync('cp', [`${root}/fetched.tgz`, `${destination}/fetched.tgz`]);
+      copyFileSync(`${root}/fetched.tgz`, `${destination}/fetched.tgz`);
       return Promise.resolve({ exitCode: 0, stdout: 'fetched.tgz\n', stderr: '', timedOut: false });
     }
     return fakeExec([])(command, args, options);
