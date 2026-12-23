@@ -70,8 +70,8 @@ THIRD_PARTY_LICENSES.md
 
 | ID | Role | Output schema | Main variables |
 |---|---|---|---|
-| `analyze-repository` | architect | `repo-knowledge` | `repoKnowledge` (inventory), context files |
-| `refresh-knowledge` | architect | `knowledge-refresh` | `currentFile`, `gitLog`, `diff` |
+| `analyze-repository` | architect | `repo-knowledge` | `repoKnowledge` (inventory), `maxFileKb` (configured knowledge file size), context files |
+| `refresh-knowledge` | architect | `knowledge-refresh` | `currentFile`, `gitLog`, `diff`, `maxFileKb` (configured knowledge file size) |
 | `fix-profile` | architect | `knowledge-refresh` | `currentFile`, `failedCommand`, `logExcerpt` |
 | `update-best-practices` | architect | `best-practices-update` | `technology`, `versionLine`, `currentFile` |
 | `analyze-requirements` | architect | `requirements-review` | `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary` |

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CoreConfigSchema } from '../../src/config/core-schema.ts';
 import { createKnowledgeUnits } from '../../src/knowledge/units.ts';
 import type { UnitRunLike } from '../../src/knowledge/units.ts';
 import type { AnalyzeCall } from '../../src/knowledge/types.ts';
@@ -7,6 +8,14 @@ import type { UnitInput, UnitResult } from '../../src/runs/types.ts';
 import { knowledge, makeRig, REPO, STORY } from './service-helpers.ts';
 
 const NO_LOG = (text: string): string => text.replace(/\n## Change log[\s\S]*$/, '\n');
+
+test('TC-536 analyze-repository receives the configured knowledge file size limit', async (t) => {
+  const config = CoreConfigSchema.parse({ knowledge: { maxFileKb: 32 } });
+  const rig = await makeRig(t, { config });
+  await rig.service.prepare(REPO, STORY);
+  const analysis = rig.units.calls.find((entry) => entry.unit === 'analyze');
+  assert.equal(analysis?.call.variables.maxFileKb, '32');
+});
 
 test('TC-527 the analysis gives the runner a check that names each kind with a problem', async (t) => {
   const rig = await makeRig(t);

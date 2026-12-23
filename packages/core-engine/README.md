@@ -740,7 +740,7 @@ const result = await service.prepare(repo, { key, owner });
 // ready: save result.versions as knowledgeVersions. needs-approval: post result.round, then call service.answer(...) and prepare again. blocked: BLOCKED with result.reason.
 ```
 
-**Config keys used.** `knowledge.ttl` (7d), `knowledge.maxFileKb` (20), `knowledge.knownFiles`, `bestPractices.maxAge` (90d), `bestPractices.maxTechnologies` (6). No new key.
+**Config keys used.** `knowledge.ttl` (7d), `knowledge.maxFileKb` (20, also the analysis and refresh prompts' per-file limit), `knowledge.knownFiles`, `bestPractices.maxAge` (90d), `bestPractices.maxTechnologies` (6). No new key.
 
 **Files** in `<workDir>/repos/<repository>/knowledge/`: `profile.md`, `standards.md`, `limitations.md`, `glossary.md`, `best-practices/<technology>.md`, `overrides.md` (people only), `inventory.json`, `approvals.json`, `profile-check.json`, `history/`.
 

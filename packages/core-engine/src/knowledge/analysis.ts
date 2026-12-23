@@ -33,7 +33,7 @@ export async function analyzeRepository(ctx: KnowledgeContext, store: KnowledgeS
     repository: ctx.repo.name,
     round: 1,
     sourceDir: ctx.sourceDir,
-    variables: { repoKnowledge: inventorySummary(ctx) },
+    variables: { repoKnowledge: inventorySummary(ctx), maxFileKb: String(ctx.options.config.knowledge.maxFileKb) },
     contextFiles: await analysisContext(ctx, store),
     checkResult: (result) => missing.flatMap((kind) => checkCoreContent(ctx, kind, contentOf(result, kind), existing.get(kind)).map((message) => `${kind}: ${message}`)),
     ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),

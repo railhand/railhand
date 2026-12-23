@@ -1,11 +1,11 @@
 ---
 id: refresh-knowledge
-version: 1
+version: 2
 description: Updates one knowledge file after the input files of the repository changed
 role: architect
 skills: []
 outputSchema: knowledge-refresh
-variables: [currentFile, gitLog, diff]
+variables: [currentFile, gitLog, diff, maxFileKb]
 ---
 # Task: refresh one knowledge file
 
@@ -45,7 +45,7 @@ The context files of this run have `input-file-changes.txt` (the added and delet
 
 - A command is a list of strings, or one text that is split at spaces. The only placeholder is `{module}`. Never use `&&`, `||`, `|`, `;`, `>`, `<`, a backtick, `$(` or a leading `NAME=value`.
 - Take a fact only from a file of the repository. Never invent a command, a tool or a version.
-- At most 20 KB. No web links. Never write a secret, a token or a password.
+- At most {{maxFileKb}} KB. No web links. Never write a secret, a token or a password.
 
 ## Output
 

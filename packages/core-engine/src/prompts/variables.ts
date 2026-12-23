@@ -7,6 +7,7 @@ export const KNOWN_VARIABLES: readonly string[] = [
   'issueText',
   'comments',
   'repoKnowledge',
+  'maxFileKb',
   'glossary',
   'spec',
   'specPart',

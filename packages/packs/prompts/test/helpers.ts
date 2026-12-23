@@ -8,8 +8,8 @@ export const PACK_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /** The 21 prompts of the catalog (prompt-pack section 3.1): ID, group folder, role, output schema, variables. */
 export const CATALOG: readonly { id: string; group: string; role: string; schema: string; variables: string[] }[] = [
-  { id: 'analyze-repository', group: 'knowledge', role: 'architect', schema: 'repo-knowledge', variables: ['repoKnowledge'] },
-  { id: 'refresh-knowledge', group: 'knowledge', role: 'architect', schema: 'knowledge-refresh', variables: ['currentFile', 'gitLog', 'diff'] },
+  { id: 'analyze-repository', group: 'knowledge', role: 'architect', schema: 'repo-knowledge', variables: ['repoKnowledge', 'maxFileKb'] },
+  { id: 'refresh-knowledge', group: 'knowledge', role: 'architect', schema: 'knowledge-refresh', variables: ['currentFile', 'gitLog', 'diff', 'maxFileKb'] },
   { id: 'fix-profile', group: 'knowledge', role: 'architect', schema: 'knowledge-refresh', variables: ['currentFile', 'failedCommand', 'logExcerpt'] },
   { id: 'update-best-practices', group: 'knowledge', role: 'architect', schema: 'best-practices-update', variables: ['technology', 'versionLine', 'currentFile'] },
   { id: 'analyze-requirements', group: 'requirements', role: 'architect', schema: 'requirements-review', variables: ['issueKey', 'issueText', 'comments', 'repoKnowledge', 'glossary'] },

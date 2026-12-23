@@ -1,11 +1,11 @@
 ---
 id: analyze-repository
-version: 6
+version: 7
 description: Learns a repository and writes its profile, standards, limitations and glossary
 role: architect
 skills: []
 outputSchema: repo-knowledge
-variables: [repoKnowledge]
+variables: [repoKnowledge, maxFileKb]
 ---
 # Task: analyze the repository
 
@@ -39,7 +39,7 @@ Give the full Markdown of each file in `result.json`. Each file starts with YAML
 - The `version` of a technology is only the version number, for example `21` or `4.1.3`, or an empty text when you do not know it. Never write a phrase there. Write the source of the version in the body of the profile.
 - A command is a list of strings, or one text that is split at spaces. The only placeholder is `{module}`. Never use `&&`, `||`, `|`, `;`, `>`, `<`, a backtick, `$(` or a leading `NAME=value`.
 - Take a command only from a file of the repository. When no file gives an `install` command, use the standard non-interactive install for the lock file as described for `commands.install`. When no file gives another command, write an empty text. Never invent another command or a tool.
-- A file has at most 20 KB. Do not write web links. Never write a secret, a token or a password.
+- A file has at most {{maxFileKb}} KB. Do not write web links. Never write a secret, a token or a password.
 - When the build files and the Markdown files disagree (for example the README says Java 17 and the build file says 21), trust the build file, and add one line for each difference to `differences`.
 
 ## Output
@@ -58,6 +58,6 @@ Check each point. Fix the text first when a point fails.
 
 1. `profile`, `standards`, `limitations` and `glossary` each end with a section `## Change log`.
 2. `standards` and `limitations` each have `## Rules` with headings `### STD-001 ...` and `### LIM-001 ...`.
-3. No file has a web link, a secret or more than 20 KB.
+3. No file has a web link, a secret or more than {{maxFileKb}} KB.
 4. Every command is taken from a file of the repository, and has no `&&`, `||`, `|`, `;`, `>` or `<`.
 5. `result.json` has exactly the keys `profile`, `standards`, `limitations`, `glossary` and `differences`.
