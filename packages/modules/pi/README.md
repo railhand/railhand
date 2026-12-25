@@ -54,6 +54,8 @@ pi:
 
 In `local` mode you can omit the `pi` block. Then `pi` uses your own login. In `github-actions` and `service` mode without a local model, `pi.authEnv` and `pi.provider` are required. For all keys, see [Configuration reference](#configuration-reference).
 
+For the DeepSeek cloud path, see [the DeepSeek cloud example](docs/configuration.md#deepseek-cloud-example). Set `pi.provider: deepseek`, `pi.authEnv: DEEPSEEK_API_KEY` and `agent.model: deepseek-flash`.
+
 ## Make changes
 
 Code is in `src/`. The main files:
@@ -129,6 +131,8 @@ The block is strict, an unknown key stops the start. The limits of a run (`agent
 - With `pi.authEnv`: the variable that the config names. The engine puts only that variable into the run environment. The folder `<runDir>/pi-agent/` is private (mode 700).
 - With a local model: no cloud key. The file `models.json` holds `$<apiKeyEnv>` or the word `local`, never a key value.
 
+With `pi.authEnv`, the run uses the private folder `<runDir>/pi-agent` and does not read `~/.pi/agent/auth.json` or `~/.pi/agent/models.json`. A key saved only with `/login` in `pi`, or only in the global `models.json`, is not used. Set `pi.authEnv` for a reproducible API-key setup. See [Configuration](docs/configuration.md#environment-variables-and-secrets).
+
 ## `doctor`
 
 `check()` runs `pi --version` and:
@@ -138,6 +142,8 @@ The block is strict, an unknown key stops the start. The limits of a run (`agent
 - warns for each flag of `buildArgs` and `pi.extraArgs` that `pi --help` does not list (AC-1307.6). The call costs nothing. The result stays `ok`.
 
 It does not check the login, because that needs a real model call.
+
+`doctor` does not prove that the key, provider and model are correct, because it makes no model request. See [Troubleshooting](docs/troubleshooting.md#check-the-module) for the full check list.
 
 ## Limits per system
 
