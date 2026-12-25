@@ -14,16 +14,17 @@ All state of a process lives in `workDir`. The default is `~/.railhand/work`. `w
   requests/  requests/done/  requests/failed/
   logs/process.jsonl  logs/railhand.log
   skills/  modules/<module id>/
-  repos/<repository>/repository.md  source/  knowledge/
+  repos/<repository>/repository.md  knowledge/
   stories/<KEY>/story.md  requirements.md  decisions.md  spec/  outcomes/  logs/run-log.jsonl
   stories/<KEY>/<SUB-TASK KEY>/subtask.md  plan.md  tasks.json  delivery.json
   checkouts/<SUB-TASK KEY>/        or <first root>/railhand-checkouts/<SUB-TASK KEY>/
-  clones/<repository>/
+  checkouts/.clones/<cloneKey>/    shallow related-repository cache
+  checkouts/.knowledge/<repository>/  full clone for the knowledge step
 ```
 
 Short names keep Windows paths short. A name that becomes a folder name (story key, sub-task key, module ID, repository name) must pass `safeSegment`. It refuses a separator, `..`, a leading dot and a space, so a name can never leave the work folder.
 
-A checkout is always a new full clone from the clone URL of the code host. With `repositories.roots` set, the checkouts go to `railhand-checkouts/` inside the first root. Otherwise they go to `<workDir>/checkouts/`. A checkout is removed only when its work is clean and pushed.
+A checkout is always a new full clone from the clone URL of the code host. All orchestrator clones live in one managed root. With `repositories.roots` set it is `railhand-checkouts/` inside the first root. Otherwise it is `<workDir>/checkouts/`. The root holds the part and review checkouts, the related cache in `.clones/` and the knowledge source clone in `.knowledge/`. A checkout is removed only when its work is clean and pushed. A part keeps its checkout through comment fixes, check fixes and rebases. The `remove-checkout` action comes before the state action that ends the part, so a retry cannot leave it behind.
 
 ## Processes and files
 
@@ -96,11 +97,11 @@ The command `health` exits with 0 when the heartbeat is younger than three poll 
 
 ## Related repositories
 
-`RepositoryLocator` (`repos/locator.ts`) finds repositories that a story only reads. The target repository is always cloned, so the locator is for related repositories.
+`RepositoryLocator` (`repos/locator.ts`) finds repositories that a story only reads. The target repository is always cloned, so the locator is for related repositories. The target folder in `repositories.md` is the knowledge source clone. The locator is never used for the target repository.
 
 1. In the mode `local`, it looks in the parent folder of the target and in each folder of `repositories.roots`. It matches by folder name and by the URL of `origin`.
 2. A local repository on a clean default branch gets `git pull --ff-only` when `repositories.pullDefaultBranch` is true. In all other cases the engine never changes your checkout. It runs `git fetch` and reads files with `git show origin/<default>:<path>`.
-3. When the repository is not found, or the mode is `github-actions` or `service`, it uses `repositories.catalog` and the code search of the code hosts. Then it makes a shallow clone in `clones/`.
+3. When the repository is not found, or the mode is `github-actions` or `service`, it uses `repositories.catalog` and the code search of the code hosts. Then it makes a shallow clone in `<clone root>/.clones/`.
 4. `SearchLimiter` allows at most 10 code search calls per minute for each code host. `Clones` keeps at most `repositories.cacheMaxMb` and deletes the least recently used clone first.
 5. `RepoNames` gives each repository a folder name. When two repositories have the same name, the second gets the owner as prefix, for example `team-b--common-lib`.
 

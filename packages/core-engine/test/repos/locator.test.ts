@@ -90,7 +90,7 @@ test('TC-822 a repository is also found by the URL of origin when its folder has
   assert.equal(found?.path, renamed);
 });
 
-test('TC-823 a repository that is not found locally comes from the catalog as a shallow clone in clones/', async (t) => {
+test('TC-823 a repository that is not found locally comes from the catalog as a shallow clone in the managed root', async (t) => {
   const root = await tempDir(t);
   const host = await FakeCodeHost.create({ dir: join(root, 'host'), hostId: 'public', repos: [{ hostId: 'public', owner: 'org', name: 'lib' }] });
   const workDir = join(root, 'work');
@@ -98,11 +98,21 @@ test('TC-823 a repository that is not found locally comes from the catalog as a 
   const found = await locator.locate('lib', {});
   assert.ok(found !== undefined);
   assert.equal(found.origin, 'clone');
-  assert.equal(found.path, join(workDir, 'clones', 'public--org--lib'));
-  assert.equal((await runGit(['rev-parse', '--is-shallow-repository'], { cwd: join(workDir, 'clones', 'public--org--lib') })).trim(), 'true');
-  assert.equal((await stat(join(workDir, 'clones', 'public--org--lib', 'README.md'))).isFile(), true);
+  assert.equal(found.path, join(workDir, 'checkouts', '.clones', 'public--org--lib'));
+  assert.equal((await runGit(['rev-parse', '--is-shallow-repository'], { cwd: join(workDir, 'checkouts', '.clones', 'public--org--lib') })).trim(), 'true');
+  assert.equal((await stat(join(workDir, 'checkouts', '.clones', 'public--org--lib', 'README.md'))).isFile(), true);
   const again = await locator.locate('lib', {});
   assert.equal(again?.path, found.path);
+});
+
+test('TC-357 the locator puts the related clone cache in the configured managed root', async (t) => {
+  const root = await tempDir(t);
+  const host = await FakeCodeHost.create({ dir: join(root, 'host'), hostId: 'public', repos: [{ hostId: 'public', owner: 'org', name: 'lib' }] });
+  const clonesDir = join(root, 'railhand-checkouts', '.clones');
+  const locator = new RepositoryLocator({ workDir: join(root, 'work'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [host], config: { ...CONFIG, catalog: { lib: 'public:org/lib' } }, clonesDir });
+  const found = await locator.locate('lib', {});
+  assert.equal(found?.path, join(clonesDir, 'public--org--lib'));
+  assert.equal(await stat(join(clonesDir, 'public--org--lib', 'README.md')).then((entry) => entry.isFile()), true);
 });
 
 test('TC-823 the mode service skips the local search and uses the code search of the hosts', async (t) => {

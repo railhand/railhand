@@ -3,7 +3,7 @@ import type { GateReport } from '../engine/services.ts';
 import { excerpt } from '../gates/excerpt.ts';
 import { loopDecision } from '../gates/rounds.ts';
 import type { Action, CommitPushAction } from './actions.ts';
-import { afterBaseCheck, checkBase, needsBaseCheck, rebasingBeforePr } from './base-check.ts';
+import { afterBaseCheck, checkAfterReview, checkBase, needsBaseCheck, rebasingBeforePr } from './base-check.ts';
 import { deliver } from './delivery-steps.ts';
 import { isHandled, partMarker, stagePrompt } from './ids.ts';
 import { blockPart, lastOf, nextRound, nextUnitId, partContext, partUnit, pendingPartIds, setPart, subTaskOf } from './part-helpers.ts';
@@ -150,6 +150,7 @@ function afterPrePr(pc: PartContext): Action[] {
 function afterPass(pc: PartContext, stage: string): Action[] {
   if (stage === 'gates-fix') return [gatesRun(pc, 'pre-pr')];
   if (stage === 'gates-pre-pr') return afterPrePr(pc);
+  if (stage === 'gate-6' && pc.part.pr === undefined && needsBaseCheck(pc)) return [checkBase(pc)];
   return deliver(pc, commitAction(pc, true, pc.part.state === 'REBASING'));
 }
 
@@ -197,6 +198,6 @@ export function decideCode(pc: PartContext): Action[] {
 
 /** The result of the check of the default branch (before the pull request). Another rebase outcome is handled by `decideRebasing`. */
 function afterCheck(pc: PartContext, outcome: RebaseDone): Action[] {
+  if (checkAfterReview(pc, outcome) && outcome.moved !== true) return deliver(pc, commitAction(pc, true));
   return afterBaseCheck(pc, outcome, gatesRun(pc, 'review')) ?? [];
 }
-

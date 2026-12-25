@@ -1,6 +1,6 @@
 import type { Orchestrator } from '../engine/orchestrator.ts';
 import { isFile } from '../engine/requests.ts';
-import { ensureWorkDir } from '../work/layout.ts';
+import { cloneRootOf, ensureWorkDir } from '../work/layout.ts';
 import { dispatchCommand, QUEUED_MESSAGE } from '../work/requests.ts';
 import { runOnce } from '../serve/run-once.ts';
 import type { CliContext, Handler } from './context.ts';
@@ -55,7 +55,7 @@ export function queuedHandler(name: QueuedName): Handler {
     const prepared = await prepareOrReport(ctx);
     if (prepared === undefined) return 2;
     const { config } = prepared.loaded;
-    await ensureWorkDir(config.workDir);
+    await ensureWorkDir(config.workDir, cloneRootOf(config.repositories.roots, config.workDir));
     const outcome = await dispatchCommand({
       workDir: config.workDir,
       command: name,

@@ -171,6 +171,7 @@ General rules: any state can go to `BLOCKED` (limit or error) or `CANCELLED` (pe
 - AC-316.2 IN `REBASING` THE orchestrator SHALL run `git fetch` and `git rebase origin/<default>` in the checkout (a new one when it was removed), run `resolve-conflicts` for conflicted files, `git add` them and `git rebase --continue`.
 - AC-316.3 AFTER the rebase THE orchestrator SHALL run Gates 2 to 6, push with `--force-with-lease` to the part branch only, post a PR comment with the conflicted files, and return to the state before.
 - AC-316.4 IF the rebase rounds reach `limits.maxFixRounds` THEN THE part SHALL become `BLOCKED` with the list of unresolved files. THE rebase rounds count the `resolve-conflicts` runs of one rebase, so WHEN the part returns from `REBASING` the counter SHALL go back to 0, and a later conflict has its own rounds.
+- AC-316.5 WHEN Gate 6 passes for a part without a pull request THE orchestrator SHALL check the default branch again before the push and the pull request description. WHEN the default branch moved, the part SHALL move to `REBASING`, resolve the conflicts, and run Gates 2 to 6 again before the push. The check SHALL use the rebase round limit of AC-316.4. The earlier check before Gate 6 of AC-316.1 stays, so a rebase also runs before the last tests.
 
 #### FR-317 Needs refinement at any time, spec change
 - AC-317.1 WHEN the "needs refinement" signal comes in any state THE orchestrator SHALL finish the current step and set `NEEDS_REFINEMENT`, and after the answers return to `ANALYZING`.
@@ -325,6 +326,8 @@ All unit tests call `decide` with a record and an observation built by small hel
 | TC-352 | AC-304.5 | one entry with context, options, answer `B` and chosen option | the executor `record-decisions` | `decisions.md` has the lines `Question`, `Context`, `Options`, `Answer` and `Chosen option` |
 | TC-350 | AC-317.3 | `set-state` to `SPEC_DRAFTING`, to `NEEDS_REFINEMENT`, to a state with the reason `resume`, and to `CANCELLED`, on a tracker with `clearRequest` | the executor | `clearRequest` is called once for each of the last three, and not for the first |
 | TC-340 | AC-320.7 | review done, then `resume` with one new finding. A review with no posted review, and a stopped review | decide | message with counts and link, `REVIEWED`. The notice has the review link as its place, or the link of the pull request. After resume: one new comment only |
+| TC-359 | AC-316.5 | Gate 6 passes for a part without a pull request. The default branch moved, then did not move | decide and execute with a temp git repository | the next action is a rebase check. A moved default branch gives `REBASING`, a rebase, conflicts if any, and Gates 2 to 6 again. An unchanged default branch gives the push and `write-pr-description`, with no pull request before the check |
+| TC-361 | AC-310.2 | part 1 is merged on the default branch before part 2 starts coding | `start-coding` and `create-checkout` with a real remote | the checkout of part 2 is a new full clone and its branch starts at the merged head of the default branch |
 
 ## 6. Traceability
 

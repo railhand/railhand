@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { workPaths } from '../work/layout.ts';
+import { safeSegment, workPaths } from '../work/layout.ts';
 import type { CoreKind } from './types.ts';
 
 /** The categories of input files that decide when a file expires (FR-506). A change in one of them expires the file. */
@@ -15,9 +15,9 @@ export function knowledgeDirOf(workDir: string, repository: string): string {
   return join(workPaths(workDir).repoDir(repository), 'knowledge');
 }
 
-/** `<workDir>/repos/<repository>/source`. */
-export function sourceDirOf(workDir: string, repository: string): string {
-  return join(workPaths(workDir).repoDir(repository), 'source');
+/** `<clone root>/.knowledge/<repository>` (AC-501.3, AC-803.7). */
+export function sourceDirOf(cloneRoot: string, repository: string): string {
+  return join(cloneRoot, '.knowledge', safeSegment(repository));
 }
 
 /** UTC time without milliseconds, for example `2026-10-18T09:12:00Z`. */

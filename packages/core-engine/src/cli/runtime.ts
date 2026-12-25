@@ -14,7 +14,7 @@ import type { PreparedStart } from '../plugins/start.ts';
 import { startChecks } from '../plugins/start-checks.ts';
 import { startModules } from '../plugins/start-modules.ts';
 import type { StartedModules } from '../plugins/start-modules.ts';
-import { ensureWorkDir, workPaths } from '../work/layout.ts';
+import { cloneRootOf, ensureWorkDir, workPaths } from '../work/layout.ts';
 import type { LockInfo } from '../work/lock.ts';
 import type { CliContext } from './context.ts';
 import { withStopSignal } from './stop-signal.ts';
@@ -141,7 +141,7 @@ export interface BootOptions {
  * the exit code 2 after its message. `ctx.orchestrator` can replace the adapters and services (tests).
  */
 export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, config: Config, options: BootOptions): Promise<Runtime | { code: number }> {
-  await ensureWorkDir(config.workDir);
+  await ensureWorkDir(config.workDir, cloneRootOf(config.repositories.roots, config.workDir));
   const { masker } = ctx;
   const logger = createLogger({
     clock: ctx.clock,

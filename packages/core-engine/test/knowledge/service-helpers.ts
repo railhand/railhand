@@ -50,9 +50,11 @@ export class FakeGit implements KnowledgeGit {
   files: Record<string, string> = { 'pom.xml': '<project/>', 'README.md': '# Demo', 'src/A.kt': 'class A' };
   commit = 'c1';
   calls: string[] = [];
+  syncDirs: string[] = [];
   signals: (AbortSignal | undefined)[] = [];
-  sync(_repo?: RepoRef, _dir?: string, signal?: AbortSignal): Promise<string> {
+  sync(_repo?: RepoRef, dir?: string, signal?: AbortSignal): Promise<string> {
     this.calls.push('sync');
+    this.syncDirs.push(dir ?? '');
     this.signals.push(signal);
     return Promise.resolve(this.commit);
   }

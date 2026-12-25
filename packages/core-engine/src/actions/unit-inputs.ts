@@ -2,6 +2,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { errorMessage, parseRepoRef } from '@railhand/core-api';
 import type { Issue, StoryRecord } from '@railhand/core-api';
+import { sourceDirOf } from '../knowledge/kinds.ts';
+import { isDir } from '../platform/files.ts';
 import type { ContextFile, UnitInput } from '../runs/types.ts';
 import type { RunUnitAction } from '../workflow/actions.ts';
 import type { ExecContext } from './context.ts';
@@ -66,12 +68,14 @@ async function attachmentFiles(ctx: ExecContext, storyKey: string, issue: Issue)
   return { files, notes };
 }
 
-/** The folder of the target repository as a line for `repositories.md`, and the folder itself. */
+/** The folder of the target repository as a line for `repositories.md`, and the folder itself (AC-808.7). */
 async function locatedRepositories(ctx: ExecContext, record: StoryRecord): Promise<{ line: string; path?: string }> {
-  const name = record.repository === undefined ? undefined : parseRepoRef(record.repository)?.name;
-  if (ctx.ports.locator === undefined || name === undefined) return { line: '' };
-  const found = await ctx.ports.locator.locate(name, record.repository === undefined ? {} : { catalogRef: record.repository }).catch(() => undefined);
-  return found === undefined ? { line: '' } : { line: `- ${found.name}: ${found.path} (${found.origin})`, path: found.path };
+  const ref = record.repository === undefined ? undefined : parseRepoRef(record.repository);
+  const folder = record.repository === undefined ? undefined : (ctx.options.repoFolder?.(record.repository) ?? ref?.name);
+  if (ref === undefined || folder === undefined) return { line: '' };
+  const source = sourceDirOf(ctx.paths.checkoutsDir, folder);
+  if (!(await isDir(source))) return { line: '' };
+  return { line: `- ${ref.name}: ${source} (clone)`, path: source };
 }
 
 /**

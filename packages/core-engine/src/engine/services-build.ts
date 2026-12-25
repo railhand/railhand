@@ -122,6 +122,7 @@ async function baseUnits(input: ServiceInput): Promise<{ units: UnitService; rol
 function knowledgeService(input: ServiceInput, units: UnitService): KnowledgeService {
   return new KnowledgeService(createSourceGit(), createKnowledgeUnits(units, { baseDirOf: (key) => input.paths.storyDir(key) }), input.adapters.bestPractices ?? NO_PROVIDER, gitleaksScan(input.baseEnv), input.options.clock, {
     workDir: input.core.workDir,
+    cloneRoot: input.paths.checkoutsDir,
     config: input.core,
     logger: input.logger,
     baseEnv: input.baseEnv,

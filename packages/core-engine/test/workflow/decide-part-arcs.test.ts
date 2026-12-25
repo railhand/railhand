@@ -95,6 +95,37 @@ test('a rebase from a pull request state still returns through Gate 6 and the pu
   assert.equal(KEY, 'TASK-0001');
 });
 
+test('TC-359 after Gate 6 passes without a pull request the next action checks the default branch before the push', () => {
+  const record = storyWith('IMPLEMENTING', [part(1, 'AI_REVIEW')]);
+  const outcomes = [partUnit(1, 'implement-part', result), partGates(1, 'review', [report(6, 'PASSED')])];
+  const actions = decide(record, obsWith({}, { outcomes }), cfg, NOW);
+  assert.deepEqual(kinds(actions), ['rebase']);
+  assert.equal(must(actions, 'rebase').step, 'check');
+  assert.equal(find(actions, 'commit-push'), undefined);
+  assert.equal(find(actions, 'run-unit'), undefined);
+});
+
+test('TC-359 a final check without a change pushes and asks for the pull request description', () => {
+  const record = storyWith('IMPLEMENTING', [part(1, 'AI_REVIEW')]);
+  const outcomes = [partUnit(1, 'implement-part', result), partGates(1, 'review', [report(6, 'PASSED')]), check(1, false, 2)];
+  const actions = decide(record, obsWith({}, { outcomes }), cfg, NOW);
+  assert.deepEqual(kinds(actions), ['commit-push', 'run-unit']);
+  assert.equal(must(actions, 'commit-push').push, true);
+  assert.equal(must(actions, 'run-unit').promptId, 'write-pr-description');
+  assert.equal(find(actions, 'run-code-gates'), undefined);
+});
+
+test('TC-359 a final check that finds the default branch moved starts a rebase before the push', () => {
+  const record = storyWith('IMPLEMENTING', [part(1, 'AI_REVIEW')]);
+  const outcomes = [partUnit(1, 'implement-part', result), partGates(1, 'review', [report(6, 'PASSED')]), check(1, true, 2)];
+  const actions = decide(record, obsWith({}, { outcomes }), cfg, NOW);
+  assert.deepEqual(kinds(actions), ['set-part-state', 'create-checkout', 'rebase']);
+  assert.equal(must(actions, 'set-part-state').to, 'REBASING');
+  assert.equal(must(actions, 'set-part-state').stateBefore, 'AI_REVIEW');
+  assert.equal(must(actions, 'rebase').step, 'start');
+  assert.equal(find(actions, 'commit-push'), undefined);
+});
+
 test('the key of the dependency write of a Gate 5 conflict does not change when the record is saved', () => {
   const failed = report(5, 'FAILED', { conflicts: [{ path: 'src/x.kt', part: 1 }] });
   const make = (revision: number) => decide(storyWith('IMPLEMENTING', [part(1, 'CODING'), part(2, 'GATES')], { revision }), obsWith({}, { outcomes: [partGates(2, 'fix', [failed], 2)] }), buildCfg({ limits: { maxParallelParts: 2 } }), NOW);

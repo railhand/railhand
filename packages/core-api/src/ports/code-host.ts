@@ -204,7 +204,7 @@ export interface LocatedRepo {
   /** The folder to read. */
   path: string;
   repo?: RepoRef;
-  /** `local` is a repository of the user, `clone` is a shallow clone in `clones/`. */
+  /** `local` is a repository of the user, `clone` is a shallow clone in the managed clone root. */
   origin: 'local' | 'clone';
   defaultBranch?: string;
   /**

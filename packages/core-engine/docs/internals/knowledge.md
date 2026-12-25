@@ -6,7 +6,7 @@ The folder is `src/knowledge/`, with the commands in `src/commands/knowledge.ts`
 
 ## What the knowledge step makes
 
-For each repository the step keeps a folder `<workDir>/repos/<repository>/knowledge/`. It also keeps a full clone of the default branch in `<workDir>/repos/<repository>/source/`.
+For each repository the step keeps a folder `<workDir>/repos/<repository>/knowledge/`. It also keeps a full clone of the default branch in `<clone root>/.knowledge/<repository>/`. `<clone root>` is the managed root of AC-803.7.
 
 | File | Who writes it | Content |
 |---|---|---|
@@ -90,6 +90,8 @@ The knowledge step saves `knowledgeVersions` in the story record once. Later uni
 ## The source clone
 
 `createSourceGit` in `source-git.ts` clones the default branch once. Later it runs `git fetch --prune`, `git checkout -f -B`, `git reset --hard` and `git clean -fd`. All calls use `safeGit`. It lists only regular files. A symlink or a submodule is never an input, and a file is read only after an `lstat` check.
+
+The source clone is separate from the part checkouts. The plan prompts read it, and `repositories.md` names it as the target repository folder. The engine never calls the locator for the target repository, so no second shallow clone of it is made.
 
 ## Best practices
 

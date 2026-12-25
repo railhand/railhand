@@ -10,7 +10,7 @@ import { runOnce } from '../serve/run-once.ts';
 import { runSetup, SETUP_NEEDS_WEB } from '../serve/setup.ts';
 import { liveWebOf, webHookOf } from '../serve/web.ts';
 import { webBlock } from '../plugins/selection.ts';
-import { ensureWorkDir } from '../work/layout.ts';
+import { cloneRootOf, ensureWorkDir } from '../work/layout.ts';
 import { acquireLock, EXIT_LOCK_HELD, lockHeldMessage } from '../work/lock.ts';
 import type { Lock } from '../work/lock.ts';
 import { runRetention } from '../work/retention.ts';
@@ -51,7 +51,7 @@ async function stageOf(ctx: CliContext, options: StageOptions): Promise<Staged |
   const fresh = options.fresh === true ? await mkdtemp(join(ctx.tmpDir, 'railhand-')) : undefined;
   const config = fresh === undefined ? checked.config : { ...checked.config, workDir: fresh };
   try {
-    await ensureWorkDir(config.workDir);
+    await ensureWorkDir(config.workDir, cloneRootOf(config.repositories.roots, config.workDir));
     if (!options.takeLock) return { config, prepared, lock: undefined, ...(fresh === undefined ? {} : { fresh }) };
     const lock = await acquireLock(config.workDir, ctx.pid, ctx.clock, ctx.isAlive);
     if ('heldBy' in lock) {

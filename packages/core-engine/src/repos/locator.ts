@@ -20,6 +20,8 @@ export interface LocatedRepository extends LocatedRepo {
 /** What the locator needs (FR-808). */
 export interface LocatorOptions {
   workDir: string;
+  /** The folder of the related-repository cache. Default: `<workDir>/checkouts/.clones`. */
+  clonesDir?: string;
   mode: RunMode;
   clock: Clock;
   logger?: ModuleLogger;
@@ -48,7 +50,7 @@ function remoteName(url: string): string {
  * Finds the folder of a related repository (FR-808). In the mode `local` it searches the parent folder of the target
  * repository and the folders of `repositories.roots`, by folder name and by the URL of `origin`. It never changes the checkout of
  * the user, except `git pull --ff-only` on a clean default branch. Else it uses the catalog and the code search of the code hosts
- * and a shallow clone in `clones/`. It makes at most 10 search calls per minute for each code host.
+ * and a shallow clone in `.clones/` under the managed clone root. It makes at most 10 search calls per minute for each code host.
  */
 export class RepositoryLocator implements RepoLocator {
   readonly #options: LocatorOptions;
@@ -59,7 +61,13 @@ export class RepositoryLocator implements RepoLocator {
   constructor(options: LocatorOptions) {
     this.#options = options;
     this.#git = options.git ?? defaultGit;
-    this.#clones = new Clones({ workDir: options.workDir, clock: options.clock, ...(options.logger === undefined ? {} : { logger: options.logger }), ...(options.sizeOf === undefined ? {} : { sizeOf: options.sizeOf }) });
+    this.#clones = new Clones({
+      workDir: options.workDir,
+      clock: options.clock,
+      ...(options.clonesDir === undefined ? {} : { clonesDir: options.clonesDir }),
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+      ...(options.sizeOf === undefined ? {} : { sizeOf: options.sizeOf }),
+    });
   }
 
   async locate(name: string, hints: RepoHints): Promise<LocatedRepository | undefined> {

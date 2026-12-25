@@ -64,8 +64,8 @@ test('TC-323 gates that pass go on from fix to pre-pr, then commit and review, t
   assert.match(must(pre, 'commit-push').commit.unitId, /implement-part/);
   assert.equal(must(pre, 'rebase').step, 'check');
   const review = decide(storyWith('IMPLEMENTING', [part(1, 'AI_REVIEW')]), obsWith({}, { outcomes: [partUnit(1, 'implement-part', result), partGates(1, 'review', [report(6, 'PASSED')])] }), cfg, NOW);
-  assert.equal(must(review, 'commit-push').push, true);
-  assert.equal(must(review, 'run-unit').promptId, 'write-pr-description');
+  assert.deepEqual(kinds(review), ['rebase']);
+  assert.equal(must(review, 'rebase').step, 'check');
 });
 
 test('TC-323 a failed review goes to fix-findings with the CRITICAL and HIGH findings only', () => {

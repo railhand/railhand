@@ -31,7 +31,7 @@ export function deliver(pc: PartContext, push: CommitPushAction): Action[] {
     const back = part.stateBefore ?? 'PR_REVIEW';
     const comment: Action = { kind: 'post-pr-comment', storyKey: record.key, part: part.number, body: rebaseComment(conflictedFiles(pc), pc.obs.parts?.[part.number]?.pr?.baseBranch ?? 'the default branch'), idempotencyKey: partMarker(record.key, 'rebase-comment', part.number, rebaseRoundOf(pc)) };
     const release: Action[] = back === 'HUMAN_REVIEW' ? [{ kind: 'remove-checkout', storyKey: record.key, part: part.number }] : [];
-    return [push, comment, setPart(pc, back, 'rebased, gates passed', { handle, patch: { counters: { rebaseRounds: 0 } } }), ...release];
+    return [push, comment, ...release, setPart(pc, back, 'rebased, gates passed', { handle, patch: { counters: { rebaseRounds: 0 } } })];
   }
   if (part.pr === undefined) return [push, partUnit(pc, 'write-pr-description')];
   const key = partMarker(record.key, 'pr', part.number, nextRound(pc, 'write-pr-description'));

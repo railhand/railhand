@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runGit } from '@railhand/core-testkit';
-import { readOutcomes } from '../../src/actions/outcomes.ts';
+import { readOutcomes, saveOutcome } from '../../src/actions/outcomes.ts';
 import { buildSpec } from '../builders.ts';
+import { partGates, report } from '../workflow/parts-helpers.ts';
 import type { Harness } from './harness.ts';
 import { BRANCH, KEY, partOf, pushToDefault, REPO, setupStory, writeInCheckout } from './part-setup.ts';
 
@@ -61,4 +62,39 @@ test('AI_REVIEW to REBASING and back: the default branch moves before the pull r
   const next = await h.tick(KEY);
   assert.ok(next.actions.some((action) => action.kind === 'run-code-gates' && action.stage === 'fix'));
   assert.equal(BRANCH.startsWith('ai/'), true);
+});
+
+test('TC-359 after Gate 6 the part checks the default branch before the push and rebases when it moved', async (t) => {
+  const h = await beforePr(t);
+  await pushToDefault(h, 'README.md', 'moved while the review ran\n');
+  await saveOutcome(h.paths.storyDir(KEY), partGates(1, 'review', [report(6, 'PASSED')]), h.clock.now());
+  const checked = await h.tick(KEY);
+  assert.ok(checked.actions.some((action) => action.kind === 'rebase' && action.step === 'check'));
+  assert.deepEqual(await h.codeHost?.branches(REPO), ['main'], 'the branch is not pushed before the final check');
+  assert.equal((await h.record(KEY)).parts[0]?.state, 'AI_REVIEW');
+  const started = await h.tick(KEY);
+  assert.equal((await h.record(KEY)).parts[0]?.state, 'REBASING');
+  assert.ok(started.actions.some((action) => action.kind === 'rebase' && action.step === 'start'));
+  const rebased = await lastRebase(h);
+  assert.equal(rebased.clean, true);
+  assert.deepEqual(await h.codeHost?.branches(REPO), ['main'], 'still no push before the gates run again');
+  const next = await h.tick(KEY);
+  assert.ok(next.actions.some((action) => action.kind === 'run-code-gates' && action.stage === 'fix'));
+});
+
+test('TC-361 a part that starts after another part was merged clones the new default branch', async (t) => {
+  const h = await setupStory(t, 'IMPLEMENTING', [
+    partOf(1, { state: 'DONE' }),
+    partOf(2, { state: 'PLANNED', branch: 'ai/task-0001-02-add-endpoint' }),
+  ]);
+  const host = h.codeHost;
+  assert.ok(host !== undefined);
+  await pushToDefault(h, 'README.md', 'merged first part\n');
+  const main = (await runGit(['rev-parse', 'main'], { cwd: host.bareRepoPath(REPO) })).trim();
+  h.units.queue('implement-part', { summary: 'done', changedFiles: ['README.md'], notes: [] });
+  await h.tick(KEY);
+  const dir = h.paths.checkoutDir(`${KEY}-02`);
+  assert.equal((await runGit(['rev-parse', 'HEAD'], { cwd: dir })).trim(), main);
+  assert.equal((await runGit(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: dir })).trim(), 'ai/task-0001-02-add-endpoint');
+  assert.equal((await runGit(['rev-parse', '--is-shallow-repository'], { cwd: dir })).trim(), 'false');
 });

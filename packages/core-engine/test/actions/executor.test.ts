@@ -216,6 +216,7 @@ test('executor: the run context has the description, comments, links, attachment
   const h = await makeHarness(t, { locator, maxAttachmentBytes: 20 });
   await h.start(featureStart());
   await seedKnowledge(h);
+  await mkdir(join(h.paths.checkoutsDir, '.knowledge', 'sample'), { recursive: true });
   // The seeded files have no front matter, so the knowledge step records no version and the units read the current files.
   h.knowledge.queuePrepare({ status: 'ready', versions: {} });
   h.units.queue('analyze-requirements', review());
@@ -231,7 +232,7 @@ test('executor: the run context has the description, comments, links, attachment
   const files = input.contextFiles ?? [];
   assert.deepEqual(files.map((file) => file.name), ['issue.md', 'comments.md', 'links.md', 'decisions.md', 'repositories.md', 'attachments.md', 'attachments/notes.txt']);
   assert.match(files.find((file) => file.name === 'attachments.md')?.content ?? '', /big\.bin: skipped/);
-  assert.match(files.find((file) => file.name === 'repositories.md')?.content ?? '', /sample: \/work\/sample/);
+  assert.match(files.find((file) => file.name === 'repositories.md')?.content ?? '', /sample: .*\.knowledge[\\/]sample \(clone\)/);
   assert.equal(await readFile(files.at(-1)?.from ?? '', 'utf8'), 'short');
 });
 
