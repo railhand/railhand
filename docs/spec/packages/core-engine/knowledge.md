@@ -34,7 +34,7 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 
 #### FR-501 Knowledge at story start
 - AC-501.1 WHEN a story reaches the knowledge step THE orchestrator SHALL take the repository lock (FR-802), then create the knowledge when `profile.md` is missing, refresh each expired file, and merge best practices.
-- AC-501.3 THE knowledge step SHALL work in `<workDir>/repos/<repository>/source/`, a full clone (not shallow) of the default branch, made at the first use (from the clone URL of the code host, AC-803.2) and updated with `git fetch` and `git reset --hard origin/<default>` before each knowledge step. The `tools[]` checks and the first `fullCheck` run there. The orchestrator never changes the user's own checkout.
+- AC-501.3 THE knowledge step SHALL work in `<clone root>/.knowledge/<repository>/`, a full clone (not shallow) of the default branch, made at the first use (from the clone URL of the code host, AC-803.2) and updated with `git fetch` and `git reset --hard origin/<default>` before each knowledge step. `<clone root>` is the managed root of AC-803.7. The `tools[]` checks and the first `fullCheck` run there. The orchestrator never changes the user's own checkout.
 - AC-501.2 THE story record SHALL save the `updated` time of each knowledge file it uses (`knowledgeVersions`), and later steps of the story SHALL use these versions.
 
 #### FR-502 Inventory
@@ -183,7 +183,7 @@ verified: true
 | TC-527 | AC-503.3 | an analysis result whose profile has no `## Change log`, one with two such files and a link, and a valid one | the extra check of `analyze-repository` | no problem for the valid one, and the lines `profile: The file has no section "## Change log"`, then `standards: ...` and `glossary: The file has an http or https link` for the others. The knowledge units hand the check of the call to the runner |
 | TC-536 | AC-503.5 | `knowledge.maxFileKb` is set to 32 | analysis unit | `analyze-repository` receives `maxFileKb: "32"` so its size rule uses the configured limit |
 | TC-537 | AC-507.4 | `knowledge.maxFileKb` is set to 32 and a knowledge file is expired | refresh unit | `refresh-knowledge` receives `maxFileKb: "32"` so its size rule uses the configured limit |
-| TC-526 | AC-501.3 | the source of the step is a repository on a feature branch with changes | knowledge step | `source/` is a full clone on the default branch with `origin` = the real remote, the user's checkout unchanged |
+| TC-526 | AC-501.3 | the source of the step is a repository on a feature branch with changes | knowledge step | `<clone root>/.knowledge/<repository>/` is a full clone on the default branch with `origin` = the real remote, the user's checkout unchanged |
 | TC-502 | AC-501.2, AC-508.1 | story started with `profile.md` updated T1, refresh during the story sets T2 | a unit run and Gate 1 of the story | both read T1 (from `history/`) |
 | TC-503 | AC-502.1, AC-502.2 | file list with `pom.xml`, `README.md`, `src/A.kt`, `.editorconfig` | inventory | three inputs with hashes, `kt: 1` count |
 | TC-504 | AC-502.3 | extra file with pattern `*.bazel` | inventory | `BUILD.bazel` is an input |

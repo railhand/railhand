@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { tempDir } from '@railhand/core-testkit';
 import { knowledgeDirOf } from '../../src/knowledge/kinds.ts';
 import { approveAndPrepare, knowledge, makeRig, REPO, rulesText, STORY } from './service-helpers.ts';
 
@@ -136,4 +137,11 @@ test('TC-513 changed false sets only validated, sourceCommit and inputsHash', as
   assert.match(after, /updated: 2026-10-28T10:00:00Z/);
   assert.equal(after.slice(after.indexOf('# limitations')), before.slice(before.indexOf('# limitations')));
   assert.equal(rig.units.count('refresh'), 4);
+});
+
+test('TC-357 the knowledge source clone lives in the managed clone root', async (t) => {
+  const cloneRoot = await tempDir(t);
+  const rig = await makeRig(t, { cloneRoot });
+  await rig.service.prepare(REPO, STORY);
+  assert.deepEqual(rig.git.syncDirs, [join(cloneRoot, '.knowledge', REPO.name)]);
 });

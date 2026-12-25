@@ -18,7 +18,7 @@ modules:
   agent: claude-code
   notifiers: [desktop]                # a desktop message when a person must act
 
-# Folders with your local clones. The orchestrator also makes the folder railhand-checkouts/ in the first one, with one clone for each part of a story.
+# Folders with your local clones. The first one gets railhand-checkouts/ with all orchestrator clones: part checkouts, the related cache in .clones/ and knowledge sources in .knowledge/.
 repositories:
   roots: [~/projects]
 

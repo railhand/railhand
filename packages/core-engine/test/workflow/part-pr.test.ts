@@ -171,7 +171,7 @@ test('TC-329 with botReviewer none the bot steps are skipped and the report says
 test('TC-330 passed checks and a finished bot review make the part ready for people', () => {
   const review = { id: 'r1', author: 'copilot', submittedAt: '2026-10-28T09:10:00Z', state: 'COMMENTED', body: '' };
   const actions = decide(record(), obsWith(facts({ botReview: review })), cfg, at(20));
-  assert.deepEqual(kinds(actions), ['open-or-update-pr', 'request-reviewers', 'notify', 'set-part-state', 'remove-checkout']);
+  assert.deepEqual(kinds(actions), ['open-or-update-pr', 'request-reviewers', 'notify', 'remove-checkout', 'set-part-state']);
   assert.ok(!kinds(actions).includes('mark-ready'));
   assert.deepEqual(must(actions, 'request-reviewers').users, ['alice']);
   assert.equal(must(actions, 'notify').notification.kind, 'pr-ready');
@@ -182,6 +182,17 @@ test('TC-330 a merged pull request is DONE and a closed one blocks the part', ()
   assert.equal(must(merged, 'set-part-state').to, 'DONE');
   const closed = decide(record('HUMAN_REVIEW'), obsWith(facts({ pr: pullRequest({ state: 'closed' }) })), cfg, at(20));
   assert.equal(must(closed, 'set-part-state').to, 'BLOCKED');
+});
+
+test('TC-360 the checkout is removed before the action that saves HUMAN_REVIEW or DONE', () => {
+  const ready = decide(record(), obsWith(facts({ botReview: { id: 'r1', author: 'copilot', submittedAt: '2026-10-28T09:10:00Z', state: 'COMMENTED', body: '' } })), cfg, at(20));
+  const readyRemove = ready.findIndex((action) => action.kind === 'remove-checkout');
+  const readyState = ready.findIndex((action) => action.kind === 'set-part-state' && action.to === 'HUMAN_REVIEW');
+  assert.ok(readyRemove >= 0 && readyState > readyRemove, kinds(ready).join(','));
+  const merged = decide(record('HUMAN_REVIEW'), obsWith(facts({ pr: pullRequest({ state: 'closed', merged: true }) })), cfg, at(20));
+  const doneRemove = merged.findIndex((action) => action.kind === 'remove-checkout');
+  const doneState = merged.findIndex((action) => action.kind === 'set-part-state' && action.to === 'DONE');
+  assert.ok(doneRemove >= 0 && doneState > doneRemove, kinds(merged).join(','));
 });
 
 test('TC-332 the story gets one message with all PR links when the last part waits for people, then DONE', () => {

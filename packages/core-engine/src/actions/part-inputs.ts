@@ -40,7 +40,7 @@ async function codeFolder(ctx: ExecContext, record: StoryRecord, checkoutDir: st
   if (DEVELOPER_PROMPTS.includes(promptId)) return checkoutDir;
   if (record.repository === undefined) return undefined;
   const folder = ctx.options.repoFolder?.(record.repository) ?? parseRepoRef(record.repository)?.name ?? '';
-  const source = folder === '' ? undefined : sourceDirOf(ctx.options.workDir, folder);
+  const source = folder === '' ? undefined : sourceDirOf(ctx.paths.checkoutsDir, folder);
   return source !== undefined && (await isDir(source)) ? source : undefined;
 }
 

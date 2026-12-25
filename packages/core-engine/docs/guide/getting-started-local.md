@@ -151,7 +151,7 @@ Legend: purple is your action, blue is `railhand`, pink is a Claude run and gray
    | `user.githubLogin` | Your GitHub username. |
    | `user.email` | Git author email (use your GitHub no-reply address). |
    | `codeHosts[0].orgs` | Your GitHub user or organization name. |
-   | `repositories.roots` | Local folder with your clones. `railhand` creates `railhand-checkouts` in the first root. |
+   | `repositories.roots` | Local folder with your clones. `railhand` creates `railhand-checkouts` in the first root for all its clones. |
    | `markdown.dir` | Folder for stories and boards (default `~/railhand`). |
 
 3. Optional: remove `notifiers: [desktop]` if you prefer console logs only.

@@ -91,7 +91,7 @@ function ciFix(pc: PartContext, failed: readonly CheckRun[]): Action[] {
 /** A closed pull request: merged is `DONE`, not merged is `BLOCKED` (AC-314.2). */
 function closed(pc: PartContext, pr: PullRequestDetails): Action[] {
   if (!pr.merged) return blockPart(pc, `The pull request ${pr.url} was closed without a merge.`);
-  return [setPart(pc, 'DONE', 'the pull request is merged', { handle: pendingPartIds(pc) }), { kind: 'remove-checkout', storyKey: pc.record.key, part: pc.part.number }];
+  return [{ kind: 'remove-checkout', storyKey: pc.record.key, part: pc.part.number }, setPart(pc, 'DONE', 'the pull request is merged', { handle: pendingPartIds(pc) })];
 }
 
 /** The PR is in conflict, or behind and the repository wants an up-to-date branch (AC-316.1). */
@@ -143,8 +143,8 @@ function humanReview(pc: PartContext, pr: PullRequestDetails, openComments: stri
     ...delivery,
     ...message,
     notify(pc, 'pr-ready', `${partMarker(record.key, 'pr-ready', part.number)}:${sha}`, text),
-    setPart(pc, 'HUMAN_REVIEW', 'the required checks passed and the bot review is done', { handle: pendingPartIds(pc) }),
     { kind: 'remove-checkout', storyKey: record.key, part: part.number },
+    setPart(pc, 'HUMAN_REVIEW', 'the required checks passed and the bot review is done', { handle: pendingPartIds(pc) }),
   ];
 }
 

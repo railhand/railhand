@@ -12,7 +12,7 @@ import { envValue } from '../platform/exec-resolve.ts';
 import { RepoNames } from '../repos/names.ts';
 import { RepositoryLocator } from '../repos/locator.ts';
 import { snapshotEnv } from '../runs/sandbox.ts';
-import { checkoutsOption, workPaths } from '../work/layout.ts';
+import { checkoutsOption, cloneRootOf, workPaths } from '../work/layout.ts';
 import type { WorkPaths } from '../work/layout.ts';
 import { KeyedMutex } from '../work/keyed-mutex.ts';
 import { AgentAdvisor, NoneAdvisor } from '../lead/advisor.ts';
@@ -121,7 +121,9 @@ function registerLocalKey(masker: Masker, core: CoreConfig, baseEnv: Record<stri
 /** Builds every service from the config and the adapters with constructor injection (FR-811.1, architecture section 6). */
 export async function buildEngine(options: OrchestratorOptions, onFailure: () => void): Promise<Engine> {
   const core = options.config as CoreConfig;
-  const paths = workPaths(core.workDir);
+  const checkouts = checkoutsOption(core.repositories.roots, core.modules.tracker);
+  const cloneRoot = cloneRootOf(core.repositories.roots, core.workDir);
+  const paths = workPaths(core.workDir, cloneRoot);
   const masker = options.masker ?? new Masker();
   const logger = makeLogger(options, masker, paths);
   const adapters = pickAdapters(options.adapters, core);
@@ -129,10 +131,10 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   registerLocalKey(masker, core, baseEnv, options.platform ?? process.platform);
   const runLog = (key: string): RunLog => new RunLog(paths.runLog(key), { clock: options.clock, masker });
   const processLog = new RunLog(paths.processLog, { clock: options.clock, masker });
-  const names = new RepoNames(core.workDir);
+  const names = new RepoNames(core.workDir, cloneRoot);
   await names.load();
   const hosts = adapters.codeHosts;
-  const locator = options.locator ?? adapters.locator ?? new RepositoryLocator({ workDir: core.workDir, mode: options.mode, clock: options.clock, logger, hosts, config: core.repositories });
+  const locator = options.locator ?? adapters.locator ?? new RepositoryLocator({ workDir: core.workDir, clonesDir: paths.clonesDir, mode: options.mode, clock: options.clock, logger, hosts, config: core.repositories });
   const sources = new RepoSources({ codeHost: (id) => hosts.find((host) => host.hostId === id), names });
   const running = new RunningUnits();
   const mutex = new KeyedMutex();
@@ -155,7 +157,8 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
       },
     },
     resolveRepository: repositoryResolver(core.repositories.catalog, hosts),
-    ...checkoutsOption(core.repositories.roots, core.modules.tracker),
+    ...checkouts,
+    checkoutsDir: cloneRoot,
     repoFolder: (repository) => names.folderOf(repository),
     knowledgeMode: knowledgeModeOf(options.mode),
     stopRuns: (key, part) => Promise.resolve(void running.stopStory(key, part)),

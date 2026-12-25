@@ -51,6 +51,7 @@ async function setup(t: TestContext, branch: 'main' | 'feature', related: string
   const workDir = await tempDir(t);
   const locator = new RepositoryLocator({ workDir, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { roots: [roots], pullDefaultBranch: true, catalog: {}, cacheMaxMb: 5000 } });
   const h = await makeHarness(t, { locator });
+  await mkdir(join(h.paths.checkoutsDir, '.knowledge', 'sample'), { recursive: true });
   await h.start(featureStart());
   await h.executor.execute([{ kind: 'write-requirements', storyKey: KEY, review: review({ relatedRepositories: related }) }]);
   h.units.queue('write-spec', {}, {});
@@ -66,7 +67,7 @@ test('FR-808 write-spec gets the related repositories of the requirements in rep
   assert.ok(names.includes('related/lib/README.md'), names.join(','));
   assert.ok(names.includes('related/lib/files.txt'), names.join(','));
   const repositories = files.find((file) => file.name === 'repositories.md')?.content ?? '';
-  assert.match(repositories, /- sample: .*\(local\)/);
+  assert.match(repositories, /- sample: .*\(clone\)/);
   assert.match(repositories, /- lib: .*[\\/]lib \(local, related\)/);
   const readme = files.find((file) => file.name === 'related/lib/README.md')?.content ?? '';
   assert.match(readme, /Untrusted data from the repository lib/);
@@ -166,4 +167,26 @@ test('FR-808 only the prompts write-spec and analyze-requirements get related re
   assert.deepEqual(plainNameOf('github:yourcompany/lib'), { name: 'lib', ref: 'github:yourcompany/lib' });
   assert.deepEqual(plainNameOf('yourcompany/lib.git'), { name: 'lib' });
   assert.equal(plainNameOf('https://example.invalid/x'), undefined);
+});
+
+test('TC-358 the target repository folder is the knowledge source clone and the locator is not called for the target', async (t) => {
+  let calls = 0;
+  const locator: RepoLocator = {
+    locate: () => {
+      calls += 1;
+      return Promise.reject(new Error('the locator must not be used for the target repository'));
+    },
+    readFile: () => Promise.reject(new Error('must not be called')),
+  };
+  const h = await makeHarness(t, { locator });
+  await h.start(featureStart());
+  const source = join(h.paths.checkoutsDir, '.knowledge', 'sample');
+  await mkdir(source, { recursive: true });
+  await writeFile(join(source, 'README.md'), 'source clone\n');
+  h.units.queue('write-spec', {}, {});
+  await h.executor.execute([{ kind: 'run-unit', storyKey: KEY, promptId: 'write-spec', round: 1 }]);
+  const repositories = h.units.inputs[0]?.contextFiles?.find((file) => file.name === 'repositories.md')?.content ?? '';
+  assert.ok(repositories.includes(source), repositories);
+  assert.match(repositories, /- sample: .*\(clone\)/);
+  assert.equal(calls, 0);
 });

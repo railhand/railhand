@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { parseRepoRef } from '@railhand/core-api';
+import { sourceDirOf } from '../knowledge/kinds.ts';
 import { parseDocument, renderDocument } from '../knowledge/frontmatter.ts';
 import { atomicWrite, readOptional } from '../platform/files.ts';
 import { workPaths } from '../work/layout.ts';
@@ -9,10 +10,10 @@ import { workPaths } from '../work/layout.ts';
 export const REPOSITORY_FILE = 'repository.md';
 
 /** The Obsidian links of `repository.md` to the knowledge files (AC-803.6). */
-export function repositoryBody(name: string, repository: string): string {
+export function repositoryBody(name: string, repository: string, sourceLink = 'source/README'): string {
   const files = ['profile', 'standards', 'limitations', 'glossary', 'overrides'];
   const links = files.map((file) => `- [[knowledge/${file}]]`).join('\n');
-  return `# ${name}\n\nRepository \`${repository}\`.\n\nKnowledge files:\n\n${links}\n\nSource clone: [[source/README]]\n`;
+  return `# ${name}\n\nRepository \`${repository}\`.\n\nKnowledge files:\n\n${links}\n\nSource clone: [[${sourceLink}]]\n`;
 }
 
 /**
@@ -22,11 +23,13 @@ export function repositoryBody(name: string, repository: string): string {
  */
 export class RepoNames {
   readonly #workDir: string;
+  readonly #cloneRoot: string;
   readonly #byRepository = new Map<string, string>();
   readonly #used = new Set<string>();
 
-  constructor(workDir: string) {
+  constructor(workDir: string, cloneRoot: string = workPaths(workDir).checkoutsDir) {
     this.#workDir = workDir;
+    this.#cloneRoot = cloneRoot;
   }
 
   /** Reads the saved names of all repositories. */
@@ -60,7 +63,8 @@ export class RepoNames {
     this.#used.add(name);
     this.#byRepository.set(repository, name);
     const data = { type: 'repository', repository, name, ...(remote === undefined ? {} : { remote }) };
-    await atomicWrite(join(workPaths(this.#workDir).repoDir(name), REPOSITORY_FILE), renderDocument(data, repositoryBody(name, repository)));
+    const sourceLink = relative(join(workPaths(this.#workDir).repoDir(name)), join(sourceDirOf(this.#cloneRoot, name), 'README.md')).replaceAll('\\', '/');
+    await atomicWrite(join(workPaths(this.#workDir).repoDir(name), REPOSITORY_FILE), renderDocument(data, repositoryBody(name, repository, sourceLink)));
     return name;
   }
 }

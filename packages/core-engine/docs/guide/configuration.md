@@ -274,11 +274,12 @@ Durations are text such as `30m`, `12h` or `7d`.
 | Key | Default | Meaning |
 |---|---|---|
 | `repositories` | block | Where the repositories are. |
-| `repositories.roots` | `[]` | Folders with your clones. The first one also holds the folder `railhand-checkouts/`. |
+| `repositories.roots` | `[]` | Folders with your clones. The first one holds `railhand-checkouts/` with all clones of the orchestrator. |
 | `repositories.pullDefaultBranch` | `true` | Run `git pull --ff-only` on a clean default branch of a local clone. |
 | `repositories.catalog` | `{}` | A map from a name to `host:owner/name`. |
-| `repositories.cacheMaxMb` | `5000` | The most MB that the folder `clones/` keeps. |
+| `repositories.cacheMaxMb` | `5000` | The most MB that the folder `<clone root>/.clones/` keeps. |
 
+All clones of the orchestrator live in one root. It is `<first root>/railhand-checkouts/` when `repositories.roots` is not empty, else `<workDir>/checkouts/`. The root holds the part checkouts, the related clone cache in `.clones/` and the knowledge source clone in `.knowledge/`. Older versions used `<workDir>/clones/` and `<workDir>/repos/<repository>/source/`. The new version does not read those folders. After you stop the old process, remove them by hand.
 ### Agent, prompts and roles
 
 | Key | Default | Meaning |

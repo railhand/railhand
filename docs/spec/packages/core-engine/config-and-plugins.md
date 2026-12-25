@@ -213,7 +213,7 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
 | `modules.allowed` | optional list |
 | `user.name`, `user.githubLogin`, `user.email` | strings, `user.name` required in local mode. `user.name` and `user.email` are the name and the e-mail of the git author (FR-213). `user.email` is never a tracker account |
 | `codeHosts[]` | `id`, `type` (a code host module ID), `apiUrl`, `orgs[]`, `botReviewer` (`copilot` \| `none`), `reviewers[]` and `reviewerTeams[]` (empty: GitHub uses CODEOWNERS), `auth` (`tokenEnv`, or `appIdEnv` + `privateKeyEnv` + optional `installationId`) (D-25) |
-| `repositories.roots`, `repositories.pullDefaultBranch`, `repositories.catalog`, `repositories.cacheMaxMb` | `[]` (the first entry holds the `railhand-checkouts/` folder of the checkouts, AC-803.7), `true`, `{}` (name to `host:owner/name`), 5000 |
+| `repositories.roots`, `repositories.pullDefaultBranch`, `repositories.catalog`, `repositories.cacheMaxMb` | `[]` (the first entry holds the `railhand-checkouts/` clone root, AC-803.7), `true`, `{}` (name to `host:owner/name`), 5000 |
 | `agent.maxTurns`, `agent.maxCostUsd`, `agent.timeoutMinutes`, `agent.stallMinutes` | 80, 10, 90, 10 |
 | `agent.model`, `agent.effort` | `""`, `""`. The model and the effort of every role that has none of its own (AC-604.4, AC-604.5). The word `default` or an empty text passes nothing |
 | `agent.buildCredentials` | list of environment variable names (or Gradle property names `ORG_GRADLE_PROJECT_<name>` in any case, AC-203.1), `[]`. The agent runs, the gates and the profile commands of the knowledge step get these variables (D-38) |

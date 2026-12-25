@@ -39,9 +39,9 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-803.4 WHEN a story directory is missing THE orchestrator SHALL build it again from the tracker setup and start a new run log with a `rebuilt` event.
 - AC-803.5 THE repository directory name SHALL be the name from the git remote. WHEN that name is already used by a repository with another remote THE new one SHALL get the owner as prefix (`team-b--common-lib`). The name SHALL be saved in `repository.md` and SHALL never change.
 - AC-803.6 `repository.md`, `story.md` and `subtask.md` SHALL link to the other files with Obsidian `[[links]]`.
-- AC-803.7 WHILE `repositories.roots` is not empty THE checkouts folder SHALL be `railhand-checkouts/` inside the first root, ELSE it SHALL be `<workDir>/checkouts/`. THE orchestrator SHALL create the folder when it is missing. Each checkout SHALL be a new folder named by the sub-task key (`<story key>-pr` for a review request), so two stories or two parts that change the same repository at the same time never share a folder. A copy of the target repository in a root is not needed. The locator reads only the direct children of a root (AC-808.1), so it never takes a checkout of the orchestrator for a repository of the user. The name of the folder cannot be the name of a repository of the user. A change of `repositories.roots` moves the expected folder of the checkouts, so a person SHALL finish or cancel the running stories first.
+- AC-803.7 THE managed clone root SHALL be `<first root>/railhand-checkouts/` WHILE `repositories.roots` is not empty, ELSE `<workDir>/checkouts/`. THE orchestrator SHALL create the root when it is missing. ALL clones that the orchestrator makes SHALL be inside this root: each part or review checkout in `<root>/<sub-task key>/` (`<root>/<story key>-pr/` for a review request), the shallow related-repository cache in `<root>/.clones/<cloneKey>/`, and the knowledge source clone in `<root>/.knowledge/<repository>/`. Each checkout SHALL be a new folder named by the sub-task key, so two stories or two parts that change the same repository at the same time never share a folder. The `.clones/` and `.knowledge/` names start with a dot, so they can never equal a safe sub-task key. A copy of the target repository in a root is not needed. The locator reads only the direct children of a root (AC-808.1), so it never takes a clone of the orchestrator for a repository of the user. A change of `repositories.roots` moves the expected root, so a person SHALL finish or cancel the running stories first.
 - AC-803.8 WHILE `repositories.roots` is not empty AND the tracker is `markdown` AND the checkout of a part is made THE orchestrator SHALL post one tracker message for each sub-task with the marker `railhand:<sub-task key>:checkout`. The message names the sub-task, the repository, the branch and the absolute folder. THE orchestrator SHALL save the marker in the story record after the post, so a repeat of the action makes no call. A tracker that fails SHALL give a warning in the log and SHALL NOT fail the checkout. Other trackers get no message, because the path is private to the computer. The message is a file in `stories/<KEY>/messages/`, so the story folder links to the code.
-- AC-803.9 WHEN a part reaches `HUMAN_REVIEW` or `DONE`, or the story is cancelled, THE checkout of the part SHALL be removed by the rule of AC-803.3. A later step that needs the code, such as a rebase or the fix of a failed check, SHALL make a new clone of the pushed branch. A checkout that is kept by AC-803.3 stays until a person removes it.
+- AC-803.9 WHEN a part reaches `HUMAN_REVIEW` or `DONE`, or the story is cancelled, THE checkout of the part SHALL be removed by the rule of AC-803.3. THE `remove-checkout` action SHALL come before the action that saves `HUMAN_REVIEW`, `DONE` or `CANCELLED`, so a retry or a crash cannot leave a checkout that nobody uses. The checkout SHALL stay in `CODING`, `GATES`, `AI_REVIEW`, `FIXING`, `PR_REVIEW` and `REBASING`, so every comment fix, check fix and rebase has the code. It SHALL be removed only after the required checks pass and the bot review loop has no pending fix, as part of the move to `HUMAN_REVIEW` (AC-314.1). A later step that needs the code, such as a rebase or the fix of a failed check, SHALL make a new clone of the pushed branch. A checkout that is kept by AC-803.3 stays until a person removes it.
 - AC-803.10 WHEN a review request has posted its review (or posted nothing) THE checkout `<story key>-pr` SHALL be removed by the rule of AC-803.3. A review after `resume` SHALL clone again. A cancelled review request keeps its checkout until a person removes it.
 
 #### FR-804 Logs and masking
@@ -71,10 +71,11 @@ The CLI, the private working directory, the process lock, the request queue for 
 #### FR-808 Related repositories
 - AC-808.1 WHILE the mode is `local` THE locator SHALL search (for related repositories only, because the target repository is always cloned, AC-803.2) the parent folder of the target repository, then each folder of `repositories.roots`, matching by folder name and by `git remote get-url origin`.
 - AC-808.2 WHEN a local repository is on the default branch with a clean tree and `pullDefaultBranch` is true THE locator SHALL run `git pull --ff-only`. In all other cases it SHALL NOT change the user's checkout, SHALL run `git fetch`, read files of `origin/<default>` with `git show`, and log a warning.
-- AC-808.3 WHEN a repository is not found locally, or the mode is `github-actions` or `service`, THE locator SHALL use `repositories.catalog` and `searchCode` of all code hosts, and SHALL make a shallow clone (`--depth 1`) into `clones/`, fetched again before each new use. Two uses of the same clone at the same time SHALL run one after the other.
-- AC-808.4 THE `clones/` folder SHALL keep at most `repositories.cacheMaxMb` (default 5000) MB, deleting the least recently used clone first.
+- AC-808.3 WHEN a related repository is not found locally, or the mode is `github-actions` or `service`, THE locator SHALL use `repositories.catalog` and `searchCode` of all code hosts, and SHALL make a shallow clone (`--depth 1`) into `<clone root>/.clones/<cloneKey>/` (AC-803.7), fetched again before each new use. Two uses of the same clone at the same time SHALL run one after the other.
+- AC-808.4 THE `<clone root>/.clones/` folder SHALL keep at most `repositories.cacheMaxMb` (default 5000) MB, deleting the least recently used clone first.
 - AC-808.5 THE locator SHALL make at most 10 code search calls per minute per code host.
 - AC-808.6 THE locator SHALL implement `readFile(located, path)`: it refuses a link, a special file and a path outside the repository (D-37), and for a repository with `readFromRemote` it reads `origin/<default>:<path>` with `git show`. The code that reads related repositories (their README and context files) SHALL only use `readFile`.
+- AC-808.7 WHEN a story-level prompt needs the target repository folder in `repositories.md` THE orchestrator SHALL name the knowledge source clone of AC-501.3 when it exists. It SHALL NOT call the repository locator for the target repository and SHALL NOT make a second shallow clone of it. The locator serves related repositories only.
 
 #### FR-809 `run-once` and GitHub Actions mode (M5)
 - AC-809.1 `railhand run-once [--issue KEY]` SHALL call `findStarts` and accept new starts, load the state, run all due units (a unit is due when it is ready by `decide`, its due time is not after `now`, or a signal, answer or PR change waits for it) of each tracked story (or of one story) in Team Lead order until none is due, save the state and exit.
@@ -143,13 +144,13 @@ A wrong Jira status map makes `check()` of `atlassian` fail, and then `serve` st
   skills/skills.json  skills/<name>/SKILL.md
   modules/<module id>/                 private data of a module (ModuleContext.dataDir)
   repos/<repository>/repository.md
-  repos/<repository>/source/           full clone of the default branch for the knowledge step
   repos/<repository>/knowledge/...     see knowledge
   stories/<KEY>/story.md  requirements.md  decisions.md  spec/index.md  spec/NN-<slug>.md
   stories/<KEY>/logs/run-log.jsonl  logs/agents/<unit id>/
   stories/<KEY>/<SUB-TASK KEY>/subtask.md  plan.md  tasks.json  logs/agents/
   checkouts/<SUB-TASK KEY>/            only when repositories.roots is empty, else <first root>/railhand-checkouts/<SUB-TASK KEY>/ (AC-803.7)
-  clones/<repository>/
+  checkouts/.clones/<cloneKey>/        shallow related-repository cache (AC-808.3)
+  checkouts/.knowledge/<repository>/   full clone of the default branch for the knowledge step (AC-501.3)
 ```
 
 Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
@@ -207,7 +208,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-820 | AC-807.2 | heartbeat 4 minutes old, poll 60 s | `health` | exit 0. At 6 minutes: exit 1 |
 | TC-821 | AC-807.3 | `SIGTERM` during a fake agent run | serve | run stopped, state saved, lock removed, exit within 25 s |
 | TC-822 | AC-808.1, AC-808.2 | related repository in `roots`, on a feature branch | locator | no checkout change, `git fetch` and `git show` used, warning |
-| TC-823 | AC-808.3 | not found locally, catalog has `public:org/lib` | locator | shallow clone in `clones/lib` |
+| TC-823 | AC-808.3 | not found locally, catalog has `public:org/lib` | locator | shallow clone in `<clone root>/.clones/public--org--lib` |
 | TC-824 | AC-808.4 | clones of 3000, 2500 and 100 MB (fake sizes), limit 5000 | cleanup | the least recently used is deleted first until under 5000 |
 | TC-825 | AC-808.5 | 12 search requests in one minute | locator | the 11th waits until the minute ends (fake clock) |
 | TC-826 | AC-809.1 | an inbox file and two stories with due units | `run-once` | the start accepted, both stories run, state saved, exit 0 |
@@ -230,6 +231,9 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-838 | AC-803.2 | `repositories.roots` holds a copy of the target repository that is one commit behind `origin` | the knowledge step and `create-checkout` | both use the clone URL of the code host, and the checkout has the newest commit |
 | TC-839 | AC-803.10 | a review request with a clean checkout, then `resume` | `create-review`, then a second review | the checkout `<KEY>-pr` is gone after the first review, and the second review clones again |
 | TC-837 | AC-803.8 | `repositories.roots` set with the tracker `markdown`, then another tracker, then empty `roots`, and a tracker that is down | `create-checkout` twice for one part | one message with the marker `railhand:TASK-0001-01:checkout` that holds the folder, the branch and the repository, and no second call. With another tracker or empty `roots` no message. A tracker that is down does not fail the checkout, and the next call posts the message |
+| TC-357 | AC-501.3, AC-803.7, AC-808.3 | `repositories.roots` set and then empty | path helpers, the knowledge step and the locator | with a root, the part checkout, the shallow related clone and the knowledge source clone are all under `<first root>/railhand-checkouts/`, with no clone in `<workDir>/clones/` or `<workDir>/repos/<repository>/source/`. With empty roots the same three are under `<workDir>/checkouts/` |
+| TC-358 | AC-808.7 | a story with a knowledge source clone and a locator that rejects all calls | `buildUnitInput` for `write-spec` | `repositories.md` names the knowledge source clone as the target folder and the locator is not called |
+| TC-360 | AC-803.9 | a bot thread that needs a fix, then the checks pass and the bot review is done. A merged pull request and a cancelled story | decide | the checkout stays during the comment fix and goes before the action that saves `HUMAN_REVIEW`, `DONE` or `CANCELLED` |
 
 ## 5. Traceability
 

@@ -4,14 +4,14 @@ import type { Clock, ModuleLogger, RepoRef } from '@railhand/core-api';
 import { atomicWrite } from '../platform/files.ts';
 import { localGitEnv, safeGit } from '../platform/safe-git.ts';
 import { KeyedMutex } from '../work/keyed-mutex.ts';
-import { workPaths } from '../work/layout.ts';
+import { safeSegment, workPaths } from '../work/layout.ts';
 
 const USED_FILE = '.railhand-used';
 const MB = 1024 * 1024;
 
 /** What a clone needs: where it comes from and which branch to read. */
 export interface CloneSource {
-  /** The folder name in `clones/`, from `cloneKey`. */
+  /** The folder name in `.clones/`, from `cloneKey`. */
   name: string;
   cloneUrl: string;
   defaultBranch: string;
@@ -22,6 +22,8 @@ export interface CloneSource {
 /** Parts of the clone cache that a test can replace. */
 export interface ClonesOptions {
   workDir: string;
+  /** The folder of the related-repository cache. Default: `<workDir>/checkouts/.clones`. */
+  clonesDir?: string;
   clock: Clock;
   logger?: ModuleLogger;
   /** The size of a folder in MB. Default: the sum of its file sizes. */
@@ -51,7 +53,7 @@ async function folderSizeMb(dir: string): Promise<number> {
 }
 
 /**
- * The shallow clones in `<workDir>/clones/` (AC-808.3, AC-808.4). A clone is made with `--depth 1` and fetched again
+ * The shallow clones in the managed clone root (AC-808.3, AC-808.4). A clone is made with `--depth 1` and fetched again
  * before each new use. The time of the last use is saved in a small file, so `trim` can delete the least recently used clone first.
  */
 export class Clones {
@@ -61,12 +63,12 @@ export class Clones {
 
   constructor(options: ClonesOptions) {
     this.#options = options;
-    this.#dir = workPaths(options.workDir).clonesDir;
+    this.#dir = options.clonesDir ?? workPaths(options.workDir).clonesDir;
   }
 
   /** The folder of a clone. */
   pathOf(name: string): string {
-    return workPaths(this.#options.workDir).cloneDir(name);
+    return join(this.#dir, safeSegment(name));
   }
 
   /** Makes the clone or fetches it again, and marks it as used now. Returns its folder. Two uses of one clone run one after the other. */

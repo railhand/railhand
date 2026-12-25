@@ -30,6 +30,13 @@ export function checkBase(pc: PartContext): Action {
   return { kind: 'rebase', storyKey: pc.record.key, part: pc.part.number, step: 'check', round: nextRound(pc, 'rebase') };
 }
 
+/** True when the last outcome is the check after Gate 6, immediately before the first push. */
+export function checkAfterReview(pc: PartContext, outcome: RebaseDone): boolean {
+  if (outcome.check !== true || pc.part.pr !== undefined) return false;
+  const previous = pc.outcomes.at(-2);
+  return previous?.step === 'gates' && previous.promptId === 'gate-6';
+}
+
 /** The result of the check: a moved default branch starts the rebase, else the review continues. `undefined` for an outcome that is not a check. */
 export function afterBaseCheck(pc: PartContext, outcome: RebaseDone, review: Action): Action[] | undefined {
   if (outcome.check !== true) return undefined;
