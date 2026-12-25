@@ -56,6 +56,15 @@ test('the profile facts give the commands, the settings and the environment', ()
   assert.deepEqual(parseProfileFacts(undefined).settings, { autonomy: 'full', humanReviewAreas: [] });
 });
 
+test('a blank coverageReport and blank testResults entries are not set in the profile facts', () => {
+  for (const value of ['', '   ']) {
+    const facts = parseProfileFacts(`---\ncommands:\n  fastTest: npm test\ncoverageReport: "${value}"\n---\n`);
+    assert.equal(facts.gate.coverageReport, undefined, JSON.stringify(value));
+  }
+  const facts = parseProfileFacts('---\ncommands:\n  fastTest: npm test\ntestResults: ["", "   ", " target/reports "]\n---\n');
+  assert.deepEqual(facts.gate.testResults, ['target/reports']);
+});
+
 test('the profile service reads profile.md of the folder of the repository', async (t) => {
   const workDir = await tempDir(t);
   const dir = join(workPaths(workDir).repoDir('team-b--lib'), 'knowledge');
