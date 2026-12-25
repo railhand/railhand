@@ -10,6 +10,8 @@ A local model can be weaker than a cloud model. Plan more review time and more f
 
 ## Requirements
 
+**localModel is not the DeepSeek cloud path.** `localModel` is for a model server that the user runs and that uses an OpenAI-compatible or Anthropic-compatible API. Railhand probes it and gives the run a local target. `https://api.deepseek.com` is not a `localModel` target. A `localModel` run reports cost 0, has no cost limit and is refused in `github-actions` mode. For the DeepSeek API use the `pi` cloud path through `pi.provider`, `pi.authEnv` and `agent.model`. See [Configuration of the module pi](../../../modules/pi/docs/configuration.md#deepseek-cloud-example).
+
 - The mode is `local`. The mode `service` is also allowed by the config rules, but no real run was checked there. The mode `github-actions` is refused, because a GitHub runner has no local model server.
 - The agent module is `claude-code` or `pi`. The modules `cursor-cli` and `copilot-cli` cannot use a local model.
 - The provider fits the agent module. `claude-code` works with `splash` and `anthropic-compatible`. `pi` works with `splash` and `openai-compatible`.

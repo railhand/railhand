@@ -31,6 +31,8 @@ The effort levels are `off`, `minimal`, `low`, `medium`, `high`, `xhigh` and `ma
 | `github-actions` | yes | Needs `pi.authEnv` and `pi.provider`. The block `localModel` is not allowed in this mode. |
 | `service` | yes | Needs `pi.authEnv` and `pi.provider`, or a local model. |
 
+`localModel` is for a model server that the user runs with an OpenAI-compatible or Anthropic-compatible API. Railhand probes it. `https://api.deepseek.com` is not a `localModel` target. A `localModel` run reports cost 0, has no cost limit and is refused in `github-actions` mode. For the DeepSeek API use the cloud path through `pi.provider`, `pi.authEnv` and `agent.model`. See [Configuration](configuration.md#deepseek-cloud-example) and [Run railhand with a local model](../../../core-engine/docs/guide/local-model.md).
+
 The module needs no other module. To use Claude Code instead, see the [README of claude-code](../../claude-code/README.md).
 
 ## Where it fits
@@ -69,7 +71,7 @@ Before you start, you need these things:
 - Node.js 24.12 or newer for the `railhand` command.
 - The `pi` program on your `PATH`. It is not part of this repository. Install it from the [`pi` project](https://github.com/earendil-works/pi).
 - For a local model: a server that you start yourself, and the core block `localModel`. For example, start Splash with `splash serve --model <Hugging Face repo ID>`.
-- For a cloud run in `github-actions` or `service` mode: a key of the provider in an environment variable, and the keys `pi.authEnv` and `pi.provider`.
+- For a cloud run in `github-actions` or `service` mode: a key of the provider in an environment variable, and the keys `pi.authEnv` and `pi.provider`. With `pi.authEnv`, the run uses the private folder `<runDir>/pi-agent`, and the key comes from the named environment variable. See [Configuration](configuration.md#environment-variables-and-secrets).
 - A test repository for your first run.
 
 Warning: a cloud run calls the provider with your key. It can cost money. The keys `agent.maxCostUsd` and `agent.maxTurns` stop the run when the limit is passed, but a call that is running can still cost a little more. A local run has no cost limit.
