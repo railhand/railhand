@@ -9,7 +9,7 @@ import type { CollectedDiff } from './diff.ts';
 import { gateFromChecks } from './result.ts';
 import { checkOfRun, excerptOfRun, hasCommand, missingCommand, runTool } from './tools.ts';
 import type { ToolContext } from './tools.ts';
-import type { CheckResult, CrapEntry, GateInput, GateResult } from './types.ts';
+import type { CheckResult, CrapEntry, GateInput, GateProfile, GateResult } from './types.ts';
 import { isRegularFileInside } from '../platform/regular-file.ts';
 import { safeGit } from '../platform/safe-git.ts';
 
@@ -52,13 +52,36 @@ async function isProtected(ctx: ToolContext, full: string): Promise<boolean> {
   return tracked.trim() !== '';
 }
 
-/** Deletes the coverage report file and the test result folders of the profile before the run (AC-404.1). A path outside the checkout, the git folder or a path with tracked files is an error. */
+interface CleanPath {
+  field: 'coverageReport' | 'testResults';
+  path: string;
+}
+
+function cleanPaths(profile: GateProfile): CleanPath[] {
+  const paths: CleanPath[] = [];
+  if (profile.coverageReport !== undefined) paths.push({ field: 'coverageReport', path: profile.coverageReport });
+  for (const path of profile.testResults ?? []) paths.push({ field: 'testResults', path });
+  return paths;
+}
+
+/** True when the path is the checkout root itself, also through a link. The root is never deleted. */
+async function isCheckoutRoot(checkout: string, path: string): Promise<boolean> {
+  if (resolve(checkout, path) === resolve(checkout)) return true;
+  const root = await realpath(checkout).catch(() => undefined);
+  return root !== undefined && (await realpath(resolve(checkout, path)).catch(() => undefined)) === root;
+}
+
+/**
+ * Deletes the coverage report file and the test result folders of the profile before the run (AC-404.1).
+ * A blank path, the checkout root, a path outside the checkout, the git folder or a path with tracked files is an error.
+ */
 async function cleanBefore(ctx: ToolContext): Promise<CheckResult | undefined> {
-  const paths = [...(ctx.profile.coverageReport === undefined ? [] : [ctx.profile.coverageReport]), ...(ctx.profile.testResults ?? [])];
-  for (const path of paths) {
+  for (const { field, path } of cleanPaths(ctx.profile)) {
+    if (path.trim() === '') return { id: 'clean', status: 'ERROR', reason: `the profile field ${field} is blank. Set a path inside the checkout or remove the field` };
+    if (await isCheckoutRoot(ctx.checkout, path)) return { id: 'clean', status: 'ERROR', reason: `the profile ${field} path ${path} is the checkout root, so it is not deleted` };
     const full = await realInsideCheckout(ctx.checkout, path);
-    if (full === undefined) return { id: 'clean', status: 'ERROR', reason: `the profile path ${path} is outside the checkout` };
-    if (await isProtected(ctx, full)) return { id: 'clean', status: 'ERROR', reason: `the profile path ${path} is the git folder or has tracked files, so it is not deleted` };
+    if (full === undefined) return { id: 'clean', status: 'ERROR', reason: `the profile ${field} path ${path} is outside the checkout` };
+    if (await isProtected(ctx, full)) return { id: 'clean', status: 'ERROR', reason: `the profile ${field} path ${path} is the git folder or has tracked files, so it is not deleted` };
     await rm(full, { recursive: true, force: true });
   }
   return undefined;

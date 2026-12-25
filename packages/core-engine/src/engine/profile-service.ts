@@ -17,6 +17,18 @@ function list(value: unknown): string[] | undefined {
   return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : undefined;
 }
 
+/** A path of the profile: trimmed. An empty text means "not set". */
+function pathText(value: unknown): string | undefined {
+  const trimmed = text(value)?.trim();
+  return trimmed === undefined || trimmed === '' ? undefined : trimmed;
+}
+
+/** The path entries of the profile: trimmed. Empty entries are ignored. */
+function pathList(value: unknown): string[] | undefined {
+  const entries = list(value);
+  return entries === undefined ? undefined : entries.map((entry) => entry.trim()).filter((entry) => entry !== '');
+}
+
 /**
  * A command as a text that the gates read back as the same argument list. It is read with `parseCommand`, the parser of the approved
  * grammar (D-27, AC-512.1), so what runs is what the owner approved. An empty command or a command against the grammar means "not set".
@@ -79,9 +91,9 @@ function modulesOf(value: unknown): string[] | undefined {
 function gateOf(data: Data): GateProfile {
   return {
     commands: commandsOf(data),
-    ...only('coverageReport', text(data.coverageReport)),
+    ...only('coverageReport', pathText(data.coverageReport)),
     ...only('coverageFormat', text(data.coverageFormat)),
-    ...only('testResults', list(data.testResults)),
+    ...only('testResults', pathList(data.testResults)),
     ...only('skipTests', list(data.skipTests)),
     ...only('protectedPaths', list(data.protectedPaths)),
     ...only('generatedPaths', list(data.generatedPaths)),
