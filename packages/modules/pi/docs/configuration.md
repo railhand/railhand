@@ -27,6 +27,31 @@ markdown: { dir: ~/railhand }
 localModel: { provider: splash }
 ```
 
+### DeepSeek cloud example
+
+The DeepSeek cloud path uses the built-in provider `deepseek` and a model from its catalog:
+
+```yaml
+# example-config
+modules:
+  agent: pi
+
+pi:
+  provider: deepseek
+  authEnv: DEEPSEEK_API_KEY
+
+agent:
+  model: deepseek-flash
+```
+
+`pi.provider` is the ID of the built-in provider `deepseek` in `pi`. `pi.authEnv` names the environment variable that `railhand` may pass to `pi`. It does not contain the key. For the built-in DeepSeek provider the variable name is `DEEPSEEK_API_KEY`. `pi.provider` is required whenever `pi.authEnv` is set.
+
+A cloud run with `pi.authEnv` needs a model. Set `agent.model` or `roles.<role>.model`. Without a model the run fails before `pi` starts with `pi needs a model when pi.authEnv is set. Set agent.model or the model of the role`.
+
+For the tested `pi` 1.10.0 the bundled DeepSeek catalog contains the model IDs `deepseek-flash` and `deepseek-v4-pro`. The model list depends on the installed `pi` version. Verify the ID with `pi --list-models deepseek` or the model picker.
+
+In `service` and `github-actions` modes without a local model, `pi.provider` and `pi.authEnv` are required. In `local` mode `pi.authEnv` is optional. When it is omitted, `pi` uses its own stored login.
+
 ## All keys
 
 The block is `pi`. It is strict, so an unknown key stops the start.
@@ -35,7 +60,7 @@ The block is `pi`. It is strict, so an unknown key stops the start.
 |---|---|---|---|---|
 | `pi` | object | all defaults | The block of the module. | no |
 | `pi.command` | text | `pi` | The program to start. Use a name on `PATH` or an absolute path. | no |
-| `pi.provider` | text | none | The provider of a cloud run, for example `anthropic`. | when `pi.authEnv` is set |
+| `pi.provider` | text | none | The provider of a cloud run, for example `anthropic` or `deepseek`. | when `pi.authEnv` is set |
 | `pi.authEnv` | variable name | none | The name of the variable that holds the key of the provider. Never write the key here. | in `github-actions` and `service` without a local model |
 | `pi.extraArgs` | list of text | none | Arguments that the module adds at the end of every call. | no |
 | `pi.tools` | object | none | A list of tools for `read-only` or `edit-build`. It replaces the built-in list of that profile. | no |
@@ -67,6 +92,8 @@ The built-in tools of the profile `read-only` are `read`, `grep`, `find`, `ls` a
 | `service` | `pi.authEnv` and `pi.provider` are required. | The run uses the local server. No key is needed. |
 | `github-actions` | `pi.authEnv` and `pi.provider` are required. | Not allowed. The start stops. |
 
+In `service` and `github-actions` modes without a local model, `pi.provider` and `pi.authEnv` are required. In `local` mode `pi.authEnv` is optional. When it is omitted, `pi` uses its own stored login.
+
 The keys of `localModel` are in the [configuration page of the guide](../../../core-engine/docs/guide/configuration.md). The core also reads these keys:
 
 | Key | What the module does with it |
@@ -77,6 +104,12 @@ The keys of `localModel` are in the [configuration page of the guide](../../../c
 | `agent.maxTurns` | The run stops when a turn would start after this many turns. |
 | `agent.maxCostUsd` | A cloud run stops when its cost is over this value. A local run has no cost limit. |
 | `agent.timeoutMinutes` and `agent.stallMinutes` | The time limit and the stall limit of one run. |
+
+### localModel is not the DeepSeek cloud path
+
+`localModel` is for a model server that you run and that uses an OpenAI-compatible or Anthropic-compatible API. `railhand` probes it and gives the run a local target. A `localModel` run reports cost 0 and has no cost limit. `localModel` is refused in `github-actions` mode. Do not use `localModel` for `https://api.deepseek.com`.
+
+For the DeepSeek API use the cloud path through `pi.provider`, `pi.authEnv` and `agent.model`. The cloud run uses `agent.maxCostUsd` and `limits.maxStoryCostUsd`. See [Run railhand with a local model](../../../core-engine/docs/guide/local-model.md).
 
 ## Environment variables and secrets
 
@@ -96,16 +129,34 @@ The config holds the name of the variable that has the key, never the key. For a
 macOS and Linux:
 
 ```bash
-export ANTHROPIC_API_KEY=...   # your key
+export DEEPSEEK_API_KEY="<key>"   # your key
 ```
 
 Windows (PowerShell):
 
 ```powershell
-$env:ANTHROPIC_API_KEY = "..."   # your key
+$env:DEEPSEEK_API_KEY = "<key>"   # your key
 ```
 
 The engine gives `pi` only a short list of variables and the one that `pi.authEnv` names. For a local server with a key, name the variable in `localModel.apiKeyEnv`. The file `models.json` then holds `$<name>` and never the value.
+
+### Where the API key comes from
+
+On macOS and Linux, and in Git Bash, set the variable with `export DEEPSEEK_API_KEY="<key>"`. You can also load a file that contains `export` lines with `source <file>` or `. <file>`. In PowerShell, set it with `$env:DEEPSEEK_API_KEY = "<key>"`.
+
+The variable must be present in the terminal or service that starts `railhand`. A new terminal, scheduled task or service needs its own copy of the environment. `railhand` does not read a `.env` file automatically. A file with `export` lines is a shell script. It works only after the shell loads it. In PowerShell use `$env:` syntax or a PowerShell loader.
+
+Do not put the key in the YAML file. Do not commit it. A `.env` file inside a repository checkout can be read by the agent with its file tools. Keep the key file outside checkouts or use an external secret store.
+
+For GitHub Actions, the workflow maps a secret in `env:`. See [DeepSeek key in GitHub Actions](../../../cli/docs/github-actions.md#deepseek-key-in-github-actions).
+
+### What pi reads with pi.authEnv
+
+With `pi.authEnv`, railhand passes `--agent-dir <runDir>/pi-agent` to `pi`. The folder is private to that run. `pi` does not read the user's `~/.pi/agent/auth.json` or `~/.pi/agent/models.json` for that run. A key saved only with `/login` in `pi`, or only in the global `~/.pi/agent/models.json`, is not used by a run with `pi.authEnv`.
+
+A custom provider declared only in the user's `~/.pi/agent/models.json` is not copied into the isolated folder. Railhand disables extensions, so a provider that exists only in a user extension is not available. Use the built-in `deepseek` provider.
+
+Without `pi.authEnv` in `local` mode, `pi` uses the user's own agent folder. In that case the railhand sandbox does not pass a shell `DEEPSEEK_API_KEY` unless `agent.buildCredentials` names it. For a reproducible API-key setup, set `pi.authEnv`. See [How it works](how-it-works.md#limits-and-safety) and [Troubleshooting](troubleshooting.md#common-problems) for the full isolation and doctor details.
 
 ## Full example
 
