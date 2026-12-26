@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tempDir } from '@railhand/core-testkit';
+import { CoreConfigSchema } from '../../src/config/core-schema.ts';
 import { appendChangeLog, parseDocument, renderDocument, setSection, withMeta } from '../../src/knowledge/frontmatter.ts';
 import { checkBeforeSave, checkKnowledgeFile } from '../../src/knowledge/checks.ts';
 import { KnowledgeStore } from '../../src/knowledge/files.ts';
@@ -12,6 +13,20 @@ const clean = (): Promise<{ clean: boolean }> => Promise.resolve({ clean: true }
 
 test('TC-508 a good standards file has no finding', () => {
   assert.deepEqual(checkKnowledgeFile(standardsFile(), 'standards', 20), []);
+});
+
+test('TC-538 the default knowledge file limit is 40 KB and accepts a 20761-byte limitations file', () => {
+  const maxKb = CoreConfigSchema.parse({}).knowledge.maxFileKb;
+  assert.equal(maxKb, 40);
+  const base = renderDocument(
+    { ...META, kind: 'limitations' },
+    '# Limitations\n\n## Rules\n\n### LIM-001 Keep the rule short\nUse short text.\n\n## Change log\n\n- 2026-10-20: first version\n',
+  );
+  const filler = 'v'.repeat(20761 - Buffer.byteLength(base) - 2);
+  const text = base.replace('## Change log', `${filler}\n\n## Change log`);
+  assert.equal(Buffer.byteLength(text), 20761);
+  assert.deepEqual(checkKnowledgeFile(text, 'limitations', maxKb), []);
+  assert.equal(CoreConfigSchema.parse({ knowledge: { maxFileKb: 32 } }).knowledge.maxFileKb, 32);
 });
 
 test('TC-508 rule IDs as list items also pass', () => {

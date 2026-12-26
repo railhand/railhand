@@ -88,7 +88,7 @@ The `Good:` and `Bad:` lines are short. They use inline code and not a code fenc
 
 ## Size, links and secrets
 
-- A file has at most 20 KB. This is the default of `knowledge.maxFileKb`, and the pack tests use 20. The merged file of a repository may have 40 KB.
+- A file has at most 20 KB. This is the limit of AC-2102.1, and the pack tests use 20. The merged file of a repository may have twice `knowledge.maxFileKb`.
 - A file has no `http://` and no `https://` text, also not in code. Name a source in words.
 - A file has no secret. The pack test looks for common key patterns. The engine also runs `gitleaks dir` when it saves a file.
 - The pack tests also reject the long dash.

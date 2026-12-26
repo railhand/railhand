@@ -60,7 +60,7 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 
 #### FR-505 File format and checks before save
 - AC-505.1 EACH knowledge file SHALL start with YAML front matter: `type: repo-knowledge`, `kind`, `repository`, `created`, `updated`, `validated`, `sourceCommit`, `inputsHash`, and for best practices `technology`, `technologyVersion`, `provider`, `libraryFiles[]`.
-- AC-505.2 BEFORE a save THE orchestrator SHALL check the required properties and sections (`## Rules` with IDs like `STD-012`, `LIM-003`, `BP-KOTLIN-007`, and `## Change log`), the size (at most `knowledge.maxFileKb` KB, two times for best practices), no `http://` or `https://` link, and a clean `gitleaks dir` scan of the temporary file.
+- AC-505.2 BEFORE a save THE orchestrator SHALL check the required properties and sections (`## Rules` with IDs like `STD-012`, `LIM-003`, `BP-KOTLIN-007`, and `## Change log`), the size (at most `knowledge.maxFileKb` KB, 40 by default, two times for best practices), no `http://` or `https://` link, and a clean `gitleaks dir` scan of the temporary file.
 - AC-505.3 IF a check fails THEN THE orchestrator SHALL NOT save the file and SHALL treat it as a failed refresh (FR-511).
 - AC-505.4 THE orchestrator SHALL write knowledge files atomically (FR-806) and SHALL NOT write `overrides.md`.
 
@@ -183,6 +183,8 @@ verified: true
 | TC-527 | AC-503.3 | an analysis result whose profile has no `## Change log`, one with two such files and a link, and a valid one | the extra check of `analyze-repository` | no problem for the valid one, and the lines `profile: The file has no section "## Change log"`, then `standards: ...` and `glossary: The file has an http or https link` for the others. The knowledge units hand the check of the call to the runner |
 | TC-536 | AC-503.5 | `knowledge.maxFileKb` is set to 32 | analysis unit | `analyze-repository` receives `maxFileKb: "32"` so its size rule uses the configured limit |
 | TC-537 | AC-507.4 | `knowledge.maxFileKb` is set to 32 and a knowledge file is expired | refresh unit | `refresh-knowledge` receives `maxFileKb: "32"` so its size rule uses the configured limit |
+| TC-538 | AC-505.2 | the config does not set `knowledge.maxFileKb`, then it is set to 32, and a valid limitations file has 20,761 bytes | `CoreConfigSchema` and `checkKnowledgeFile` | the default limit is 40 KB and the file has no size finding, and the value 32 still wins |
+| TC-539 | AC-503.5, AC-507.4 | the `analyze-repository` and `refresh-knowledge` prompts | read the prompt text | both ask for compact files, and `refresh-knowledge` says to keep `## Change log` as it is and not add a line |
 | TC-526 | AC-501.3 | the source of the step is a repository on a feature branch with changes | knowledge step | `<clone root>/.knowledge/<repository>/` is a full clone on the default branch with `origin` = the real remote, the user's checkout unchanged |
 | TC-502 | AC-501.2, AC-508.1 | story started with `profile.md` updated T1, refresh during the story sets T2 | a unit run and Gate 1 of the story | both read T1 (from `history/`) |
 | TC-503 | AC-502.1, AC-502.2 | file list with `pom.xml`, `README.md`, `src/A.kt`, `.editorconfig` | inventory | three inputs with hashes, `kt: 1` count |
@@ -223,11 +225,11 @@ verified: true
 |---|---|---|
 | FR-501 | TC-501, TC-502, TC-526 | T-09 |
 | FR-502 | TC-503, TC-504 | T-09 |
-| FR-503 | TC-501, TC-505, TC-527, TC-529, TC-536 (T-77) | T-09, T-59, T-61, T-77 |
+| FR-503 | TC-539 (T-80), TC-501, TC-505, TC-527, TC-529, TC-536 (T-77) | T-09, T-59, T-61, T-77, T-80 |
 | FR-504 | TC-506, TC-507, TC-533, TC-534, TC-535 | T-09, T-75, T-76 |
-| FR-505 | TC-508 to TC-510 | T-09 |
+| FR-505 | TC-538 (T-80), TC-508 to TC-510 | T-09, T-80 |
 | FR-506 | TC-511, TC-512 | T-09 |
-| FR-507 | TC-513, TC-514, TC-537 (T-77) | T-09, T-77 |
+| FR-507 | TC-539 (T-80), TC-513, TC-514, TC-537 (T-77) | T-09, T-77, T-80 |
 | FR-508 | TC-502, TC-515 | T-09 |
 | FR-509 | TC-516 to TC-519, TC-530, TC-531 | T-09, T-61 |
 | FR-510 | TC-520 to TC-522, TC-528 | T-09, T-60 |

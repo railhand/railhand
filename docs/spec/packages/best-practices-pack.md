@@ -57,10 +57,11 @@ Bad: `var total = 0; items.forEach { total += it.price }`
 | TC-2102 | AC-2101.3 | `index.md` lines and the fixture profiles | test | the fixture lines exist |
 | TC-2103 | AC-2102.1, AC-2102.2 | every file | `checkKnowledgeFile` of core-engine and the manifest schema | no finding |
 | TC-2104 | AC-2102.3 | the PR of T-18 | person review (`manual`) | approved by a person |
+| TC-540 | AC-2102.1 | a pack file over 20 KB and `knowledge.maxFileKb` set to 40 | `best-practices update` | it is not saved with the message `The file has <n> bytes, the limit is 20480 bytes`, and no file is written |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-2101 | TC-2101 (T-18), TC-2102 (T-20, after the fixtures exist) | T-18, T-20 |
-| FR-2102 | TC-2103, TC-2104 | T-18 |
+| FR-2102 | TC-540 (T-80), TC-2103, TC-2104 | T-18, T-80 |

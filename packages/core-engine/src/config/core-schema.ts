@@ -130,7 +130,7 @@ export const CoreConfigSchema = z.strictObject({
   review: z.strictObject({ minSeverity: SeveritySchema.default('MEDIUM'), maxComments: Positive.default(20) }).prefault({}),
   workDir: z.string().min(1).default('~/.railhand/work'),
   knowledge: z
-    .strictObject({ ttl: Duration.default('7d'), maxFileKb: Positive.default(20), knownFiles: z.string().min(1).optional() })
+    .strictObject({ ttl: Duration.default('7d'), maxFileKb: Positive.default(40), knownFiles: z.string().min(1).optional() })
     .prefault({}),
   bestPractices: z.strictObject({ maxAge: Duration.default('90d'), maxTechnologies: Positive.default(6) }).prefault({}),
   notify: z

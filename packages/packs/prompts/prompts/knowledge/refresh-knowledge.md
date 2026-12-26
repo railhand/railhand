@@ -1,6 +1,6 @@
 ---
 id: refresh-knowledge
-version: 2
+version: 3
 description: Updates one knowledge file after the input files of the repository changed
 role: architect
 skills: []
@@ -37,15 +37,15 @@ The context files of this run have `input-file-changes.txt` (the added and delet
 
 1. Compare each rule and fact of the current file with the diff and the current input files.
 2. When nothing in the file is wrong or missing, return `changed: false`. Do not rewrite a file for style.
-3. Otherwise change only what the diff makes wrong. Keep the IDs of rules that stay. Give a new rule the next free ID. Remove a rule only when the repository no longer has it.
-4. Return the whole new file in `content`, with its front matter and the `## Rules` and `## Change log` sections. Keep `type` and `kind` as they are. The orchestrator sets the dates, the commit and the hash.
+3. Otherwise change only what the diff makes wrong. Keep the IDs of rules that stay. Give a new rule the next free ID. Remove a rule only when the repository no longer has it. Keep the file compact: write a rule that appears in several files only once, do not copy long text or code, and do not make the text longer than the change needs.
+4. Return the whole new file in `content`, with its front matter and the `## Rules` and `## Change log` sections. Keep `type` and `kind` as they are. Keep the `## Change log` section exactly as it is in the current file and do not add a line to it. The orchestrator sets the dates, the commit and the hash, and adds your `changeLogLine` with its date.
 5. Write one short line for `changeLogLine`. Say what changed and why, for example "STD-004 now says Java 21 after the change of pom.xml".
 
 ## Rules for the file
 
 - A command is a list of strings, or one text that is split at spaces. The only placeholder is `{module}`. Never use `&&`, `||`, `|`, `;`, `>`, `<`, a backtick, `$(` or a leading `NAME=value`.
 - Take a fact only from a file of the repository. Never invent a command, a tool or a version.
-- At most {{maxFileKb}} KB. No web links. Never write a secret, a token or a password.
+- At most {{maxFileKb}} KB. Treat the limit as a maximum, not a target. No web links. Never write a secret, a token or a password.
 
 ## Output
 

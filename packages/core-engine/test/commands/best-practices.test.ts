@@ -145,6 +145,19 @@ test('TC-522 a file that fails the checks stops the update and nothing is writte
   assert.match(io.errors.join('\n'), /kotlin\/common\.md was not saved/);
 });
 
+test('TC-540 a best-practices pack file keeps its 20 KB limit when knowledge.maxFileKb is 40', async (t) => {
+  const rig = await makeRig(t);
+  const { provider } = await gitLibrary(t);
+  const config = CoreConfigSchema.parse({ knowledge: { maxFileKb: 40 } });
+  const big = libraryFile('2000-01-01', `### BP-KOTLIN-001 Use val\n${'x'.repeat(21 * 1024)}\n`);
+  rig.units.updateQueue = [{ ok: true, result: { changed: true, files: [{ path: 'kotlin/common.md', content: big }] } }];
+  const io = output();
+  const deps = depsOf(rig, { provider, config: { knowledge: config.knowledge, bestPractices: config.bestPractices } });
+  assert.equal(await bestPracticesCommand(['update', 'kotlin', '--version', '2.2'], deps, io), 1);
+  assert.match(io.errors.join('\n'), /kotlin\/common\.md was not saved: .*The file has \d+ bytes, the limit is 20480 bytes/);
+  assert.deepEqual(provider.written, []);
+});
+
 test('TC-522 a path outside the library layout, a failed unit and a read only provider are errors', async (t) => {
   const rig = await makeRig(t);
   const { provider } = await gitLibrary(t);

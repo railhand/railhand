@@ -1,6 +1,6 @@
 ---
 id: update-best-practices
-version: 1
+version: 2
 description: Updates the best-practices files of one technology from public sources
 role: architect
 skills: []
@@ -44,7 +44,7 @@ The current file for this line (it may be empty):
 
 ## Rules for the files
 
-- At most 20 KB for a file (the default of `knowledge.maxFileKb`, which the engine checks before it saves). Do not write web links. Never write a secret.
+- At most 20 KB for a file. The engine checks this limit before it saves. Do not write web links. Never write a secret.
 - When nothing new is found, return `changed: false` and `files: []`.
 
 ## Output
