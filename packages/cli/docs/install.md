@@ -7,8 +7,8 @@ Use this page to install the `railhand` command on macOS, Linux or Windows. You 
 | Need | Why |
 |---|---|
 | Node.js 24.12 or newer (26 is the best choice) | Runs `railhand`. |
-| `git` | Clones repositories and makes commits. |
-| `gitleaks` 8.19 or newer | Scans for secrets. The command `railhand doctor` checks it. |
+| `git` | Clones repositories and makes commits. `railhand doctor` needs it on `PATH`. |
+| `gitleaks` 8.19 or newer | Scans for secrets. `railhand doctor` needs it on `PATH`. |
 | An agent CLI that is installed and logged in | For example `claude` for the `claude-code` module. |
 | npm 11.10 or newer | Only when you work from a clone of the repository. |
 
@@ -46,7 +46,38 @@ Use this page to install the `railhand` command on macOS, Linux or Windows. You 
    gitleaks version
    ```
 
-   In a clone of the repository, the command `npm run install-gitleaks -- --dest <folder>` downloads the pinned release and checks its SHA-256.
+### Install the pinned gitleaks and set PATH
+
+1. In a clone of the repository, install the pinned release into a folder:
+
+   ```bash
+   npm run install-gitleaks -- --dest <folder>
+   ```
+
+   The command downloads release 8.28.0 and checks its SHA-256 from `scripts/gitleaks-checksums.json`.
+   On Windows the file is `gitleaks.exe`.
+2. Add the folder to `PATH` in the current shell and check the version.
+
+   macOS:
+
+   ```bash
+   export PATH="$HOME/.local/bin:$PATH"
+   gitleaks version
+   ```
+
+   Linux:
+
+   ```bash
+   export PATH="$HOME/.local/bin:$PATH"
+   gitleaks version
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
+   $env:Path = "$HOME\.local\bin;$env:Path"
+   gitleaks.exe version
+   ```
 
 ## Check if a release exists
 
@@ -79,28 +110,32 @@ Use `railhand` in every command of the guide as it is written. The install puts 
 
 ## Install from a clone
 
-Use this way when there is no release. You run the TypeScript source files with Node.js, so you need no build step.
+Use this way when there is no release. A source checkout needs Node.js 24.12 or newer, npm 11.10 or newer, `npm ci --ignore-scripts` and `npm run build`. The repository workflow uses `npm ci`, not `npm install`.
 
-1. Clone the repository and install the packages. Do not use `npm install`, because it changes the lock file:
+1. Clone the repository, install the packages and build them:
 
    ```bash
    git clone https://github.com/railhand/railhand.git
    cd railhand
    npm ci --ignore-scripts
+   npm run build
    ```
 
    If your default Node.js is older than 24.12 on a Mac, put a newer one first on your `PATH`. For example, `export PATH=/opt/homebrew/bin:$PATH`.
 2. Run the command from the root of the clone:
 
    ```bash
-   node --conditions=source packages/cli/src/bin.ts --help
+   node packages/cli/dist/bin.js --help
    ```
 
-3. Read each `railhand` command of the guide as `node --conditions=source packages/cli/src/bin.ts`. For example, `railhand doctor` becomes:
+3. Read each `railhand` command of the guide as `node packages/cli/dist/bin.js <command>`. For example, `railhand doctor` becomes:
 
    ```bash
-   node --conditions=source packages/cli/src/bin.ts doctor
+   node packages/cli/dist/bin.js doctor
    ```
+
+   Run the command from a shell that has the needed environment variables.
+   Development tests still run source files with `--conditions=source`.
 
 The example files are in `packages/cli/examples/` of the clone.
 
@@ -150,7 +185,7 @@ With no release, build a tarball in a clone. Then add the tarball. Run the first
 ```bash
 npm run build
 npm pack --workspace @railhand/auth-oidc
-node --conditions=source packages/cli/src/bin.ts plugin add ./railhand-auth-oidc-0.1.0.tgz
+node packages/cli/dist/bin.js plugin add ./railhand-auth-oidc-0.1.0.tgz
 ```
 
 The package `auth-ldap` has the runtime dependency `ldapts`. Its `plugin add` stops with exit code 2 until the package has a file `npm-shrinkwrap.json`. See the [README of auth-ldap](../../modules/auth-ldap/README.md). The overviews of the two modules are [auth-oidc](../../modules/auth-oidc/docs/overview.md) and [auth-ldap](../../modules/auth-ldap/docs/overview.md).

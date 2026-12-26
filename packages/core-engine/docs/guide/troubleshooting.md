@@ -76,6 +76,14 @@ A start error stops `serve` and `run-once` with exit code 2 and prints the line 
 
 A key that ends with `Env` must name a variable in upper case. A pasted token stops the start with the message `value must be a variable name`. The message never prints the token.
 
+### Start from a source checkout
+
+`railhand doctor` needs `git` and `gitleaks` 8.19 or newer on `PATH`. See [Install railhand](../../../cli/docs/install.md#what-you-need) for the tools and `PATH` commands.
+
+A source checkout needs Node.js 24.12 or newer. Run `npm ci --ignore-scripts`, then `npm run build`. Use `npm ci`, not `npm install`. Start each command as `node packages/cli/dist/bin.js <command>` in a shell with the needed environment variables.
+
+If `dist/bin.js` cannot find `@railhand/core-engine`, dependencies or workspace links are missing or broken. Run `npm ci --ignore-scripts` to reinstall them, then `npm run build` to rebuild changed source packages.
+
 ## Stories that wait
 
 A waiting story is not always a problem. Check the cause in this order:
@@ -88,6 +96,8 @@ A waiting story is not always a problem. Check the cause in this order:
 6. **The kill switch is on.** See [The kill switch](#the-kill-switch).
 7. **A required CI check did not start.** The orchestrator waits `ci.waitMinutes`, writes the missing check in the pull request report and goes on.
 8. **A markdown file is not valid.** The story stays in `inbox/` or does not move after an answer. `ATTENTION.md` names the file and the reason. Check that the round file has `status: answered`.
+
+Follow [Getting started in local mode](getting-started-local.md#run-your-first-story) for the full local story flow and [Monitor the story](getting-started-local.md#monitor-the-story) for the locations of `BOARD.md` and `ATTENTION.md`. See [Answer questions](getting-started-local.md#answer-questions) and [Approve the specification](getting-started-local.md#approve-the-specification) for those steps.
 
 ### The lock file
 

@@ -68,7 +68,7 @@ Legend: purple is your action, blue is `railhand`, pink is a Claude run and gray
 2. Install any missing tool:
    - **Node.js and `git`:** install with your OS package manager or a version manager.
    - **Claude Code:** install `@anthropic-ai/claude-code` as Anthropic describes.
-   - **`gitleaks`:** install for your OS.
+   - **`gitleaks` 8.19 or newer:** must be on `PATH` for `railhand doctor`. See [Install railhand](../../../cli/docs/install.md#what-you-need) for the pinned release and `PATH` commands.
 
    macOS:
 
@@ -107,16 +107,19 @@ Legend: purple is your action, blue is `railhand`, pink is a Claude run and gray
 
    Use `railhand` directly in all commands below.
 
-5. **Option B: run from a repository clone.**
+5. **Option B: run from a source checkout.**
+
+   A source checkout needs Node.js 24.12 or newer, npm 11.10 or newer, `npm ci --ignore-scripts` and `npm run build`.
 
    ```bash
    git clone https://github.com/railhand/railhand.git
    cd railhand
    npm ci --ignore-scripts
-   node --conditions=source packages/cli/src/bin.ts --help
+   npm run build
+   node packages/cli/dist/bin.js --help
    ```
 
-   Run every `railhand` command below as `node --conditions=source packages/cli/src/bin.ts` from the clone root. Never run `npm install`, because it changes `package-lock.json`.
+   Run every `railhand` command below as `node packages/cli/dist/bin.js <command>` from the clone root. Use `npm ci`, not `npm install`. Run the command in a shell with the needed environment variables.
 
 ## Create the configuration YAML
 
@@ -270,7 +273,7 @@ An OAuth token keeps agent runs separate from your interactive login. It is requ
    railhand start add-discount.md
    ```
 
-3. Start the orchestrator loop in the terminal that has your environment variables:
+3. Start the orchestrator loop in the terminal that has `RAILHAND_GITHUB_TOKEN` and, when used, the agent key variable such as `CLAUDE_CODE_OAUTH_TOKEN`:
 
    ```bash
    railhand serve
