@@ -126,3 +126,6 @@
 
 # T-75 commands.install (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`install` installs the dependencies needed before the checks' }
+
+# AC-814.2 analyze-requirements targetRepository forms (listed under AC-2002.3 because the test accepts AC-2002.2 to AC-2002.9)
+- { prompt: analyze-requirements, ac: AC-2002.3, phrase: 'do not invent a host id' }

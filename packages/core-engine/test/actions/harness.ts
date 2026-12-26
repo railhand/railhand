@@ -13,7 +13,7 @@ import { hostOfUrl } from '../../src/actions/review-url.ts';
 import { readSpec } from '../../src/actions/spec-files.ts';
 import { Masker } from '../../src/log/mask.ts';
 import { RunLog, readRunLog } from '../../src/log/run-log.ts';
-import { repositoryResolver } from '../../src/engine/repo-resolve.ts';
+import { repositoryNormalizer, repositoryResolver } from '../../src/engine/repo-resolve.ts';
 import { workPaths } from '../../src/work/layout.ts';
 import type { WorkPaths } from '../../src/work/layout.ts';
 import type { Action } from '../../src/workflow/actions.ts';
@@ -135,8 +135,8 @@ export async function makeHarness(t: TestContext, options: HarnessOptions = {}):
   const out: string[] = [];
   const masker = new Masker();
   const runLog = (key: string): RunLog => new RunLog(paths.runLog(key), { clock, masker });
-  const cfg = buildCfg(options.config);
   const codeHost = options.codeHost === true ? await FakeCodeHost.create({ dir: join(workDir, 'remote'), hostId: 'github', clock }) : undefined;
+  const cfg = buildCfg(options.config, repositoryNormalizer(options.catalog ?? {}, codeHost === undefined ? [] : [codeHost]));
   const stopped: string[] = [];
   const executor = makeExecutor({ options, workDir, stopped, codeHost, ports: { tracker, docs, notifier }, services: { units, gates, knowledge, failures, profiles }, state, runLog, clock, out });
 

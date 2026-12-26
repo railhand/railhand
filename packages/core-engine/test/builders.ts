@@ -1,6 +1,7 @@
 import type { Question, RequirementsReview, Spec, StoryRecord } from '@railhand/core-api';
 import { buildPartRecord, buildStoryRecord } from '@railhand/core-testkit';
 import { CoreConfigSchema } from '../src/config/core-schema.ts';
+import { repositoryNormalizer } from '../src/engine/repo-resolve.ts';
 import type { GateReport, StepFailure } from '../src/engine/services.ts';
 import type { GatesDone, KnowledgeDone, Observation, Outcome, StepFailed, UnitDone, WorkflowConfig } from '../src/workflow/types.ts';
 import { workflowConfig } from '../src/workflow/types.ts';
@@ -11,9 +12,13 @@ export { buildPartRecord };
 export const KEY = 'TASK-0001';
 
 /** The workflow settings with the defaults of the core config. */
-export function buildCfg(patch: Record<string, unknown> = {}): WorkflowConfig {
+export function buildCfg(patch: Record<string, unknown> = {}, resolveRepository?: (value: string) => string | undefined): WorkflowConfig {
   const core = CoreConfigSchema.parse({ user: { name: 'jdoe' }, ...patch });
-  return workflowConfig(core, (url) => url.startsWith('https://github.yourcompany.example/'));
+  return workflowConfig(
+    core,
+    (url) => url.startsWith('https://github.yourcompany.example/'),
+    resolveRepository ?? repositoryNormalizer(core.repositories.catalog, []),
+  );
 }
 
 /** A story record in a state. The story has no parts and no old marker. */

@@ -1,5 +1,6 @@
 import type { Issue, Question, RoundAnswers, RunMode, Signal, Spec, SpecReview, StartRequest, StoryRecord, TrackerUser } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
+import { repositoryNormalizer } from '../engine/repo-resolve.ts';
 import type { GateReport, KnowledgeResult, StepFailure } from '../engine/services.ts';
 import type { PlannedReview } from '../runs/review-checks.ts';
 import type { PartObservation } from './part-types.ts';
@@ -18,10 +19,16 @@ export interface WorkflowConfig {
   review: CoreConfig['review'];
   /** True when a configured code host accepts the URL as a pull request URL (AC-303.2). It must be a pure function. */
   acceptsPullRequestUrl(url: string): boolean;
+  /** Turns a repository value into `host:owner/name`, or `undefined` when no form fits (AC-814.2). It must be a pure function. */
+  resolveRepository(value: string): string | undefined;
 }
 
 /** Makes the workflow settings from the core config. */
-export function workflowConfig(core: CoreConfig, acceptsPullRequestUrl: (url: string) => boolean = () => false): WorkflowConfig {
+export function workflowConfig(
+  core: CoreConfig,
+  acceptsPullRequestUrl: (url: string) => boolean = () => false,
+  resolveRepository: (value: string) => string | undefined = repositoryNormalizer(core.repositories.catalog, []),
+): WorkflowConfig {
   return {
     mode: core.mode,
     tracker: core.modules.tracker,
@@ -32,6 +39,7 @@ export function workflowConfig(core: CoreConfig, acceptsPullRequestUrl: (url: st
     ci: core.ci,
     review: core.review,
     acceptsPullRequestUrl,
+    resolveRepository,
   };
 }
 

@@ -37,6 +37,31 @@ test('TC-307 the target repository of the result is saved in the record when the
   assert.equal(find(actions, 'set-state')?.patch?.repository, 'github:yourcompany/sample');
 });
 
+test('TC-2316 Gate 0 saves the canonical repository for an unambiguous short name and writes it to requirements', () => {
+  const record = readyRecord('ANALYZING');
+  delete record.repository;
+  const catalogCfg = buildCfg({ repositories: { catalog: { railhand: 'public:railhand/railhand' } } });
+  const outcome = unitDone('analyze-requirements', review({ targetRepository: 'railhand/railhand' }));
+  const actions = decide(record, buildObs({ outcomes: [outcome] }), catalogCfg, NOW);
+  assert.equal(find(actions, 'post-questions'), undefined);
+  const state = must(actions, 'set-state');
+  assert.equal(state.to, 'SPEC_DRAFTING');
+  assert.equal(state.patch?.repository, 'public:railhand/railhand');
+  assert.equal(must(actions, 'write-requirements').review.targetRepository, 'public:railhand/railhand');
+});
+
+test('TC-2316 a story with the canonical repository keeps it and gets no needless repository patch', () => {
+  const record = readyRecord('ANALYZING', { repository: 'public:railhand/railhand' });
+  const catalogCfg = buildCfg({ repositories: { catalog: { railhand: 'public:railhand/railhand' } } });
+  const outcome = unitDone('analyze-requirements', review({ targetRepository: 'railhand/railhand' }));
+  const actions = decide(record, buildObs({ outcomes: [outcome] }), catalogCfg, NOW);
+  assert.equal(find(actions, 'post-questions'), undefined);
+  const state = must(actions, 'set-state');
+  assert.equal(state.to, 'SPEC_DRAFTING');
+  assert.equal(state.patch?.repository, undefined);
+  assert.equal(must(actions, 'write-requirements').review.targetRepository, 'public:railhand/railhand');
+});
+
 test('TC-303 a new story without knowledge starts with the knowledge step, then the analysis', () => {
   const first = decide(buildRecord('ANALYZING'), buildObs(), cfg, NOW);
   assert.deepEqual(kinds(first), ['prepare-knowledge']);
@@ -101,4 +126,16 @@ test('TC-342 a target repository of the result that is not a valid repository re
   const actions = decide(record, buildObs({ outcomes: [unitDone('analyze-requirements', review({ targetRepository: 'github:../x' }))] }), cfg, NOW);
   assert.equal(find(actions, 'post-questions')?.round.questions.at(0)?.id, 'Q-REPOSITORY');
   assert.equal(find(actions, 'set-state')?.patch?.repository, undefined);
+});
+
+test('TC-2318 the repository question names the accepted forms', () => {
+  const record = readyRecord('ANALYZING');
+  delete record.repository;
+  const result = review();
+  delete result.targetRepository;
+  const actions = decide(record, buildObs({ outcomes: [unitDone('analyze-requirements', result)] }), cfg, NOW);
+  const context = must(actions, 'post-questions').round.questions[0]?.context ?? '';
+  assert.match(context, /repository URL/);
+  assert.match(context, /host:owner\/name/);
+  assert.match(context, /repositories\.catalog/);
 });
