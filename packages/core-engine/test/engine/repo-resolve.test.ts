@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import type { CodeHost } from '@railhand/core-api';
 import { FakeCodeHost, tempDir } from '@railhand/core-testkit';
-import { repositoryResolver } from '../../src/engine/repo-resolve.ts';
+import { repositoryNormalizer, repositoryResolver } from '../../src/engine/repo-resolve.ts';
 import { RepoSources } from '../../src/engine/repo-sources.ts';
 import { RepoNames } from '../../src/repos/names.ts';
 import { featureStart, makeHarness } from '../actions/harness.ts';
@@ -14,6 +15,54 @@ async function resolver(t: Parameters<typeof tempDir>[0]): Promise<(value: strin
   const host = await FakeCodeHost.create({ dir: await tempDir(t), hostId: 'github', baseUrl: BASE });
   return repositoryResolver(CATALOG, [host]);
 }
+
+async function normalizer(t: Parameters<typeof tempDir>[0], catalog: Record<string, string>): Promise<(value: string) => string | undefined> {
+  const host = await FakeCodeHost.create({ dir: await tempDir(t), hostId: 'public', baseUrl: 'https://github.com' });
+  return repositoryNormalizer(catalog, [host]);
+}
+
+test('TC-2315 canonical, catalog key, URL and an unambiguous short form give the same repository', async (t) => {
+  const normalize = await normalizer(t, { railhand: 'public:railhand/railhand' });
+  assert.equal(normalize('public:railhand/railhand'), 'public:railhand/railhand');
+  assert.equal(normalize('railhand'), 'public:railhand/railhand');
+  assert.equal(normalize('https://github.com/railhand/railhand'), 'public:railhand/railhand');
+  assert.equal(normalize('railhand/railhand'), 'public:railhand/railhand');
+  assert.equal(normalize('  railhand/railhand\n'), 'public:railhand/railhand');
+});
+
+test('TC-2315 an unknown, ambiguous or invalid repository is not recognized', async (t) => {
+  const normalize = await normalizer(t, {
+    railhand: 'public:railhand/railhand',
+    other: 'another:railhand/railhand',
+    broken: 'not-a-repository',
+  });
+  assert.equal(normalize('railhand/railhand'), undefined);
+  assert.equal(normalize('unknown/name'), undefined);
+  assert.equal(normalize('broken'), undefined);
+  assert.equal(normalize('https://other.example/railhand/railhand'), undefined);
+  assert.equal(normalize('github:../x'), undefined);
+  assert.equal(normalize(''), undefined);
+  assert.equal(repositoryNormalizer({}, [])('railhand/railhand'), undefined);
+  assert.equal(repositoryNormalizer({ one: 'public:railhand/railhand', two: 'public:railhand/railhand' }, [])('railhand/railhand'), undefined);
+});
+
+test('TC-2315 the start keeps text that no form fits and an invalid catalog value does not resolve', async (t) => {
+  const host = await FakeCodeHost.create({ dir: await tempDir(t), hostId: 'public', baseUrl: 'https://github.com' });
+  const invalid = { railhand: 'not-a-repository' };
+  const normalize = repositoryNormalizer(invalid, [host]);
+  const resolve = repositoryResolver(invalid, [host]);
+  assert.equal(normalize('railhand'), undefined);
+  assert.equal(resolve('railhand'), 'railhand');
+  assert.equal(resolve('railhand/railhand'), 'railhand/railhand');
+  assert.equal(resolve('github:yourcompany/api'), 'github:yourcompany/api');
+  assert.equal(repositoryResolver({ railhand: 'public:railhand/railhand' }, [host])('railhand/railhand'), 'public:railhand/railhand');
+});
+
+test('TC-2315 the short form uses only the catalog and never a code host parser', () => {
+  const host = { parseRepositoryUrl: () => ({ hostId: 'public', owner: 'railhand', name: 'railhand' }) } as unknown as CodeHost;
+  assert.equal(repositoryNormalizer({}, [host])('railhand/railhand'), undefined);
+  assert.equal(repositoryNormalizer({ other: 'public:other/railhand' }, [host])('railhand/railhand'), undefined);
+});
 
 test('TC-835 a URL, host:owner/name and a catalog key all become host:owner/name', async (t) => {
   const resolve = await resolver(t);

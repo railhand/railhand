@@ -34,7 +34,7 @@ import type { OrchestratorOptions } from './options.ts';
 import { createServices } from './services-build.ts';
 import { pickAdapters } from './ports.ts';
 import type { AdapterSet } from './ports.ts';
-import { repositoryResolver } from './repo-resolve.ts';
+import { repositoryNormalizer } from './repo-resolve.ts';
 import { RepoSources } from './repo-sources.ts';
 import type { ExecutorServices, UnitService } from './services.ts';
 import { RunningUnits } from './unit-adapter.ts';
@@ -147,6 +147,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   const services: ExecutorServices = { units: built.units, gates: built.gates, knowledge: built.knowledge, failures: sink, profiles: built.profiles };
   const ports: ExecutorPorts = { tracker: adapters.tracker, docs: adapters.docs, notifier, locator, codeHost: (id) => hosts.find((host) => host.hostId === id), codeHostOfUrl: (url) => hostOfUrl(hosts, url) };
   const git = gitUserOf(core, options.gitUser);
+  const normalizeRepository = repositoryNormalizer(core.repositories.catalog, hosts);
   const executor = new ActionExecutor(ports, services, adapters.state, runLog, options.clock, {
     workDir: core.workDir,
     logger,
@@ -156,7 +157,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
         running.end(id);
       },
     },
-    resolveRepository: repositoryResolver(core.repositories.catalog, hosts),
+    resolveRepository: (value) => normalizeRepository(value) ?? value,
     ...checkouts,
     checkoutsDir: cloneRoot,
     repoFolder: (repository) => names.folderOf(repository),
@@ -168,6 +169,6 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
     ...(git === undefined ? {} : { gitUser: git }),
     ...(options.maxAttachmentBytes === undefined ? {} : { maxAttachmentBytes: options.maxAttachmentBytes }),
   });
-  const workflow = workflowConfig(core, (url) => hosts.some((host) => host.parsePullRequestUrl(url) !== undefined));
+  const workflow = workflowConfig(core, (url) => hosts.some((host) => host.parsePullRequestUrl(url) !== undefined), normalizeRepository);
   return { core, options, adapters, logger, masker, paths, names, sources, running, sink, breakers: lead.breakers, leadCfg, lead, workflow, executor, services, notifier, processLog, runLog, mutex, baseEnv, hosts, ...(built.knowledgeService === undefined ? {} : { knowledgeService: built.knowledgeService }), ...(built.roleOfPrompt === undefined ? {} : { roleOfPrompt: built.roleOfPrompt }) };
 }

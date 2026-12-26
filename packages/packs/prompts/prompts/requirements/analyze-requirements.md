@@ -1,6 +1,6 @@
 ---
 id: analyze-requirements
-version: 2
+version: 3
 description: Checks a story against the Definition of Ready and asks the open questions
 role: architect
 skills: []
@@ -40,7 +40,7 @@ The context files of this run have `issue.md`, `comments.md`, `links.md`, the at
 ## Steps
 
 1. Set `kind`: `feature`, `bug`, or `review`. Use `review` only when the story only asks for a review of a pull request and the pull request URL is in the story text. Copy the URL exactly into `pullRequestUrl`.
-2. Set `targetRepository` (where the code changes) and `relatedRepositories` (other repositories that the story or the knowledge names, with the names as written there).
+2. Set `targetRepository` (where the code changes) to the repository value from the story text, a repository URL, `<code host id>:<owner>/<name>` or a key of `repositories.catalog`. Copy the value as the story gives it and do not invent a host id. Set `relatedRepositories` (other repositories that the story or the knowledge names, with the names as written there).
 3. Write the requirements as `REQ-001`, `REQ-002` and so on. Give each a short text and draft acceptance criteria in EARS form with one `SHALL` and concrete values, numbered `AC-001.1`.
 4. Check the code where the story says how it works. When the story says the code works in a way that it does not, ask a question.
 5. Fill `dorChecks` with these IDs: `goal`, `acceptance-criteria`, `target-repository`, `contracts` (all APIs and files the work needs are known), and `open-questions`. Set `passed` and write a `note`. The note of a failed check must read as a question to the person.

@@ -1,10 +1,11 @@
-import { RequirementsReviewSchema, parseRepoRef } from '@railhand/core-api';
+import { RequirementsReviewSchema } from '@railhand/core-api';
 import type { Question, RequirementsReview, StoryKind } from '@railhand/core-api';
 import type { Action, RecordPatch } from './actions.ts';
 import { reviewAnalyzedMarker } from './ids.ts';
 import { knowledgeStep } from './knowledge-step.ts';
 import { isPrFix } from './part-helpers.ts';
 import { decidePrFixStart } from './pr-fix-steps.ts';
+import { REPOSITORY_QUESTION_ID } from './repository-answer.ts';
 import { askRound, block, lastOutcome, pendingIds, setState } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 import type { Outcome, UnitDone } from './types.ts';
@@ -12,9 +13,9 @@ import type { Outcome, UnitDone } from './types.ts';
 const ANALYZE = 'analyze-requirements';
 
 const REPOSITORY_QUESTION: Question = {
-  id: 'Q-REPOSITORY',
+  id: REPOSITORY_QUESTION_ID,
   title: 'No target repository was found. Which repository should be changed?',
-  context: 'The story names no repository, and the analysis could not find one.',
+  context: 'The story names no repository, and the analysis could not find one. Write a repository URL, host:owner/name, a key of repositories.catalog or owner/name when one catalog entry has it.',
   options: [],
   recommended: '',
 };
@@ -67,13 +68,15 @@ export function storyKindOf(ctx: StepContext, review: RequirementsReview): Story
 
 function gatePassed(ctx: StepContext, review: RequirementsReview, handle: string[]): Action[] {
   const { record } = ctx;
-  const repository = record.repository ?? review.targetRepository;
-  if (repository === undefined || parseRepoRef(repository) === undefined) return askRound(ctx, { kind: 'questions', questions: [REPOSITORY_QUESTION], handle });
+  const candidate = record.repository ?? review.targetRepository;
+  const repository = candidate === undefined ? undefined : ctx.cfg.resolveRepository(candidate);
+  if (repository === undefined) return askRound(ctx, { kind: 'questions', questions: [REPOSITORY_QUESTION], handle });
   const kind = storyKindOf(ctx, review);
-  const changes: RecordPatch = { ...(record.repository === undefined ? { repository } : {}), ...(kind === record.kind ? {} : { kind }) };
+  const changes: RecordPatch = { ...(record.repository === repository ? {} : { repository }), ...(kind === record.kind ? {} : { kind }) };
   const patch = Object.keys(changes).length === 0 ? undefined : changes;
+  const analysed = review.targetRepository === repository ? review : { ...review, targetRepository: repository };
   return [
-    { kind: 'write-requirements', storyKey: record.key, review },
+    { kind: 'write-requirements', storyKey: record.key, review: analysed },
     setState(ctx, 'SPEC_DRAFTING', 'requirements are clear, Gate 0 passed', { handle, ...(patch === undefined ? {} : { patch }) }),
   ];
 }

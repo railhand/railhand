@@ -1,10 +1,29 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { TestContext } from 'node:test';
+import { FakeCodeHost, tempDir } from '@railhand/core-testkit';
+import { repositoryNormalizer } from '../../src/engine/repo-resolve.ts';
 import { decide } from '../../src/workflow/decide.ts';
 import { KEY, buildCfg, buildObs, buildRecord, knowledgeDone, question, readyRecord, review, stepFailed, unitDone } from '../builders.ts';
 import { NOW, find, kinds, must } from './helpers.ts';
 
 const cfg = buildCfg();
+
+async function repositoryCfg(t: TestContext, catalog: Record<string, string> = { railhand: 'public:railhand/railhand' }) {
+  const host = await FakeCodeHost.create({ dir: await tempDir(t), hostId: 'public', baseUrl: 'https://github.com' });
+  return buildCfg({ repositories: { catalog } }, repositoryNormalizer(catalog, [host]));
+}
+
+function repositoryRound(answer: string, round = 1) {
+  const record = askedRecord(round, 'ANALYZING', [`railhand:${KEY}:round-${String(round)}`]);
+  delete record.repository;
+  const obs = buildObs({
+    signals: [{ kind: 'answered' }],
+    answers: { round, answers: [{ questionId: 'Q-REPOSITORY', text: answer }] },
+    roundQuestions: [question('Q-REPOSITORY', 'Which repository should be changed?')],
+  });
+  return { record, obs };
+}
 
 function askedRecord(round: number, from: 'ANALYZING' | 'SPEC_DRAFTING', ids: string[]) {
   return readyRecord('NEEDS_REFINEMENT', { stateBefore: from, handled: { commentIds: [`railhand:${KEY}:knowledge-ready`, ...ids], fileHashes: {} }, counters: { refinementRounds: round, specFixRounds: 0, adviceCalls: 0, restarts: {}, transientRetries: {} } });
@@ -146,4 +165,60 @@ test('TC-345 knowledge that is blocked blocks the story and a failed knowledge s
   assert.match(find(blocked, 'notify')?.notification.report ?? '', /tool java is missing/);
   const failed = decide(buildRecord('ANALYZING'), buildObs({ outcomes: [stepFailed('knowledge', 1, 'knowledge')] }), cfg, NOW);
   assert.deepEqual(failed, []);
+});
+
+test('TC-2317 an answer to Q-REPOSITORY saves the canonical repository in the same set-state and keeps the exact text', async (t) => {
+  const repoCfg = await repositoryCfg(t);
+  const answers = [
+    'A: https://github.com/railhand/railhand',
+    'Q1: other, https://github.com/railhand/railhand',
+    'https://github.com/railhand/railhand',
+    'railhand',
+    'public:railhand/railhand',
+    'railhand/railhand',
+    'Q1: railhand/railhand',
+    'other, railhand',
+  ];
+  for (const answer of answers) {
+    const { record, obs } = repositoryRound(answer);
+    const actions = decide(record, obs, repoCfg, NOW);
+    assert.deepEqual(kinds(actions), ['record-decisions', 'set-state'], answer);
+    const state = must(actions, 'set-state');
+    assert.equal(state.to, 'ANALYZING', answer);
+    assert.equal(state.patch?.repository, 'public:railhand/railhand', answer);
+    assert.equal(must(actions, 'record-decisions').entries[0]?.answer, answer, answer);
+  }
+});
+
+test('TC-2318 an unrecognized or ambiguous answer does not change the repository and keeps the exact text', async (t) => {
+  const repoCfg = await repositoryCfg(t);
+  const invalid = ['blue', 'https://elsewhere.example/railhand/railhand', '', '   ', 'A: other,'];
+  for (const answer of invalid) {
+    const { record, obs } = repositoryRound(answer);
+    const actions = decide(record, obs, repoCfg, NOW);
+    assert.deepEqual(kinds(actions), ['record-decisions', 'set-state'], answer);
+    assert.equal(must(actions, 'set-state').patch?.repository, undefined, answer);
+    assert.equal(must(actions, 'record-decisions').entries[0]?.answer, answer, answer);
+  }
+  const ambiguous = await repositoryCfg(t, { one: 'public:railhand/railhand', two: 'other:railhand/railhand' });
+  for (const answer of ['railhand/railhand', 'A: railhand/railhand']) {
+    const { record, obs } = repositoryRound(answer);
+    assert.equal(must(decide(record, obs, ambiguous, NOW), 'set-state').patch?.repository, undefined, answer);
+  }
+});
+
+test('TC-2318 an invalid answer at the round limit still leads to BLOCKED when the question is asked again', async (t) => {
+  const repoCfg = await repositoryCfg(t);
+  const { record, obs } = repositoryRound('blue', 5);
+  const actions = decide(record, obs, repoCfg, NOW);
+  const state = must(actions, 'set-state');
+  assert.equal(state.to, 'ANALYZING');
+  assert.equal(state.patch?.repository, undefined);
+  record.state = 'ANALYZING';
+  delete record.stateBefore;
+  const result = review();
+  delete result.targetRepository;
+  const next = decide(record, buildObs({ outcomes: [unitDone('analyze-requirements', result)] }), repoCfg, NOW);
+  assert.equal(find(next, 'post-questions'), undefined);
+  assert.equal(must(next, 'set-state').to, 'BLOCKED');
 });

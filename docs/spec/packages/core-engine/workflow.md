@@ -278,6 +278,10 @@ All unit tests call `decide` with a record and an observation built by small hel
 | TC-353 | AC-302.4, AC-213.1, AC-213.2 | local mode, `user.email` is a git address that no tracker user has, the tracker gives the account `acc-77` with `currentUser`, a story of `acc-77` and one of `acc-99` | tick, and a story added with the login `local` | the story of `acc-77` is tracked and owned by `acc-77`, `findUserByEmail` is never called with the git address, and a tracker without `currentUser` gives no tracker account |
 | TC-306 | AC-303.2 | result `kind: review` with a URL that is not in the story text | decide | a question round, no review flow |
 | TC-307 | AC-303.1, AC-303.3 | `analyze-requirements` result with no questions, Gate 0 passed | decide | `set-state SPEC_DRAFTING` |
+| TC-2316 | AC-814.2, AC-303.3 | a story without a repository and an `analyze-requirements` result with `targetRepository: railhand/railhand` and catalog `{railhand: "public:railhand/railhand"}`, and a story whose record already has the canonical repository | decide | `set-state SPEC_DRAFTING` with `patch.repository` `public:railhand/railhand`, no `post-questions`, `write-requirements` gets the canonical value, and a record that already has the value gets no second patch |
+| TC-2317 | AC-814.2, AC-814.4 | an answered `Q-REPOSITORY` round with the answers `A: https://github.com/railhand/railhand`, `Q1: other, https://github.com/railhand/railhand`, `railhand`, `public:railhand/railhand` and `railhand/railhand` | decide | one `set-state` to `ANALYZING` with `patch.repository` `public:railhand/railhand`, and `record-decisions` keeps the exact answer text |
+| TC-2318 | AC-814.4 | answers to `Q-REPOSITORY` that are a random word, a URL of another host, an ambiguous short form or empty, then new questions at the round limit, and a story without a repository | decide | no `patch.repository`, the decision keeps the answer, the limit gives `BLOCKED`, and the question names a URL, `host:owner/name` and `repositories.catalog` |
+| TC-2319 | AC-814.2, AC-814.4, AC-303.3 | a story without a repository on a fake code host with catalog `{railhand: "github:railhand/railhand"}`, an analysis result with `railhand/railhand`, and another story whose analysis names no repository and whose `Q-REPOSITORY` answer is a URL | decide and execute | the first story reaches `SPEC_DRAFTING` with no question round. The second gets one `Q-REPOSITORY`, saves `github:railhand/railhand`, asks no second time and reaches `SPEC_DRAFTING` |
 | TC-308 | AC-304.1 | result with 3 questions | decide | one `post-questions` with 3 items, `notify` to reporter and assignee, `NEEDS_REFINEMENT` |
 | TC-309 | AC-304.2 | answered round 2 asked from `SPEC_DRAFTING`, `decisions.md` has `DEC-001` to `DEC-003` | decide | `decisions.md` gets `DEC-004` with the exact answer text, state `SPEC_DRAFTING` |
 | TC-310 | AC-304.3 | 5 rounds done, new questions | decide | `BLOCKED` |
@@ -335,6 +339,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 |---|---|---|
 | FR-301 | TC-301, TC-302 | T-06 |
 | FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353 | T-06 |
+| FR-303, FR-814 | TC-2316 to TC-2319 | T-79 |
 | FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73) | T-07, T-69, T-73 |
 | FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71) | T-07, T-71 |
 | FR-320 | TC-337 to TC-340, TC-344 | T-23 |

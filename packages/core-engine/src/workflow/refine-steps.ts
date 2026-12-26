@@ -2,6 +2,7 @@ import type { Action, DecisionEntry } from './actions.ts';
 import { chosenOption, optionLines } from './choice.ts';
 import { answeredMarker, decisionId, isHandled, marker, nextDecisionNumber, openRound, reminderUnit } from './ids.ts';
 import type { PostedRound } from './ids.ts';
+import { repositoryFromAnswers } from './repository-answer.ts';
 import { notify, setState } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 
@@ -47,11 +48,14 @@ export function decideRefinement(ctx: StepContext): Action[] {
   const answered = obs.signals.some((signal) => signal.kind === 'answered') && obs.answers?.round === round.number;
   if (!answered) return reminder(ctx, round);
   const handle = [answeredMarker(round.marker)];
-  const back = setState(ctx, askedFrom(ctx), `round ${String(round.number)} answered`, { handle });
+  const reason = `round ${String(round.number)} answered`;
   if (round.kind === 'questions') {
     const entries = decisionEntries(ctx);
+    const repository = repositoryFromAnswers(obs.answers?.answers, (value) => ctx.cfg.resolveRepository(value));
+    const back = setState(ctx, askedFrom(ctx), reason, { handle, ...(repository === undefined ? {} : { patch: { repository } }) });
     return [{ kind: 'record-decisions', storyKey: record.key, entries, idempotencyKey: marker(record.key, 'decisions', round.number) }, back];
   }
+  const back = setState(ctx, askedFrom(ctx), reason, { handle });
   const number = (obs.rounds.knowledge ?? 0) + 1;
   if (record.repository === undefined) return [back];
   return [{ kind: 'prepare-knowledge', storyKey: record.key, repository: record.repository, round: number, ...(obs.answers === undefined ? {} : { answers: obs.answers }) }, back];
