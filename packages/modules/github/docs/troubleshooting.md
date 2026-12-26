@@ -28,6 +28,12 @@ For each host, the module calls `GET /user` with a token or `GET /app` with the 
 
 When a check fails, `railhand doctor` ends with exit code 1, and `railhand serve` does not start. The check stops at the first host that fails.
 
+With a token, `github: ok` is printed after `GET /user` succeeds. A `401` means GitHub rejected the token. Check that the token is new, belongs to `github.com`, is copied without quotes or whitespace, and is set in the same terminal as `railhand`.
+
+Two failures have different messages. A missing variable prints `The environment variable X is not set or empty.` A rejected token prints `HTTP 401 from https://api.github.com/user`.
+
+The `doctor` command does not prove write access to the target repository. Check that the token has access to the repository. See [Credentials of the github module](../README.md#credentials) for fine-grained token permissions.
+
 ## Common problems
 
 The text of an HTTP error has the status and the URL without its query. It never has the token. GitHub also sends a reason in its answer, but the module does not show it. Open the URL with a tool such as `curl` and your own token when you need the reason.
@@ -35,7 +41,7 @@ The text of an HTTP error has the status and the URL without its query. It never
 | Problem | Message or sign | Cause | Fix |
 |---|---|---|---|
 | Variable not set | `The environment variable X is not set or empty.` | The variable that `codeHosts.auth.tokenEnv` or an App key names is not in the terminal that starts `railhand`. | Export the variable in the same terminal. See [Configuration](configuration.md#environment-variables-and-secrets). |
-| Bad token | `HTTP 401 from https://api.github.com/user` | The token is wrong, expired or revoked. A token for another site also gives 401. | Create a new token for the site of `apiUrl` and set the variable again. The module reads the variable at each call, so no restart is needed. |
+| Bad token | `HTTP 401 from https://api.github.com/user` | The token is wrong, expired or revoked. A token for another site also gives 401. | Create a new token for the site of `apiUrl` and set the variable again. The module reads the variable at each call, so no restart is needed. Check that the token is new, belongs to `github.com`, is copied without quotes or whitespace and is set in the same terminal as `railhand`. See [Credentials](../README.md#credentials) for fine-grained token permissions. |
 | Single sign-on | `HTTP 403` or `HTTP 404` on a repository of an organization | The organization uses single sign-on and the token is not authorized. | Authorize the token for the organization in the settings of the token. |
 | Missing scope or permission | `HTTP 403 from .../repos/...` or `HTTP 404 from .../repos/...` | The token has no right for this call. GitHub answers 404 for a private repository that the token cannot see. | Add the missing permission. See the table of rights in [Overview](overview.md#what-you-need). |
 | Checks of a private repository | `HTTP 403` or `HTTP 404` from `.../check-runs` | A fine-grained token has no `Checks` permission. | Use a GitHub App or a classic token with the scope `repo`. |

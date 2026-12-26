@@ -92,6 +92,7 @@ The watchdog runs on the second schedule. It uses `GITHUB_TOKEN` with `permissio
    | Secret | Used for |
    |---|---|
    | `ANTHROPIC_API_KEY` | The agent. Set `claudeCode.authEnv: ANTHROPIC_API_KEY` in the config. |
+   | `DEEPSEEK_API_KEY` (optional) | The agent module `pi` with DeepSeek. Set `pi.authEnv: DEEPSEEK_API_KEY` in the config and map the secret in the workflow `env:` step that runs `railhand`. |
    | `RAILHAND_ATLASSIAN_EMAIL` | The Atlassian account. |
    | `RAILHAND_ATLASSIAN_TOKEN` | The Atlassian API token. |
    | `RAILHAND_GITHUB_APP_ID` | The GitHub App. |
@@ -108,6 +109,21 @@ The watchdog runs on the second schedule. It uses `GITHUB_TOKEN` with `permissio
 The workflow also sets `RAILHAND_CONFIG` to `.github/railhand.yaml` and `RAILHAND__WORK_DIR` to a folder in the runner temp folder. You do not set them.
 
 The agent in this mode needs a long-lived credential, never the short-lived token of your own login. To use an OAuth token instead of an API key, run `claude setup-token` and save the result as the secret `CLAUDE_CODE_OAUTH_TOKEN`. Then add it to the `env` of the step "Run railhand for one story" and name it in `claudeCode.authEnv`.
+
+### DeepSeek key in GitHub Actions
+
+To use the module `pi` with DeepSeek, map the secret in the workflow `env:` block:
+
+```yaml
+      env:
+        DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+```
+
+A GitHub secret becomes an environment variable only when the workflow maps it in `env:`. The workflow runner does this substitution. Railhand does not fetch GitHub Secrets itself.
+
+The name on the left is the environment variable name that `pi.authEnv` must name. The secret name on the right may be different. The `env:` block must be on the step that runs `railhand`, for example the step `Run railhand for one story`.
+
+In the railhand config, set `pi.provider: deepseek`, `pi.authEnv: DEEPSEEK_API_KEY` and `agent.model: deepseek-flash`. See [DeepSeek cloud configuration](../../modules/pi/docs/configuration.md#deepseek-cloud-example) for the YAML and model rules. `pi.provider` and `pi.authEnv` are required in `github-actions` mode without a local model.
 
 ## Keep private values out of the file
 
