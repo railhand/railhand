@@ -33,7 +33,7 @@ The module reads the list `codeHosts`. Each entry of the list is one GitHub site
 | `codeHosts.id` | text | none | The host ID. Repository references use it, for example `public:yourcompany-oss/my-repo`. | yes |
 | `codeHosts.type` | text | none | The module ID of the code host. Write `github` for this module. | yes |
 | `codeHosts.apiUrl` | URL | none | The REST API URL. See the table of sites below. | yes |
-| `codeHosts.orgs` | list of text | `[]` | The organizations for the code search. With an App login, the first one also selects the installation. | no |
+| `codeHosts.orgs` | list of text | `[]` | Optional with default `[]`. With token authentication it limits code search to these organizations. It is not a repository allowlist and does not grant or remove token permissions. With an App login, the first organization finds the installation. | no |
 | `codeHosts.botReviewer` | `copilot` or `none` | `none` | `copilot` asks the Copilot review bot for a review. `none` asks nobody. | no |
 | `codeHosts.reviewers` | list of text | `[]` | GitHub logins to ask for a review. When the list and `reviewerTeams` are empty, GitHub uses CODEOWNERS. | no |
 | `codeHosts.reviewerTeams` | list of text | `[]` | Team slugs to ask for a review. You can write `org/slug` and the module sends the slug. | no |
@@ -42,6 +42,8 @@ The module reads the list `codeHosts`. Each entry of the list is one GitHub site
 | `codeHosts.auth.appIdEnv` | variable name | none | The variable that holds the GitHub App ID. It needs `privateKeyEnv`. | yes, for an App |
 | `codeHosts.auth.privateKeyEnv` | variable name | none | The variable that holds the App private key in PEM format. | yes, for an App |
 | `codeHosts.auth.installationId` | positive whole number | none | The installation ID of the App. Without it, the module finds the installation. | no |
+
+With empty `orgs`, `railhand` skips code search and logs the warning `searchCode needs codeHosts[].orgs. No search was made.`. An explicit target repository URL still works with empty `orgs`. See [Where files and repositories live](../../../core-engine/docs/guide/concepts.md#where-files-and-repositories-live).
 
 A variable name has capital letters, digits and underscores, and it starts with a letter. The config never holds a secret value. A value that is not a variable name stops the start.
 

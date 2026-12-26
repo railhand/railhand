@@ -154,8 +154,8 @@ Legend: purple is your action, blue is `railhand`, pink is a Claude run and gray
    | `user.githubLogin` | Your GitHub username. |
    | `user.email` | Git author email (use your GitHub no-reply address). |
    | `codeHosts[0].orgs` | Your GitHub user or organization name. |
-   | `repositories.roots` | Local folder with your clones. `railhand` creates `railhand-checkouts` in the first root for all its clones. |
-   | `markdown.dir` | Folder for stories and boards (default `~/railhand`). |
+   | `repositories.roots` | Local folder with your clones. `railhand` creates `railhand-checkouts` in the first root for all its clones. See [Where files and repositories live](concepts.md#where-files-and-repositories-live). |
+   | `markdown.dir` | Folder for stories and boards (default `~/railhand`). See [Where files and repositories live](concepts.md#where-files-and-repositories-live). |
 
 3. Optional: remove `notifiers: [desktop]` if you prefer console logs only.
 
@@ -266,6 +266,8 @@ An OAuth token keeps agent runs separate from your interactive login. It is requ
    ```
 
    Format `repository` as `<host-id>:<owner>/<repo>`, matching the `id` in `codeHosts`.
+
+   A full repository URL also works, for example `repository: https://github.com/railhand/railhand`. Use the URL of the repository root, not a folder or file inside it. A URL only in the body text is not the `repository` field. See [Where files and repositories live](concepts.md#where-files-and-repositories-live).
 
 2. Submit the file into `inbox/` inside `markdown.dir`:
 
