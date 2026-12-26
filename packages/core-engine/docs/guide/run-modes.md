@@ -92,7 +92,7 @@ The example files are [`packages/cli/examples/config/github-actions.yaml`](../..
 
 The workflow has an input `action` with the values `run`, `resume` and `cancel`. A blocked story is resumed with `action: resume` and the input `issue`, because no process could read a request file.
 
-Before real use, pin each `uses:` line to a full commit SHA and set the tested version of `@anthropic-ai/claude-code`. The secrets are `ANTHROPIC_API_KEY` (or `CLAUDE_CODE_OAUTH_TOKEN`), `RAILHAND_ATLASSIAN_EMAIL`, `RAILHAND_ATLASSIAN_TOKEN`, `RAILHAND_GITHUB_APP_ID` and `RAILHAND_GITHUB_APP_KEY`. This mode runs real jobs that write to Jira and GitHub, so test it first with the steps of [Debug GitHub Actions mode locally](#debug-github-actions-mode-locally).
+Before real use, pin each `uses:` line to a full commit SHA and set the tested version of `@anthropic-ai/claude-code`. The secrets are `ANTHROPIC_API_KEY` (or `CLAUDE_CODE_OAUTH_TOKEN`), `RAILHAND_ATLASSIAN_EMAIL`, `RAILHAND_ATLASSIAN_TOKEN`, `RAILHAND_GITHUB_APP_ID` and `RAILHAND_GITHUB_APP_KEY`. For the `pi` module with DeepSeek, the workflow maps `DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}` in `env:` and the config sets `pi.authEnv: DEEPSEEK_API_KEY`. See [GitHub Actions](../../../cli/docs/github-actions.md#deepseek-key-in-github-actions). This mode runs real jobs that write to Jira and GitHub, so test it first with the steps of [Debug GitHub Actions mode locally](#debug-github-actions-mode-locally).
 
 Not tested: the login with a GitHub App and the schedule of the workflow on a real repository. The files are checked by tests that read the YAML.
 
