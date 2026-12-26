@@ -353,7 +353,7 @@ All clones of the orchestrator live in one root. It is `<first root>/railhand-ch
 |---|---|---|
 | `knowledge` | block | The knowledge about a repository. |
 | `knowledge.ttl` | `7d` | How long knowledge stays fresh. |
-| `knowledge.maxFileKb` | `20` | Maximum size of each knowledge file in KB. The analysis and refresh prompts use this value. |
+| `knowledge.maxFileKb` | `40` | Maximum size of each knowledge file in KB. The analysis and refresh prompts use this value. Best-practices pack files keep their 20 KB limit. |
 | `knowledge.knownFiles` | not set | A path to an extra YAML file with patterns of known tools. |
 | `bestPractices` | block | The best practices library. |
 | `bestPractices.maxAge` | `90d` | The age after which a library file is old. |

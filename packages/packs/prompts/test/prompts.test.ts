@@ -78,3 +78,13 @@ test('TC-2003 the manifest declares the prompt-pack kind and the supported core-
   assert.equal(parsed.coreApi, CORE_API_MAJOR);
   assert.deepEqual(parsed.replaces, []);
 });
+
+test('TC-539 the knowledge prompts ask for compact files and keep the refresh change log for the orchestrator', () => {
+  const analyze = collapse(read(join(PACK_ROOT, 'prompts', 'knowledge', 'analyze-repository.md')));
+  const refresh = collapse(read(join(PACK_ROOT, 'prompts', 'knowledge', 'refresh-knowledge.md')));
+  assert.ok(analyze.includes('Keep the file compact.'));
+  assert.ok(analyze.includes('Do not copy long text or code.'));
+  assert.ok(refresh.includes('Keep the file compact:'));
+  assert.ok(refresh.includes('Keep the `## Change log` section exactly as it is in the current file and do not add a line to it.'));
+  assert.ok(refresh.includes('adds your `changeLogLine` with its date.'));
+});

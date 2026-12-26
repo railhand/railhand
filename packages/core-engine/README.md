@@ -240,7 +240,7 @@ The core keys are in `src/config/core-schema.ts` (one `zod` schema, the type `Co
 | `prompts.pack` | `@railhand/prompts` |
 | `review.minSeverity`, `review.maxComments` | `MEDIUM`, 20 |
 | `workDir` | `~/.railhand/work` |
-| `knowledge.ttl`, `maxFileKb` | `7d`, 20 |
+| `knowledge.ttl`, `maxFileKb` | `7d`, 40 |
 | `bestPractices.maxAge`, `maxTechnologies` | `90d`, 6 |
 | `notify.reminderWorkingDays`, `notify.console.terminalSignals` | 2, `true` |
 | `gates.newCodeCoverage`, `maxCrap`, `maxDiffLines` | 90, 8, 1000 |
@@ -740,7 +740,7 @@ const result = await service.prepare(repo, { key, owner });
 // ready: save result.versions as knowledgeVersions. needs-approval: post result.round, then call service.answer(...) and prepare again. blocked: BLOCKED with result.reason.
 ```
 
-**Config keys used.** `knowledge.ttl` (7d), `knowledge.maxFileKb` (20, also the analysis and refresh prompts' per-file limit), `knowledge.knownFiles`, `bestPractices.maxAge` (90d), `bestPractices.maxTechnologies` (6). No new key.
+**Config keys used.** `knowledge.ttl` (7d), `knowledge.maxFileKb` (40, also the analysis and refresh prompts' per-file limit), `knowledge.knownFiles`, `bestPractices.maxAge` (90d), `bestPractices.maxTechnologies` (6). No new key.
 
 **Files** in `<workDir>/repos/<repository>/knowledge/`: `profile.md`, `standards.md`, `limitations.md`, `glossary.md`, `best-practices/<technology>.md`, `overrides.md` (people only), `inventory.json`, `approvals.json`, `profile-check.json`, `history/`.
 
@@ -748,13 +748,14 @@ const result = await service.prepare(repo, { key, owner });
 
 **Troubleshooting.**
 - A BLOCKED profile check names the cause and the command to resume the story. `overrides.md` in that message is optional and is never created or edited by railhand. Create or update it only when agents need extra facts or rules that are not in the repository. Write plain Markdown, for example "Use JDK 21 for builds" or "Do not change files under docs/spec". It does not repair a failed profile command. A `fix-profile` result with `changed: false` can give the cause in its `changeLogLine`; the blocked reason includes it.
-- A knowledge file stays old and the log has "was not refreshed, the old file stays": the new text failed a check (missing `## Change log`, a link, a secret, too large). The reason is in the log line.
+- A knowledge file stays old and the log has "was not refreshed, the old file stays": the new text failed a check (missing `## Change log`, a link, a secret, too large). The reason is in the log line. Raise `knowledge.maxFileKb` in the config when the rules of a large repository do not fit. The default is 40 KB.
 - "needs the approval of the owner": the profile commands are new or changed. Answer "approve" or "change" in the tracker.
 - `knowledge clear <repository>` and then the next story analyses the repository again. `overrides.md` stays.
 
 **Chosen details.**
 - **Constructor.** The spec seam is `(git, units, provider, scanner, clock, fs)`. The file system is real, so the last argument is an `options` object (work folder, config, logger, base env, notifier, mutex, command runner, mask). The scanner is a `SkillScan` (`gitleaks dir` on a temp folder with the file).
-- **Checks.** `checkKnowledgeFile(content, kind, maxKb)` is pure and has no scanner, and `checkBeforeSave` adds the scan. Best practices may be twice as large (`maxKb` is the limit of one file). The kinds `library` and `library-index` check the files of the best-practices library (front matter `updated`, rule IDs `BP-...`, change log, size, no link).
+- **Checks.** `checkKnowledgeFile(content, kind, maxKb)` is pure and has no scanner, and `checkBeforeSave` adds the scan. Best practices may be twice as large (`maxKb` is the limit of one file). The kinds `library` and `library-index` check the files of the best-practices library (front matter `updated`, rule IDs `BP-...`, change log, size, no link). A pack file keeps its own 20 KB limit (AC-2102.1), also when `knowledge.maxFileKb` is different.
+- **Compact prompts.** `analyze-repository` and `refresh-knowledge` ask for short text. A rule that appears in several source files is written once, and long text or code is not copied. `refresh-knowledge` keeps the `## Change log` section of the current file and the orchestrator adds the `changeLogLine` once with its date. A knowledge file stays self-contained and holds no link to the checkout.
 - **Who writes which front matter.** The agent writes `type`, `kind` and the profile keys. The orchestrator always sets `type`, `kind`, `repository`, `created`, `updated`, `validated`, `sourceCommit` and `inputsHash`, whatever the agent wrote. For `update-best-practices` the orchestrator sets `updated` (date) and adds the `changeLogLine`. A new or changed profile always gets `verified: false` until `fullCheck` passes.
 - **Inputs of a file.** Each file expires when one of its own categories of input files changes (`src/knowledge/kinds.ts`): profile (build, dependency, wrapper, tool, ci), standards (tool, ci, markdown, ai), limitations (build, dependency, lock, wrapper, ai, markdown), glossary (markdown, ai). `inputsHash` is the SHA-256 over the sorted `path` and file hash of these inputs.
 - **`changed: false`.** The refresh sets `validated`, `sourceCommit` and also `inputsHash` (else the file would expire again at once). `updated` and the text stay.

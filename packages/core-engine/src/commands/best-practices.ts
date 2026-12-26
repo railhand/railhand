@@ -40,6 +40,8 @@ export interface BestPracticesCommandDeps {
 
 const DAY_MS = 86_400_000;
 const LIBRARY_PATH = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*\.md$/;
+/** A file of the best-practices pack has at most 20 KB (AC-2102.1). The repository knowledge limit is separate. */
+const LIBRARY_MAX_KB = 20;
 
 function ageDays(deps: BestPracticesCommandDeps, updated: string | undefined): number | undefined {
   const time = Date.parse(updated ?? '');
@@ -135,7 +137,7 @@ async function checkAll(deps: BestPracticesCommandDeps, technology: string, file
       continue;
     }
     const kind = file.path.endsWith('/index.md') ? 'library-index' : 'library';
-    const findings = await checkBeforeSave(file.content, kind, deps.config.knowledge.maxFileKb, deps.scan);
+    const findings = await checkBeforeSave(file.content, kind, LIBRARY_MAX_KB, deps.scan);
     if (findings.length > 0) {
       io.err(`${file.path} was not saved: ${describeFindings(findings)}`);
       ok = false;

@@ -221,7 +221,7 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
 | `roles.<role id>.model`, `roles.<role id>.effort`, `roles.<role id>.skills` | `""`, `""`, `[]`. Role IDs come from the registry. An empty `model` or `effort` asks the next level, the word `default` passes nothing and stops the search (AC-604.4, AC-604.5) |
 | `review.minSeverity`, `review.maxComments` | `MEDIUM`, 20 |
 | `workDir` | `~/.railhand/work` |
-| `knowledge.ttl`, `knowledge.maxFileKb`, `knowledge.knownFiles` | `7d`, 20, optional path to an extra YAML file |
+| `knowledge.ttl`, `knowledge.maxFileKb`, `knowledge.knownFiles` | `7d`, 40, optional path to an extra YAML file |
 | `bestPractices.maxAge`, `bestPractices.maxTechnologies` | `90d`, 6 |
 | `notify.reminderWorkingDays`, `notify.console.terminalSignals` | 2, `true` |
 | `gates.newCodeCoverage`, `gates.maxCrap`, `gates.maxDiffLines` | 90, 8, 1000 |

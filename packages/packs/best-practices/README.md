@@ -132,7 +132,7 @@ None.
 
 ## Limits per system
 
-- A file has at most 20 KB (AC-2102.1, `knowledge.maxFileKb`). The merged file of a repository may have 40 KB (AC-505.2). The prompt `update-best-practices` also says 20 KB, because the engine checks a pack file with the one-times limit.
+- A pack file has at most 20 KB (AC-2102.1). The merged file of a repository may have twice `knowledge.maxFileKb` (AC-505.2). The prompt `update-best-practices` also says 20 KB, and `railhand best-practices update` checks that limit.
 - No `http://` or `https://` link in a file. Describe a source in words.
 - The key `line:` in the front matter of a line file is not checked by any test or check. The check requires the section `## Change log` and does not require `## Rules`.
 - The technology folders are directly in the package root. Only `<technology>/<file>.md` is read. The folder `history` is ignored.
