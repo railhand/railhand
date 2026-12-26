@@ -80,7 +80,7 @@ Follow these steps for the first example:
    Copy-Item packages\cli\examples\config\local-markdown.yaml "$HOME\.railhand\config.yaml"
    ```
 
-2. Open the file and change the required values. Change `user.name` to your name. Change `codeHosts[0].orgs` to your GitHub organizations. Change `repositories.roots` to the folders with your local clones. Change `markdown.dir` to the folder where you want the story files.
+2. Open the file and change the required values. Change `user.name` to your name. Change `codeHosts[0].orgs` to your GitHub organizations. Change `repositories.roots` to the folders with your local clones. Change `markdown.dir` to the folder where you want the story files. See [Where files and repositories live](concepts.md#where-files-and-repositories-live) for details.
 3. Optional: name the file with the variable `RAILHAND_CONFIG`, so `railhand` finds it from any folder. Do this when the file is not at the default path.
 
    macOS and Linux:
@@ -231,7 +231,7 @@ Durations are text such as `30m`, `12h` or `7d`.
 | `killSwitch` | `false` | `true` starts no unit and stops running agent runs. |
 | `plugins` | block | The place of the plugins. |
 | `plugins.dir` | `~/.railhand/plugins` | The folder that `plugin add` writes to and that the loader reads. |
-| `workDir` | `~/.railhand/work` | The work folder with the lock, the stories, the logs and the knowledge. |
+| `workDir` | `~/.railhand/work` | The private orchestrator state with the lock file `.lock`, stories, logs, run history, knowledge and module data. It is not the folder where people edit stories. |
 | `extraContext` | empty | Text that is added to every prompt. |
 
 ### Modules
@@ -259,7 +259,7 @@ Durations are text such as `30m`, `12h` or `7d`.
 | `codeHosts.id` | required | A short name, used in repository references. |
 | `codeHosts.type` | required | The module ID of the code host, for example `github`. |
 | `codeHosts.apiUrl` | required | The API URL. It holds no user name and no password. |
-| `codeHosts.orgs` | `[]` | The organizations that the code host serves. |
+| `codeHosts.orgs` | `[]` | Optional list with default `[]`. With token authentication it limits code search to these organizations. It is not a repository allowlist and does not change token permissions. With an App login, the first organization finds the installation. |
 | `codeHosts.botReviewer` | `none` | `copilot` asks the Copilot review bot, `none` does not. |
 | `codeHosts.reviewers` | `[]` | Reviewers to request. When empty, GitHub uses CODEOWNERS. |
 | `codeHosts.reviewerTeams` | `[]` | Teams to request. When empty, GitHub uses CODEOWNERS. |
@@ -274,9 +274,9 @@ Durations are text such as `30m`, `12h` or `7d`.
 | Key | Default | Meaning |
 |---|---|---|
 | `repositories` | block | Where the repositories are. |
-| `repositories.roots` | `[]` | Folders with your clones. The first one holds `railhand-checkouts/` with all clones of the orchestrator. |
+| `repositories.roots` | `[]` | Local clone folders. The first root holds short-lived checkouts at `<first-root>/railhand-checkouts/<sub-task-key>/`. With no roots, checkouts are under `<workDir>/checkouts/`. It is not the story folder or `workDir`. |
 | `repositories.pullDefaultBranch` | `true` | Run `git pull --ff-only` on a clean default branch of a local clone. |
-| `repositories.catalog` | `{}` | A map from a name to `host:owner/name`. |
+| `repositories.catalog` | `{}` | Optional map from a short name to `<code-host-id>:<owner>/<repo>`. It is not a required field or a folder list. |
 | `repositories.cacheMaxMb` | `5000` | The most MB that the folder `<clone root>/.clones/` keeps. |
 
 All clones of the orchestrator live in one root. It is `<first root>/railhand-checkouts/` when `repositories.roots` is not empty, else `<workDir>/checkouts/`. The root holds the part checkouts, the related clone cache in `.clones/` and the knowledge source clone in `.knowledge/`. Older versions used `<workDir>/clones/` and `<workDir>/repos/<repository>/source/`. The new version does not read those folders. After you stop the old process, remove them by hand.

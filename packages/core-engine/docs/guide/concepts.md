@@ -115,6 +115,50 @@ The config chooses which module serves a port, for example `modules.tracker: atl
 
 A module imports only the types of `core-api`. It never imports another module or `core-engine`. The engine gives it a `ModuleContext` with a logger, a folder for its data, an HTTP client and a reader for secrets. The README of `core-engine` lists the rules of a module.
 
+## Where files and repositories live
+
+| Setting | What it is | What it is not |
+|---|---|---|
+| `workDir` | The private orchestrator state: lock, stories, logs, run history, knowledge and module data | The folder where people edit stories |
+| `repositories.roots` | A list of local clone folders | The story folder or `workDir` |
+| `markdown.dir` | The human-readable story files, boards and question rounds | `workDir` or `repositories.roots` |
+| `repositories.catalog` | An optional map from a short name to `<code-host-id>:<owner>/<repo>` | A required field or a folder list |
+| `codeHosts[].orgs` | An optional list with default `[]` that limits code search with token authentication | A repository allowlist or a permission grant |
+| story `repository` field | The target repository in the YAML front matter | Body text or a folder or file URL |
+
+`workDir` is private orchestrator state. It holds the lock file `.lock`, stories, logs, run history, knowledge and module data. `repositories.roots` is a list of local clone folders. The first root holds short-lived agent checkouts at `<first-root>/railhand-checkouts/<sub-task-key>/`. With no roots, these checkouts are under `<workDir>/checkouts/`.
+
+`markdown.dir` is separate from `workDir`. It holds the human-readable story files, `BOARD.md`, `ATTENTION.md` and question rounds. See the [overview of the markdown module](../../../modules/markdown/docs/overview.md) and its [configuration](../../../modules/markdown/docs/configuration.md) for the file list.
+
+The target repository is always cloned from its remote. `railhand` does not edit the user's existing checkout and does not take uncommitted changes from that checkout.
+
+`repositories.catalog` is optional. It maps a short name to `<code-host-id>:<owner>/<repo>`.
+
+```yaml
+# example-config
+user: { name: jdoe }
+modules: { tracker: markdown, agent: claude-code }
+repositories:
+  roots: [~/projects]
+  catalog: { demo: public:yourcompany-oss/demo-service }
+markdown: { dir: ~/railhand }
+```
+
+The story `repository` front matter field accepts a catalog short name such as `demo`. It also accepts `<code-host-id>:<owner>/<repo>` such as `public:railhand/railhand`. A repository-root URL such as `https://github.com/railhand/railhand` works without a catalog entry.
+
+```markdown
+---
+status: ready
+type: feature
+title: Add a discount endpoint
+repository: https://github.com/railhand/railhand
+---
+```
+
+The URL must be the URL of the repository root, not a folder or file inside the repository. A URL written only in the body text is not the `repository` field.
+
+`codeHosts[].orgs` is optional and defaults to `[]`. With token authentication it limits code search to those organizations. It is not a repository allowlist and does not grant or remove token permissions. An explicit target repository URL still works with empty `orgs`. With empty `orgs`, `railhand` skips code search and logs the warning `searchCode needs codeHosts[].orgs. No search was made.`. For GitHub App authentication, `orgs` also helps find the installation.
+
 ## Words used in these docs
 
 | Term | Meaning |
