@@ -130,10 +130,13 @@ function afterFailure(pc: PartContext, failed: GateReport[], stage: string): Act
   return [...start, partUnit(pc, 'fix-gate', { variables: fixVariables(first), partCounter: 'gateRounds' })];
 }
 
-/** The unit or rebase step that made the last change, for the commit trailer. */
+/**
+ * The unit for the commit trailer: the unit or rebase step that made the last change. `commitAll` skips a trailer that the branch has
+ * already, so without such a step, as after `resume`, the last pending run gives the ID. An ID that repeats would leave changes uncommitted.
+ */
 function lastCodeUnitId(pc: PartContext): string {
   const unit = [...pc.outcomes].reverse().find((outcome: Outcome) => (outcome.step === 'unit' && outcome.ok && CODE_UNITS.includes(outcome.promptId)) || outcome.step === 'rebase');
-  return unit?.id ?? nextUnitId(pc, 'implement-part');
+  return (unit ?? pc.outcomes.at(-1))?.id ?? nextUnitId(pc, 'implement-part');
 }
 
 function commitAction(pc: PartContext, push: boolean, force = false): CommitPushAction {

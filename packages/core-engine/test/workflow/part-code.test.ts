@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decide } from '../../src/workflow/decide.ts';
+import { partUnitId } from '../../src/workflow/ids.ts';
 import { buildCfg, buildObs } from '../builders.ts';
 import { find, findAll, kinds, must, NOW } from './helpers.ts';
 import { finding, KEY, obsWith, part, partFailed, partGates, partUnit, report, storyWith } from './parts-helpers.ts';
@@ -79,6 +80,15 @@ test('TC-323 gates that pass go on from fix to pre-pr, then commit and review, t
   const review = decide(storyWith('IMPLEMENTING', [part(1, 'AI_REVIEW')]), obsWith({}, { outcomes: [partUnit(1, 'implement-part', result), partGates(1, 'review', [report(6, 'PASSED')])] }), cfg, NOW);
   assert.deepEqual(kinds(review), ['rebase']);
   assert.equal(must(review, 'rebase').step, 'check');
+});
+
+test('TC-323 gates with no pending code unit, as after a resume, give the commit a trailer of their own run', () => {
+  const pass = [report(2, 'PASSED'), report(3, 'PASSED')];
+  const record = storyWith('IMPLEMENTING', [part(1, 'FIXING', { stateBefore: 'AI_REVIEW' })]);
+  const unitIdAfter = (round: number): string => must(decide(record, obsWith({}, { outcomes: [partGates(1, 'pre-pr', pass, round)] }), cfg, NOW), 'commit-push').commit.unitId;
+  // One ID for both runs would make `commitAll` take new changes for the commit of the first run and leave them uncommitted.
+  assert.equal(unitIdAfter(1), partUnitId(KEY, 1, 'gates-pre-pr', 1));
+  assert.equal(unitIdAfter(2), partUnitId(KEY, 1, 'gates-pre-pr', 2));
 });
 
 test('TC-323 a failed review goes to fix-findings with the CRITICAL and HIGH findings only', () => {
