@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { appendFile, chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, win32 } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readJson } from './lib/files.ts';
 import { runCapture } from './lib/run.ts';
@@ -38,9 +38,17 @@ export function sha256Hex(data: Uint8Array): string {
   return createHash('sha256').update(data).digest('hex');
 }
 
+/**
+ * The `tar` program. On Windows it is the one of the system (bsdtar), because only that one reads a zip.
+ * Git for Windows can put its GNU `tar` first on `PATH`.
+ */
+export function tarProgram(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string {
+  return platform === 'win32' ? win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+}
+
 /** Unpacks one file from a `.tar.gz` or `.zip` archive with the system `tar` (bsdtar on Windows reads zip). */
 export async function extractArchive(archive: string, dest: string, binary: string): Promise<void> {
-  const result = await runCapture('tar', ['-xf', archive, '-C', dest, binary], dest);
+  const result = await runCapture(tarProgram(process.platform, process.env), ['-xf', archive, '-C', dest, binary], dest);
   if (result.code !== 0) throw new Error(`tar failed with code ${String(result.code)}: ${result.stderr.trim()}`);
 }
 

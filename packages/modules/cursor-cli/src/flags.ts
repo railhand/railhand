@@ -1,6 +1,11 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AgentRunInput } from '@railhand/core-api';
 import { buildArgs, type ArgsConfig } from './args.ts';
 import type { CommandContext } from './command.ts';
+
+/** A sample folder for the arguments. No file is made there. It is below the temp folder of the system (AC-N03.4). */
+const SAMPLE_DIR = join(tmpdir(), 'railhand-flags');
 
 const HELP_TIMEOUT_MS = 20_000;
 
@@ -8,9 +13,9 @@ const HELP_TIMEOUT_MS = 20_000;
 function sampleInput(): AgentRunInput {
   return {
     unit: { id: 'check:flags:1', promptId: 'check', round: 1 },
-    runDir: '/tmp/railhand-flags/run',
-    cwd: '/tmp/railhand-flags/checkout',
-    promptFile: '/tmp/railhand-flags/run/prompt.md',
+    runDir: join(SAMPLE_DIR, 'run'),
+    cwd: join(SAMPLE_DIR, 'checkout'),
+    promptFile: join(SAMPLE_DIR, 'run', 'prompt.md'),
     toolProfile: 'read-only',
     model: 'sample-model',
     maxTurns: 1,

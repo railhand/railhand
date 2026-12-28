@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decide } from '../../src/workflow/decide.ts';
@@ -128,7 +129,7 @@ test('TC-336 a bug story passes the bug sections to Gate 1 and a feature story t
   const bugRecord = storyWith('SPEC_DRAFTING', [], { kind: 'bug' });
   bugRecord.handled.commentIds.push(`railhand:${KEY}:knowledge-ready`);
   const spec = { index: '# Spec', parts: [], assumptions: [], questions: [] };
-  const actions = decide(bugRecord, buildObs({ outcomes: [{ id: `${KEY}:write-spec:1`, seq: 1, promptId: 'write-spec', round: 1, finishedAt: '2026-10-28T10:00:00.000Z', step: 'unit', ok: true, result: spec, runDir: '/tmp', costUsd: 0 }] }), cfg, NOW);
+  const actions = decide(bugRecord, buildObs({ outcomes: [{ id: `${KEY}:write-spec:1`, seq: 1, promptId: 'write-spec', round: 1, finishedAt: '2026-10-28T10:00:00.000Z', step: 'unit', ok: true, result: spec, runDir: tmpdir(), costUsd: 0 }] }), cfg, NOW);
   const gate = must(actions, 'run-gates');
   assert.deepEqual(gate.sections, ['Symptom', 'Root Cause', 'Fix', 'Verification']);
 });
@@ -137,7 +138,7 @@ test('TC-336 the analysis of an issue with a bug type makes the story a bug', ()
   const record = storyWith('ANALYZING', []);
   record.handled.commentIds.push(`railhand:${KEY}:knowledge-ready`);
   const review = { kind: 'feature', relatedRepositories: [], targetRepository: 'github:yourcompany/sample', requirements: [], dorChecks: [{ id: 'goal', passed: true, note: '' }], questions: [], glossaryConflicts: [] };
-  const outcome = { id: `${KEY}:analyze-requirements:1`, seq: 1, promptId: 'analyze-requirements', round: 1, finishedAt: '2026-10-28T10:00:00.000Z', step: 'unit' as const, ok: true as const, result: review, runDir: '/tmp', costUsd: 0 };
+  const outcome = { id: `${KEY}:analyze-requirements:1`, seq: 1, promptId: 'analyze-requirements', round: 1, finishedAt: '2026-10-28T10:00:00.000Z', step: 'unit' as const, ok: true as const, result: review, runDir: tmpdir(), costUsd: 0 };
   const obs = buildObs({ outcomes: [outcome], issue: { text: 'It crashes', isFinal: false, type: 'Bug' } });
   assert.equal(must(decide(record, obs, cfg, NOW), 'set-state').patch?.kind, 'bug');
   const feature = buildObs({ outcomes: [outcome] });

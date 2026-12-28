@@ -8,6 +8,7 @@ import { issuesToErrors } from './issues.ts';
 import type { Sources, Tree } from './merge.ts';
 import { mergeLayer } from './merge.ts';
 import { LOCAL_MODEL_IN_ACTIONS } from '../local-model/config.ts';
+import { expandHome } from '../platform/paths.ts';
 import { readChain } from './presets.ts';
 import type { ConfigError, LoadConfigInput, Result } from './types.ts';
 import { fail, ok } from './types.ts';
@@ -66,7 +67,8 @@ function checkCoreKeys(tree: Tree, sources: Sources): Result<CoreConfig, ConfigE
 /** Steps 1 to 4 of AC-202.4: arguments, file with path presets, environment of core keys, check of core keys. */
 export function loadCoreStage(input: LoadConfigInput): Result<CoreStage, ConfigError[]> {
   const args = configArgs(input.args);
-  const named = args.config ?? envValue(input.env, 'RAILHAND_CONFIG', input.platform);
+  const given = args.config ?? envValue(input.env, 'RAILHAND_CONFIG', input.platform);
+  const named = given === undefined ? undefined : expandHome(given, { platform: input.platform, home: input.home });
   const api = input.platform === 'win32' ? win32 : posix;
   const path = named ?? api.join(input.home, '.railhand', 'config.yaml');
   const ctx = { files: input.files, platform: input.platform, home: input.home, step: 2 };

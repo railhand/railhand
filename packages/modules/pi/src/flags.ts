@@ -1,5 +1,10 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AgentRunInput, LocalModelTarget, ModuleContext } from '@railhand/core-api';
 import { buildArgs, type PiArgsConfig } from './args.ts';
+
+/** A sample folder for the arguments. No file is made there. It is below the temp folder of the system (AC-N03.4). */
+const SAMPLE_DIR = join(tmpdir(), 'railhand-flags');
 
 const HELP_TIMEOUT_MS = 20_000;
 
@@ -9,9 +14,9 @@ const TARGET: LocalModelTarget = { provider: 'splash', baseUrl: 'http://127.0.0.
 function sampleInput(overrides: Partial<AgentRunInput>): AgentRunInput {
   return {
     unit: { id: 'check:flags:1', promptId: 'check', round: 1 },
-    runDir: '/tmp/railhand-flags/run',
-    cwd: '/tmp/railhand-flags/checkout',
-    promptFile: '/tmp/railhand-flags/run/prompt.md',
+    runDir: join(SAMPLE_DIR, 'run'),
+    cwd: join(SAMPLE_DIR, 'checkout'),
+    promptFile: join(SAMPLE_DIR, 'run', 'prompt.md'),
     toolProfile: 'read-only',
     model: 'sample-model',
     effort: 'low',

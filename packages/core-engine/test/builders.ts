@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Question, RequirementsReview, Spec, StoryRecord } from '@railhand/core-api';
 import { buildPartRecord, buildStoryRecord } from '@railhand/core-testkit';
 import { CoreConfigSchema } from '../src/config/core-schema.ts';
@@ -71,7 +73,7 @@ function base(promptId: string, round: number, step: Outcome['step'], id?: strin
 
 /** A unit that gave a result. */
 export function unitDone(promptId: string, result: unknown, round = 1): UnitDone {
-  return { ...base(promptId, round, 'unit'), step: 'unit', ok: true, result, runDir: '/tmp/run', costUsd: 0.5 };
+  return { ...base(promptId, round, 'unit'), step: 'unit', ok: true, result, runDir: join(tmpdir(), 'run'), costUsd: 0.5 };
 }
 
 /** A unit or gate or knowledge step that failed. */

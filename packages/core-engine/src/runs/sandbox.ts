@@ -12,6 +12,13 @@ export const FIXED_ENV_NAMES: readonly string[] = [
   'PATHEXT',
   'LANG',
   'TERM',
+  // Windows: the system folders that tools look for, and the Git Bash of Claude Code. They are not set on other systems.
+  'SystemDrive',
+  'windir',
+  'ProgramData',
+  'ProgramFiles',
+  'ProgramFiles(x86)',
+  'CLAUDE_CODE_GIT_BASH_PATH',
 ];
 
 /** Name parts that mark a secret (AC-606.2). */

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Runner, RunnerResult } from '../lib/pack.ts';
@@ -13,11 +14,12 @@ function doctorOutput(...checks: string[]): string {
 const READY = '  claude-code: ok (Claude Code 2.1.331 is ready)';
 
 test('TC-1316 agentConfig selects one agent and nothing that needs the network', () => {
-  const config = JSON.parse(agentConfig('copilot-cli', '/tmp/home')) as { mode: string; modules: Record<string, string>; markdown: { dir: string }; workDir: string };
+  const home = join(tmpdir(), 'home');
+  const config = JSON.parse(agentConfig('copilot-cli', home)) as { mode: string; modules: Record<string, string>; markdown: { dir: string }; workDir: string };
   assert.equal(config.mode, 'local');
   assert.deepEqual(config.modules, { tracker: 'markdown', agent: 'copilot-cli' });
-  assert.equal(config.markdown.dir, join('/tmp/home', 'stories'));
-  assert.equal(config.workDir, join('/tmp/home', 'work'));
+  assert.equal(config.markdown.dir, join(home, 'stories'));
+  assert.equal(config.workDir, join(home, 'work'));
 });
 
 test('TC-1316 agentFindings has no finding for a ready agent without a warning', () => {

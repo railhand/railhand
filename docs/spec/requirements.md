@@ -13,7 +13,7 @@ tags: [railhand, spec]
 | Work type | AI agentic workflow (main), TypeScript library and CLI (second) |
 | Depth | Full |
 | Index | [README](README.md) |
-| Last updated | 2026-12-13 |
+| Last updated | 2026-12-27 |
 
 ## 1. Context and goal
 
@@ -154,6 +154,9 @@ Functional requirements live in the package notes, next to their design and test
 - **NFR-03 Cross-platform.** The core and all modules work under macOS (Apple Silicon only), Linux and native Windows.
   - AC-N03.1 THE CI SHALL run type check, lint and all tests on `ubuntu-latest`, `macos-latest` and `windows-latest`, and every job SHALL pass.
   - AC-N03.2 THE macOS job SHALL run on Apple Silicon (arm64) and on the newest macOS image that GitHub gives for `macos-latest` (in December 2026: `macos-26-arm64`). THE product does not support Intel Macs and the CI SHALL NOT test them. The hosted runners of GitHub are M1 class, and a test on a newer chip is not required.
+  - AC-N03.3 THE product SHALL read a `~` at the start of a path that a person writes as the home folder of the user (`os.homedir()`), on every system. PowerShell and `cmd` do not replace `~`, so the product does it for the config, the environment variables, the command line and the web page (AC-201.3, AC-806.5).
+  - AC-N03.4 THE code SHALL take the temp folder from `os.tmpdir()` and SHALL NOT read or write a fixed folder such as `/tmp`. A test MAY hold such a text as data that no file call reads, for example the input of the check for local paths.
+  - AC-N03.5 THE `npm run` scripts of the repository SHALL start their programs on Windows, also when a program is a `.cmd` file such as `npm`.
 - **NFR-04 Durable.** After a restart, the orchestrator finds all unfinished stories and continues them.
   - AC-N04.1 WHEN the process is killed during any work unit and started again THE orchestrator SHALL continue the story from the last saved state and SHALL NOT repeat an external write that already happened (checked by its idempotency key).
 - **NFR-05 Limits everywhere.** Every wait, retry and loop has a limit of time, rounds or cost.

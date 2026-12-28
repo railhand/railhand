@@ -106,7 +106,8 @@ async function freeName(dir: string, name: string): Promise<string> {
 
 /** `railhand start <file>`: copies the file into `inbox/` with `status: ready` (AC-1102.4). Returns the new path. */
 export async function addStartFile(env: Env, file: string): Promise<string> {
-  const raw = await readRaw(resolve(file));
+  // A leading `~` is the home folder. The shells of Windows do not replace it (AC-806.5).
+  const raw = await readRaw(resolve(env.ctx.paths.expand(file)));
   if (raw === undefined) throw permanent(env, `The file ${file} does not exist`, { file });
   let text = toLf(raw);
   const doc = parseDocument(text);

@@ -69,3 +69,15 @@ test('TC-618 prependPath puts the folder first and uses the right separator and 
   assert.deepEqual(prependPath({ HOME: '/h' }, '/w/bin', 'darwin'), { HOME: '/h', PATH: '/w/bin' });
   assert.deepEqual(prependPath({ Path: 'C:\\x' }, 'C:\\w', 'win32'), { Path: 'C:\\w;C:\\x' });
 });
+
+test('TC-644 the sandbox keeps the Windows variables that name system folders and the Git Bash of Claude Code', () => {
+  const windows = {
+    SystemDrive: 'C:',
+    windir: 'C:\\Windows',
+    ProgramData: 'C:\\ProgramData',
+    ProgramFiles: 'C:\\Program Files',
+    'ProgramFiles(x86)': 'C:\\Program Files (x86)',
+    CLAUDE_CODE_GIT_BASH_PATH: 'D:\\Git\\bin\\bash.exe',
+  };
+  assert.deepEqual(buildAgentEnv({ ...windows, GITHUB_TOKEN: 'x', OTHER: 'y' }, { platform: 'win32' }), windows);
+});

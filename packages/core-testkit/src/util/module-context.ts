@@ -189,7 +189,7 @@ export async function testModuleContext(options: TestModuleContextOptions = {}):
     paths: {
       home,
       tmp: tmpdir(),
-      expand: (path) => (path === '~' ? home : path.startsWith('~/') ? `${home}${path.slice(1)}` : path),
+      expand: (path) => (path === '~' ? home : /^~[\\/]/.test(path) ? `${home}${path.slice(1)}` : path),
     },
     dataDir,
   };

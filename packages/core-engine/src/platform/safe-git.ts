@@ -24,6 +24,8 @@ const STATIC_CONFIG: [string, string][] = [
   ['protocol.ext.allow', 'never'],
   ['protocol.git.allow', 'never'],
   ['submodule.recurse', 'false'],
+  // Windows limits a path to 260 characters without this. Other systems ignore it.
+  ['core.longpaths', 'true'],
   // A proxy or a changed global config must not read the token header of a fetch or a push (AC-606.7).
   ['http.sslVerify', 'true'],
 ];
@@ -92,22 +94,53 @@ export function neutralizeKeys(keys: string[]): string[] {
   return out;
 }
 
-/** The names of the keys in the local and worktree config of the repository in `cwd`. Empty when `cwd` is not a repository. */
-async function localKeys(cwd: string | undefined): Promise<string[]> {
+/**
+ * The keys of the system config that `safeGit` keeps, although it sets `GIT_CONFIG_NOSYSTEM` (AC-606.8). The installer of
+ * Git for Windows writes the TLS backend there, and a company network can need it. The file is outside the checkout of an
+ * agent, and `safeGit` already trusts the global config in the same way.
+ */
+const SYSTEM_KEYS: ReadonlySet<string> = new Set(['http.sslbackend', 'http.sslcainfo']);
+
+interface ConfigEntry {
+  scope: string;
+  key: string;
+  value: string;
+}
+
+/** All config entries that `git` sees in `cwd`, or `undefined` when `git` cannot list them. Listing runs no program of the config. */
+async function listConfig(cwd: string | undefined, env: Record<string, string>): Promise<ConfigEntry[] | undefined> {
   try {
-    const out = await runGit(['config', '--list', '-z', '--show-scope', '--name-only'], {
-      ...(cwd === undefined ? {} : { cwd }),
-      env: { GIT_CONFIG_NOSYSTEM: '1' },
-    });
+    const out = await runGit(['config', '--list', '-z', '--show-scope'], { ...(cwd === undefined ? {} : { cwd }), env });
     const parts = out.split('\0');
-    const keys: string[] = [];
+    const entries: ConfigEntry[] = [];
     for (let index = 0; index + 1 < parts.length; index += 2) {
-      if (parts[index] === 'local' || parts[index] === 'worktree') keys.push(parts[index + 1] ?? '');
+      const text = parts[index + 1] ?? '';
+      const end = text.indexOf('\n');
+      entries.push({ scope: parts[index] ?? '', key: end < 0 ? text : text.slice(0, end), value: end < 0 ? '' : text.slice(end + 1) });
     }
-    return keys;
+    return entries;
   } catch {
-    return [];
+    return undefined;
   }
+}
+
+/**
+ * The config entries with the system config. A broken system config must not hide the keys of the repository, because
+ * then no dangerous key is turned off. So the second try leaves the system config out. Empty when `cwd` has no config.
+ */
+async function configEntries(cwd: string | undefined, env: Record<string, string>): Promise<ConfigEntry[]> {
+  return (await listConfig(cwd, env)) ?? (await listConfig(cwd, { ...env, GIT_CONFIG_NOSYSTEM: '1' })) ?? [];
+}
+
+/** The names of the keys in the local and worktree config of the repository. */
+function localKeys(entries: readonly ConfigEntry[]): string[] {
+  return entries.filter((entry) => entry.scope === 'local' || entry.scope === 'worktree').map((entry) => entry.key);
+}
+
+/** The `-c` arguments for the kept keys of the system config. The config of the developer still wins over the system config. */
+function keptSystemConfig(entries: readonly ConfigEntry[]): string[] {
+  const own = new Set(entries.filter((entry) => entry.scope === 'global').map((entry) => entry.key));
+  return entries.filter((entry) => entry.scope === 'system' && SYSTEM_KEYS.has(entry.key) && !own.has(entry.key)).flatMap((entry) => ['-c', `${entry.key}=${entry.value}`]);
 }
 
 /** Index of the subcommand: the first word that is not `-c <value>` or another option. */
@@ -149,9 +182,10 @@ export function localGitEnv(env: Record<string, string> | undefined): Record<str
 /** Like `runGit`, but safe for a checkout that an agent could write. Same options and errors as `runGit`. */
 export async function safeGit(args: string[], options: RunGitOptions = {}): Promise<string> {
   const statics = STATIC_CONFIG.flatMap(([key, value]) => ['-c', `${key}=${value}`]);
-  const dynamic = neutralizeKeys(await localKeys(options.cwd));
+  const entries = await configEntries(options.cwd, localGitEnv(options.env));
+  const dynamic = neutralizeKeys(localKeys(entries));
   try {
-    return await runGit([...statics, ...dynamic, ...withFlags(args)], { ...options, env: { ...options.env, ...SAFE_ENV } });
+    return await runGit([...keptSystemConfig(entries), ...statics, ...dynamic, ...withFlags(args)], { ...options, env: { ...options.env, ...SAFE_ENV } });
   } catch (error) {
     // `runGit` names the first argument, which is `-c` here, so name the real subcommand again.
     if (!(error instanceof OrchError)) throw error;

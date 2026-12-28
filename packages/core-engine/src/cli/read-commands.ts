@@ -13,6 +13,7 @@ import { createLogger } from '../log/logger.ts';
 import { addPlugin } from '../plugins/add.ts';
 import { startChecks } from '../plugins/start-checks.ts';
 import { startLocalModel } from '../local-model/start.ts';
+import { expandHome } from '../platform/paths.ts';
 import { startModules } from '../plugins/start-modules.ts';
 import { healthCommand, pollSecondsOf } from '../serve/health.ts';
 import { bestPracticesDeps, withTempBase } from './best-practices-deps.ts';
@@ -35,7 +36,8 @@ export function pluginHandler(sub: 'list' | 'add'): Handler {
       const start = await prepareOrReport(ctx);
       return start === undefined ? 2 : pluginListCommand(start.registry, ctx.io);
     }
-    const [source = ''] = args;
+    const [given = ''] = args;
+    const source = expandHome(given, { platform: ctx.platform, home: ctx.home });
     const stage = loadCoreStage({ args: ctx.argv, env: ctx.env, platform: ctx.platform, home: ctx.home, files: ctx.files ?? nodeFileReader, modules: {} });
     if (!stage.ok) {
       ctx.io.err(formatConfigErrors(stage.error));

@@ -11,7 +11,7 @@ tags: [railhand, spec]
 |---|---|
 | Status | Approved |
 | Index | [README](README.md) |
-| Last updated | 2026-12-13 |
+| Last updated | 2026-12-27 |
 
 ## 1. Prerequisites (done by a person)
 
@@ -176,6 +176,7 @@ Every task is test-first: write the test cases of the task as failing tests, run
 | T-83 | Old problems on the web page and the problem count (D-111): show only current records, close records at `DONE` and records of actions without a unit, count only open records and failed module checks, and remove old items from `ATTENTION.md` | `core-engine/src/engine/{control,control-failures}.ts`, `core-engine/src/lead/{decide,records,snapshot}.ts`, `core-engine/src/actions/record-actions.ts`, `web-ui/static/js/{problem-count,app}.js`, `web-ui/static/index.html`, `web-ui/src/static.ts`, `markdown/src/{attention-store,overview}.ts`, their tests, READMEs and docs, the spec and this plan | AC-706.5, AC-706.6, AC-813.3, AC-1108.2, AC-1703.7, TC-736, TC-737, TC-847, TC-848, TC-1117, TC-1727 | T-10, T-12, T-22, T-38 | LOW | G-01 to G-05 | |
 | T-84 | Cleanup of finished stories (D-112): delete the agent logs, put the other files into one Brotli compressed tar archive, the commands `cleanup` and `cleanup unpack`, and the automatic run | `core-engine/src/work/{tar,story-scan,story-archive,story-unpack,cleanup,retention,layout}.ts`, `src/cli/{cleanup-command,commands,queue-commands,run-commands}.ts`, `src/serve/{loop,run-once}.ts`, `src/engine/{orchestrator,requests}.ts`, `src/config/core-schema.ts`, tests, docs, `e2e/fast/cleanup.test.ts`, the spec and this plan | FR-816, TC-849 to TC-859, TC-277, TC-2223 | T-83 | HIGH (deletes files) | G-01 to G-06 | |
 | T-85 | Smaller `pi` logs while a story is in work (D-112): do not save the streamed pieces | `packages/modules/pi/src/runner.ts`, its test, README and docs, the spec and this plan | AC-1310.6, TC-1344 | T-57 | LOW | G-01 to G-04 | |
+| T-86 | Windows compatibility (D-113): `~` in every path that a person writes, no fixed temp folder, `git` and `gh` wrappers for Git Bash, line endings and long paths of the clones, the TLS keys of the system git config, the `tar` of Windows, the Windows variables of the sandbox and the developer scripts | `core-engine/src/{platform/paths,platform/safe-git,config/paths,config/load-core,cli/queue-commands,cli/read-commands,engine/control,plugins/add,runs/wrappers,runs/launch,runs/sandbox,work/checkouts,knowledge/source-git}.ts`, `markdown/src/tracker-starts.ts`, `core-testkit/src/util/module-context.ts`, `src/flags.ts` of the four agent modules, `scripts/{install-gitleaks,lib/run}.ts`, their tests, READMEs and docs, the spec and this plan | AC-N03.3 to AC-N03.5, AC-201.1, AC-201.3, AC-211.5, AC-606.1, AC-606.3, AC-606.8, AC-803.11, AC-806.3, AC-806.5 | T-05, T-84 | HIGH (sandbox and git safety) | G-01 to G-04, and the Windows CI job passes | |
 | T-37 | Split into four repositories with `git filter-repo` (mapping in architecture section 2), switch cross-repository dependencies to published versions, publish 1.0 | new repositories, release tags, `scripts/rewrite-doc-links.ts` with its test | FR-1004, FR-2310, TC-2311 | T-36, T-45, T-58 | HIGH (public publish) | packages install from npm, `railhand doctor` passes after a fresh global install, links of the docs that leave a repository are absolute URLs | |
 
 ## 4. Human gates

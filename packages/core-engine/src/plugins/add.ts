@@ -1,9 +1,10 @@
 import { existsSync, statSync } from 'node:fs';
 import { cp, lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, win32 } from 'node:path';
 import type { CommandIo, ModuleContext } from '@railhand/core-api';
 import { ManifestSchema } from '@railhand/core-api';
-import { snapshotEnv } from '../runs/sandbox.ts';
+import { envValue } from '../platform/exec-resolve.ts';
+import { prependPath, snapshotEnv } from '../runs/sandbox.ts';
 import { formatManifestIssues, readPackageJson } from './package-info.ts';
 import { linkPeers } from './peers.ts';
 
@@ -26,14 +27,28 @@ export interface AddPluginOptions {
   signal?: AbortSignal;
   /** Time limits in ms of the tools. Defaults: `npm pack` 5 minutes, `tar` 2 minutes, `npm ci` 10 minutes (NFR-05). */
   timeoutsMs?: Partial<Record<'pack' | 'tar' | 'install', number>>;
+  /** The system. Default: this system. */
+  platform?: NodeJS.Platform;
 }
 
 const DEFAULT_TIMEOUTS = { pack: 300_000, tar: 120_000, install: 600_000 };
 
+/**
+ * The env of a tool. Git for Windows can put its GNU `tar` first on `PATH`, and that program reads `C:` of a path as a host
+ * name. So on Windows `tar` is looked for in `System32` first (AC-211.5).
+ */
+function toolEnv(options: AddPluginOptions, tool: keyof typeof DEFAULT_TIMEOUTS): Record<string, string> {
+  const env = snapshotEnv(options.env);
+  const platform = options.platform ?? process.platform;
+  if (platform !== 'win32' || tool !== 'tar') return env;
+  const root = envValue(env, 'SystemRoot', platform) ?? 'C:\\Windows';
+  return prependPath(env, win32.join(root, 'System32'), platform);
+}
+
 /** The options of one tool call: env, time limit and signal. */
 function toolOptions(options: AddPluginOptions, tool: keyof typeof DEFAULT_TIMEOUTS, cwd?: string): Parameters<ExecFn>[2] {
   return {
-    env: snapshotEnv(options.env),
+    env: toolEnv(options, tool),
     timeoutMs: options.timeoutsMs?.[tool] ?? DEFAULT_TIMEOUTS[tool],
     ...(options.signal === undefined ? {} : { signal: options.signal }),
     ...(cwd === undefined ? {} : { cwd }),
