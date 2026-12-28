@@ -20,7 +20,7 @@ Agent module for `railhand` that runs tasks with the open source coding agent `p
 
 This module is part of the `railhand` command. The package `@railhand/cli` lists it in its `dependencies`, so you need no extra step. To install the command, follow the [README of the cli package](../../cli/README.md).
 
-You also need the `pi` program on your `PATH` (checked with `pi` 1.10.0). Install it as described on https://pi.dev/. For a local model you need a server that you start yourself, for example `splash serve --model <Hugging Face repo ID>`. Neither program is part of this repository.
+You also need the `pi` program on your `PATH` (checked with `pi` 1.10.0). Install it as described on https://pi.dev/. For a local model you need a server that you start yourself, for example `splash serve --model <Hugging Face repo ID>`. See [Run railhand with a local model](../../core-engine/docs/guide/local-model.md). Neither program is part of this repository.
 
 To work on the code, use Node.js 24.12 or newer and run this in the repository root:
 
@@ -54,7 +54,7 @@ pi:
 
 In `local` mode you can omit the `pi` block. Then `pi` uses your own login. In `github-actions` and `service` mode without a local model, `pi.authEnv` and `pi.provider` are required. For all keys, see [Configuration reference](#configuration-reference).
 
-For the DeepSeek cloud path, see [the DeepSeek cloud example](docs/configuration.md#deepseek-cloud-example). Set `pi.provider: deepseek`, `pi.authEnv: DEEPSEEK_API_KEY` and `agent.model: deepseek-flash`.
+For the DeepSeek cloud path, see [the DeepSeek cloud example](docs/configuration.md#deepseek-cloud-example). Set `pi.provider: deepseek`, `pi.authEnv: DEEPSEEK_API_KEY` and `agent.model: deepseek-flash`. For the GitHub Actions secret mapping, see [DeepSeek key in GitHub Actions](../../cli/docs/github-actions.md#deepseek-key-in-github-actions).
 
 ## Make changes
 
