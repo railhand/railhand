@@ -101,3 +101,21 @@ test('TC-845 run-once runs the due units when findStarts fails, then prints the 
   assert.match(options.io.errors.join('\n'), /run-once: the poll of the tracker failed: The tracker is down/);
   assert.match(options.io.lines.join('\n'), /run-once done/);
 });
+
+test('TC-855 run-once runs the cleanup once after the units, not in a dry run and not after a stop signal', async (t) => {
+  const h = await makeEngine(t);
+  let cleanups = 0;
+  const cleanup = (): Promise<void> => Promise.resolve(void (cleanups += 1));
+  assert.equal(await runOnce(deps(h, { cleanup })), 0);
+  assert.equal(cleanups, 1);
+  await runOnce(deps(h, { cleanup, dryRun: true }));
+  assert.equal(cleanups, 1);
+  const options = deps(h, { cleanup });
+  const original = h.orch.tick.bind(h.orch);
+  h.orch.tick = async (tickOptions) => {
+    options.signals.emit('SIGINT');
+    return original(tickOptions);
+  };
+  assert.equal(await runOnce(options), 130);
+  assert.equal(cleanups, 1);
+});

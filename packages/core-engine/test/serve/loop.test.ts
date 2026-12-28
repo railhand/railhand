@@ -159,3 +159,19 @@ test('the web hook starts before the loop and stops on shutdown', async () => {
   await done;
   assert.deepEqual(h.events.filter((event) => event.startsWith('web') || event === 'tick'), ['web-start', 'tick', 'web-stop']);
 });
+
+test('TC-855 serve runs the cleanup after each tick, and a failing cleanup does not end the loop', async () => {
+  const h = harness();
+  h.deps.cleanup = () => {
+    h.events.push('cleanup');
+    return Promise.reject(new Error('disk'));
+  };
+  const done = runServe(h.deps);
+  await until(() => h.clock.pendingSleeps() === 1);
+  await minutes(h, 1);
+  await until(() => h.ticks.length === 2 && h.clock.pendingSleeps() === 1);
+  assert.deepEqual(h.events.filter((event) => event === 'tick' || event === 'cleanup'), ['tick', 'cleanup', 'tick', 'cleanup']);
+  assert.ok(h.events.includes('error:The cleanup failed'));
+  h.signals.emit('SIGTERM');
+  assert.equal(await done, 0);
+});

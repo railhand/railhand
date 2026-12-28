@@ -134,6 +134,31 @@ Story files that people read are in `markdown.dir`. The logs are private and are
 
 Every line is masked before it is written, so tokens and e-mail addresses are hidden. Old stories and log lines are removed after `logs.retentionDays` days. In GitHub Actions mode, the workflow uploads the run log as an artifact of the job, also when the job fails.
 
+### Logs of finished stories
+
+When a story is `DONE` or `CANCELLED`, `railhand` cleans its folder. This also happens to stories that finished before you installed this version, 5 stories in each pass.
+
+- The agent logs (`agent.log`) and the `pi-agent/` folders are deleted. You cannot restore them.
+- `story.md` and the run log stay, so the history and the failure records stay complete.
+- All other files go into `story-archive.tar.br` in the story folder. The `[[links]]` of `story.md` do not open until you unpack it.
+
+To keep the agent logs for some days, set `cleanup.afterDays`. To keep them until `logs.retentionDays`, set `cleanup.enabled: false`.
+
+```yaml
+# example-config
+user:
+  name: jdoe
+cleanup:
+  afterDays: 7
+```
+
+To read the archived files, run `railhand cleanup unpack <key>`. Without `railhand` you need Node.js and `tar`. Run these commands in the story folder:
+
+```bash
+node -e "const f=require('fs'),z=require('zlib');f.writeFileSync('story.tar',z.brotliDecompressSync(f.readFileSync('story-archive.tar.br')))"
+tar -xf story.tar
+```
+
 ## Next steps
 
 - [Processing workflow](processing-workflow.md)

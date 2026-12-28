@@ -20,15 +20,15 @@ The CLI, the private working directory, the process lock, the request queue for 
 ## 2. Requirements
 
 #### FR-801 CLI
-- AC-801.1 THE CLI SHALL parse arguments with `node:util` `parseArgs` and support the commands of section 3.1 with the global options `--config`, `--mode`, `--dry-run`, `--issue`, `--fresh-work-dir`, `--help`. A command with a fixed number of words (all commands of section 3.1 except `knowledge show` and `best-practices update`) SHALL stop with exit code 2 and the usage line WHEN it gets another number of words. THE option `--dry-run` SHALL be accepted only by `run-once`. Every other command with `--dry-run`, also a module command, SHALL stop with exit code 2 and a message, because it would write for real (AC-301.3).
+- AC-801.1 THE CLI SHALL parse arguments with `node:util` `parseArgs` and support the commands of section 3.1 with the global options `--config`, `--mode`, `--dry-run`, `--issue`, `--fresh-work-dir`, `--help`. A command with a fixed number of words (all commands of section 3.1 except `knowledge show`, `best-practices update` and `cleanup`) SHALL stop with exit code 2 and the usage line WHEN it gets another number of words. THE option `--dry-run` SHALL be accepted only by `run-once`. Every other command with `--dry-run`, also a module command, SHALL stop with exit code 2 and a message, because it would write for real (AC-301.3).
 - AC-801.2 THE CLI SHALL use the exit codes: 0 success, 1 a check or the command failed, 2 usage or config error, 130 stopped by `SIGINT`. A command that runs long work (`serve`, `run-once`, `plugin add`, `doctor` and the commands that use the runtime) stops its tools and units on `SIGINT` or `SIGTERM`. `SIGINT` gives exit code 130 and `SIGTERM` gives exit code 1. A stopped `doctor` prints no report.
 - AC-801.3 Commands added by plugins (`provides.commands`) SHALL appear in `--help` under the module ID, for example `railhand atlassian check-workflow`. WHEN a module command runs THE CLI SHALL first run the start checks of AC-209.1, so `modules.allowed` is honored, and SHALL NOT run `check()` (AC-209.2). A module that the config does not select gives exit code 2.
 
 #### FR-802 Lock and requests
 - AC-802.1 AT start of `serve` and `run-once` THE orchestrator SHALL create `<workDir>/.lock` with the process ID, the start time and the heartbeat time, with exclusive create. The file SHALL be created complete: the content goes to a temp file in the same folder, and a hard link gives it the lock name. The link fails when the name exists, so only one start wins and no reader sees an empty lock file. WHEN a running process holds it THE start SHALL stop with exit code 1 and a message with the PID.
 - AC-802.2 WHEN the lock belongs to a process that no longer runs (`process.kill(pid, 0)` fails) THE orchestrator SHALL remove it and report a process crash (FR-706).
-- AC-802.3 WHEN a process holds the lock THE commands `check`, `start`, `review`, `resume`, `cancel`, `knowledge refresh` and `knowledge clear` SHALL write `<workDir>/requests/<UTC time>-<random>.json` (command, arguments, user, time) atomically, print "Request saved, serve handles it at the next tick" and exit 0. WHEN no process holds the lock THEY SHALL take it, act, and release it.
-- AC-802.4 THE commands `lead status`, `knowledge show`, `config show`, `config schema`, `best-practices status`, `plugin list`, `doctor` and `health` SHALL only read files and SHALL NOT take the lock.
+- AC-802.3 WHEN a process holds the lock THE commands `check`, `start`, `review`, `resume`, `cancel`, `cleanup`, `knowledge refresh` and `knowledge clear` SHALL write `<workDir>/requests/<UTC time>-<random>.json` (command, arguments, user, time) atomically, print "Request saved, serve handles it at the next tick" and exit 0. WHEN no process holds the lock THEY SHALL take it, act, and release it.
+- AC-802.4 THE commands `lead status`, `knowledge show`, `config show`, `config schema`, `best-practices status`, `plugin list`, `doctor` and `health` SHALL only read files and SHALL NOT take the lock. THE command `cleanup unpack` SHALL NOT take the lock either, and it SHALL only write below `<workDir>/unpacked/`.
 - AC-802.5 `serve` SHALL wake a tick on `fs.watch` of `requests/` and SHALL also read the folder at each tick, handle each valid file once in name order, and move it to `requests/done/` with the result or to `requests/failed/` with the reason.
 - AC-802.6 INSIDE the process a lock per repository SHALL protect the knowledge refresh.
 
@@ -102,7 +102,20 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-813.3 THE control API SHALL count a failure record as open by these rules. A record of a story that is `DONE` or `CANCELLED` SHALL never be open. Else a record SHALL be open WHEN its status is `retrying` or `waiting`. It SHALL also be open WHEN its status is `blocked`, its scope is blocked now and it was blocked after the last `resume` of that scope. The scope of a record with a part is that part. The scope of a record without a part is the story, which counts as blocked WHEN it is `BLOCKED` or has a part that is `BLOCKED`. These rules are used by `listFailures` with `open: true` and by the count `openFailures` of a story. A record that is not open SHALL stay in the list without `open`. The rules do not change the rules of the Team Lead.
 
 #### FR-810 Retention
-- AC-810.1 ONCE per day `serve` (and each `run-once`) SHALL delete story directories, request files and process log lines older than `logs.retentionDays` (default 90) after the story end.
+- AC-810.1 ONCE per day `serve` (and each `run-once`) SHALL delete story directories, request files and process log lines older than `logs.retentionDays` (default 90) after the story end. A deleted story directory also takes `<workDir>/unpacked/<KEY>/` with it.
+
+#### FR-816 Cleanup of finished stories
+- AC-816.1 WHILE `cleanup.enabled` is true THE orchestrator SHALL clean `<workDir>/stories/<KEY>/` WHEN the story is `DONE` or `CANCELLED` for at least `cleanup.afterDays` days and no unit of the story runs. The end time is the one of AC-810.1. A story without a record, with a record that cannot be read, or in another state SHALL NOT change.
+- AC-816.2 THE cleanup SHALL delete each `agent.log` and each `pi-agent/` folder of a run folder (`logs/agents/<unit id>/` of the story or of a part), and SHALL NOT put them into an archive.
+- AC-816.3 THE cleanup SHALL keep `story.md`, `logs/run-log.jsonl` and `story-archive*.tar.br` of the story folder, and SHALL put every other regular file into a tar archive (ustar, with PAX records for a long or non-ASCII path) with Brotli compression (quality 11, window 24 bits). The paths are relative to the story folder and use `/`. A file whose path has a `\` or a `:` SHALL stay where it is, because not every system can write it.
+- AC-816.4 THE cleanup SHALL delete an archived file only AFTER the archive was written to a temp file, flushed, decompressed with the same SHA-256 and renamed. WHEN one of these steps fails THE files of the archive SHALL stay and the temp file SHALL be removed. A file that changed after it was read SHALL stay.
+- AC-816.5 THE cleanup SHALL NOT overwrite an archive. The first name is `story-archive.tar.br`, then `story-archive-2.tar.br`. A file that an archive already holds with the same content SHALL only be deleted. A temp file of an archive that a stopped cleanup left SHALL be deleted.
+- AC-816.6 THE cleanup SHALL NOT follow a link and SHALL NOT read a special file. It deletes the link or the special file itself. A story folder that is a link SHALL NOT change.
+- AC-816.7 THE cleanup SHALL append one `cleanup` event to `logs/run-log.jsonl` with the user, the story key, the number of deleted logs, the number of archived files and the bytes before and after. A folder with nothing to clean SHALL NOT change.
+- AC-816.8 THE automatic cleanup SHALL run after each tick of `serve`, and at the end of a pass of `run-once` (with `--issue` only for that story) or of a command that runs one pass (AC-802.3), and not in a dry run, in setup mode or with `--fresh-work-dir`. It SHALL NOT run at the same time as a tick. One run SHALL clean at most 5 stories. A story whose cleanup failed SHALL NOT be tried again for 24 hours. A stop signal SHALL stop the cleanup and keep the files of the archive (AC-807.3).
+- AC-816.9 A folder `stories/knowledge-<repository>/` (AC-510.5) SHALL be cleaned by the same rules. It has no record. Its end time is the newest modification time of its files.
+- AC-816.10 `railhand cleanup [<key>]` SHALL clean one or all finished stories without the limit of AC-816.8, and SHALL ignore `cleanup.afterDays` and `cleanup.enabled`. A key of a story that is not `DONE` or `CANCELLED`, and a key without a story folder, SHALL give exit code 2.
+- AC-816.11 `railhand cleanup unpack <key>` SHALL write the files of all archives, in number order, to `<workDir>/unpacked/<KEY>/`. It SHALL refuse an existing target folder, and an archive with an entry with an absolute path, a `..` segment, a backslash or a `:`. A refused or failed call SHALL NOT leave a target folder.
 
 #### FR-814 Repository of a story
 - AC-814.1 THE value `repository` of a story SHALL have one of three forms: the web URL of a repository (`https://github.com/<owner>/<name>`, an optional `.git` and an optional last `/` are allowed), the text `<code host id>:<owner>/<name>`, or a key of `repositories.catalog`. A person writes it in the story file (`markdown`) or in the issue text.
@@ -114,7 +127,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 A wrong Jira status map makes `check()` of `atlassian` fail, and then `serve` stops before the web page starts (AC-209.2). Setup mode lets a person open the page "Settings" and fix the config (D-65, D-80).
 - AC-815.1 `railhand serve --setup` SHALL run the steps of `serve` up to the module checks: the config, the start checks (AC-209.1), the lock (AC-802.1), `create` and `check()` of each module. WHEN a `check()` returns `ok: false` or throws THE command SHALL print `warning: Module <id>: <message>` and go on. An invalid config, a start error, a module block that its `configSchema` refuses, and a module whose `create` throws SHALL still stop the start with exit code 2.
 - AC-815.2 WHEN the config has no `web` block, or the `web-ui` module or the login method of `web.auth` is not live, `serve --setup` SHALL stop with exit code 2 and the text "serve --setup needs the web page. Add a web block and the web-ui module". The flag `--setup` with another command than `serve` SHALL give exit code 2 and the usage line (AC-801.1).
-- AC-815.3 WHILE in setup mode THE process SHALL start the web page (AC-813.2) and SHALL NOT run a tick, a poll, a request file, retention, an agent run, a gate or a notification. It SHALL print "Setup mode: only the web page runs. No story is handled." at the start. On `SIGINT` or `SIGTERM` it SHALL stop the web page, release the lock and exit with the same exit code as `serve` (AC-801.2).
+- AC-815.3 WHILE in setup mode THE process SHALL start the web page (AC-813.2) and SHALL NOT run a tick, a poll, a request file, retention, cleanup, an agent run, a gate or a notification. It SHALL print "Setup mode: only the web page runs. No story is handled." at the start. On `SIGINT` or `SIGTERM` it SHALL stop the web page, release the lock and exit with the same exit code as `serve` (AC-801.2).
 - AC-815.4 WHILE in setup mode THE control API SHALL refuse `addIssue`, `act` and `setKillSwitch` with an `OrchError` of kind `permanent` and the text "The orchestrator runs in setup mode. Restart it with railhand serve to work on stories", and SHALL write the refusal to the audit log. `status()` SHALL have `setupMode: true` and the failed module checks. The reads (`listStories`, `queue`, `listFailures`, `getFailure`, `currentTrackerUser`) and `settings` SHALL work.
 
 ## 3. Design
@@ -128,6 +141,7 @@ A wrong Jira status map makes `check()` of `atlassian` fail, and then `serve` st
 | `check` | Poll at once |
 | `start <file \| key>`, `review <pr-url>` | Start a story or a review request |
 | `resume <key>`, `cancel <key>` | Person actions |
+| `cleanup [<key>]`, `cleanup unpack <key>` | FR-816 |
 | `knowledge refresh <repo>`, `knowledge show [<repo>]`, `knowledge clear <repo>` | FR-510 |
 | `best-practices status`, `best-practices update <tech> [--version <line>] \| --all` | FR-510 |
 | `lead status` | AC-707.3 |
@@ -149,6 +163,8 @@ A wrong Jira status map makes `check()` of `atlassian` fail, and then `serve` st
   stories/<KEY>/story.md  requirements.md  decisions.md  spec/index.md  spec/NN-<slug>.md
   stories/<KEY>/logs/run-log.jsonl  logs/agents/<unit id>/
   stories/<KEY>/<SUB-TASK KEY>/subtask.md  plan.md  tasks.json  logs/agents/
+  stories/<KEY>/story-archive[-N].tar.br  files of a finished story (FR-816)
+  unpacked/<KEY>/                      written by cleanup unpack (AC-816.11)
   checkouts/<SUB-TASK KEY>/            only when repositories.roots is empty, else <first root>/railhand-checkouts/<SUB-TASK KEY>/ (AC-803.7)
   checkouts/.clones/<cloneKey>/        shallow related-repository cache (AC-808.3)
   checkouts/.knowledge/<repository>/   full clone of the default branch for the knowledge step (AC-501.3)
@@ -172,6 +188,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | `src/platform/module-context.ts` | FR-812 |
 | `src/engine/control.ts` | FR-813 |
 | `src/serve/setup.ts` (new, T-48), `src/cli/run-commands.ts` and `src/cli/options.ts` (added lines) | FR-815. `runSetup(deps: SetupDeps): Promise<number>` waits for a stop signal and has no tick. `ControlOptions.setupMode` turns on the refusals of AC-815.4 |
+| `src/work/tar.ts`, `src/work/story-scan.ts`, `src/work/story-archive.ts`, `src/work/story-unpack.ts`, `src/work/cleanup.ts`, `src/cli/cleanup-command.ts` (new, T-84) | FR-816 |
 
 ### 3.4 Test seams
 
@@ -182,6 +199,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | Exec | `exec(cmd, args, opts): Promise<ExecResult>` | real processes: `node -e` scripts in temp folders |
 | Mask | `mask(text: string, secrets: string[]): string` | none |
 | Locator | `new RepoLocator(fs, git, codeHosts, cfg)` | temp git repositories, fake code host |
+| Cleanup | `cleanStoryFolder(dir, options)`, `createStoryCleanup(deps)` | temp folders, fixed clock |
 
 ## 4. Test cases
 
@@ -238,6 +256,17 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-357 | AC-501.3, AC-803.7, AC-808.3 | `repositories.roots` set and then empty | path helpers, the knowledge step and the locator | with a root, the part checkout, the shallow related clone and the knowledge source clone are all under `<first root>/railhand-checkouts/`, with no clone in `<workDir>/clones/` or `<workDir>/repos/<repository>/source/`. With empty roots the same three are under `<workDir>/checkouts/` |
 | TC-358 | AC-808.7 | a story with a knowledge source clone and a locator that rejects all calls | `buildUnitInput` for `write-spec` | `repositories.md` names the knowledge source clone as the target folder and the locator is not called |
 | TC-360 | AC-803.9 | a bot thread that needs a fix, then the checks pass and the bot review is done. A merged pull request and a cancelled story | decide | the checkout stays during the comment fix and goes before the action that saves `HUMAN_REVIEW`, `DONE` or `CANCELLED` |
+| TC-849 | AC-816.3 | a path longer than 100 bytes, a non-ASCII name, an empty file, a 1 MB file | write and read the archive | equal paths and bytes, equal times to the second |
+| TC-850 | AC-816.1 to AC-816.3, AC-816.7 | a `DONE` story with run folders of the story and of a part | cleanup | no `agent.log` and no `pi-agent/`, `story.md` and the run log unchanged except one `cleanup` event, one archive with all other files |
+| TC-851 | AC-816.1 | stories `IMPLEMENTING` and `BLOCKED`, `DONE` 1 day ago with `afterDays: 7`, `DONE` with a running unit, a folder without a record, `enabled: false` | automatic cleanup | no file changes |
+| TC-852 | AC-816.4 | a file that cannot be read, a wrong SHA-256 after decompression, an aborted signal | cleanup | files of the archive stay, no temp file |
+| TC-853 | AC-816.5 | a second run, files left after a crash that came after the rename, one new file | cleanup | no duplicate, equal files deleted, `story-archive-2.tar.br` holds only the new file |
+| TC-854 | AC-816.6 | a link (a junction on Windows) in a run folder to a folder outside | cleanup | the link is gone, the target is unchanged |
+| TC-855 | AC-816.8 | 7 finished stories where the first one fails, a fixed clock, `serve`, `run-once`, a dry run | runs | the first run tries 5, the second run tries the other 2, the failed one is tried again only after 24 hours, the dry run changes nothing |
+| TC-856 | AC-816.9 | a folder `knowledge-demo` | cleanup | log deleted, other files archived |
+| TC-857 | AC-816.10, AC-802.3 | `cleanup`, `cleanup TASK-0001`, `cleanup` of an `IMPLEMENTING` story, a held lock | command | cleaned, exit 2, request file |
+| TC-858 | AC-816.11 | the archive of TC-850, an archive with `../x`, an existing target | `cleanup unpack` | equal bytes, refused, refused |
+| TC-859 | AC-810.1 | a story ended 91 days ago with an unpacked folder | retention | both deleted |
 
 ## 5. Traceability
 
@@ -259,3 +288,4 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | FR-814 | TC-835 | T-11 |
 | FR-814 | TC-2315 | T-79 |
 | FR-815 | TC-841 to TC-844 | T-48 |
+| FR-816 | TC-849 to TC-859 | T-84 |

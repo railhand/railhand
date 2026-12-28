@@ -154,6 +154,7 @@ export const serveHandler: Handler = async (ctx) => {
         signals: ctx.proc,
         logger: runtime.logger,
         retention: retentionOf(stage.config, runtime.orch, ctx, runtime.logger),
+        cleanup: () => runtime.orch.cleanup(),
         ...(web === undefined ? {} : { web }),
       });
     } finally {
@@ -194,6 +195,8 @@ export const runOnceHandler: Handler = async (ctx) => {
         json: ctx.flags.json,
         ...(ctx.flags.issue === undefined ? {} : { issue: ctx.flags.issue }),
         retention: retentionOf(stage.config, runtime.orch, ctx, runtime.logger),
+        // The folder of `--fresh-work-dir` is deleted after the run, so there is nothing to clean.
+        ...(stage.fresh === undefined ? { cleanup: () => runtime.orch.cleanup(ctx.flags.issue) } : {}),
       });
     } finally {
       await runtime.orch.stop();

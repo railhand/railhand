@@ -41,7 +41,7 @@ Legend: green is the module, yellow is files and logs, pink is the `pi` run, red
 2. The module checks the input. It starts no process for a run that cannot work.
 3. The module makes the folder `<run directory>/pi-agent` when the run needs it. For a local model it writes `models.json` there.
 4. The module starts `pi` in the checkout. It sends the prompt on standard input.
-5. Each line of output goes to `agent.log`, to the engine and to the parser.
+5. Each line of output goes to the engine and to the parser. It also goes to `agent.log`, except the streamed pieces of the types `message_update` and `tool_execution_update`.
 6. When the process ends, the module maps the facts to a result. The engine then reads `result.json` that the agent wrote, and runs its own checks.
 
 ## Functions
@@ -112,7 +112,7 @@ The module writes three kinds of files and keeps no data of its own.
 | Path | Written by | What it is |
 |---|---|---|
 | `<run directory>/prompt.md` | Engine | The prompt. The module reads it and sends it unchanged. |
-| `<run directory>/agent.log` | Module | Each line that `pi` wrote to standard output and standard error. |
+| `<run directory>/agent.log` | Module | The lines that `pi` wrote to standard output and standard error, without the streamed pieces. A later line holds the full text, so the log shows finished messages and tool calls. |
 | `<run directory>/pi-agent/` | Module | A private folder (mode 700) for a local model or for `pi.authEnv`. For a local model it holds `models.json`. |
 | `<run directory>/result.json` | The agent | The answer of the agent. The engine reads and checks it. |
 

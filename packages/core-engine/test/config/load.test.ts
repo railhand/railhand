@@ -324,3 +324,9 @@ test('the loaded config names the path of the main file, also when the default f
   assert.equal(value(loadConfig(input({ '/a.yaml': 'user: { name: j }\n' }, {}, { args: ['--config', '/a.yaml'] }))).configPath, '/a.yaml');
   assert.equal(value(loadConfig(input())).configPath, '/home/j/.railhand/config.yaml');
 });
+
+test('TC-277 cleanup is on by default with no waiting days, and a variable can set the days', () => {
+  assert.deepEqual(value(loadConfig(input())).config.cleanup, { enabled: true, afterDays: 0 });
+  assert.deepEqual(value(loadConfig(input({}, { RAILHAND__CLEANUP__AFTER_DAYS: '7' }))).config.cleanup, { enabled: true, afterDays: 7 });
+  assert.match(errors(loadConfig(withFile('cleanup: { afterDays: -1 }\n')))[0]?.path ?? '', /cleanup\.afterDays/);
+});

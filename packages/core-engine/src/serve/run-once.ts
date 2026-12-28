@@ -32,12 +32,21 @@ export interface RunOnceDeps {
   issue?: string;
   /** Runs once, after the units ended (AC-810.1). Not in a dry run. */
   retention?: () => Promise<unknown>;
+  /** Runs once, after the units ended: the cleanup of finished stories (AC-816.8). Not in a dry run. */
+  cleanup?: () => Promise<unknown>;
   /** A dry run prints one JSON line for each action and writes nothing (AC-301.3). */
   dryRun?: boolean;
   /** `--list-due`: print the keys of new starts and of stories with a due unit, and write nothing (AC-809.4). */
   listDue?: boolean;
   /** `--json` with `--list-due`: print one JSON array. */
   json?: boolean;
+}
+
+/** The retention and then the cleanup of finished stories, not in a dry run and not after a stop signal. */
+async function afterUnits(deps: RunOnceDeps, stopped: () => boolean): Promise<void> {
+  for (const step of [deps.retention, deps.cleanup]) {
+    if (step !== undefined && deps.dryRun !== true && !stopped()) await step();
+  }
 }
 
 /**
@@ -65,7 +74,7 @@ export async function runOnce(deps: RunOnceDeps): Promise<number> {
     deps.orch.limitTo(deps.issue);
     const report = await deps.orch.tick({ poll: true });
     await settle(deps.orch);
-    if (deps.retention !== undefined && deps.dryRun !== true && interrupted === undefined) await deps.retention();
+    await afterUnits(deps, () => interrupted !== undefined);
     const failed = report.failedStories.length === 0 ? '' : ` Stories with a failed action: ${report.failedStories.join(', ')}.`;
     deps.io.out(`run-once done after ${String(deps.orch.tickCount)} tick(s). Stories: ${report.stories.length === 0 ? 'none' : report.stories.join(', ')}. New starts: ${String(report.starts)}.${failed}`);
     if (report.pollError !== undefined) {

@@ -362,8 +362,8 @@ All clones of the orchestrator live in one root. It is `<first root>/railhand-ch
 | `notify.reminderWorkingDays` | `2` | Working days without an answer before a reminder. |
 | `notify.console` | block | The console notifier. |
 | `notify.console.terminalSignals` | `true` | Send a bell and a terminal notice when a person must act. |
-| `logs` | block | Logs. |
-| `logs.retentionDays` | `90` | Days to keep old stories and log lines. |
+| `logs`, `logs.retentionDays` | block, `90` | Logs. The days to keep old stories and log lines. |
+| `cleanup`, `cleanup.enabled`, `cleanup.afterDays` | block, `true`, `0` | For a `DONE` or `CANCELLED` story, delete the agent logs (no restore) and compress its files after this many days. |
 | `localModel.provider` | not set | `splash`, `openai-compatible` or `anthropic-compatible`. Required in the block `localModel`, which is not allowed in the mode `github-actions`. |
 | `localModel.baseUrl` | `http://127.0.0.1:8000` for `splash` | The address of the server, with an optional path prefix and without `/v1`. Required for the other providers. |
 | `localModel.model`, `localModel.apiKeyEnv`, `localModel.roles` | not set | Default model for local roles, env variable with the server key (never write the key), and optional role ID list (for example `[developer]`) for mixed mode. |

@@ -26,9 +26,14 @@ export interface RetentionResult {
   processLogLines: number;
 }
 
+/** True for a story in a final state. */
+export function isFinished(record: StoryRecord): boolean {
+  return record.state === 'DONE' || record.state === 'CANCELLED';
+}
+
 /** The time that a story ended: the last history entry that goes to `DONE` or `CANCELLED`. */
-function endTime(record: StoryRecord): number | undefined {
-  if (record.state !== 'DONE' && record.state !== 'CANCELLED') return undefined;
+export function endTime(record: StoryRecord): number | undefined {
+  if (!isFinished(record)) return undefined;
   const entry = record.history.findLast((item) => item.to === record.state) ?? record.history.at(-1);
   const time = Date.parse(entry?.time ?? '');
   return Number.isNaN(time) ? undefined : time;
@@ -43,6 +48,7 @@ async function removeStories(deps: RetentionDeps, cutoff: number): Promise<strin
       const ended = record === undefined ? undefined : endTime(record);
       if (ended === undefined || ended >= cutoff) continue;
       await rm(paths.storyDir(key), { recursive: true, force: true });
+      await rm(paths.unpackedStory(key), { recursive: true, force: true });
       removed.push(key);
     } catch {
       // A story that cannot be read or has a strange name is kept. A later run tries again.
@@ -106,7 +112,8 @@ async function trimLogs(deps: RetentionDeps, cutoff: number): Promise<number> {
 
 /**
  * Deletes the story folders, request files and log lines that are older than `logs.retentionDays` (AC-810.1, NFR-06).
- * A story folder goes only when the story is `DONE` or `CANCELLED` and ended before the limit. The caller runs it once a day.
+ * A story folder goes only when the story is `DONE` or `CANCELLED` and ended before the limit, together with its unpacked files
+ * (`cleanup unpack`). The caller runs it once a day.
  * It runs between ticks. A line that a unit appends during the rewrite of the process log can be lost, which is a small risk for old data.
  */
 export async function runRetention(deps: RetentionDeps): Promise<RetentionResult> {

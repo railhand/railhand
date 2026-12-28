@@ -8,7 +8,7 @@ import { prepareOrReport, userOf, withRuntime } from './runtime.ts';
 import type { Runtime } from './runtime.ts';
 
 /** The commands that wait in `requests/` while another process holds the lock (AC-802.3). */
-export type QueuedName = 'check' | 'start' | 'review' | 'resume' | 'cancel' | 'knowledge refresh' | 'knowledge clear';
+export type QueuedName = 'check' | 'start' | 'review' | 'resume' | 'cancel' | 'cleanup' | 'knowledge refresh' | 'knowledge clear';
 
 /** The commands that can start an agent run in their own process. A tick or the knowledge step runs it, so they probe the local server first (AC-218.9). */
 const AGENT_COMMANDS: ReadonlySet<QueuedName> = new Set<QueuedName>(['check', 'start', 'resume', 'cancel', 'knowledge refresh']);
@@ -21,7 +21,13 @@ async function mayStartAgent(name: QueuedName, args: string[]): Promise<boolean>
 
 /** One pass of ticks until no unit runs: what a command does when no `serve` process holds the lock. */
 function pass(ctx: CliContext, runtime: Runtime): Promise<number> {
-  return runOnce({ orch: runtime.orch, signals: ctx.proc, io: ctx.io, logger: runtime.logger });
+  return runOnce({ orch: runtime.orch, signals: ctx.proc, io: ctx.io, logger: runtime.logger, cleanup: () => runtime.orch.cleanup() });
+}
+
+async function cleanStories(ctx: CliContext, runtime: Runtime, key: string | undefined): Promise<number> {
+  const report = await runtime.orch.cleanStories(key, userOf(ctx, runtime.config));
+  for (const line of report.lines) ctx.io.out(line);
+  return report.failed ? 1 : 0;
 }
 
 async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: string[]): Promise<number> {
@@ -40,6 +46,8 @@ async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: st
     case 'cancel':
       ctx.io.out(await orch.signal(name, first));
       return pass(ctx, runtime);
+    case 'cleanup':
+      return cleanStories(ctx, runtime, args[0]);
     case 'knowledge refresh':
     case 'knowledge clear':
       return orch.knowledge([name.slice('knowledge '.length), ...args], ctx.io);

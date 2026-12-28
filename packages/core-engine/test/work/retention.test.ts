@@ -102,3 +102,17 @@ test('TC-828 fix-found M6 the log file logs/railhand.log is in the layout and it
   assert.equal(result.processLogLines, 1);
   assert.equal(await readFile(paths.logFile, 'utf8'), `${lines[1] ?? ''}\n`);
 });
+
+test('TC-859 retention deletes the unpacked folder of a deleted story and keeps the one of a newer story', async (t) => {
+  const workDir = await tempDir(t);
+  const paths = await ensureWorkDir(workDir);
+  const records = new Map([['TASK-0001', ended('TASK-0001', 'DONE', 91)], ['TASK-0002', ended('TASK-0002', 'DONE', 89)]]);
+  for (const key of records.keys()) {
+    await makeStory(workDir, key);
+    await mkdir(paths.unpackedStory(key), { recursive: true });
+    await writeFile(join(paths.unpackedStory(key), 'result.json'), '{}');
+  }
+  await runRetention({ workDir, retentionDays: 90, clock: fixedClock(NOW), loadRecord: (key) => Promise.resolve(records.get(key)) });
+  assert.deepEqual(await readdir(paths.storiesDir), ['TASK-0002']);
+  assert.deepEqual(await readdir(paths.unpackedDir), ['TASK-0002']);
+});

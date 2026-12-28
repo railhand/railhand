@@ -68,7 +68,7 @@ This job has one matrix entry for each key. Each entry runs for one story.
 - It restores three caches: the knowledge of the repositories, the folder of the story and the build caches (`~/.m2`, `~/.gradle`, `~/.npm`). The story folder holds the spec and the results of the units. A story in `SPEC_REVIEW` cannot go on without it.
 - It installs `@railhand/cli` and `@anthropic-ai/claude-code` with `--ignore-scripts`. Then it runs `install.cjs` of the agent package by hand, because `--ignore-scripts` skips the install of the native binary.
 - The step "Run railhand for one story" has a limit of 90 minutes. The job has 120, so the upload of the log still has time.
-- It always uploads the run log as an artifact for 14 days.
+- It always uploads the run log as an artifact for 14 days. When a story ends in a run, `railhand` deletes its agent logs before the upload. Set `cleanup.enabled: false` to keep them.
 
 The last step depends on the input `action`:
 

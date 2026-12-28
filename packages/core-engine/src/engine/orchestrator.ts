@@ -10,9 +10,12 @@ import type { CrashProcess } from '../lead/crash.ts';
 import type { ReadyUnit } from '../lead/types.ts';
 import type { LockInfo } from '../work/lock.ts';
 import { drainRequests, writeRequest } from '../work/requests.ts';
+import { cleanupReport } from '../work/cleanup.ts';
+import type { StoryCleanup } from '../work/cleanup.ts';
 import type { Engine } from './build.ts';
 import { buildEngine } from './build.ts';
 import { ChangePoll } from './changes.ts';
+import { storyCleanupOf } from './cleanup-adapter.ts';
 import { readKillSwitch, writeKillSwitch } from './kill-switch.ts';
 import type { OrchestratorOptions } from './options.ts';
 import { dueStoryKeys, newStartKeys } from '../serve/list-due.ts';
@@ -45,6 +48,11 @@ export class Orchestrator {
   readonly #runner: TickRunner;
   readonly #requestDeps: RequestDeps;
   readonly #changes: ChangePoll;
+  readonly #cleanup: StoryCleanup;
+  /** Aborted by `stop()`, so a cleanup ends at once. */
+  readonly #halt = new AbortController();
+  /** The stories of the last tick. The automatic cleanup does not read them again. */
+  #observed: readonly string[] = [];
   readonly #inflight = new Set<Promise<void>>();
   #chain: Promise<unknown> = Promise.resolve();
   #queued = false;
@@ -67,6 +75,7 @@ export class Orchestrator {
     this.#shared = { signals: new SignalBox(), extraStarts: [], orphans: new Set(), discarded: new Set(), endedInTick: new Set() };
     this.#runner = new TickRunner(engine, this.#shared);
     this.#changes = new ChangePoll(engine);
+    this.#cleanup = storyCleanupOf(engine, this.#halt.signal);
     this.#requestDeps = {
       tracker: engine.adapters.tracker,
       state: engine.adapters.state,
@@ -74,6 +83,8 @@ export class Orchestrator {
       signals: this.#shared.signals,
       extraStarts: this.#shared.extraStarts,
       knowledge: (args, io) => knowledgeCommand(args, this.knowledgeDeps(), io),
+      // A request is handled inside a tick, so it calls the service directly and does not wait for the chain.
+      cleanup: (key, user) => cleanupReport(this.#cleanup, key, user),
       onCheck: () => {
         this.#pollRequested = true;
       },
@@ -218,7 +229,22 @@ export class Orchestrator {
 
   /** Runs a tick after the ones that were queued before. */
   tick(options: TickOptions = {}): Promise<TickReport> {
-    const next = this.#chain.then(() => this.#tickOnce(options.poll ?? true, options.only ?? this.#limit));
+    return this.#inChain(() => this.#tickOnce(options.poll ?? true, options.only ?? this.#limit));
+  }
+
+  /** The automatic cleanup of finished stories (AC-816.8). It runs between ticks, so no tick writes into a story folder meanwhile. */
+  async cleanup(only?: string): Promise<void> {
+    const user = this.engine.core.user.name ?? 'railhand';
+    await this.#inChain(() => this.#cleanup.run({ user, skip: this.#observed, ...(only === undefined ? {} : { only }) }));
+  }
+
+  /** `railhand cleanup [<key>]` without a running `serve` (AC-816.10). */
+  cleanStories(key: string | undefined, user: string): Promise<{ lines: string[]; failed: boolean }> {
+    return this.#inChain(() => cleanupReport(this.#cleanup, key, user));
+  }
+
+  #inChain<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.#chain.then(work);
     this.#chain = next.catch(() => undefined);
     return next;
   }
@@ -279,6 +305,7 @@ export class Orchestrator {
   /** Stops all running units (`killTree` through the abort signal), and waits for them. A tick that is queued does not run. */
   async stop(): Promise<void> {
     this.#stopping = true;
+    this.#halt.abort();
     this.engine.running.stopAll();
     for (;;) {
       const chain = this.#chain;
@@ -359,6 +386,7 @@ export class Orchestrator {
       this.#waiting = snapshot.ready.filter((unit) => !started.includes(unit.id));
     }
     this.#lastActed = ran.executed + leadRan;
+    this.#observed = items.map((item) => item.record.key);
     return { stories: items.map((item) => item.record.key), executed: ran.executed, started, failedStories: ran.failedStories, unreadable, starts, ...pollErrorOf(startsResult) };
   }
 

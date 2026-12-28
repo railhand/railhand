@@ -132,6 +132,8 @@ export class E2eEnv {
       fakeGithub: { remotes: { [this.repoKey]: this.bare } },
       markdown: { dir: this.mdDir, keyPrefix: 'TASK', pollSeconds: 60 },
       fakeAgent: { scenario: join(this.scenarioDir, 'scenario.yaml') },
+      // The tests read the files of finished stories. TC-2223 turns the cleanup on.
+      cleanup: { enabled: false },
     };
     return mergeConfig(base, extra);
   }
