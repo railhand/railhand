@@ -157,7 +157,7 @@ repository: https://github.com/railhand/railhand
 
 The URL must be the URL of the repository root, not a folder or file inside the repository. A URL written only in the body text is not the `repository` field.
 
-`codeHosts[].orgs` is optional and defaults to `[]`. With token authentication it limits code search to those organizations. It is not a repository allowlist and does not grant or remove token permissions. An explicit target repository URL still works with empty `orgs`. With empty `orgs`, `railhand` skips code search and logs the warning `searchCode needs codeHosts[].orgs. No search was made.`. For GitHub App authentication, `orgs` also helps find the installation.
+`codeHosts[].orgs` is optional and defaults to `[]`. With token authentication it limits code search to those organizations. It is not a repository allowlist and does not grant or remove token permissions. An explicit target repository URL still works with empty `orgs`. With empty `orgs`, `railhand` skips code search and logs the warning `searchCode needs codeHosts[].orgs. No search was made.`. For GitHub App authentication, `orgs` finds the installation.
 
 ## Words used in these docs
 

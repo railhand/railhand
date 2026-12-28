@@ -70,26 +70,6 @@ Legend: purple is your action, blue is `railhand`, pink is a Claude run and gray
    - **Claude Code:** install `@anthropic-ai/claude-code` as Anthropic describes.
    - **`gitleaks` 8.19 or newer:** must be on `PATH` for `railhand doctor`. See [Install railhand](../../../cli/docs/install.md#what-you-need) for the pinned release and `PATH` commands.
 
-   macOS:
-
-   ```bash
-   brew install gitleaks
-   ```
-
-   Linux:
-
-   ```bash
-   # Download the Linux archive from https://github.com/gitleaks/gitleaks/releases
-   # Extract the gitleaks binary into a folder on your PATH, for example ~/.local/bin
-   ```
-
-   Windows (PowerShell):
-
-   ```powershell
-   # Download the Windows zip from https://github.com/gitleaks/gitleaks/releases
-   # Extract gitleaks.exe into a folder on your PATH
-   ```
-
 3. Check if `@railhand/cli` is published on npm:
 
    ```bash
