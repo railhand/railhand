@@ -1,5 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { OrchError } from '@railhand/core-api';
 import type { Clock, CoverageReader, Finding, ModuleLogger, ReviewCheck } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
 import { crapSection } from '../gates/excerpt.ts';
@@ -7,6 +8,7 @@ import { runGates } from '../gates/runner.ts';
 import { runGate1 } from '../gates/spec-gates.ts';
 import type { GateDeps, GateExec, GateResult, ReviewRunner } from '../gates/types.ts';
 import { knowledgeDirOf } from '../knowledge/kinds.ts';
+import { isDir } from '../platform/files.ts';
 import { buildAgentEnv } from '../runs/sandbox.ts';
 import { forAutonomy } from '../workflow/autonomy.ts';
 import type { FileProfileService } from './profile-service.ts';
@@ -109,6 +111,10 @@ export class GateAdapter implements GateService {
   }
 
   async #code(input: CodeGateRequest): Promise<GateReport[]> {
+    // Without the folder every command fails with ENOENT on its own program name, and a retry cannot help (AC-401.5).
+    if (!(await isDir(join(input.checkout, '.git')))) {
+      throw new OrchError('permanent', `The checkout folder of the part is missing: ${input.checkout}. Put the folder back, then resume the story.`, { system: 'engine' });
+    }
     const { workDir, config, profiles, reviewChecks, baseEnv, buildCredentials, folderOf } = this.#options;
     const facts = await (input.stage === 'review' ? profiles.facts(input.repository) : profiles.approvedFacts(input.repository));
     const profile = forAutonomy(facts.gate, input.autonomy);
