@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runGit } from '@railhand/core-testkit';
+import { pathToFileURL } from 'node:url';
+import { runGit, tempDir } from '@railhand/core-testkit';
+import { readReports } from '../../src/actions/code-gates.ts';
 import { readOutcomes } from '../../src/actions/outcomes.ts';
+import { composePrBody } from '../../src/actions/pr-body.ts';
 import type { GateReport } from '../../src/engine/services.ts';
 import { decide } from '../../src/workflow/decide.ts';
 import { buildObs, buildSpec } from '../builders.ts';
@@ -380,4 +384,192 @@ test('TC-362 the spec part line keeps an https link unchanged', async (t) => {
   await h.executor.execute([{ kind: 'open-or-update-pr', storyKey: KEY, part: 1, text: TEXT, openComments: [], warnings: [], idempotencyKey: 'pr-spec-1' }]);
   const body = h.codeHost?.pullRequests(REPO)[0]?.body ?? '';
   assert.ok(body.split('\n').includes(`- Spec part: ${url}`));
+});
+
+/** A part in AI_REVIEW without a checkout, because `open-or-update-pr` needs none. */
+function reviewed(t: Parameters<typeof setupStory>[0], options: StoryOptions = {}): Promise<Harness> {
+  return setupStory(t, 'IMPLEMENTING', [partOf(1, { state: 'AI_REVIEW' })], options);
+}
+
+/** An `open-or-update-pr` of part 1. It has safe text where the test gives no other text. */
+function openPr(idempotencyKey: string, patch: { title?: string; body?: string; warnings?: string[]; openComments?: string[] } = {}) {
+  const text = { title: patch.title ?? TEXT.title, body: patch.body ?? TEXT.body };
+  return { kind: 'open-or-update-pr' as const, storyKey: KEY, part: 1, text, openComments: patch.openComments ?? [], warnings: patch.warnings ?? [], idempotencyKey };
+}
+
+async function successWrites(h: Harness, idempotencyKey?: string): Promise<Record<string, unknown>[]> {
+  const writes = (await h.log(KEY)).filter((event) => event.kind === 'external-write' && event.action === 'open-or-update-pr' && event.result === 'ok');
+  return idempotencyKey === undefined ? writes : writes.filter((event) => event.idempotencyKey === idempotencyKey);
+}
+
+/** Runs the action and checks that the barrier stopped it with this finding and without a call of the code host. */
+async function assertStopped(h: Harness, action: ReturnType<typeof openPr>, section: string, line: number, type: string): Promise<string> {
+  const before = h.codeHost?.calls.calls.length;
+  const report = await h.executor.execute([action]);
+  assert.deepEqual(report.failedStories, [KEY]);
+  const failure = h.failures.failures.at(-1);
+  assert.deepEqual([failure?.kind, failure?.system], ['permanent', 'code-host']);
+  assert.equal(failure?.message, `The pull request text has a local path in section "${section}" at line ${String(line)} (type: ${type}).`);
+  assert.equal(h.codeHost?.calls.calls.length, before, 'no call of the code host');
+  assert.deepEqual(await successWrites(h, action.idempotencyKey), []);
+  return failure.message;
+}
+
+/** No pull request exists, the part has none, and the run log has no successful write. */
+async function assertNoPullRequest(h: Harness): Promise<void> {
+  for (const method of ['openDraftPullRequest', 'updatePullRequest', 'repoInfo']) assert.deepEqual(h.codeHost?.calls.of(method), [], method);
+  assert.deepEqual(h.codeHost?.pullRequests(REPO), []);
+  assert.equal((await h.record(KEY)).parts.at(0)?.pr, undefined);
+  assert.deepEqual(await successWrites(h), []);
+}
+
+/** The 1-based line of a text in the body that the executor composes, for a story whose issues have no web address. */
+async function bodyLineOf(h: Harness, text: string, extra: { warnings?: string[]; openComments?: string[] } = {}): Promise<number> {
+  const links = [{ label: 'Sub-task', url: SUB, fallback: SUB }, { label: 'Story', url: KEY, fallback: KEY }];
+  const reports = await readReports(h.paths.subTaskDir(KEY, SUB));
+  const body = composePrBody({ autonomy: 'full', reports, warnings: extra.warnings ?? [], openComments: extra.openComments ?? [], description: TEXT.body, links });
+  const index = body.split('\n').findIndex((line) => line.includes(text));
+  assert.ok(index >= 0, text);
+  return index + 1;
+}
+
+/** Saves the gate reports of the part and forgets the calls of the code host that the gate run made. */
+async function runGatesWith(h: Harness, reports: GateReport[]): Promise<void> {
+  h.gates.queue(reports);
+  await h.executor.execute([{ kind: 'run-code-gates', storyKey: KEY, part: 1, stage: 'fix', round: 1 }]);
+  assert.ok(h.codeHost !== undefined);
+  h.codeHost.calls.calls.length = 0;
+}
+
+test('TC-362 a local path in the description stops the pull request before the code host, and a safe retry opens it', async (t) => {
+  const h = await reviewed(t);
+  const message = await assertStopped(h, openPr('pr-body', { body: 'The build log is in C:\\Users\\yourcompany\\work\\build.log' }), 'body', 1, 'drive path');
+  assert.doesNotMatch(message, /yourcompany|Users|build\.log/);
+  await assertNoPullRequest(h);
+  await h.executor.execute([openPr('pr-body')]);
+  assert.equal(h.codeHost?.pullRequests(REPO).length, 1);
+  assert.equal(h.codeHost.pullRequests(REPO)[0]?.draft, true);
+  assert.equal((await h.record(KEY)).parts.at(0)?.pr?.number, 1);
+});
+
+test('TC-362 a local path in the title stops a new pull request, and a safe retry opens it', async (t) => {
+  const h = await reviewed(t);
+  const message = await assertStopped(h, openPr('pr-title', { title: 'Fix C:\\Users\\yourcompany\\a.md' }), 'title', 1, 'drive path');
+  assert.doesNotMatch(message, /yourcompany|Users|a\.md/);
+  await assertNoPullRequest(h);
+  await h.executor.execute([openPr('pr-title')]);
+  assert.equal(h.codeHost?.pullRequests(REPO)[0]?.title, TEXT.title);
+});
+
+test('TC-362 a local path in a new title stops the update of a pull request, and a safe title updates it', async (t) => {
+  const h = await reviewed(t);
+  await h.executor.execute([openPr('pr-1')]);
+  const old = h.codeHost?.pullRequests(REPO)[0];
+  const oldPr = (await h.record(KEY)).parts.at(0)?.pr;
+  assert.ok(old !== undefined && oldPr !== undefined);
+  const message = await assertStopped(h, openPr('pr-2', { title: 'Fix C:\\Users\\yourcompany\\b.md' }), 'title', 1, 'drive path');
+  assert.doesNotMatch(message, /yourcompany|Users|b\.md/);
+  assert.deepEqual(h.codeHost?.calls.of('updatePullRequest'), []);
+  assert.deepEqual(h.codeHost.pullRequests(REPO)[0], old);
+  assert.deepEqual((await h.record(KEY)).parts.at(0)?.pr, oldPr);
+  await h.executor.execute([openPr('pr-3', { title: 'Add the health endpoint' })]);
+  assert.equal(h.codeHost.calls.of('updatePullRequest').length, 1);
+  assert.equal(h.codeHost.pullRequests(REPO)[0]?.title, 'Add the health endpoint');
+});
+
+test('TC-362 a local path in a new description stops the update and keeps the old body, and a safe text updates it', async (t) => {
+  const h = await reviewed(t);
+  await h.executor.execute([openPr('pr-1')]);
+  const old = h.codeHost?.pullRequests(REPO)[0]?.body;
+  await assertStopped(h, openPr('pr-2', { body: 'Read /home/yourcompany/notes.md' }), 'body', 1, 'user path');
+  assert.deepEqual(h.codeHost?.calls.of('updatePullRequest'), []);
+  assert.equal(h.codeHost.pullRequests(REPO)[0]?.body, old);
+  await h.executor.execute([openPr('pr-3', { body: 'The endpoint now has a test.' })]);
+  assert.equal(h.codeHost.calls.of('updatePullRequest').length, 1);
+  assert.match(h.codeHost.pullRequests(REPO)[0]?.body ?? '', /^The endpoint now has a test\./);
+});
+
+test('TC-362 a local path in a Gate 6 finding stops the pull request', async (t) => {
+  const h = await reviewed(t);
+  const finding = { id: 'F1', severity: 'LOW' as const, ruleId: 'STYLE-1', quote: 'x', text: 'See /home/yourcompany/notes.md', fix: 'Remove the path' };
+  await runGatesWith(h, [passed(2), passed(3), { ...passed(6), findings: [finding] }]);
+  const line = await bodyLineOf(h, '/home/yourcompany/notes.md');
+  const message = await assertStopped(h, openPr('pr-finding'), 'Standards findings', line, 'user path');
+  assert.doesNotMatch(message, /yourcompany|Users|notes\.md|\/home\//);
+  await assertNoPullRequest(h);
+});
+
+test('TC-362 a local path in a row of the gate report stops the pull request', async (t) => {
+  const h = await reviewed(t);
+  await runGatesWith(h, [{ ...passed(2), reason: 'C:\\Users\\yourcompany\\gate.log' }]);
+  const line = await bodyLineOf(h, 'gate.log');
+  const message = await assertStopped(h, openPr('pr-row'), 'Gate report', line, 'drive path');
+  assert.doesNotMatch(message, /yourcompany|Users|gate\.log/);
+  await assertNoPullRequest(h);
+});
+
+test('TC-362 a local path in a warning stops the pull request', async (t) => {
+  const h = await reviewed(t);
+  const warnings = ['The gate log is in C:\\Users\\yourcompany\\build.log'];
+  const line = await bodyLineOf(h, 'build.log', { warnings });
+  const message = await assertStopped(h, openPr('pr-warning', { warnings }), 'Warnings', line, 'drive path');
+  assert.doesNotMatch(message, /yourcompany|Users|build\.log/);
+  await assertNoPullRequest(h);
+});
+
+test('TC-362 a local path in an open comment of the bot stops the pull request', async (t) => {
+  const h = await reviewed(t);
+  const openComments = ['copilot (src/a.kt): see /home/yourcompany/notes.md'];
+  const line = await bodyLineOf(h, 'notes.md', { openComments });
+  const message = await assertStopped(h, openPr('pr-comment', { openComments }), 'Open comments of the bot', line, 'user path');
+  assert.doesNotMatch(message, /yourcompany|notes\.md|\/home\//);
+  await assertNoPullRequest(h);
+});
+
+/** Each root of the run stops the action: with `/`, with backslashes and as a `file://` URL. */
+async function assertRootsStopped(h: Harness, roots: readonly string[]): Promise<void> {
+  for (const [index, root] of roots.entries()) {
+    const slashed = root.replaceAll('\\', '/');
+    const backslashed = root.replaceAll('/', '\\');
+    const cases = [[`${slashed}/story.md`, 'run root'], [`${backslashed}\\story.md`, 'run root'], [pathToFileURL(join(root, 'story.md')).href, 'file URL']] as const;
+    for (const [spelling, [path, type]] of cases.entries()) {
+      const message = await assertStopped(h, openPr(`pr-root-${String(index)}-${String(spelling)}`, { body: `See ${path}` }), 'body', 1, type);
+      for (const text of [root, slashed, backslashed, path]) assert.ok(!message.includes(text), 'no root text in the message');
+    }
+  }
+  await assertNoPullRequest(h);
+}
+
+test('TC-362 the work folder, the story folder, the checkouts and the home folder stop the pull request', async (t) => {
+  const h = await reviewed(t);
+  await assertRootsStopped(h, [h.paths.workDir, h.paths.storyDir(KEY), h.paths.checkoutsDir, h.paths.checkoutDir(SUB), homedir()]);
+});
+
+test('TC-362 a checkout root outside the work folder and its checkout folder stop the pull request', async (t) => {
+  const checkoutsDir = await tempDir(t);
+  const h = await reviewed(t, { checkoutsDir });
+  await assertRootsStopped(h, [checkoutsDir, join(checkoutsDir, SUB)]);
+});
+
+const SAFE_LINES = [
+  'https://github.yourcompany.example/yourcompany/sample/pull/1',
+  'https://github.yourcompany.example/home/yourcompany/page.md',
+  'HTTPS://github.yourcompany.example/home/yourcompany/page.md',
+  '[page](https://github.yourcompany.example/home/yourcompany/page.md)',
+  '`https://github.yourcompany.example/home/yourcompany/page.md`',
+  'diff --git a/src/main/App.java b/src/main/App.java',
+  '+++ b/src/main/App.java',
+  'src/main/App.java',
+  'a/src/A.kt',
+  'npm run lint',
+  '/v1/models',
+  '/opt/app/story.md',
+];
+
+test('TC-362 web URLs, relative paths, commands and example paths open the pull request unchanged', async (t) => {
+  const h = await reviewed(t);
+  await h.executor.execute([openPr('pr-safe', { body: [TEXT.body, '', ...SAFE_LINES].join('\n') })]);
+  assert.deepEqual(h.failures.failures, []);
+  const body = h.codeHost?.pullRequests(REPO)[0]?.body.split('\n') ?? [];
+  for (const line of SAFE_LINES) assert.ok(body.includes(line), line);
 });

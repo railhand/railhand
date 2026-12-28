@@ -1,5 +1,6 @@
 import { OrchError } from '@railhand/core-api';
 import type { PartRecord } from '@railhand/core-api';
+import { homedir } from 'node:os';
 import { matchesAny } from '../gates/glob.ts';
 import { readRunLog } from '../log/run-log.ts';
 import { runStatsOfEvents } from '../log/run-stats.ts';
@@ -14,7 +15,7 @@ import { readKnowledgeChanges, readKnowledgeWarnings } from './knowledge-read.ts
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
 import { composePrBody, labelsOf } from './pr-body.ts';
-import { safePrLink } from './pr-links.ts';
+import { safePrLink, findLocalPath, localPathError } from './pr-links.ts';
 import type { BodyLink } from './pr-body.ts';
 import { readSpecLinks } from './spec-files.ts';
 
@@ -51,6 +52,7 @@ async function addLabels(ctx: ExecContext, env: PartEnv, number: number, autonom
  * Opens a draft pull request, or updates the one that exists for the branch (AC-312.2). The code host is asked first, so a retry
  * after a crash opens no second pull request. The body has the description, the links and the gate report, and no tool mark (AC-312.3).
  * The labels follow the profile (AC-312.6, AC-312.7).
+ * A title or a body with a local path stops the action before any call of the code host.
  */
 export async function openOrUpdatePr(ctx: ExecContext, action: OpenOrUpdatePrAction): Promise<void> {
   const env = await partEnv(ctx, action.storyKey, action.part);
@@ -74,6 +76,9 @@ export async function openOrUpdatePr(ctx: ExecContext, action: OpenOrUpdatePrAct
     description: text.body,
     links: await linksOf(ctx, env),
   });
+  const roots = [ctx.paths.storyDir(action.storyKey), ctx.paths.workDir, homedir(), ctx.paths.checkoutsDir, env.checkoutDir];
+  const finding = findLocalPath(text.title, body, roots);
+  if (finding !== undefined) throw new OrchError('permanent', localPathError(finding), { system: 'code-host' });
   const info = await env.host.repoInfo(env.repo);
   const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'code-host', target: branch, action: 'open-or-update-pr', idempotencyKey: action.idempotencyKey };
   const number = await externalWrite(ctx, event, async () => {
