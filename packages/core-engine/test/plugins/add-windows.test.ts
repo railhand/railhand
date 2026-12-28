@@ -55,6 +55,8 @@ test('TC-281 plugin add gives tar a local archive name, so it works with the GNU
   const code = await addPlugin({ source: file, pluginsDir: join(root, 'plugins'), exec: recording, tmpDir: root, env: await envWithGnuTar(), io });
   assert.equal(code, 0, err.join('\n'));
   assert.deepEqual(calls.map((call) => [call.command, call.args[1], call.cwd]), [['tar', './plug.tgz', root]]);
+  // GNU tar reads a `\` in the folder after `-C` as the start of an escape sequence.
+  assert.doesNotMatch(calls[0]?.args[3] ?? '', /\\/);
 });
 
 test('TC-282 plugin add warns and installs nothing when tar is missing or fails, and it does not throw', async (t) => {
