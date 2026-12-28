@@ -88,3 +88,13 @@ test('TC-539 the knowledge prompts ask for compact files and keep the refresh ch
   assert.ok(refresh.includes('Keep the `## Change log` section exactly as it is in the current file and do not add a line to it.'));
   assert.ok(refresh.includes('adds your `changeLogLine` with its date.'));
 });
+
+test('TC-362 write-pr-description v2 forbids local paths and local links', async () => {
+  const store = await FilePromptStore.load(packSources());
+  const raw = store.raw('write-pr-description');
+  assert.ok(raw !== undefined && raw.version > 1, 'the prompt version is above 1');
+  const text = collapse(read(join(PACK_ROOT, 'prompts', 'pr', 'write-pr-description.md')));
+  assert.ok(text.includes('Never write an absolute path for Windows, macOS or Linux, a `file:` URL, a link to a local file, or the local location of a story or a spec as a link.'));
+  assert.ok(text.includes('Write only relative repository file paths and ordinary `http` or `https` links.'));
+  assert.ok(text.includes('Do not add a link of your own unless the text needs an ordinary `http` or `https` link.'));
+});

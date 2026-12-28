@@ -1,6 +1,6 @@
 ---
 id: write-pr-description
-version: 1
+version: 2
 description: Writes the title and the description of a pull request for one part
 role: developer
 skills: []
@@ -50,7 +50,8 @@ Write short Markdown with these sections:
 
 ## Rules
 
-- The orchestrator adds the links to the story and the spec, and the full gate report. Do not write them, and do not write a link of your own.
+- The orchestrator adds the links to the story and the spec, and the full gate report. Do not write them. Do not add a link of your own unless the text needs an ordinary `http` or `https` link.
+- Never write an absolute path for Windows, macOS or Linux, a `file:` URL, a link to a local file, or the local location of a story or a spec as a link. Write only relative repository file paths and ordinary `http` or `https` links.
 - Write only facts that you can see in the diff, the spec part or the gate results. Do not claim a test passed when the gate results do not show it.
 - Do not name a tool, a model or an agent. Do not add a watermark or a signature line.
 - Never write a secret, a token or an internal address.
