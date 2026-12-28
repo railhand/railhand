@@ -152,11 +152,11 @@ For GitHub Actions, the workflow maps a secret in `env:`. See [DeepSeek key in G
 
 ### What pi reads with pi.authEnv
 
-With `pi.authEnv`, railhand passes `--agent-dir <runDir>/pi-agent` to `pi`. The folder is private to that run. `pi` does not read the user's `~/.pi/agent/auth.json` or `~/.pi/agent/models.json` for that run. A key saved only with `/login` in `pi`, or only in the global `~/.pi/agent/models.json`, is not used by a run with `pi.authEnv`.
+A key saved only with `/login` in `pi`, or only in the global `~/.pi/agent/models.json`, is not used by a run with `pi.authEnv`.
 
-A custom provider declared only in the user's `~/.pi/agent/models.json` is not copied into the isolated folder. Railhand disables extensions, so a provider that exists only in a user extension is not available. Use the built-in `deepseek` provider.
+Without `pi.authEnv` in `local` mode, `pi` uses the user's own agent folder. In that case the railhand sandbox does not pass a shell `DEEPSEEK_API_KEY` unless `agent.buildCredentials` names it. For a reproducible API-key setup, set `pi.authEnv`.
 
-Without `pi.authEnv` in `local` mode, `pi` uses the user's own agent folder. In that case the railhand sandbox does not pass a shell `DEEPSEEK_API_KEY` unless `agent.buildCredentials` names it. For a reproducible API-key setup, set `pi.authEnv`. See [How it works](how-it-works.md#limits-and-safety) and [Troubleshooting](troubleshooting.md#common-problems) for the full isolation and doctor details.
+For the private agent folder, extensions and custom providers, see [How it works](how-it-works.md#limits-and-safety). For common problems and their fixes, see [Troubleshooting](troubleshooting.md#common-problems).
 
 ## Full example
 

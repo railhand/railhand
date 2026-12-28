@@ -135,13 +135,11 @@ The module writes nothing outside the run directory.
 
 With `pi.authEnv`, railhand passes `--agent-dir <runDir>/pi-agent` to `pi`. The folder is private to that run. `pi` does not read the user's `~/.pi/agent/auth.json` or `~/.pi/agent/models.json` for that run.
 
-The key must be in the environment. A key saved only with `/login` in `pi` is not used by this cloud path. A key saved only in the global `models.json` is not used either.
-
 Railhand disables extensions with `--no-extensions`. A provider that exists only in a user extension is not available. A custom provider declared only in the user's `~/.pi/agent/models.json` is not copied into the isolated folder. Use the built-in `deepseek` provider.
 
 `pi.extraArgs` refuses `--provider`, `--api-key` and `--agent-dir`.
 
-Without `pi.authEnv` in `local` mode, `pi` uses the user's own agent folder. The sandbox does not pass a shell `DEEPSEEK_API_KEY` unless `agent.buildCredentials` names it. Set `pi.authEnv` for a reproducible API-key setup. See [Configuration](configuration.md#environment-variables-and-secrets).
+For where the key comes from, see [Configuration](configuration.md#environment-variables-and-secrets). It also covers `/login` and `local` mode without `pi.authEnv`.
 
 `localModel` is for a model server that the user runs with an OpenAI-compatible or Anthropic-compatible API. Railhand probes it and gives the run a local target. `https://api.deepseek.com` is not a `localModel` target. A `localModel` run reports cost 0, has no cost limit and is refused in `github-actions` mode. For the DeepSeek API use the cloud path through `pi.provider`, `pi.authEnv` and `agent.model`. See [Run railhand with a local model](../../../core-engine/docs/guide/local-model.md) and [Configuration](configuration.md#deepseek-cloud-example).
 
