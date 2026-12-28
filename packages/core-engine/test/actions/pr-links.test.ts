@@ -15,12 +15,20 @@ const REJECTED = [
   'http://localhost:3000/x',
   'http://127.0.0.1:8080/x',
   'http://[::1]:8080/x',
+  'http://127.0.0.2:8080/x',
+  'http://127.255.255.254/x',
+  'http://127.1/x',
+  'http://[::ffff:127.0.0.1]/x',
+  'http://localhost./x',
+  'http://app.localhost:3000/x',
   'https://',
 ];
 const ACCEPTED = [
   'https://github.yourcompany.example/yourcompany/sample/pull/1',
   'http://github.yourcompany.example:8080/yourcompany/sample',
   'https://github.yourcompany.example/yourcompany/sample/pull/1?tab=files',
+  'https://127.yourcompany.example/x',
+  'https://localhost.yourcompany.example/x',
 ];
 
 test('TC-362 safePrLink prints only a browser http or https URL and else the fallback', () => {
