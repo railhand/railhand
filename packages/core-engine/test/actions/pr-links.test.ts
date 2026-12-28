@@ -85,7 +85,9 @@ test('TC-362 findLocalPath finds a root of the run with either separator and onl
   const posix = '/tmp/railhand-run';
   assertTitles('run root', ['/tmp/railhand-run/story.md', '\\tmp\\railhand-run\\story.md', 'see /TMP/Railhand-Run'], [posix]);
   assertTitles('run root', ['/tmp/railhand-run/story.md'], [`${posix}//`]);
-  for (const text of ['/tmp/railhand-run2/story.md', '/var/x/tmp/railhand-run']) assert.equal(findLocalPath(text, '', [posix]), undefined, text);
+  assertTitles('run root', ['see /tmp/railhand-run.', 'see /tmp/railhand-run. Then retry.', 'see /tmp/railhand-run...'], [posix]);
+  assert.deepEqual(inBody(lines('The logs are in /tmp/railhand-run.', 'Retry.'), [posix]), { section: 'body', line: 1, type: 'run root' });
+  for (const text of ['/tmp/railhand-run2/story.md', '/var/x/tmp/railhand-run', '/tmp/railhand-run.bak', '/tmp/railhand-run..bak']) assert.equal(findLocalPath(text, '', [posix]), undefined, text);
   const windows = 'C:\\Users\\yourcompany\\railhand-work';
   assertTitles('run root', ['C:/Users/yourcompany/railhand-work/story.md', 'C:\\Users\\yourcompany\\railhand-work\\stories\\TASK-0001\\story.md'], [windows]);
   assertTitles('run root', ['C%3A\\\\railhand\\\\run\\\\story.md'], ['C:\\railhand\\run']);

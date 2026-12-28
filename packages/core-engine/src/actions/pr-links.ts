@@ -47,7 +47,10 @@ const UNC_PATH = /(?<![A-Za-z0-9._-])(?:\\\\|\/\/)[A-Za-z0-9._$-]+[\\/]/;
 const USER_PATH = /(?<![A-Za-z0-9._-])[\\/](?:users|home|root)[\\/]/i;
 const DECODE_LEVELS = 2;
 
-/** One pattern for each folder of the run: either separator, any letter case, and only as a whole name. */
+/**
+ * One pattern for each folder of the run: either separator, any letter case, and only as a whole name.
+ * A period after the folder is part of the name only when a name character follows, so a sentence end does not hide it (AC-003.6).
+ */
 function rootPatterns(roots: readonly string[]): RegExp[] {
   return roots
     .map((root) => root.replace(/[\\/]+$/, ''))
@@ -57,7 +60,7 @@ function rootPatterns(roots: readonly string[]): RegExp[] {
         .split(/[\\/]/)
         .map((name) => name.replace(/[.*+?^${}()|[\]]/g, '\\$&'))
         .join('[\\\\/]');
-      return new RegExp(`(?<![A-Za-z0-9._-])${source}(?![A-Za-z0-9._-])`, 'i');
+      return new RegExp(`(?<![A-Za-z0-9._-])${source}(?![A-Za-z0-9_-]|\\.+[A-Za-z0-9_-])`, 'i');
     });
 }
 
