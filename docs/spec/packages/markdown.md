@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-22
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -78,7 +78,7 @@ The first tracker setup. Stories, questions, spec review, sub-tasks and state li
 
 #### FR-1108 Board and attention
 - AC-1108.1 AFTER each step THE module SHALL write `BOARD.md` (one table row per story: key with link, title, state, who acts next, PR links) and `ATTENTION.md` (each waiting item with the exact file to open and what to do).
-- AC-1108.2 THE notifier `markdown-attention` SHALL add each notification of kind `questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing` and `reminder` to `ATTENTION.md` until its item is done. It SHALL be on whenever `modules.tracker` is `markdown`.
+- AC-1108.2 THE notifier `markdown-attention` SHALL add each notification of kind `questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing` and `reminder` to `ATTENTION.md` until its item is done. It SHALL be on whenever `modules.tracker` is `markdown`. An item SHALL be done WHEN its story is `DONE` or `CANCELLED`, or after 14 days. An item of a story SHALL also be done WHEN a refresh saw the story or a part in the state of the item and this is no longer true. A `blocked` item is in its state while the story or a part is `BLOCKED`. A `pr-ready` or `story-ready` item is in its state while the story or a part waits for a review, also during a rebase of such a part.
 - AC-1108.3 THE saved state of the notifier (`attention.json` in the `dataDir`) SHALL have `schemaVersion: 1` (D-20). A newer version SHALL stop with an error of kind `permanent`. A broken file or items of the wrong shape SHALL give an empty list.
 
 #### FR-1109 Archive
@@ -162,6 +162,7 @@ Answer:
 | TC-1114 | AC-1102.5, AC-1110.1 to AC-1110.3 | `priority: high`, CRLF story file, and a `type: pr-fix` file with the URL only in the text | read | priority 2, text parsed, written files use LF. The `pr-fix` file has kind `pr-fix` and `pullRequestUrl` from the text |
 | TC-1115 | AC-1105.1, AC-1106.1 | the adapters | `core-testkit` contracts | pass |
 | TC-1116 | AC-1110.4 | config `owner: jdoe`, a story file without `owner` | `currentUser`, `readIssue` | `currentUser` is `{ id: jdoe, name: jdoe }`, and it is the reporter and the assignee of the story |
+| TC-1117 | AC-1108.2 | a story with two parts whose history does not change, a `blocked` and a `pr-ready` notification that come before the state change | block and resume the part, and for the other item a review, a rebase and a merge of the part | each item stays while the part is in its state and is gone after the resume or the merge |
 
 ## 5. Traceability
 
@@ -174,6 +175,6 @@ Answer:
 | FR-1105 | TC-1107, TC-1115 | T-12 |
 | FR-1106 | TC-1108, TC-1115 | T-12 |
 | FR-1107 | TC-1109 to TC-1111 | T-12 |
-| FR-1108 | TC-1112 | T-12 |
+| FR-1108 | TC-1112 (T-12), TC-1117 (T-83) | T-12, T-83 |
 | FR-1109 | TC-1113 | T-12 |
 | FR-1110 | TC-1114, TC-1116 | T-12 |

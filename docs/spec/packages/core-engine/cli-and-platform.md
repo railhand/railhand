@@ -99,7 +99,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 #### FR-813 Control API (M2)
 - AC-813.1 core-engine SHALL implement `ControlApi` in `src/engine/control.ts` on top of the state store, the Team Lead records and the request queue. Its actions (`act`, `setKillSwitch`, `addIssue`) SHALL go through the same path as request files and SHALL be written to the audit log with the user. The owner rule and the kill switch persistence are in D-40.
 - AC-813.2 WHEN the `web-ui` module is loaded and the `web` block is set THE `serve` command SHALL call `WebUi.start(control, auth)` with the `AuthProvider` that `web.auth` selects from the registry (`none` from `web-ui`, `oidc` or `ldap` from their plugins), after the start checks, and `stop()` on shutdown.
-- AC-813.3 THE control API SHALL count a failure record as open when its status is `retrying` or `waiting`, and also when its status is `blocked` while its story is `BLOCKED` or has a part that is `BLOCKED`. This rule is used by `listFailures` with `open: true` and by the count `openFailures` of a story. It does not change the rule of the Team Lead, and the record is no longer open after `resume` or `cancel` of the story.
+- AC-813.3 THE control API SHALL count a failure record as open by these rules. A record of a story that is `DONE` or `CANCELLED` SHALL never be open. Else a record SHALL be open WHEN its status is `retrying` or `waiting`. It SHALL also be open WHEN its status is `blocked`, its scope is blocked now and it was blocked after the last `resume` of that scope. The scope of a record with a part is that part. The scope of a record without a part is the story, which counts as blocked WHEN it is `BLOCKED` or has a part that is `BLOCKED`. These rules are used by `listFailures` with `open: true` and by the count `openFailures` of a story. A record that is not open SHALL stay in the list without `open`. The rules do not change the rules of the Team Lead.
 
 #### FR-810 Retention
 - AC-810.1 ONCE per day `serve` (and each `run-once`) SHALL delete story directories, request files and process log lines older than `logs.retentionDays` (default 90) after the story end.
@@ -222,6 +222,8 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-846 | AC-812.4 | a context with `PATH`, `HOME`, `GITHUB_TOKEN`, `ANTHROPIC_API_KEY` and `OTHER` in its environment, a program that prints its variable names, and a script with the first line `#!/usr/bin/env node` | `ctx.exec` without `env`, and with `env: { ONLY_THIS }` | without `env` the program sees `PATH` and `HOME` and none of the secret or other names, and the script runs. With `env` it sees `ONLY_THIS` and no `HOME` |
 | TC-834 | AC-813.1, AC-813.2 | `serve` with a fake `WebUi`, then `act('TASK-0001', 'cancel', user)` | control API | `start` called once with the control API, the cancel handled at the next tick, audit event with the user |
 | TC-840 | AC-813.3 | three stories with a record `blocked` each: one `BLOCKED`, one with a `BLOCKED` part, one `IMPLEMENTING` | `listFailures` with `open: true`, `listStories` | the first two records are open and count in `openFailures`, the third is not open |
+| TC-847 | AC-813.3 | a `DONE` story and a `CANCELLED` story with records `retrying`, `waiting` and `blocked`, and an active story with one record | `listFailures` with and without `open: true`, `listStories` | only the record of the active story is open and counted, and all records are in the list without `open` |
+| TC-848 | AC-813.3 | a story and two parts that were blocked, then resumed, then the story and one part blocked again, with a fake clock that moves between the steps | `listFailures` with `open: true`, `listStories` | after the resume no record is open. After the second block only the records of the second block are open and counted |
 | TC-841 | AC-815.1 | a test module whose `check()` returns `ok: false` with "status Code Review not found", then a test module whose block fails its `configSchema`, then one whose `create` throws | `serve --setup` with a fake `WebUi` | the first starts, prints `warning: Module <id>: status Code Review not found`, and `status()` has the failed check. The second and the third exit with code 2 |
 | TC-842 | AC-815.2 | a config without a `web` block, and `run-once --setup` | the command | exit code 2 with the text of AC-815.2, and exit code 2 with the usage line |
 | TC-843 | AC-815.3 | `serve --setup` with a fake tracker that counts calls, a request file in `requests/`, and a `fixedClock` | advance the clock by 3 poll intervals, then send `SIGTERM` | 0 tracker calls, the request file is still in `requests/`, no file in `logs/agents/`, the start line of AC-815.3, the fake `WebUi` is started and stopped, the exit code is the one that `serve` gives after `SIGTERM`, and the lock file is gone |
@@ -253,7 +255,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | FR-810 | TC-828 | T-11 |
 | FR-811 | TC-829, TC-845 | T-11 |
 | FR-812 | TC-832, TC-833, TC-846 | T-04 |
-| FR-813 | TC-834, TC-840 | T-38 |
+| FR-813 | TC-834, TC-840 (T-38), TC-847, TC-848 (T-83) | T-38, T-83 |
 | FR-814 | TC-835 | T-11 |
 | FR-814 | TC-2315 | T-79 |
 | FR-815 | TC-841 to TC-844 | T-48 |

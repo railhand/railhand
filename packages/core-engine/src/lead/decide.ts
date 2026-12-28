@@ -11,11 +11,16 @@ function stopActions(snapshot: LeadSnapshot): LeadAction[] {
   return snapshot.running.map((unit) => ({ type: 'stop-run', storyKey: unit.storyKey, unit: unit.id, rule: 'LEAD-KILL-SWITCH' }));
 }
 
+/**
+ * Closes the records whose unit family ended well after the record. An action without a unit (`lead`, `report-failure`,
+ * `accept-start`) has the story key as family, so any unit of the story closes its record (AC-706.6).
+ */
 function closeRecords(stories: readonly LeadStory[]): LeadAction[] {
   const out: LeadAction[] = [];
   for (const story of stories) {
     for (const record of story.openRecords) {
-      const done = story.succeeded.some((unit) => unit.family === record.family && Date.parse(unit.time) >= Date.parse(record.time));
+      const anyUnit = record.family === story.key;
+      const done = story.succeeded.some((unit) => (anyUnit || unit.family === record.family) && Date.parse(unit.time) >= Date.parse(record.time));
       if (done) out.push({ type: 'close-record', storyKey: story.key, recordId: record.id, family: record.family });
     }
   }

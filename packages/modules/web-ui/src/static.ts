@@ -23,6 +23,7 @@ export const STATIC_FILES: Readonly<Record<string, { file: string; type: string 
   '/static/js/dom.js': { file: 'js/dom.js', type: JS },
   '/static/js/stories.js': { file: 'js/stories.js', type: JS },
   '/static/js/problems.js': { file: 'js/problems.js', type: JS },
+  '/static/js/problem-count.js': { file: 'js/problem-count.js', type: JS },
   '/static/js/settings-model.js': { file: 'js/settings-model.js', type: JS },
   '/static/js/settings-fields.js': { file: 'js/settings-fields.js', type: JS },
   '/static/js/settings.js': { file: 'js/settings.js', type: JS },

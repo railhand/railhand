@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { BreakerBook } from '../../src/lead/breaker.ts';
 import { decideLead } from '../../src/lead/decide.ts';
 import { orderReady } from '../../src/lead/priority.ts';
+import { openRecordRefs } from '../../src/lead/records.ts';
 import type { FixLoop, LeadAction } from '../../src/lead/types.ts';
 import { NOW, after, cfgOf, failureOf, ofType, snapOf, started, storyOf, unitOf } from './helpers.ts';
 
@@ -108,4 +109,14 @@ test('the free slots and the parts limit are respected, and a unit with a future
 test('a failure record is closed when the unit ended well', () => {
   const story = storyOf({ openRecords: [{ id: 'F-1', family: 'TASK-0001:fix-spec', time: NOW.toISOString(), status: 'retrying' }], succeeded: [{ family: 'TASK-0001:fix-spec', time: after(1000).toISOString() }] });
   assert.equal(ofType(decideLead(snapOf({ stories: [story] }), cfgOf(), NOW), 'close-record').length, 1);
+});
+
+test('TC-736 a record of an action without a unit is closed when a later unit of the story ended well', () => {
+  const events = ['lead', 'report-failure', 'accept-start', 'fix-spec:1'].map((unit, index) => ({ kind: 'failure-record', recordId: `F-${String(index)}`, status: 'retrying', unit: `TASK-0001:${unit}`, time: NOW.toISOString() }));
+  const closedBy = (time: Date): string[] => {
+    const story = storyOf({ openRecords: openRecordRefs(events), succeeded: [{ family: 'TASK-0001:write-spec', time: time.toISOString() }] });
+    return ofType(decideLead(snapOf({ stories: [story] }), cfgOf(), NOW), 'close-record').map((action) => action.recordId);
+  };
+  assert.deepEqual(closedBy(after(1000)), ['F-0', 'F-1', 'F-2'], 'the record of the unit fix-spec needs a unit of its own family');
+  assert.deepEqual(closedBy(after(-1000)), []);
 });

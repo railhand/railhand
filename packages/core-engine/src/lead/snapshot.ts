@@ -48,7 +48,7 @@ export function loopsOf(outcomes: readonly Outcome[], since?: string, partSince?
 }
 
 /** The time of the last `resume` of each part, from the `part-state` events of the run log. */
-function partResumes(events: readonly RunLogEvent[]): Map<number, string> {
+export function partResumes(events: readonly RunLogEvent[]): Map<number, string> {
   const times = new Map<number, string>();
   for (const event of events) {
     if (event.kind === 'part-state' && event.reason === 'resume' && typeof event.part === 'number' && typeof event.time === 'string') times.set(event.part, event.time);
@@ -70,7 +70,8 @@ export function lastFailuresOf(events: readonly RunLogEvent[]): Record<string, L
   return last;
 }
 
-function lastResume(record: StoryRecord): string | undefined {
+/** The time of the last `resume` of the story, or `undefined`. */
+export function lastResume(record: StoryRecord): string | undefined {
   return record.history.filter((entry) => entry.from === 'BLOCKED').at(-1)?.time;
 }
 

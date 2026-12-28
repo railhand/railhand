@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { errorMessage, formatRepoRef } from '@railhand/core-api';
 import type { StartRequest, StoryRecord } from '@railhand/core-api';
-import { closeRecordsOfCancel } from '../lead/records.ts';
+import { closeRecordsOfEnd } from '../lead/records.ts';
 import { readRunLog } from '../log/run-log.ts';
 import { atomicWrite } from '../platform/files.ts';
 import type { AcceptStartAction, DecisionEntry, LogAction, RecordDecisionsAction, RecordPatch, ScheduleAction, SetStateAction, UpdateRecordAction } from '../workflow/actions.ts';
@@ -127,7 +127,7 @@ export async function setState(ctx: ExecContext, action: SetStateAction): Promis
   });
   await ctx.runLog(action.storyKey).append({ kind: 'state', storyKey: action.storyKey, to: action.to, reason: action.reason });
   if (usesRequest(action)) await clearTrackerRequest(ctx, action.storyKey);
-  if (action.to === 'CANCELLED') await closeRecordsOfCancel(ctx.runLog(action.storyKey), await readRunLog(ctx.paths.runLog(action.storyKey)).catch(() => []));
+  if (action.to === 'DONE' || action.to === 'CANCELLED') await closeRecordsOfEnd(ctx.runLog(action.storyKey), await readRunLog(ctx.paths.runLog(action.storyKey)).catch(() => []), action.to);
 }
 
 /** Changes the record without a tracker write. */

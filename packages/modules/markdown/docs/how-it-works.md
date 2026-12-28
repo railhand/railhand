@@ -96,7 +96,19 @@ The method `readReview` returns the decision and the comments. The comments are 
 
 The notifier `markdown-attention` adds a notification to `ATTENTION.md`. It accepts the kinds `questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing` and `reminder`. It ignores all other kinds, such as `breaker` and `process-crash`. A new item for the same story and kind replaces the old one.
 
-An item ends when its story is `DONE` or `CANCELLED`, when the state moved on after the item was made, or after 14 days. When a story has no open item, `ATTENTION.md` shows one item that the state gives, for the states `NEEDS_REFINEMENT`, `SPEC_REVIEW`, `BLOCKED`, `HUMAN_REVIEW` and `REVIEWED`.
+An item ends when its story is `DONE` or `CANCELLED`, or after 14 days. It also ends when the story and its parts leave the state of the item. For example, the item of a blocked part ends after `resume`, and the item of a pull request ends after the merge.
+
+The state of an item is:
+
+| Kind | State |
+|---|---|
+| `questions` | The story is in `NEEDS_REFINEMENT`. |
+| `spec-review` | The story is in `SPEC_REVIEW`. |
+| `blocked` | The story or a part is `BLOCKED`. |
+| `pr-ready`, `story-ready` | The story is in `HUMAN_REVIEW` or `REVIEWED`, or a part is in `PR_REVIEW` or `HUMAN_REVIEW`, or in a rebase from one of them. |
+| other kinds | The story waits for a person. |
+
+A notification comes before the state change. So the module marks an item as `confirmed` when it sees the state. An item that it never saw in its state ends when the story state changes after the item was made. When a story has no open item, `ATTENTION.md` shows one item that the state gives, for the states `NEEDS_REFINEMENT`, `SPEC_REVIEW`, `BLOCKED`, `HUMAN_REVIEW` and `REVIEWED`.
 
 ## Files and data
 

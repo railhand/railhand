@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-10-31
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -70,6 +70,8 @@ flowchart LR
 - AC-706.2 Records SHALL be events appended to the story `run-log.jsonl`, or to `<workDir>/logs/process.jsonl` when they belong to no story. The status of a record SHALL be its last event.
 - AC-706.3 WHEN the start finds a lock of a process that no longer runs THE Team Lead SHALL record a `process crash` with the last heartbeat time and the units that were running. An uncaught exception or rejection SHALL be written with the stack trace to `process.jsonl` before the process exits.
 - AC-706.4 WHEN a story is cancelled THE orchestrator SHALL close each failure record of the story that is still `retrying` or `waiting` with the status `cancelled` and the reason "The story was cancelled.". Records with the status `resolved` or `blocked` SHALL stay as they are. A cancelled story is not read by the Team Lead again, so no other rule closes these records.
+- AC-706.5 WHEN a story becomes `DONE` THE orchestrator SHALL close each failure record of the story that is still `retrying` or `waiting` with the status `resolved` and the reason "The story is done.". Records with the status `resolved` or `blocked` SHALL stay as they are.
+- AC-706.6 WHEN a failure record of an action without a unit (`lead`, `report-failure`, `accept-start`) is `retrying` or `waiting`, AND a unit of the same story ended well after the time of the record, THE Team Lead SHALL close the record with the status `resolved`.
 
 #### FR-707 Priority
 - AC-707.1 THE Team Lead SHALL fill free slots (`limits.maxParallelRuns`, default 1, and `limits.maxParallelParts` per story) in this order: tier (1 fixes of open PRs in `PR_REVIEW` or `REBASING`, 2 review requests, 3 coding, gates and fixes, 4 plans, 5 story spec, 6 analysis and knowledge), then story priority from the tracker (1 is the highest, 5 the lowest), then part number, then ready time (oldest first).
@@ -150,6 +152,8 @@ flowchart LR
 | TC-728 | AC-707.3 | queue of 3 units, one breaker open | `lead status` | each line has the tier reason, the breaker is listed |
 | TC-734 | AC-707.4 | two active stories with `agent-run-end` events that have tokens (one with cache fields), one active story whose events have no tokens, and a status without any sum | `lead status`, and the data of the orchestrator | one line for each story with a sum, the cache words only for a number above 0, no line for the story without tokens, no money sign, and no section when no story has a sum |
 | TC-735 | AC-707.5 | two active stories with `agent-run-end` events (one with repair and failed runs, one with only valid runs), one active story with no agent runs, and a status without any runs | `lead status`, and the data of the orchestrator | section `Agent runs:` with one line for each story that ran an agent, repair and failed counts shown only when above 0, no line for the story without runs, and no section when no story has runs |
+| TC-736 | AC-706.6 | open records of the actions `lead`, `report-failure` and `accept-start` and of a unit `fix-spec`, and a successful unit `write-spec` | tick, once with a unit that ended after the records and once before them | after: one `close-record` for each record of an action without a unit and none for `fix-spec`. Before: none |
+| TC-737 | AC-706.5 | a story with failure records `retrying`, `waiting` and `blocked` | `set-state` to `DONE` | the first two are `resolved` with the reason "The story is done.", the `blocked` record is unchanged |
 
 ## 5. Traceability
 
@@ -160,5 +164,5 @@ flowchart LR
 | FR-703 | TC-711 to TC-716 | T-10 |
 | FR-704 | TC-717 to TC-721 (T-10), TC-722 (T-11) | T-10, T-11 |
 | FR-705 | TC-723, TC-733 | T-10 |
-| FR-706 | TC-724, TC-725, TC-731 | T-10 |
+| FR-706 | TC-724, TC-725, TC-731 (T-10), TC-736, TC-737 (T-83) | T-10, T-83 |
 | FR-707 | TC-726 to TC-728 (T-10), TC-734 (T-63), TC-735 (T-67) | T-10, T-63, T-67 |

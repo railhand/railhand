@@ -90,6 +90,15 @@ The command `railhand lead status` prints the running units, the queue with the 
 
 Each error and crash is a failure record, appended as an event to the run log of its story, or to `logs/process.jsonl` when it has no story. The status of a record is its last event. `readFailureRecords` folds the events.
 
+A record that is `retrying` or `waiting` is closed in these cases:
+
+- A unit of the same family ended well after the record. The status is `resolved`.
+- The record belongs to an action without a unit (`lead`, `report-failure`, `accept-start`) and any unit of the story ended well after it. The status is `resolved`.
+- The story becomes `DONE`. The status is `resolved`.
+- The story is cancelled. The status is `cancelled`.
+
+A `blocked` record keeps its status. The control API decides if it is still open: the story is not finished and the block is newer than the last `resume`.
+
 When the Team Lead blocks a unit, `report.ts` writes a report with five parts:
 
 1. The goal and the step.

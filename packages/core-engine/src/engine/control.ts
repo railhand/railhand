@@ -17,10 +17,10 @@ import { readSpecLinks } from '../actions/spec-files.ts';
 import { orderReady, isStarved, tierReason } from '../lead/priority.ts';
 import { RunLog } from '../log/run-log.ts';
 import { writeRequest } from '../work/requests.ts';
-import { detailsOf, openCounts, readAllFailures, selectFailures } from './control-failures.ts';
+import { detailsOf, openCounts, readAllFailures, readStoryFacts, selectFailures } from './control-failures.ts';
 import type { FailureFilter, LoggedFailure } from './control-failures.ts';
 import { checkStoryFile, parseIssueInput, plainError } from './control-input.ts';
-import { isBlockedNow, summaryOf } from './control-stories.ts';
+import { summaryOf } from './control-stories.ts';
 import type { Orchestrator } from './orchestrator.ts';
 import { configuredTrackerUser } from './tracker-user.ts';
 import { processStatus } from './control-status.ts';
@@ -89,7 +89,8 @@ class EngineControl implements ControlApi {
   async listStories(filter: { owner?: string; attention?: boolean }): Promise<StorySummary[]> {
     return this.#guard(async () => {
       const failures = await readAllFailures(this.#orch.engine.paths);
-      const shared = { counts: openCounts(failures, await this.#blockedKeys()), blocked: failures.map((entry) => entry.details).filter((entry) => entry.status === 'blocked'), queue: this.#queue() };
+      const facts = await readStoryFacts(this.#orch.engine.adapters.state, failures);
+      const shared = { counts: openCounts(failures, facts), blocked: failures.map((entry) => entry.details).filter((entry) => entry.status === 'blocked'), queue: this.#queue() };
       const summaries: StorySummary[] = [];
       for (const key of (await this.#orch.engine.adapters.state.listActive()).sort()) {
         const record = await this.#orch.engine.adapters.state.load(key).catch(() => undefined);
@@ -107,20 +108,10 @@ class EngineControl implements ControlApi {
 
   async listFailures(filter: FailureFilter): Promise<FailureRecord[]> {
     return this.#guard(async () => {
-      const { paths, options, masker } = this.#orch.engine;
-      return selectFailures(await readAllFailures(paths), filter, options.clock.now(), masker, await this.#blockedKeys());
+      const { paths, options, masker, adapters } = this.#orch.engine;
+      const found = await readAllFailures(paths);
+      return selectFailures(found, filter, options.clock.now(), masker, await readStoryFacts(adapters.state, found));
     });
-  }
-
-  /** The keys of the active stories that are blocked now or have a blocked part (AC-813.3). */
-  async #blockedKeys(): Promise<Set<string>> {
-    const { state } = this.#orch.engine.adapters;
-    const keys = new Set<string>();
-    for (const key of await state.listActive()) {
-      const record = await state.load(key).catch(() => undefined);
-      if (record !== undefined && isBlockedNow(record)) keys.add(key);
-    }
-    return keys;
   }
 
   async getFailure(id: string): Promise<FailureDetails | undefined> {
