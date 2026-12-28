@@ -16,12 +16,14 @@ A part is one piece of work that one agent run can finish and that a person can 
 6. **Diff limit.** A part stays below the diff limit of the repository (`gates.maxDiffLines`, default 1000 added plus deleted lines). Plan for about half of it.
 7. **Order.** Write `dependsOn` for each real dependency. Two parts that change the same file get a dependency too.
 8. **Each part is testable.** Each part lists the test cases it needs. A part with no test case is not a part.
+9. **Documentation follows the code.** Text that describes a behavior goes into the part that adds the behavior. After each merge, the documentation is true.
 
 ## Checks
 
 - Can each part be merged alone and leave the product working?
 - Does the part title name a behavior and not a layer?
 - Does a part change a public contract without the expand-migrate-contract steps?
+- Does a part describe a behavior that only a later part adds?
 - Is any part larger than one run or the diff limit?
 
 When a check fails, split or merge parts until all checks pass.

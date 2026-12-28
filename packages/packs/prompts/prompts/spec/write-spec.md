@@ -1,6 +1,6 @@
 ---
 id: write-spec
-version: 2
+version: 3
 description: Writes the story spec that a coding agent can implement without guessing
 role: architect
 skills: []
@@ -45,6 +45,8 @@ The context files of this run have `issue.md`, `comments.md`, `links.md`, the at
 ## How to split into parts
 
 Use the rules of the skill `vertical-slices`: vertical slices that each deliver a working behavior, prefactoring first when the code is hard to change, expand-migrate-contract for a wide refactoring of a shared name or contract. A part fits one run and stays below the diff limit of the repository (`gates.maxDiffLines`). Give each part a number, a title, a slug (lower case words with hyphens), a `Delivers:` line, the requirement, criterion and test case IDs it covers, and `dependsOn` with the numbers of parts that must be done first. Parts are independent unless a part really needs the code of another part. Then name the file or the function that it needs in the content of that part. A part that only touches other files or other functions has an empty `dependsOn`. Do not add `dependsOn` only because two parts change the same file, because the orchestrator orders those parts itself.
+
+Text that describes a behavior goes into the part that adds the behavior, such as a README, a reference page or a help text. An earlier part never has it, because after that part is merged the text describes a feature that the code does not have.
 
 ## Output
 
