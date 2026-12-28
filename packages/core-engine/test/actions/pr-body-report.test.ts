@@ -52,3 +52,19 @@ test('TC-431 the report has one line with the agent run counts of the story when
   assert.match(known, /\nAgent runs of the story: 12 runs, 2 repairs, 3 failed\.\n/);
   assert.doesNotMatch(composePrBody(input), /Agent runs of the story/);
 });
+
+test('TC-362 composePrBody prints fallback labels for local paths and keeps https URLs', () => {
+  const localLinks = [
+    { label: 'Sub-task', url: 'C:\\Users\\yourcompany\\story.md', fallback: 'TASK-0001-01' },
+    { label: 'Story', url: '/home/yourcompany/story.md', fallback: 'TASK-0001' },
+    { label: 'Spec part', url: '/Users/yourcompany/spec/01-api.md', fallback: 'TASK-0001, part 1' },
+    { label: 'Blocking part 02', url: 'file:///C:/Users/yourcompany/pr.md', fallback: 'TASK-0001, part 2' },
+  ];
+  const input = { autonomy: 'full' as const, reports: [], warnings: [], openComments: [], description: 'Text.' };
+  const body = composePrBody({ ...input, links: localLinks });
+  for (const line of ['- Sub-task: TASK-0001-01', '- Story: TASK-0001', '- Spec part: TASK-0001, part 1', '- Blocking part 02: TASK-0001, part 2']) assert.ok(body.split('\n').includes(line), line);
+  assert.doesNotMatch(body, /yourcompany|Users|home|file:\/\/\/|01-api\.md/);
+  const url = 'https://github.yourcompany.example/yourcompany/sample/pull/1';
+  const real = composePrBody({ ...input, links: localLinks.map((link) => ({ ...link, url })) }).split('\n');
+  for (const link of localLinks) assert.ok(real.includes(`- ${link.label}: ${url}`), link.label);
+});

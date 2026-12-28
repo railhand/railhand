@@ -77,6 +77,8 @@ export interface HarnessOptions {
   catalog?: Record<string, string>;
   /** The signal of a running unit by its ID, as the orchestrator gives it. Default: none. */
   signalOf?: (unitId: string) => AbortSignal | undefined;
+  /** A key in this map replaces `Issue.url` of `FakeIssueTracker.readIssue`. It is read at call time, so a test can add a URL later. */
+  trackerUrls?: Record<string, string>;
 }
 
 async function readOptional(file: string): Promise<string> {
@@ -122,12 +124,23 @@ function makeExecutor(parts: ExecutorParts): ActionExecutor {
   });
 }
 
+/** Makes `readIssue` give the URL of the map for a key that is in it. */
+function overrideUrls(tracker: FakeIssueTracker, urls: Record<string, string>): void {
+  const read = tracker.readIssue.bind(tracker);
+  tracker.readIssue = (key: string) =>
+    read(key).then((issue) => {
+      const url = urls[key];
+      return url === undefined ? issue : { ...issue, url };
+    });
+}
+
 /** Makes a harness. The `observe` of this file is a small test version of the `observe` of T-11. */
 export async function makeHarness(t: TestContext, options: HarnessOptions = {}): Promise<Harness> {
   const workDir = await tempDir(t);
   const paths = workPaths(workDir);
   const clock = fixedClock('2026-10-28T10:00:00.000Z');
   const tracker = new FakeIssueTracker({ clock, starts: options.starts ?? [] });
+  if (options.trackerUrls !== undefined) overrideUrls(tracker, options.trackerUrls);
   const docs = new FakeDocsStore();
   const state = new FakeStateStore();
   const notifier = new FakeNotifier();

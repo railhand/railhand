@@ -17,8 +17,15 @@ export function partOf(number: number, patch: Partial<PartRecord> = {}): PartRec
   return buildPartRecord({ number, title: `[AI] ${nn} Add endpoint`, slug: 'add-endpoint', subTaskKey: `${KEY}-${nn}`, branch: BRANCH, state: 'CODING', ...patch });
 }
 
+/** The harness options that a story test may set. */
+export interface StoryOptions {
+  config?: Record<string, unknown>;
+  trackerUrls?: Record<string, string>;
+  checkoutsDir?: string;
+}
+
 /** A harness with a code host and a story in the given state with the given parts. */
-export async function setupStory(t: TestContext, state: StoryRecord['state'], parts: PartRecord[], options: { config?: Record<string, unknown> } = {}): Promise<Harness> {
+export async function setupStory(t: TestContext, state: StoryRecord['state'], parts: PartRecord[], options: StoryOptions = {}): Promise<Harness> {
   const h = await makeHarness(t, { codeHost: true, ...options });
   await h.start(featureStart());
   const record = await h.record(KEY);
