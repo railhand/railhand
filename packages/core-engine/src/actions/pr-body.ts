@@ -4,11 +4,14 @@ import { renderGateReport } from '../gates/report.ts';
 import type { GateResult } from '../gates/types.ts';
 import type { StoryRunStats } from '../log/run-stats.ts';
 import type { Autonomy } from '../workflow/part-types.ts';
+import { safePrLink } from './pr-links.ts';
 
 /** One link of the pull request body. */
 export interface BodyLink {
   label: string;
   url: string;
+  /** The safe text that is printed when `url` is not a public `http` or `https` URL. */
+  fallback: string;
 }
 
 /** What goes into the report part of a pull request (AC-312.3, AC-312.7, AC-313.4, AC-313.5). */
@@ -75,7 +78,7 @@ export function renderReport(input: ReportInput): string {
  * It has no mark of a tool.
  */
 export function composePrBody(input: BodyInput): string {
-  const links = input.links.map((link) => `- ${link.label}: ${link.url}`);
+  const links = input.links.map((link) => `- ${link.label}: ${safePrLink(link.url, link.fallback)}`);
   const open = input.openComments.map((line) => `- ${line}`);
   return [
     input.description.trimEnd(),

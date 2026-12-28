@@ -8,6 +8,7 @@ import type { GateReport } from '../../src/engine/services.ts';
 import { decide } from '../../src/workflow/decide.ts';
 import { buildObs, buildSpec } from '../builders.ts';
 import type { Harness } from './harness.ts';
+import type { StoryOptions } from './part-setup.ts';
 import { BRANCH, KEY, partOf, pushToDefault, REPO, setupStory, writeInCheckout } from './part-setup.ts';
 
 const SUB = `${KEY}-01`;
@@ -19,8 +20,8 @@ function passed(gate: GateReport['gate']): GateReport {
 }
 
 /** A part in AI_REVIEW with a checkout, one change, a commit and a push. */
-async function pushed(t: Parameters<typeof setupStory>[0], file = 'src/Endpoint.kt', content = 'class Endpoint\n'): Promise<Harness> {
-  const h = await setupStory(t, 'IMPLEMENTING', [partOf(1, { state: 'AI_REVIEW' })]);
+async function pushed(t: Parameters<typeof setupStory>[0], file = 'src/Endpoint.kt', content = 'class Endpoint\n', options: StoryOptions = {}): Promise<Harness> {
+  const h = await setupStory(t, 'IMPLEMENTING', [partOf(1, { state: 'AI_REVIEW' })], options);
   await h.executor.execute([{ kind: 'write-spec-files', storyKey: KEY, spec: buildSpec() }, { kind: 'create-checkout', storyKey: KEY, part: 1, from: 'default' }]);
   await writeInCheckout(h, SUB, file, content);
   const commit = { type: 'feat' as const, title: 'Add endpoint', unitId: UNIT };
@@ -81,7 +82,8 @@ test('TC-324 an open pull request of the branch is updated and no second one is 
 });
 
 test('TC-325 a new pull request is a draft with links, the gate report and no tool name', async (t) => {
-  const h = await pushed(t);
+  const trackerUrls: Record<string, string> = {};
+  const h = await pushed(t, undefined, undefined, { trackerUrls });
   h.gates.queue([passed(2), passed(3), { ...passed(6), findings: [{ id: 'F1', severity: 'LOW', ruleId: 'STYLE-1', quote: 'x', text: 'Name is long', fix: 'Shorten' }] }]);
   await h.executor.execute([
     { kind: 'run-code-gates', storyKey: KEY, part: 1, stage: 'fix', round: 1 },
@@ -104,6 +106,12 @@ test('TC-325 a new pull request is a draft with links, the gate report and no to
   assert.equal(request.autonomy, 'full');
   const outcomes = await readOutcomes(h.paths.storyDir(KEY));
   assert.deepEqual(outcomes.map((outcome) => [outcome.promptId, outcome.partNumber]), [['gates-fix', 1]]);
+  const storyUrl = 'https://github.yourcompany.example/yourcompany/sample/issues/1';
+  trackerUrls[KEY] = storyUrl;
+  await h.executor.execute([{ kind: 'open-or-update-pr', storyKey: KEY, part: 1, text: TEXT, openComments: [], warnings: [], idempotencyKey: 'pr-325-2' }]);
+  const updated = h.codeHost?.pullRequests(REPO)[0]?.body ?? '';
+  assert.ok(updated.split('\n').includes(`- Story: ${storyUrl}`));
+  assert.ok(!updated.includes(h.workDir));
 });
 
 test('TC-421 the gate request says when the plan has no tasks, and gives the touches when it has', async (t) => {
@@ -321,4 +329,55 @@ test('TC-354 update-delivery appends deduplicated needsHumanThreads and clears t
   await h.executor.execute([{ kind: 'update-delivery', storyKey: KEY, part: 1, patch: { needsHumanThreads: null } }]);
   const afterClear = JSON.parse(await readFile(`${subDir}/delivery.json`, 'utf8')) as { needsHumanThreads?: string[] };
   assert.equal(afterClear.needsHumanThreads, undefined);
+});
+
+test('TC-362 the pull request body prints safe labels for local tracker and spec paths and keeps saved local paths', async (t) => {
+  const subPath = 'C:\\Users\\yourcompany\\railhand\\stories\\TASK-0001\\subtasks\\TASK-0001-01.md';
+  const storyPath = 'C:\\Users\\yourcompany\\railhand\\stories\\TASK-0001\\story.md';
+  const rootPath = 'C:\\Users\\yourcompany\\railhand\\stories\\TASK-0001\\spec\\index.md';
+  const partPath = 'C:\\Users\\yourcompany\\railhand\\stories\\TASK-0001\\spec\\01-add-endpoint.md';
+  const h = await pushed(t, undefined, undefined, { trackerUrls: { [SUB]: subPath, [KEY]: storyPath } });
+  await writeFile(join(h.paths.storyDir(KEY), 'spec', 'links.json'), JSON.stringify({ root: rootPath, parts: [{ number: 1, link: partPath }] }));
+  await h.executor.execute([{ kind: 'open-or-update-pr', storyKey: KEY, part: 1, text: TEXT, openComments: [], warnings: [], idempotencyKey: 'pr-119' }]);
+  const body = h.codeHost?.pullRequests(REPO)[0]?.body ?? '';
+  assert.match(body, /## Links/);
+  for (const line of ['- Sub-task: TASK-0001-01', '- Story: TASK-0001', '- Spec part: TASK-0001, part 1']) assert.ok(body.split('\n').includes(line), line);
+  assert.doesNotMatch(body, /yourcompany|Users|railhand/);
+  for (const path of [subPath, storyPath, rootPath, partPath]) assert.ok(!body.includes(path), path);
+  assert.equal((await h.tracker.readIssue(SUB)).url, subPath);
+  const saved = JSON.parse(await readFile(join(h.paths.storyDir(KEY), 'spec', 'links.json'), 'utf8')) as { parts: { number: number; link: string }[] };
+  assert.equal(saved.parts.find((part) => part.number === 1)?.link, partPath);
+});
+
+test('TC-362 the blocking part line prints a safe fallback for a local path and keeps an https URL', async (t) => {
+  const h = await pushed(t);
+  const record = await h.record(KEY);
+  const part1 = record.parts.find((part) => part.number === 1);
+  if (part1 === undefined) throw new Error('part 1 is missing');
+  part1.dependsOn = [2];
+  record.parts.push(partOf(2, { state: 'DONE', pr: { number: 2, url: 'C:\\Users\\yourcompany\\pr.md' } }));
+  await h.state.save(record);
+  const open = (key: string) => ({ kind: 'open-or-update-pr' as const, storyKey: KEY, part: 1, text: TEXT, openComments: [], warnings: [], idempotencyKey: key });
+  await h.executor.execute([open('pr-block-1')]);
+  const first = h.codeHost?.pullRequests(REPO)[0]?.body ?? '';
+  assert.ok(first.split('\n').includes('- Blocking part 02: TASK-0001, part 2'));
+  assert.doesNotMatch(first, /yourcompany|Users|pr\.md/);
+  const realUrl = 'https://github.yourcompany.example/yourcompany/sample/pull/2';
+  const saved = await h.record(KEY);
+  const blocker = saved.parts.find((part) => part.number === 2);
+  if (blocker?.pr === undefined) throw new Error('the blocking part has no PR');
+  blocker.pr.url = realUrl;
+  await h.state.save(saved);
+  await h.executor.execute([open('pr-block-2')]);
+  const second = h.codeHost?.pullRequests(REPO)[0]?.body ?? '';
+  assert.ok(second.split('\n').includes(`- Blocking part 02: ${realUrl}`));
+});
+
+test('TC-362 the spec part line keeps an https link unchanged', async (t) => {
+  const h = await pushed(t);
+  const url = 'https://github.yourcompany.example/yourcompany/sample/blob/main/spec/01-add-endpoint.md';
+  await writeFile(join(h.paths.storyDir(KEY), 'spec', 'links.json'), JSON.stringify({ root: url, parts: [{ number: 1, link: url }] }));
+  await h.executor.execute([{ kind: 'open-or-update-pr', storyKey: KEY, part: 1, text: TEXT, openComments: [], warnings: [], idempotencyKey: 'pr-spec-1' }]);
+  const body = h.codeHost?.pullRequests(REPO)[0]?.body ?? '';
+  assert.ok(body.split('\n').includes(`- Spec part: ${url}`));
 });

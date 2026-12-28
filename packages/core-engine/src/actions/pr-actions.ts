@@ -14,6 +14,7 @@ import { readKnowledgeChanges, readKnowledgeWarnings } from './knowledge-read.ts
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
 import { composePrBody, labelsOf } from './pr-body.ts';
+import { safePrLink } from './pr-links.ts';
 import type { BodyLink } from './pr-body.ts';
 import { readSpecLinks } from './spec-files.ts';
 
@@ -25,14 +26,16 @@ async function issueUrl(ctx: ExecContext, key: string): Promise<string | undefin
 /** The links of the pull request body: sub-task, story, spec part and the pull requests of the blocking parts (AC-312.3). */
 async function linksOf(ctx: ExecContext, env: PartEnv): Promise<BodyLink[]> {
   const links: BodyLink[] = [];
-  const subTaskUrl = await issueUrl(ctx, env.subTaskKey);
-  links.push({ label: 'Sub-task', url: subTaskUrl ?? env.subTaskKey });
-  links.push({ label: 'Story', url: (await issueUrl(ctx, env.record.key)) ?? env.record.key });
+  const add = (label: string, source: string | undefined, fallback: string): void => {
+    links.push({ label, url: safePrLink(source ?? '', fallback), fallback });
+  };
+  add('Sub-task', await issueUrl(ctx, env.subTaskKey), env.subTaskKey);
+  add('Story', await issueUrl(ctx, env.record.key), env.record.key);
   const spec = (await readSpecLinks(ctx.paths.storyDir(env.record.key)))?.parts.find((entry) => entry.number === env.part.number)?.link;
-  if (spec !== undefined) links.push({ label: 'Spec part', url: spec });
+  if (spec !== undefined) add('Spec part', spec, `${env.record.key}, part ${String(env.part.number)}`);
   for (const number of env.part.dependsOn) {
     const blocker = env.record.parts.find((entry) => entry.number === number);
-    if (blocker?.pr !== undefined) links.push({ label: `Blocking part ${String(number).padStart(2, '0')}`, url: blocker.pr.url });
+    if (blocker?.pr !== undefined) add(`Blocking part ${String(number).padStart(2, '0')}`, blocker.pr.url, `${env.record.key}, part ${String(number)}`);
   }
   return links;
 }
