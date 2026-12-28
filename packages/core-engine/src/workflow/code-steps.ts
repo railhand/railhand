@@ -3,7 +3,7 @@ import type { GateReport } from '../engine/services.ts';
 import { excerpt } from '../gates/excerpt.ts';
 import { loopDecision } from '../gates/rounds.ts';
 import type { Action, CommitPushAction } from './actions.ts';
-import { afterBaseCheck, checkAfterReview, checkBase, needsBaseCheck, rebasingBeforePr } from './base-check.ts';
+import { afterBaseCheck, checkAfterReview, checkBase, checksLeft, needsBaseCheck, rebasingBeforePr, reviewedBeforeRebase } from './base-check.ts';
 import { deliver } from './delivery-steps.ts';
 import { isHandled, partMarker, stagePrompt } from './ids.ts';
 import { blockPart, lastOf, nextRound, nextUnitId, partContext, partUnit, pendingPartIds, setPart, subTaskOf } from './part-helpers.ts';
@@ -143,14 +143,23 @@ function commitAction(pc: PartContext, push: boolean, force = false): CommitPush
   return { kind: 'commit-push', storyKey: record.key, part: part.number, push, ...(force ? { force } : {}), commit, idempotencyKey: `${key}:${commit.unitId}` };
 }
 
+/** Reviewed work that rebased goes to the last check of the default branch, or to the pull request when no check is left (AC-316.6). */
+function afterReviewedRebase(pc: PartContext): Action[] {
+  const back = pc.part.state === 'AI_REVIEW' ? [] : [setPart(pc, 'AI_REVIEW', 'rebased, gates passed, no new review')];
+  if (checksLeft(pc)) return [commitAction(pc, false), ...back, checkBase(pc)];
+  return [commitAction(pc, true), ...back, partUnit(pc, 'write-pr-description')];
+}
+
 /**
  * The pre-pr gates passed: commit locally, then Gate 6. A part without a pull request first checks the default branch, and a part that
- * rebased before its pull request returns to `AI_REVIEW` (workflow section 2).
+ * rebased before its pull request returns to `AI_REVIEW` (workflow section 2). A rebase does not repeat a passed Gate 6.
  */
 function afterPrePr(pc: PartContext): Action[] {
   const { part } = pc;
-  // A `pr-fix` story has no spec for Gate 6: the work goes to the pull request after Gates 2 to 5 (AC-321.5).
-  if (!pc.policy.reviewsSpec) return deliver(pc, commitAction(pc, true, part.state === 'REBASING'));
+  const rebasing = part.state === 'REBASING';
+  // No Gate 6: a `pr-fix` story has no spec (AC-321.5), and a part with a pull request passed it before the pull request (AC-316.3).
+  if (!pc.policy.reviewsSpec || (rebasing && part.pr !== undefined)) return deliver(pc, commitAction(pc, true, rebasing));
+  if (reviewedBeforeRebase(pc)) return afterReviewedRebase(pc);
   const early = inFirstDelivery(pc) || rebasingBeforePr(pc);
   const state = early && part.state !== 'AI_REVIEW' ? [setPart(pc, 'AI_REVIEW', rebasingBeforePr(pc) ? 'rebased, gates passed, before the pull request' : 'gates passed')] : [];
   const next = early && inFirstDelivery(pc) && needsBaseCheck(pc) ? checkBase(pc) : gatesRun(pc, 'review');

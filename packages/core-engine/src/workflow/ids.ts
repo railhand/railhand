@@ -120,3 +120,8 @@ export function partMarker(storyKey: string, kind: string, partNumber: number, n
 export function planPassedMarker(storyKey: string, partNumber: number): string {
   return partMarker(storyKey, 'plan-passed', partNumber);
 }
+
+/** The marker that says Gate 6 passed for the work of one `implement-part` run of a part (AC-316.6). */
+export function reviewPassedMarker(storyKey: string, partNumber: number, implementation: number): string {
+  return partMarker(storyKey, 'review-passed', partNumber, implementation);
+}
