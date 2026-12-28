@@ -178,6 +178,7 @@ async function runOnce(options: PiRunnerOptions, command: string, input: AgentRu
       return;
     }
     parser.push(line);
+    input.onToolState?.(parser.toolRunning());
     limit ??= limitOf(parser, input);
     if (limit !== undefined) stopEarly.abort();
   };
@@ -188,6 +189,7 @@ async function runOnce(options: PiRunnerOptions, command: string, input: AgentRu
       input: prompt,
       timeoutMs: input.timeoutMs,
       stallMs: input.stallMs,
+      stallPaused: () => parser.toolRunning(),
       signal: AbortSignal.any([signal, stopEarly.signal]),
       onLine,
     });

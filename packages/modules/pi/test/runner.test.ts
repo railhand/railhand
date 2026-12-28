@@ -300,3 +300,14 @@ test('a write error of agent.log logs a warning and does not stop the run', asyn
   assert.equal(outcome.status, 'completed');
   assert.ok(warnings.some((message) => message.includes('agent.log')));
 });
+
+test('TC-1330 silence while a tool runs is not a stall, and silence after the tool ended is one', async (t) => {
+  const setup = await setupRun(t);
+  const start = { type: 'tool_execution_start', toolCallId: 'c1', toolName: 'bash', args: {} };
+  const end = { type: 'tool_execution_end', toolCallId: 'c1', toolName: 'bash' };
+  const states: boolean[] = [];
+  const input = { stallMs: 400, timeoutMs: 1500, onToolState: (running: boolean) => states.push(running) };
+  assert.equal((await runWith(setup, [session(), start], { hang: true }, input)).status, 'timeout');
+  assert.deepEqual(states, [false, true]);
+  assert.equal((await runWith(setup, [session(), start, end], { hang: true }, { stallMs: 400, timeoutMs: 20_000 })).status, 'stalled');
+});

@@ -83,6 +83,8 @@ function addUsage(sum: AgentUsage | undefined, one: AgentUsage): AgentUsage {
 /** Reads the lines of `pi --mode json` one by one. A line that is not a JSON object is ignored. */
 export class PiStreamParser {
   readonly #summary: PiStreamSummary = { turns: 0, turnStarts: 0, costUsd: 0, assistantMessages: 0, agentEnd: false };
+  /** The IDs of the tool calls that run now. */
+  readonly #running = new Set<string>();
 
   /** Adds one line. The caller splits at `\n` only, because a JSON text can hold U+2028 (AC-1310.4). */
   push(line: string): void {
@@ -93,7 +95,21 @@ export class PiStreamParser {
     } catch {
       return;
     }
-    if (isRecord(event)) this.#apply(event);
+    if (!isRecord(event)) return;
+    this.#tool(event);
+    this.#apply(event);
+  }
+
+  /** True while a tool call started and did not end. `pi` prints nothing for a command that is silent. */
+  toolRunning(): boolean {
+    return this.#running.size > 0;
+  }
+
+  #tool(event: Record<string, unknown>): void {
+    const id = text(event.toolCallId);
+    if (id === undefined) return;
+    if (event.type === 'tool_execution_start') this.#running.add(id);
+    else if (event.type === 'tool_execution_end') this.#running.delete(id);
   }
 
   #apply(event: Record<string, unknown>): void {

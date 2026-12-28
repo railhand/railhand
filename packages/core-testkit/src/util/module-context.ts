@@ -70,14 +70,18 @@ function lineSplitter(emit: (line: string) => void): { push(chunk: string): void
 }
 
 /** Calls `onStall` when `touch` was not called for `ms` milliseconds. Without `ms` it does nothing. */
-function stallWatch(ms: number | undefined, onStall: () => void): { touch(): void; clear(): void } {
+function stallWatch(ms: number | undefined, onStall: () => void, paused: () => boolean = () => false): { touch(): void; clear(): void } {
   let timer: NodeJS.Timeout | undefined;
+  const touch = (): void => {
+    if (ms === undefined) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (paused()) touch();
+      else onStall();
+    }, ms);
+  };
   return {
-    touch() {
-      if (ms === undefined) return;
-      clearTimeout(timer);
-      timer = setTimeout(onStall, ms);
-    },
+    touch,
     clear: () => {
       clearTimeout(timer);
     },
@@ -100,7 +104,7 @@ function exec(command: string, args: string[], options: ExecOptions = {}): Promi
     const watch = stallWatch(options.stallMs, () => {
       stalled = true;
       stop();
-    });
+    }, options.stallPaused);
     watch.touch();
     const timer = options.timeoutMs === undefined ? undefined : setTimeout(() => {
       timedOut = true;

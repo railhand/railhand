@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-13
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -38,7 +38,7 @@ flowchart LR
 - AC-601.3 WHEN `result.json` is invalid, OR WHEN a valid result has problems that the extra check of the caller lists (`UnitInput.checkResult`, for example the checks of a knowledge file in AC-503.3), THE orchestrator SHALL make one `repair-result` run with the validation errors or the listed problems, and only a second failure SHALL count as a failed round (failure kind `agent`). THE extra check SHALL run only on a result that passed the schema, and it SHALL run again on the result of the repair run.
 
 #### FR-602 Run limits and no session reuse
-- AC-602.1 EACH run SHALL get `agent.maxTurns`, `agent.maxCostUsd` and `agent.timeoutMinutes`, and WHEN no output line arrives for `agent.stallMinutes` THE orchestrator SHALL stop the process tree (FR-805), save the log, and report outcome `stalled`.
+- AC-602.1 EACH run SHALL get `agent.maxTurns`, `agent.maxCostUsd` and `agent.timeoutMinutes`, and WHEN no output line arrives for `agent.stallMinutes` THE orchestrator SHALL stop the process tree (FR-805), save the log, and report outcome `stalled`. WHILE a tool of the agent runs, the stall time SHALL NOT count, because a command can print nothing for a long time, and `agent.timeoutMinutes` still limits the run. An agent module tells this with `AgentRunInput.onToolState` and `options.stallPaused` of `ctx.exec`. `pi` does this. The other agent modules do not yet, so each silent time counts for them.
 - AC-602.2 NO run SHALL continue a session (D-87). Each run, also a fix round and a retry, SHALL start a new session. THE session ID of a run MAY go to the outcome and the run log, for a person who opens the session in the CLI.
 - AC-602.3 A review run SHALL use the tool profile `read-only`.
 - AC-602.4 WHEN a unit of `implement-part`, `fix-gate` or `fix-findings` runs again and the last outcome of the same prompt and part is a failure with the status `stalled`, `timeout` or `crashed`, THE engine SHALL give the new run the variable `previousRun`. It SHALL name the status and list the changed files of the checkout (`git status --short --untracked-files=all`) and the size of the changes (`git diff --stat HEAD`), each cut at 40 lines, without a prompt text and without the log of the earlier run. The renderer SHALL put it in the section "Earlier run of this unit" of `prompt.md`, and the three prompts SHALL say what to do with it (AC-2002.5). WHEN the last outcome is a good run or another failure, `previousRun` SHALL be empty (D-87).
@@ -175,7 +175,7 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | TC-601 | AC-601.1 | a unit with 2 context files and 2 skills | run | run directory has `prompt.md`, `context/` with 2 files, `output-schema.json`, skills folder |
 | TC-602 | AC-601.2 | fake agent writes valid JSON to stdout but no `result.json` | run | failure kind `agent` |
 | TC-603 | AC-601.3 | first result invalid, repair valid. Second case: both invalid | run | first: success after one repair run. Second: failure after exactly 2 runs |
-| TC-604 | AC-602.1 | fake agent silent for 11 minutes, `stallMinutes: 10`, fake clock | run | `killTree` called, outcome `stalled`, log saved |
+| TC-604 | AC-602.1 | fake agent silent for 11 minutes, `stallMinutes: 10`, fake clock. Also a silent agent while a tool of it runs, then after the tool ended | run | `killTree` called, outcome `stalled`, log saved. No stall while the tool runs, `stalled` after it ended |
 | TC-605 | AC-602.2, AC-602.3 | fix round after a stalled run, and a review run | run | the input of the agent has no resume field in both, the session ID of the good run is returned for the log, review uses `read-only` |
 | TC-606 | AC-603.1 | two prompt files with id `write-spec` in different folders | start check | error names both paths |
 | TC-607 | AC-603.2 | prompt uses `{{foo}}` not in `variables` | start check | error names `foo` and the prompt |

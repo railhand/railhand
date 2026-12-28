@@ -55,6 +55,11 @@ export interface ExecOptions {
    * The helper stops the whole process tree, as for a timeout, and sets `stalled` in the result.
    */
   stallMs?: number;
+  /**
+   * Asked when the stall time ends. While it returns true the program is not stopped and the stall time starts again, for example
+   * while the program runs a command of its own that prints nothing. `timeoutMs` still applies.
+   */
+  stallPaused?: () => boolean;
   /** On abort or timeout the helper stops the whole process tree. */
   signal?: AbortSignal;
   /** Called for each complete output line. */

@@ -80,6 +80,33 @@ test('TC-604 each output line starts the stall time again', async (t) => {
   assert.equal(kit.agent.inputs.length, 1);
 });
 
+test('TC-604 silence while a tool of the agent runs is not a stall', async (t) => {
+  const started = gate();
+  let toolState: (running: boolean) => void = () => undefined;
+  let aborted = false;
+  const behavior: Behavior = async (input, signal) => {
+    toolState = (running) => input.onToolState?.(running);
+    started.open();
+    await untilAbort(signal);
+    aborted = true;
+    return undefined;
+  };
+  const kit = await makeRunner(t, { behaviors: [behavior] });
+  const running = kit.runner.run(kit.input());
+  await started.promise;
+  toolState(true);
+  for (let index = 0; index < 3; index++) {
+    kit.clock.advance(11 * MINUTE);
+    await tick();
+  }
+  assert.equal(aborted, false);
+  toolState(false);
+  kit.clock.advance(11 * MINUTE);
+  const result = await running;
+  assert.ok(!result.ok);
+  assert.equal(result.outcome, 'stalled');
+});
+
 test('TC-604 a run that is longer than agent.timeoutMinutes ends with the outcome timeout', async (t) => {
   const started = gate();
   const behavior: Behavior = async (_input, signal) => {
