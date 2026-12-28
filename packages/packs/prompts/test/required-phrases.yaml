@@ -129,3 +129,8 @@
 
 # AC-814.2 analyze-requirements targetRepository forms (listed under AC-2002.3 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-requirements, ac: AC-2002.3, phrase: 'do not invent a host id' }
+
+# AC-312.3, AC-312.8 (T-81): write-pr-description forbids local paths and local links
+- { prompt: write-pr-description, ac: AC-2002.2, phrase: 'Never write an absolute path for Windows, macOS or Linux, a `file:` URL, a link to a local file, or the local location of a story or a spec as a link.' }
+- { prompt: write-pr-description, ac: AC-2002.2, phrase: 'Write only relative repository file paths and ordinary `http` or `https` links.' }
+- { prompt: write-pr-description, ac: AC-2002.2, phrase: 'Do not add a link of your own unless the text needs an ordinary `http` or `https` link.' }
