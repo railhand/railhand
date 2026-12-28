@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { join, win32 } from 'node:path';
+import { basename, join, win32 } from 'node:path';
 import { test } from 'node:test';
 import { NULL_DEVICE, runGit, tempDir } from '@railhand/core-testkit';
 import { exec } from '../../src/platform/exec.ts';
-import { snapshotEnv } from '../../src/runs/sandbox.ts';
+import { prependPath, snapshotEnv } from '../../src/runs/sandbox.ts';
 import { findRealGit, renderBashEnv, wrapperEnv, writeWrappers } from '../../src/runs/wrappers.ts';
 
 const windows = process.platform === 'win32';
@@ -62,6 +62,12 @@ test('TC-642 each shell of the system uses the git and gh wrappers, on Windows a
   assert.ok(realGit !== undefined, 'git must be on PATH');
   await writeWrappers(bin, process.platform, realGit);
   const env = { ...wrapperEnv(base, bin), ...GIT_CONFIG };
+  if (windows) {
+    // The control: with the wrapper folder first on PATH but without BASH_ENV, Git Bash finds another git.
+    const bare = await exec(await gitBash(), ['-c', 'command -v git'], { cwd: repo, env: { ...prependPath(base, bin), ...GIT_CONFIG }, timeoutMs: 60_000 });
+    assert.equal(bare.exitCode, 0, bare.stderr);
+    assert.ok(!bare.stdout.includes(basename(root)), `without BASH_ENV Git Bash found ${bare.stdout}`);
+  }
   for (const [name, file, args] of await shellsOfSystem()) {
     const run = (command: string): ReturnType<typeof exec> => exec(file, args(command), { cwd: repo, env, timeoutMs: 60_000 });
     for (const command of ['git commit -m x', 'gh pr list']) {

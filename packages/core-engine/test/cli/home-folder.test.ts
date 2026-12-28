@@ -34,7 +34,8 @@ test('TC-860 start with ~ saves the path inside the home folder in the request',
   const lock = await acquireLock(h.workDir, 4242, h.clock);
   assert.ok('release' in lock);
   t.after(() => lock.release());
-  const result = await h.run(['start', '~/story.md'], { home, isAlive: () => true });
+  // The harness runs as Linux by default. This test needs the path form of the system that runs it.
+  const result = await h.run(['start', '~/story.md'], { home, isAlive: () => true, platform: process.platform });
   assert.equal(result.code, 0, result.io.errors.join('\n'));
   const [file = ''] = (await readdir(h.paths.requestsDir)).filter((name) => name.endsWith('.json'));
   const request = JSON.parse(await readFile(join(h.paths.requestsDir, file), 'utf8')) as { args: string[] };
