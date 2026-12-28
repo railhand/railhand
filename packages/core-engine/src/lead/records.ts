@@ -140,12 +140,18 @@ export function openRecordRefs(events: readonly RunLogEvent[]): OpenRecord[] {
   return [...refs.entries()].filter(([, ref]) => (ref.status === 'retrying' || ref.status === 'waiting') && ref.family !== '').map(([id, ref]) => ({ id, family: ref.family, time: ref.time, status: ref.status as 'retrying' | 'waiting' }));
 }
 
+const END_OF_STORY = {
+  DONE: { status: 'resolved', reason: 'The story is done.' },
+  CANCELLED: { status: 'cancelled', reason: 'The story was cancelled.' },
+} as const;
+
 /**
- * Closes the failure records that are still open when a story is cancelled, with the status `cancelled` (AC-706.4).
- * A cancelled story is never read by the Team Lead again, so nothing else would close them.
+ * Closes the failure records that are still open when a story ends: `resolved` for `DONE` (AC-706.5) and `cancelled` for
+ * `CANCELLED` (AC-706.4). The Team Lead never reads a finished story again, so nothing else would close them.
  */
-export async function closeRecordsOfCancel(log: RecordLog, events: readonly RunLogEvent[]): Promise<void> {
+export async function closeRecordsOfEnd(log: RecordLog, events: readonly RunLogEvent[], end: keyof typeof END_OF_STORY): Promise<void> {
+  const { status, reason } = END_OF_STORY[end];
   for (const record of openRecordsOf(readFailureRecords(events))) {
-    await updateFailureRecord(log, record.id, 'cancelled', { reason: 'The story was cancelled.' });
+    await updateFailureRecord(log, record.id, status, { reason });
   }
 }

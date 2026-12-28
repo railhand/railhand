@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { StoryRecord } from '@railhand/core-api';
+import type { PartRecord, StoryRecord } from '@railhand/core-api';
 import type { AttentionItem } from './attention-store.ts';
 import { renderAttention, renderBoard, type BoardRow, type ShownItem } from './overview-render.ts';
 import type { Env, OverviewWriter } from './env.ts';
@@ -21,26 +21,34 @@ interface Summary {
   round?: number;
 }
 
-/** True when the state of the story no longer needs the item of this kind. */
-function stateMovedOn(kind: string, record: StoryRecord): boolean {
+/** True for a part whose pull request waits for a review. A rebase of such a part ends without a new notification. */
+function waitsForReview(part: PartRecord): boolean {
+  const state = part.state === 'REBASING' ? part.stateBefore : part.state;
+  return part.removed !== true && (state === 'PR_REVIEW' || state === 'HUMAN_REVIEW');
+}
+
+/** True while the story or one of its parts is in the state that an item of this kind is about. */
+function isInStateOf(kind: string, record: StoryRecord): boolean {
   switch (kind) {
     case 'questions':
-      return record.state !== 'NEEDS_REFINEMENT';
+      return record.state === 'NEEDS_REFINEMENT';
     case 'spec-review':
-      return record.state !== 'SPEC_REVIEW';
+      return record.state === 'SPEC_REVIEW';
     case 'blocked':
-      return record.state !== 'BLOCKED';
+      return record.state === 'BLOCKED' || record.parts.some((part) => part.removed !== true && part.state === 'BLOCKED');
     case 'pr-ready':
     case 'story-ready':
-      return !['HUMAN_REVIEW', 'REVIEWED'].includes(record.state) && !record.parts.some((part) => part.state === 'PR_REVIEW' || part.state === 'HUMAN_REVIEW');
+      return record.state === 'HUMAN_REVIEW' || record.state === 'REVIEWED' || record.parts.some(waitsForReview);
     default:
-      return !waitsForPerson(record.state);
+      return waitsForPerson(record.state);
   }
 }
 
 /**
  * True when the item of a notification is done (AC-1108.2).
- * An item is done when the story is finished, or when its state moved on after the item was made.
+ * An item is done when the story is finished. It is not done while the story or a part is in the state of the item. Else it is done
+ * when a refresh saw that state before (`confirmed`), or when the state of the story changed after the item was made. A notification
+ * comes before the state change, so the current state alone does not tell.
  * An item that is older than 14 days is dropped in any case.
  */
 export function isItemDone(item: AttentionItem, summary: Summary | undefined, now: Date): boolean {
@@ -50,8 +58,8 @@ export function isItemDone(item: AttentionItem, summary: Summary | undefined, no
   const record = summary.record;
   if (record === undefined) return false;
   if (record.state === 'DONE' || record.state === 'CANCELLED') return true;
-  const lastChange = Date.parse(record.history.at(-1)?.time ?? item.created);
-  return stateMovedOn(item.kind, record) && lastChange > Date.parse(item.created);
+  if (isInStateOf(item.kind, record)) return false;
+  return item.confirmed === true || Date.parse(record.history.at(-1)?.time ?? item.created) > Date.parse(item.created);
 }
 
 function derivedItem(summary: Summary, record: StoryRecord, created: string): AttentionItem {
@@ -123,7 +131,12 @@ export class Overview implements OverviewWriter {
       const summaries = await this.summaries();
       const now = this.env.ctx.clock.now();
       const byKey = new Map(summaries.map((summary) => [summary.key, summary]));
-      attention.dropItems((item) => isItemDone(item, item.storyKey === undefined ? undefined : byKey.get(item.storyKey), now));
+      const summaryOfItem = (item: AttentionItem): Summary | undefined => (item.storyKey === undefined ? undefined : byKey.get(item.storyKey));
+      attention.dropItems((item) => isItemDone(item, summaryOfItem(item), now));
+      attention.confirmItems((item) => {
+        const record = summaryOfItem(item)?.record;
+        return record !== undefined && isInStateOf(item.kind, record);
+      });
       const rows: BoardRow[] = summaries.map((summary) => ({
         key: summary.key,
         title: summary.title,

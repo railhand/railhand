@@ -47,27 +47,13 @@
     });
   }
 
-  function problemCount() {
-    const status = state.status;
-    if (!status) return 0;
-    let count = state.openFailures;
-    count += status.breakers.filter(function (item) {
-      return item.open;
-    }).length;
-    count += status.moduleChecks.filter(function (item) {
-      return !item.ok;
-    }).length;
-    if (recentCrash()) count += 1;
-    return count;
-  }
-
   function recentCrash() {
     const crash = state.status && state.status.lastCrash;
     return crash && Date.now() - new Date(crash.time).getTime() < DAY_MS ? crash : null;
   }
 
   function showTopBar() {
-    const count = problemCount();
+    const count = AO.problemCount(state.openFailures, state.status);
     const health = byId('health');
     health.textContent = count === 0 ? 'OK' : count + (count === 1 ? ' problem' : ' problems');
     health.className = 'health ' + (count === 0 ? 'health-ok' : 'health-bad');
@@ -77,7 +63,7 @@
     const crash = recentCrash();
     const dismissed = crash && AO.storage.get('dismissedCrash') === crash.time;
     byId('crash').hidden = !crash || dismissed;
-    if (crash) byId('crash-text').textContent = 'The orchestrator crashed at ' + AO.formatTime(crash.time) + '. See the Problems view.';
+    if (crash) byId('crash-text').textContent = AO.crashText(crash, AO.formatTime);
     byId('killed').hidden = !(state.status && state.status.killSwitch);
     byId('kill').textContent = state.status && state.status.killSwitch ? 'Turn kill switch off' : 'Turn kill switch on';
     byId('kill').className = state.status && state.status.killSwitch ? '' : 'danger';

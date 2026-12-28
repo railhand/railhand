@@ -14,6 +14,8 @@ const ItemSchema = z.object({
   report: z.string().optional(),
   /** UTC time. */
   created: z.string(),
+  /** A refresh saw the story or a part in the state of the item (AC-1108.2). */
+  confirmed: z.boolean().optional(),
 });
 
 const ProblemSchema = z.object({
@@ -79,6 +81,16 @@ export class AttentionStore {
       other.kind === item.kind && other.storyKey === item.storyKey && (item.storyKey !== undefined || other.title === item.title);
     this.items = [...this.items.filter((other) => !same(other)), item];
     this.dirty = true;
+  }
+
+  /** Marks the items for which `isCurrent` is true as `confirmed`. */
+  confirmItems(isCurrent: (item: AttentionItem) => boolean): void {
+    for (const item of this.items) {
+      if (item.confirmed !== true && isCurrent(item)) {
+        item.confirmed = true;
+        this.dirty = true;
+      }
+    }
   }
 
   /** Removes items for which `isDone` is true. */

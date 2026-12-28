@@ -125,6 +125,62 @@ test('TC-840 a record with the status blocked is open while its story is blocked
   await h.orch.stop();
 });
 
+test('TC-847 the records of a DONE and of a CANCELLED story are never open and stay in the history', async (t) => {
+  const h = await makeEngine(t);
+  const third = 'TASK-0003';
+  await h.addStory(buildRecord('DONE', { parts: [buildPartRecord({ number: 1, state: 'DONE' })] }));
+  await h.addStory(buildRecord('CANCELLED', { key: SECOND_KEY }));
+  await h.addStory(buildRecord('IMPLEMENTING', { key: third }));
+  for (const key of ['TASK-0001', SECOND_KEY]) {
+    for (const status of ['retrying', 'waiting', 'blocked'] as const) {
+      const id = await addFailure(h, `${key}:${status}:1`, key);
+      await updateFailureRecord(logOf(h, key), id, status);
+    }
+  }
+  const current = await addFailure(h, `${third}:a:1`, third);
+  const control = createControlApi(h.orch);
+  assert.deepEqual((await control.listFailures({ open: true })).map((record) => record.id), [current]);
+  assert.equal((await control.listFailures({})).length, 7);
+  assert.deepEqual((await control.listStories({})).map((story) => [story.key, story.openFailures]), [[third, 1]]);
+  await h.orch.stop();
+});
+
+/** Writes a record with the status `blocked` for a story or for one of its parts. */
+async function addBlocked(h: EngineHarness, unit: string, key: string, partNumber?: number): Promise<string> {
+  const log = logOf(h, key);
+  const id = await openFailureRecord(log, failureOf(unit, key, partNumber === undefined ? {} : { partNumber }), { status: 'blocked', attempt: 1 });
+  await updateFailureRecord(log, id, 'blocked', { decision: 'block', reason: 'it failed 3 times' });
+  return id;
+}
+
+test('TC-848 after a resume only the record of the new block is open, for a story and for a part', async (t) => {
+  const h = await makeEngine(t);
+  const now = (): string => h.clock.now().toISOString();
+  const storyBlock = { time: now(), from: 'IMPLEMENTING' as const, to: 'BLOCKED' as const, reason: 'first' };
+  const parts = (first: 'BLOCKED' | 'CODING') => [buildPartRecord({ number: 1, state: first, stateBefore: 'CODING' }), buildPartRecord({ number: 2, state: 'CODING' })];
+  await h.addStory(buildRecord('BLOCKED', { stateBefore: 'IMPLEMENTING', history: [storyBlock] }));
+  await h.addStory(buildRecord('IMPLEMENTING', { key: SECOND_KEY, parts: parts('BLOCKED') }));
+  await addBlocked(h, 'TASK-0001:write-spec:1', 'TASK-0001');
+  await addBlocked(h, 'TASK-0002-01:implement-part:1', SECOND_KEY, 1);
+  await addBlocked(h, 'TASK-0002-02:implement-part:1', SECOND_KEY, 2);
+
+  h.clock.advance(60_000);
+  const resume = { time: now(), from: 'BLOCKED' as const, to: 'IMPLEMENTING' as const, reason: 'resume' };
+  await h.state.save(buildRecord('IMPLEMENTING', { history: [storyBlock, resume] }));
+  for (const part of [1, 2]) await logOf(h, SECOND_KEY).append({ kind: 'part-state', storyKey: SECOND_KEY, part, to: 'CODING', reason: 'resume' });
+  await h.state.save(buildRecord('IMPLEMENTING', { key: SECOND_KEY, parts: parts('CODING') }));
+  const control = createControlApi(h.orch);
+  assert.deepEqual(await control.listFailures({ open: true }), []);
+
+  h.clock.advance(60_000);
+  await h.state.save(buildRecord('BLOCKED', { stateBefore: 'IMPLEMENTING', history: [storyBlock, resume, { ...storyBlock, time: now(), reason: 'second' }] }));
+  await h.state.save(buildRecord('IMPLEMENTING', { key: SECOND_KEY, parts: parts('BLOCKED') }));
+  const second = [await addBlocked(h, 'TASK-0001:write-spec:2', 'TASK-0001'), await addBlocked(h, 'TASK-0002-01:implement-part:2', SECOND_KEY, 1)];
+  assert.deepEqual((await control.listFailures({ open: true })).map((record) => record.id).sort(), [...second].sort());
+  assert.deepEqual((await control.listStories({})).map((story) => [story.key, story.openFailures]), [['TASK-0001', 1], [SECOND_KEY, 1]]);
+  await h.orch.stop();
+});
+
 test('listFailures gives at most 200 records', async (t) => {
   const h = await makeEngine(t);
   for (let index = 0; index < 205; index += 1) await addFailure(h, `TASK-0001:u${String(index)}:1`, 'TASK-0001');

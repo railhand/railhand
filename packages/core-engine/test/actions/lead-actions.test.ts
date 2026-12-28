@@ -162,6 +162,21 @@ test('TC-731 a state change that is not a cancel leaves the open failure records
   assert.equal(readFailureRecords(await h.log())[0]?.status, 'retrying');
 });
 
+test('TC-737 a story that is done closes its open failure records with the status resolved and keeps the blocked ones', async (t) => {
+  const h = await makeLeadHarness(t);
+  const log = runLogOf(h);
+  for (const [recordId, status] of [['F-open', 'retrying'], ['F-wait', 'waiting'], ['F-blocked', 'blocked']] as const) {
+    await log.append({ kind: 'failure-record', recordId, status, storyKey: 'TASK-0001', unit: 'TASK-0001:lead', step: 'lead', what: 'error', errorKind: 'unknown', message: 'EPERM', attempt: 1, logExcerpt: '' });
+  }
+  await h.executor.execute([{ kind: 'set-state', storyKey: 'TASK-0001', to: 'DONE', reason: 'every part is done', idempotencyKey: 'done-1' }]);
+  const byId = new Map(readFailureRecords(await h.log()).map((record) => [record.id, record]));
+  assert.equal(byId.get('F-open')?.status, 'resolved');
+  assert.equal(byId.get('F-wait')?.status, 'resolved');
+  assert.equal(byId.get('F-blocked')?.status, 'blocked');
+  assert.equal(byId.get('F-open')?.history.at(-1)?.reason, 'The story is done.');
+  assert.equal(byId.get('F-blocked')?.history.length, 1);
+});
+
 test('TC-723 a block of a failure that has no log excerpt shows the message of the failure under "Why it stopped"', async (t) => {
   const h = await makeLeadHarness(t);
   await tick(h, [failureOf({ kind: 'permanent', message: 'The pull request https://github.yourcompany.example/o/r/pull/9 is closed', state: 'IMPLEMENTING' })]);

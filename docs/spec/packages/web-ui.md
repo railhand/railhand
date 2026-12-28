@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-06
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -39,7 +39,7 @@ An optional internal web server on `node:http` and one plain HTML page. The orch
 - AC-1703.4 THE page SHALL have two views selected by the URL fragment, `#stories` and `#problems`, and SHALL refresh the data every 30 seconds.
 - AC-1703.5 THE "Stories" view SHALL show a table of stories (key with link, summary, owner, state, who acts now, last update, spec and PR links, queue position and reason, block reason with the report, a badge with the count of open failures), a row that opens to show each part, the filters "My issues" and "Needs my attention", the form "Add issue" (key, URL, story file path or PR URL), the row actions `Check now`, `Cancel`, `Resume`, and one kill switch button.
 - AC-1703.6 THE "Problems" view SHALL show the failure records newest first with the filters "Open only" (default), story, what happened and time (24 hours, 7 days), a row that opens to show the full message, the masked log excerpt, the decision reason, the report, the history and (local mode) the log path with a "Copy path" button, and a process card (start, uptime, last crash, kill switch, breakers, module checks, last polls).
-- AC-1703.7 THE top bar SHALL show "OK" in green, or "N problems" in red when there are open failures, open breakers, a failed module check or a process crash in the last 24 hours. After a process crash a banner SHALL show for 24 hours, and "Dismiss" SHALL hide it only in this browser (`localStorage`).
+- AC-1703.7 THE top bar SHALL show "OK" in green, or "N problems" in red. N SHALL be the number of open failures (AC-813.3) plus the number of failed module checks. An open breaker SHALL count only as its failure record, and a process crash SHALL NOT count. After a process crash a banner SHALL show for 24 hours from the time when the crash was found, with the text "The orchestrator stopped without a clean exit. Last heartbeat: <heartbeat>. Found: <time>.", and "Dismiss" SHALL hide it only in this browser (`localStorage`).
 - AC-1703.8 WHEN an API call fails THE page SHALL show "The orchestrator does not answer since <time>" and keep the last data marked as old.
 - AC-1703.9 WHEN the user allows it THE page SHALL show a browser notification for each new item of "Needs my attention" while the page is open, and the count SHALL be in the page title.
 - AC-1703.10 THE notifier of the module SHALL show a notification to a user only WHEN one of its `recipients` has the same `id` or the same e-mail address (without case) as the user, or WHEN it has no recipient. The display name SHALL never match.
@@ -123,6 +123,7 @@ Settings (M5.1): `src/settings-api.ts` (new) has the handlers of AC-1706.1. `src
 | TC-1724 | AC-1706.12, AC-1703.2, AC-1703.3 | `static.ts`, `index.html`, `settings-model.js` and `settings.js` | read the files | both files are in `STATIC_FILES` and in `index.html`, neither has `innerHTML` or an `http://` or `https://` URL |
 | TC-1725 | AC-1706.6 to AC-1706.11, AC-1706.13 | manual check list in the module README with `npm run demo`, also with a demo status that has `setupMode: true` | a person checks | each item of AC-1706.6 to AC-1706.11 and AC-1706.13 seen (manual, M5.1 smoke) |
 | TC-1726 | AC-1706.14 | `settings-model.js` in `node:vm`, a view with the select `scope` (refresh `change-scope`) and the select `referenceProject` (refresh `load-from-jira`), the old draft and the new view after `open` | `restoreRefresh` | the draft with the old scope and the action `change-scope`, the draft with the old reference project and the action `load-from-jira`, and `null` when no value of a field with `refresh` differs or the old draft has none |
+| TC-1727 | AC-1703.7 | `problem-count.js` in `node:vm`, 2 open records (one of them of an open breaker), an open breaker, a recent crash and module checks | `problemCount`, `crashText`, and a read of `static.ts` and `index.html` | the count is the number of records plus the failed module checks, the banner text has the heartbeat and the time when the crash was found, and the script is in the file list before `app.js` |
 
 ## 5. Traceability
 
@@ -130,7 +131,7 @@ Settings (M5.1): `src/settings-api.ts` (new) has the handlers of AC-1706.1. `src
 |---|---|---|
 | FR-1701 | TC-1701, TC-1702 | T-22 |
 | FR-1702 | TC-1703 to TC-1706 | T-22 |
-| FR-1703 | TC-1707 to TC-1709 | T-22 |
+| FR-1703 | TC-1707 to TC-1709 (T-22), TC-1727 (T-83) | T-22, T-83 |
 | FR-1704 | TC-1709, TC-1710 | T-22 |
 | FR-1705 | TC-1711, TC-1712, TC-1718 to TC-1720 | T-22 |
 | FR-1706 | TC-1721 to TC-1726 | T-49 |

@@ -49,7 +49,7 @@ Page files need no session, except `/`. A path that is not a page file and not a
 
 The provider makes the adapters only when the config has a `web` block. It checks the block against the mode and reads the secret with `ctx.secrets.get`. A wrong setup stops with an error of kind `permanent` that lists all problems, for example `The web page cannot start: web.host must be 127.0.0.1 in local mode, not "0.0.0.0"`.
 
-`WebUi.start` runs the same checks again and one more. The login method that `serve` gives must be the one that `web.auth` names. Then it reads the 15 page files into memory, listens and returns the address. In `local` mode the address is `http://127.0.0.1:<port>`. In `service` mode it is the origin of `web.publicUrl`. A second start and a busy port are errors of the same kind. `stop` closes the server and all connections.
+`WebUi.start` runs the same checks again and one more. The login method that `serve` gives must be the one that `web.auth` names. Then it reads the 16 page files into memory, listens and returns the address. In `local` mode the address is `http://127.0.0.1:<port>`. In `service` mode it is the origin of `web.publicUrl`. A second start and a busy port are errors of the same kind. `stop` closes the server and all connections.
 
 `check()` reads the page files and says where the page will listen. It starts no server. See [Troubleshooting](troubleshooting.md#check-the-module).
 
@@ -70,13 +70,13 @@ The state of a login in progress is in a second signed cookie, `aio_login`, for 
 
 ### The pages
 
-The page is one HTML file with seven script files that share one object. It draws data with `textContent` and DOM methods, never with `innerHTML`. It asks the API again every 30 seconds. The views are chosen by the URL fragment: `#stories`, `#problems` and `#settings`.
+The page is one HTML file with eight script files that share one object. It draws data with `textContent` and DOM methods, never with `innerHTML`. It asks the API again every 30 seconds. The views are chosen by the URL fragment: `#stories`, `#problems` and `#settings`.
 
-The top bar has the logo, the tabs, a health sign and the user name. The sign says "OK" or "N problems". A problem is an open failure, an open breaker, a failed module check or a process crash in the last 24 hours. The tab "Settings" shows only for the role `admin`.
+The top bar has the logo, the tabs, a health sign and the user name. The sign says "OK" or "N problems". The number is the open failures plus the failed module checks. The open failures are the rows of the Problems view with "Open only". An open breaker is one of these rows. A process crash does not count, because the process has already restarted. The tab "Settings" shows only for the role `admin`.
 
 | Part | What you see and can do |
 |---|---|
-| Banners | A red banner when the kill switch is on. A banner after a crash, with "Dismiss" that hides it in this browser only. A red banner "The orchestrator does not answer since <time>" when a call fails. The old data stays and is marked. |
+| Banners | A red banner when the kill switch is on. A banner for 24 hours after a crash was found, with the last heartbeat and the time when it was found. "Dismiss" hides it in this browser only. A red banner "The orchestrator does not answer since <time>" when a call fails. The old data stays and is marked. |
 | Stories view | Filters "My issues" and "Needs my attention", the button "Allow notifications" and the kill switch button. The form "Add issue". A table with key, summary, owner, state, who acts now, last update, links to the spec and pull requests, queue place, block reason and the count of open failures. |
 | A story row | "Details" shows the parts and the Team Lead report of a blocked story. The buttons "Check now", "Cancel" and "Resume" work for the row. |
 | Problems view | A card with start time, uptime, last crash, kill switch, breakers, module checks and last polls. Filters "Open only", story, what happened and time. The failure list, newest first. A row shows the full message, the decision, the masked log excerpt and the history. In `local` mode it also shows the log path with "Copy path". |
