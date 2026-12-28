@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { cp, lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import type { CommandIo, ModuleContext } from '@railhand/core-api';
 import { errorMessage, ManifestSchema } from '@railhand/core-api';
 import { snapshotEnv } from '../runs/sandbox.ts';
@@ -96,7 +96,8 @@ function check(dir: string, io: CommandIo): Checked | undefined {
  */
 async function unpack(options: AddPluginOptions, tarball: string, staging: string): Promise<boolean> {
   // The archive is a local name in its own folder. A GNU `tar`, for example the one of Git for Windows, reads `C:\...` as a host name (AC-211.5).
-  const args = ['-xzf', `./${basename(tarball)}`, '-C', staging];
+  // That `tar` also reads `\r` or `\t` in the folder after `-C` as an escape sequence, so the folder is given with `/`.
+  const args = ['-xzf', `./${basename(tarball)}`, '-C', staging.split(sep).join('/')];
   let reason: string;
   try {
     const result = await options.exec('tar', args, toolOptions(options, 'tar', dirname(tarball)));
