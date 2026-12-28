@@ -13,7 +13,7 @@ export function fakeExec(calls: Call[], answer: (call: Call) => Partial<ExecResu
   return (command, args, options) => {
     calls.push({ command, args, cwd: options?.cwd });
     if (command === 'tar') {
-      const run = spawnSync('tar', args, { encoding: 'utf8' });
+      const run = spawnSync('tar', args, { encoding: 'utf8', cwd: options?.cwd });
       return Promise.resolve({ exitCode: run.status ?? 1, stdout: run.stdout, stderr: run.stderr, timedOut: false });
     }
     return Promise.resolve({ exitCode: 0, stdout: '', stderr: '', timedOut: false, ...answer({ command, args }) });

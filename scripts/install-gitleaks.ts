@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { appendFile, chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, win32 } from 'node:path';
@@ -39,17 +40,26 @@ export function sha256Hex(data: Uint8Array): string {
 }
 
 /**
- * The `tar` program. On Windows it is the one of the system (bsdtar), because only that one reads a zip.
- * Git for Windows can put its GNU `tar` first on `PATH`.
+ * The `tar` program. On Windows only bsdtar reads a zip. Windows 10 version 1803, Windows Server 2019 and newer have it in
+ * `System32`. An older Windows has none, so the `tar` of `PATH` is used there.
  */
-export function tarProgram(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string {
-  return platform === 'win32' ? win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+export function tarProgram(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, exists: (path: string) => boolean = existsSync): string {
+  if (platform !== 'win32') return 'tar';
+  const own = win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
+  return exists(own) ? own : 'tar';
+}
+
+/** What to do when the unpack fails on a Windows without its own `tar`. The `tar` of Git for Windows cannot read a zip. */
+export function tarHint(platform: NodeJS.Platform, program: string): string {
+  return platform === 'win32' && program === 'tar' ? ' This Windows has no tar.exe that reads a zip, so download gitleaks by hand and put gitleaks.exe on your PATH.' : '';
 }
 
 /** Unpacks one file from a `.tar.gz` or `.zip` archive with the system `tar` (bsdtar on Windows reads zip). */
 export async function extractArchive(archive: string, dest: string, binary: string): Promise<void> {
-  const result = await runCapture(tarProgram(process.platform, process.env), ['-xf', archive, '-C', dest, binary], dest);
-  if (result.code !== 0) throw new Error(`tar failed with code ${String(result.code)}: ${result.stderr.trim()}`);
+  const program = tarProgram(process.platform, process.env);
+  const result = await runCapture(program, ['-xf', archive, '-C', dest, binary], dest);
+  if (result.code === 0) return;
+  throw new Error(`Warning: Cannot unpack ${archive}, so ${binary} is not installed. tar failed with code ${String(result.code)}: ${result.stderr.trim()}${tarHint(process.platform, program)}`);
 }
 
 async function downloadBytes(url: string): Promise<Uint8Array> {

@@ -73,7 +73,8 @@ The values come from command-line arguments, environment variables, one YAML fil
 - AC-211.2 IF the package has runtime dependencies and no `npm-shrinkwrap.json` THEN THE command SHALL stop with exit code 2 and write nothing.
 - AC-211.3 IF the unpacked package has a symbolic link, a hard link or a special file (for example a pipe) THEN THE command SHALL stop with exit code 2 and write nothing. The command checks the unpacked folder with `lstat`, not the program `tar`.
 - AC-211.4 WHEN a step after the copy fails (`npm ci`, the peer links or another error) THE command SHALL remove the half made folder in `plugins.dir`.
-- AC-211.5 THE argument of `plugin add` MAY start with `~` (AC-806.5). WHILE the system is Windows THE command SHALL look for `tar` in `%SystemRoot%\System32` before `PATH`, because the GNU `tar` of Git for Windows reads the `C:` of a path as a host name.
+- AC-211.5 THE argument of `plugin add` MAY start with `~` (AC-806.5). THE command SHALL run `tar` in the folder of the archive and give it the archive as `./<name>`, because a GNU `tar`, for example the one of Git for Windows, reads the `C:` of a path as a host name. Windows has its own `tar` only from Windows 10 version 1803 and Windows Server 2019, so the command SHALL NOT need that one.
+- AC-211.6 IF `tar` is missing or fails THEN THE command SHALL print a warning that the package cannot be unpacked and that the plugin is not installed, write nothing in `plugins.dir` and exit with code 1. THE process SHALL NOT end with an unhandled error. No other command of the product needs `tar`: the cleanup writes its archives itself (FR-816).
 
 Additional rules (D-36, NFR-05):
 - After the unpack (and after `npm ci`) `plugin add` links the host copies of `zod` and `@railhand/core-api` into `<plugin>/node_modules` (a symlink of type `dir`, a junction on Windows). On Windows the link SHALL be a junction, not a symbolic link, because a symbolic link needs Developer Mode or an elevated terminal. The plugin loader does the same at load for each module in `plugins.dir` that has no copy. An existing folder or link is never replaced (a broken link is replaced). A plugin that brings its own `zod` through its shrinkwrap keeps it, and FR-208 applies.
@@ -454,7 +455,8 @@ localModel:
 | TC-278 | AC-201.1, AC-806.5 | `RAILHAND_CONFIG=~/cfg/a.yaml` and `--config ~\cfg\a.yaml` on `win32` with home `C:\Users\j` | load | both read `C:\Users\j\cfg\a.yaml` |
 | TC-279 | AC-201.3 | module blocks with `command: ~/bin/claude.cmd`, `agent`, `C:/tools/copilot.cmd`, `~` and `/review` | expand, load | only the two texts with a leading `~` change |
 | TC-280 | AC-211.5, AC-806.5 | a tarball in the home folder | `plugin add ~/plug.tgz`, then `plugin add @yourcompany/plug@1.2.3` | the first installs, the second name reaches `npm pack` unchanged |
-| TC-281 | AC-211.5 | the GNU `tar` folder of Git first on `Path` | `plugin add` on `win32` and on `linux` | on `win32` `tar` gets `C:\Windows\System32` first on `Path`, on `linux` `Path` is unchanged |
+| TC-281 | AC-211.5 | a tarball, and on Windows only the `usr\bin` folder of Git on `Path` | `plugin add` | `tar` gets `./plug.tgz` in the folder of the archive and the plugin is installed |
+| TC-282 | AC-211.6 | a tarball, then no `tar` on `PATH`, then a `tar` that exits with code 2 | `plugin add` | a warning with the reason, exit code 1, no folder in `plugins.dir` and no temp folder |
 
 ## 5. Traceability
 
@@ -481,4 +483,4 @@ localModel:
 | FR-218 | TC-255 to TC-259, TC-262 (T-54), TC-275 (T-65), TC-2222 (T-55), TC-263 (T-62) | T-54, T-62, T-65 |
 | FR-219 | TC-260 to TC-262, TC-276 (T-74) | T-54, T-74 |
 | FR-201 | TC-278, TC-279 | T-86 |
-| FR-211 | TC-280, TC-281 | T-86 |
+| FR-211 | TC-280 to TC-282 | T-86 |
