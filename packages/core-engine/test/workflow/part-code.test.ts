@@ -52,6 +52,19 @@ test('TC-323 a failed gate starts fix-gate in each round and blocks at the limit
   assert.ok(find(actions, 'notify'));
 });
 
+test('TC-323 fix-gate gets the command of the check that failed, not of a check that passed', () => {
+  const secrets = { id: 'secrets', status: 'PASSED' as const, reason: 'no secret found', command: 'gitleaks stdin' };
+  const protectedPaths = { id: 'protected-paths', status: 'FAILED' as const, reason: 'docs/spec/plan.md is a protected path' };
+  const licenses = { id: 'licenses', status: 'FAILED' as const, reason: 'exit code 1', command: 'npm run licenses' };
+  const commandFor = (checks: readonly (typeof secrets | typeof protectedPaths | typeof licenses)[]): string | undefined => {
+    const failed = [report(5, 'FAILED', { command: 'gitleaks stdin', checks: [...checks] })];
+    const record = storyWith('IMPLEMENTING', [part(1, 'GATES')]);
+    return must(decide(record, obsWith({}, { outcomes: [partGates(1, 'fix', failed)] }), cfg, NOW), 'run-unit').variables?.failedCommand;
+  };
+  assert.equal(commandFor([protectedPaths, secrets]), 'Gate 5');
+  assert.equal(commandFor([secrets, licenses]), 'npm run licenses');
+});
+
 test('TC-323 gates that pass go on from fix to pre-pr, then commit and review, then push', () => {
   const pass = [report(2, 'PASSED'), report(3, 'PASSED')];
   const record = storyWith('IMPLEMENTING', [part(1, 'GATES')]);
