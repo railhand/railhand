@@ -9,7 +9,7 @@ import type { OpenOrUpdatePrAction } from '../workflow/actions.ts';
 import { readReports, settingsOf } from './code-gates.ts';
 import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
-import { readPrText, saveDelivery, savePrText } from './delivery.ts';
+import { readDelivery, readPrText, saveDelivery, savePrText } from './delivery.ts';
 import { changedNames, gitContext } from './git.ts';
 import { readKnowledgeChanges, readKnowledgeWarnings } from './knowledge-read.ts';
 import { findPart, partEnv } from './part-env.ts';
@@ -52,16 +52,16 @@ async function addLabels(ctx: ExecContext, env: PartEnv, number: number, autonom
  * Opens a draft pull request, or updates the one that exists for the branch (AC-312.2). The code host is asked first, so a retry
  * after a crash opens no second pull request. The body has the description, the links and the gate report, and no tool mark (AC-312.3).
  * The labels follow the profile (AC-312.6, AC-312.7).
- * A title or a body with a local path stops the action before any call of the code host.
+ * A title or a body with a local path stops the action before any call of the code host. Its text and warnings are not saved,
+ * so a later try without them is not stopped (AC-003.4).
  */
 export async function openOrUpdatePr(ctx: ExecContext, action: OpenOrUpdatePrAction): Promise<void> {
   const env = await partEnv(ctx, action.storyKey, action.part);
   const branch = env.part.branch;
   if (branch === undefined) throw new OrchError('permanent', `Part ${String(action.part)} has no branch`, { system: 'code-host' });
-  if (action.text !== undefined) await savePrText(env.subTaskDir, action.text);
   const text = action.text ?? (await readPrText(env.subTaskDir));
   if (text === undefined) throw new OrchError('permanent', `Part ${String(action.part)} has no text for the pull request`, { system: 'code-host' });
-  const delivery = await saveDelivery(env.subTaskDir, (old) => ({ ...old, warnings: [...new Set([...(old.warnings ?? []), ...action.warnings])] }));
+  const warnings = [...new Set([...((await readDelivery(env.subTaskDir)).warnings ?? []), ...action.warnings])];
   const settings = await settingsOf(ctx, env.repository);
   const logEvents = await readRunLog(ctx.paths.runLog(action.storyKey)).catch(() => []);
   const usage = usageOfEvents(logEvents);
@@ -71,7 +71,7 @@ export async function openOrUpdatePr(ctx: ExecContext, action: OpenOrUpdatePrAct
     ...(usage === undefined ? {} : { usage }),
     ...(runStats === undefined ? {} : { runStats }),
     reports: await readReports(env.subTaskDir),
-    warnings: [...(delivery.warnings ?? []), ...(await readKnowledgeWarnings(ctx.paths.storyDir(action.storyKey))), ...(await readKnowledgeChanges(ctx.paths.storyDir(action.storyKey)))],
+    warnings: [...warnings, ...(await readKnowledgeWarnings(ctx.paths.storyDir(action.storyKey))), ...(await readKnowledgeChanges(ctx.paths.storyDir(action.storyKey)))],
     openComments: action.openComments,
     description: text.body,
     links: await linksOf(ctx, env),
@@ -79,6 +79,8 @@ export async function openOrUpdatePr(ctx: ExecContext, action: OpenOrUpdatePrAct
   const roots = [ctx.paths.storyDir(action.storyKey), ctx.paths.workDir, homedir(), ctx.paths.checkoutsDir, env.checkoutDir];
   const finding = findLocalPath(text.title, body, roots);
   if (finding !== undefined) throw new OrchError('permanent', localPathError(finding), { system: 'code-host' });
+  if (action.text !== undefined) await savePrText(env.subTaskDir, action.text);
+  await saveDelivery(env.subTaskDir, (old) => ({ ...old, warnings }));
   const info = await env.host.repoInfo(env.repo);
   const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'code-host', target: branch, action: 'open-or-update-pr', idempotencyKey: action.idempotencyKey };
   const number = await externalWrite(ctx, event, async () => {

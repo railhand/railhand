@@ -508,13 +508,32 @@ test('TC-362 a local path in a row of the gate report stops the pull request', a
   await assertNoPullRequest(h);
 });
 
-test('TC-362 a local path in a warning stops the pull request', async (t) => {
+test('TC-362 a local path in a warning stops the pull request, and a retry without it opens one', async (t) => {
   const h = await reviewed(t);
   const warnings = ['The gate log is in C:\\Users\\yourcompany\\build.log'];
   const line = await bodyLineOf(h, 'build.log', { warnings });
   const message = await assertStopped(h, openPr('pr-warning', { warnings }), 'Warnings', line, 'drive path');
   assert.doesNotMatch(message, /yourcompany|Users|build\.log/);
   await assertNoPullRequest(h);
+  await h.executor.execute([openPr('pr-warning')]);
+  assert.equal(h.codeHost?.pullRequests(REPO).length, 1);
+  assert.doesNotMatch(h.codeHost.pullRequests(REPO)[0]?.body ?? '', /yourcompany|build\.log/);
+  assert.equal((await h.record(KEY)).parts.at(0)?.pr?.number, 1);
+});
+
+test('TC-362 a rejected update saves neither its text nor its warnings for the next update', async (t) => {
+  const h = await reviewed(t);
+  await h.executor.execute([openPr('pr-1', { warnings: ['The first warning.'] })]);
+  const rejected = openPr('pr-2', { title: 'Fix /home/yourcompany/a.md', body: 'Rejected text.', warnings: ['The rejected warning.'] });
+  await assertStopped(h, rejected, 'title', 1, 'user path');
+  // The update after a fix round has no text, so it reads the saved one.
+  await h.executor.execute([{ kind: 'open-or-update-pr', storyKey: KEY, part: 1, openComments: [], warnings: [], idempotencyKey: 'pr-3' }]);
+  assert.equal(h.codeHost?.calls.of('updatePullRequest').length, 1);
+  const pr = h.codeHost.pullRequests(REPO)[0];
+  assert.equal(pr?.title, TEXT.title);
+  assert.ok(pr.body.startsWith(TEXT.body));
+  assert.ok(pr.body.split('\n').includes('- The first warning.'));
+  assert.doesNotMatch(pr.body, /Rejected text|The rejected warning/);
 });
 
 test('TC-362 a local path in an open comment of the bot stops the pull request', async (t) => {
