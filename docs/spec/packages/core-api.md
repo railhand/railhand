@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-13
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -181,7 +181,7 @@ interface LeadAdvisor { readonly id: string; advise(incident: Incident, signal: 
 
 `LocatedRepo` has the optional field `readFromRemote?: boolean` (true when the folder is the checkout of the user and must not be read from disk). `readFile` reads one text file of a located repository. A link or a special file is refused, and the file must be inside the repository. It rejects when the file does not exist.
 
-`AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`, `localModel?` (the local server of the run, section 3.12, D-93).
+`AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`, `onToolState?(running)` (true while a tool of the agent runs, AC-602.1), `localModel?` (the local server of the run, section 3.12, D-93).
 `AgentRunOutcome`: `status` (`completed`, `failed`, `stalled`, `timeout`, `waiting-for-input`, `crashed`), `sessionId?`, `costUsd?`, `turns?`, `usage?` (`AgentUsage`: `inputTokens`, `outputTokens`, `cacheReadTokens?`, `cacheWriteTokens?`, FR-112), `logFile`, `message?`. The engine reads `result.json` itself.
 `Notification`: `kind` (`questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing`, `reminder`, `breaker`, `process-crash`), `storyKey?`, `projectKey?`, `title`, `action` (what to do), `where` (path or URL), `report?`, `recipients: TrackerUser[]`.
 
@@ -219,7 +219,7 @@ interface ModuleProvider<C> {
 
 `ModuleContext`: `mode`, `logger` (JSON logger with masking), `http.json(url, init)`, `http.text(url, init)` and `http.request(url, init): Promise<Response>` for binary uploads and downloads (all three: fetch with timeout 30 s, retry of `transient` errors 3 times with backoff and `Retry-After` (`init.retries` replaces the 3, `0` means no retry, for a POST that is not idempotent), throws `OrchError`), `secrets.get(name)` (environment variable or keychain entry), `clock.now()` and `clock.sleep(ms, signal)`, `error(kind, message, details)` (creates an `OrchError`), `records.parseStoryRecord(json)` (FR-109), `isOrchError(value)` (type guard, the same as the export of core-api), `fs.writeFileAtomic(path, data, { mode? })` (the atomic write of FR-806 for text or bytes), `exec(command, args, options)` (FR-805), `paths` (`home`, `tmp`, `expand(path)` for `~`), `dataDir` (private folder `<workDir>/modules/<id>/`), `localModel?` (the `LocalModelRef` of the config block `localModel`, set only for the module that `modules.agent` names, section 3.12).
 
-The `options` of `exec` have `cwd`, `env`, `input`, `timeoutMs`, `stallMs` (stop the program after that many milliseconds without output), `signal` and `onLine`. The result has `exitCode`, `stdout`, `stderr`, `timedOut` and `stalled`. WHEN a module gives no `env`, the context gives the program a short allowlist (AC-812.4), never the whole environment of the orchestrator.
+The `options` of `exec` have `cwd`, `env`, `input`, `timeoutMs`, `stallMs` (stop the program after that many milliseconds without output), `stallPaused?` (while it returns true the stall time does not count, AC-805.5), `signal` and `onLine`. The result has `exitCode`, `stdout`, `stderr`, `timedOut` and `stalled`. WHEN a module gives no `env`, the context gives the program a short allowlist (AC-812.4), never the whole environment of the orchestrator.
 
 A module never needs a runtime import of `core-api`. It imports `core-api` with `import type` only and creates errors with `ctx.error` at run time. A module uses `ctx.isOrchError` and `ctx.fs.writeFileAtomic`, so it needs no copy of them (D-36, D-46).
 

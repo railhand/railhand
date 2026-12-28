@@ -90,7 +90,7 @@ The function `decideOutcome` checks the facts of the finished process in this or
 | Fact | Result |
 |---|---|
 | the time limit was reached | outcome `timeout` |
-| `exec` stopped the process because it wrote nothing for too long | outcome `stalled` |
+| `exec` stopped the process because it wrote nothing for too long and no tool ran | outcome `stalled` |
 | the module stopped the process at the turn limit | outcome `crashed`, `Reached maximum number of turns (N)` |
 | the module stopped the process at the cost limit | outcome `crashed`, `Reached the cost limit of N USD` |
 | the signal of the engine was aborted, or `agent_settled` says `aborted` | outcome `crashed` |

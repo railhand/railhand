@@ -57,6 +57,11 @@ export interface AgentRunInput {
   env: Record<string, string>;
   /** Called for each output line, so the engine can see that the run is alive. */
   onOutput(line: string): void;
+  /**
+   * Tells the engine if a tool of the agent runs now. While one runs, the stall time does not count, because a command can be
+   * silent for a long time. A module that cannot see tool calls in its output does not call it.
+   */
+  onToolState?(running: boolean): void;
   /** The local server of the run. Set for every run while the config block `localModel` is set, and then `model` is set too. */
   localModel?: LocalModelTarget;
 }

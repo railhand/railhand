@@ -61,7 +61,7 @@ export async function sandboxEnv(services: RunServices, spec: RunSpec): Promise<
   return prependPath(env, await services.wrapperDir(), platform);
 }
 
-function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun, env: Record<string, string>, onOutput: () => void): AgentRunInput {
+function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun, env: Record<string, string>, alive: Required<Pick<AgentRunInput, 'onOutput' | 'onToolState'>>): AgentRunInput {
   const model = modelOf(services, spec);
   const effort = effortOf(services, spec);
   const useLocal = isLocalRun(services, spec.role.id) && services.deps.local !== undefined;
@@ -80,7 +80,7 @@ function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun,
     timeoutMs: spec.limits.timeoutMs,
     stallMs: spec.limits.stallMs,
     env,
-    onOutput,
+    ...alive,
   };
 }
 
@@ -107,7 +107,7 @@ const TRIP_TEXT: Record<TripReason, string> = {
 
 /**
  * Calls the agent module with a watchdog (AC-602.1). The watchdog aborts the signal when no output line arrives
- * for `stallMs` or the run is longer than `timeoutMs`. The module stops the process tree on abort (FR-805).
+ * for `stallMs` while no tool runs, or the run is longer than `timeoutMs`. The module stops the process tree on abort (FR-805).
  * The status of such a run is `stalled` or `timeout`, whatever the module reports.
  */
 async function callAgent(services: RunServices, spec: RunSpec, input: AgentRunInput, controller: AbortController, tripped: Promise<void>): Promise<AgentRunOutcome | 'grace'> {
@@ -141,8 +141,13 @@ async function runWithWatchdog(services: RunServices, spec: RunSpec, prepared: P
       trip();
     },
   });
-  const input = agentInput(services, spec, prepared, env, () => {
-    watchdog.touch();
+  const input = agentInput(services, spec, prepared, env, {
+    onOutput: () => {
+      watchdog.touch();
+    },
+    onToolState: (running) => {
+      watchdog.toolRunning(running);
+    },
   });
   let outcome: AgentRunOutcome;
   let thrown: OrchError | undefined;

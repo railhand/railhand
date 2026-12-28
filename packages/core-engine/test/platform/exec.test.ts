@@ -184,3 +184,12 @@ test('TC-816 killTree uses taskkill /T /F /PID on win32 and refuses unsafe proce
   for (const pid of [0, 1, -5, 1.5, Number.NaN]) await assert.rejects(killTree(pid), { name: 'OrchError' });
   await killTree(2_000_000_000); // a process that does not exist is not an error
 });
+
+test('exec does not count the stall time while stallPaused returns true, and the time limit still applies', async () => {
+  const silent = ['-e', 'setTimeout(() => {}, 120000)'];
+  const paused = await exec(process.execPath, silent, { env: ENV, stallMs: 300, timeoutMs: 1500, stallPaused: () => true });
+  assert.deepEqual([paused.stalled, paused.timedOut], [false, true]);
+  let asked = 0;
+  const ended = await exec(process.execPath, silent, { env: ENV, stallMs: 300, timeoutMs: 20_000, stallPaused: () => ++asked < 3 });
+  assert.deepEqual([ended.stalled, ended.timedOut, asked], [true, false, 3]);
+});

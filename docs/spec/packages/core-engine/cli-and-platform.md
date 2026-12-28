@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-29
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -55,7 +55,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-805.2 WHEN the executable is a `.cmd` or `.bat` file THE helper SHALL run it through `cmd.exe /d /s /c` with each argument escaped for `cmd.exe`.
 - AC-805.3 THE helper `killTree(pid)` SHALL stop the process group on macOS and Linux (`spawn` with `detached: true`, then `process.kill(-pid)`), and SHALL run `taskkill /T /F /PID <pid>` on Windows.
 - AC-805.4 THE helper SHALL support a timeout and an `AbortSignal`, and on either SHALL call `killTree`. WHEN the signal is already aborted before the program starts, the program SHALL NOT run, and the exit code SHALL be -1.
-- AC-805.5 WHERE `options.stallMs` is set AND the program writes nothing to stdout or stderr for `stallMs` milliseconds, THE helper SHALL stop the program with `killTree` as for a timeout, and SHALL set `stalled: true` in the result. Each output chunk starts the wait again.
+- AC-805.5 WHERE `options.stallMs` is set AND the program writes nothing to stdout or stderr for `stallMs` milliseconds, THE helper SHALL stop the program with `killTree` as for a timeout, and SHALL set `stalled: true` in the result. Each output chunk starts the wait again. WHEN `options.stallPaused` returns true at the end of the wait, the helper SHALL NOT stop the program and SHALL start the wait again.
 
 #### FR-806 File helpers
 - AC-806.1 `atomicWrite(path, content, options)` SHALL write a temporary file in the same folder and `rename` it, and on Windows SHALL retry `rename` up to 5 times with 50 ms, 100 ms, 200 ms, 400 ms, 800 ms waits on `EPERM` or `EBUSY`. Text is written as UTF-8 with LF. A `Uint8Array` is written as it is. `options.mode` sets the file mode of the new file. After a flush (`fsync`) of the temp file the helper renames it.
