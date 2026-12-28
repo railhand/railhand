@@ -430,7 +430,7 @@ Chosen details: `collectSettings(live)` has no `registry` argument, because the 
 | `git` and `gh` wrappers | shell scripts | `.cmd` files for `cmd` and PowerShell, shell scripts for Git Bash, and `BASH_ENV` (AC-606.3) |
 | Clones for an agent | `core.autocrlf=false`, `core.longpaths=true` (AC-803.11) | the same. Without them the system config of Git for Windows writes CRLF |
 
-**Plugins.** `plugin add` needs `tar` (macOS, Linux and Windows 10 or newer have it) and `npm`. A tarball is unpacked with `tar -xzf`. On Windows the `tar` of `System32` is used first, because the GNU `tar` of Git for Windows cannot read a path with a drive letter. A package with runtime dependencies needs `npm-shrinkwrap.json`, else the command exits with code 2. `keychain` keys do not work on Windows.
+**Plugins.** `plugin add` needs `tar` and `npm`. macOS and Linux have `tar`. Windows has it from Windows 10 version 1803 and Windows Server 2019. On an older Windows run `plugin add` in Git Bash, which has its own `tar`. A tarball is unpacked with `tar -xzf` in its own folder, so a GNU `tar` never sees a drive letter. When `tar` is missing or fails, the command prints a warning that the plugin is not installed and exits with code 1. No other command needs `tar`, because the cleanup writes its archives itself. A package with runtime dependencies needs `npm-shrinkwrap.json`, else the command exits with code 2. `keychain` keys do not work on Windows.
 
 ### Troubleshooting
 

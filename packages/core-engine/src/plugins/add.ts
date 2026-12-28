@@ -1,10 +1,9 @@
 import { existsSync, statSync } from 'node:fs';
 import { cp, lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
-import { join, win32 } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { CommandIo, ModuleContext } from '@railhand/core-api';
-import { ManifestSchema } from '@railhand/core-api';
-import { envValue } from '../platform/exec-resolve.ts';
-import { prependPath, snapshotEnv } from '../runs/sandbox.ts';
+import { errorMessage, ManifestSchema } from '@railhand/core-api';
+import { snapshotEnv } from '../runs/sandbox.ts';
 import { formatManifestIssues, readPackageJson } from './package-info.ts';
 import { linkPeers } from './peers.ts';
 
@@ -27,28 +26,14 @@ export interface AddPluginOptions {
   signal?: AbortSignal;
   /** Time limits in ms of the tools. Defaults: `npm pack` 5 minutes, `tar` 2 minutes, `npm ci` 10 minutes (NFR-05). */
   timeoutsMs?: Partial<Record<'pack' | 'tar' | 'install', number>>;
-  /** The system. Default: this system. */
-  platform?: NodeJS.Platform;
 }
 
 const DEFAULT_TIMEOUTS = { pack: 300_000, tar: 120_000, install: 600_000 };
 
-/**
- * The env of a tool. Git for Windows can put its GNU `tar` first on `PATH`, and that program reads `C:` of a path as a host
- * name. So on Windows `tar` is looked for in `System32` first (AC-211.5).
- */
-function toolEnv(options: AddPluginOptions, tool: keyof typeof DEFAULT_TIMEOUTS): Record<string, string> {
-  const env = snapshotEnv(options.env);
-  const platform = options.platform ?? process.platform;
-  if (platform !== 'win32' || tool !== 'tar') return env;
-  const root = envValue(env, 'SystemRoot', platform) ?? 'C:\\Windows';
-  return prependPath(env, win32.join(root, 'System32'), platform);
-}
-
 /** The options of one tool call: env, time limit and signal. */
 function toolOptions(options: AddPluginOptions, tool: keyof typeof DEFAULT_TIMEOUTS, cwd?: string): Parameters<ExecFn>[2] {
   return {
-    env: toolEnv(options, tool),
+    env: snapshotEnv(options.env),
     timeoutMs: options.timeoutsMs?.[tool] ?? DEFAULT_TIMEOUTS[tool],
     ...(options.signal === undefined ? {} : { signal: options.signal }),
     ...(cwd === undefined ? {} : { cwd }),
@@ -105,6 +90,25 @@ function check(dir: string, io: CommandIo): Checked | undefined {
   return { name: pkg.name, version: pkg.version ?? '0.0.0', hasShrinkwrap };
 }
 
+/**
+ * Unpacks the tarball into the staging folder with the `tar` of the computer. A `tar` that is missing or fails gives a
+ * warning and `false`, never an exception (AC-211.6).
+ */
+async function unpack(options: AddPluginOptions, tarball: string, staging: string): Promise<boolean> {
+  // The archive is a local name in its own folder. A GNU `tar`, for example the one of Git for Windows, reads `C:\...` as a host name (AC-211.5).
+  const args = ['-xzf', `./${basename(tarball)}`, '-C', staging];
+  let reason: string;
+  try {
+    const result = await options.exec('tar', args, toolOptions(options, 'tar', dirname(tarball)));
+    if (result.exitCode === 0) return true;
+    reason = failure(result, options, 'tar');
+  } catch (error) {
+    reason = errorMessage(error);
+  }
+  options.io.err(`Warning: Cannot unpack ${tarball}, so the plugin is not installed. ${reason}`);
+  return false;
+}
+
 /** The first entry of the folder that is not a plain file or folder, or that is a hard link. A package has no use for them. */
 async function findUnsafe(path: string): Promise<string | undefined> {
   const info = await lstat(path).catch(() => undefined);
@@ -126,11 +130,7 @@ export async function addPlugin(options: AddPluginOptions): Promise<number> {
   try {
     const tarball = await fetchTarball(options, staging);
     if (tarball === undefined) return 1;
-    const unpacked = await options.exec('tar', ['-xzf', tarball, '-C', staging], toolOptions(options, 'tar'));
-    if (unpacked.exitCode !== 0) {
-      options.io.err(`Cannot unpack ${tarball}: ${failure(unpacked, options, 'tar')}`);
-      return 1;
-    }
+    if (!(await unpack(options, tarball, staging))) return 1;
     const source = join(staging, 'package');
     const unsafe = await findUnsafe(source);
     if (unsafe !== undefined) {

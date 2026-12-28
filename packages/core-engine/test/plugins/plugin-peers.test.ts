@@ -53,8 +53,8 @@ test('TC-224 plugin add of a package without dependencies links the peers, and t
   const tgz = join(root, 'plugin.tgz');
   assert.equal(spawnSync('tar', ['-czf', tgz, '-C', stage, 'package']).status, 0);
   const installed = join(root, 'installed');
-  const exec: ExecFn = (command, args) => {
-    const run = spawnSync(command, args, { encoding: 'utf8' });
+  const exec: ExecFn = (command, args, options) => {
+    const run = spawnSync(command, args, { encoding: 'utf8', cwd: options?.cwd });
     return Promise.resolve<ExecResult>({ exitCode: run.status ?? 1, stdout: run.stdout, stderr: run.stderr, timedOut: false });
   };
   const out: string[] = [];
@@ -81,7 +81,7 @@ test('TC-224 npm pack, tar and npm ci run with a time limit and the abort signal
       return { exitCode: 0, stdout: 'plugin2.tgz\n', stderr: '', timedOut: false };
     }
     if (command === 'tar') {
-      const run = spawnSync(command, args, { encoding: 'utf8' });
+      const run = spawnSync(command, args, { encoding: 'utf8', cwd: options?.cwd });
       return { exitCode: run.status ?? 1, stdout: run.stdout, stderr: run.stderr, timedOut: false };
     }
     return { exitCode: 0, stdout: '', stderr: '', timedOut: false };
@@ -105,9 +105,9 @@ test('TC-224 a tool that hit its time limit gives exit code 1 and a clear messag
   await cp(dir, join(stage, 'package'), { recursive: true });
   const tgz = join(root, 'plugin3.tgz');
   assert.equal(spawnSync('tar', ['-czf', tgz, '-C', stage, 'package']).status, 0);
-  const exec: ExecFn = (command, args) => {
+  const exec: ExecFn = (command, args, options) => {
     if (command === 'npm') return Promise.resolve({ exitCode: -1, stdout: '', stderr: '', timedOut: true });
-    const run = spawnSync(command, args, { encoding: 'utf8' });
+    const run = spawnSync(command, args, { encoding: 'utf8', cwd: options?.cwd });
     return Promise.resolve({ exitCode: run.status ?? 1, stdout: run.stdout, stderr: run.stderr, timedOut: false });
   };
   const errors: string[] = [];
