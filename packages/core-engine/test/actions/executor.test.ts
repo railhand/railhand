@@ -9,6 +9,7 @@ import type { Action } from '../../src/workflow/actions.ts';
 import { highestRounds, readOutcomes } from '../../src/actions/outcomes.ts';
 import { featureStart, makeHarness } from './harness.ts';
 import type { Harness } from './harness.ts';
+import { partOf, setupStory } from './part-setup.ts';
 
 const KEY = 'TASK-0001';
 
@@ -281,4 +282,13 @@ test('TC-350 a state change that a person asked for clears the request of the tr
   assert.equal(h.tracker.calls.of('clearRequest').length, 2);
   await h.executor.execute([change('CANCELLED', 'cancel', 'k4')]);
   assert.equal(h.tracker.calls.of('clearRequest').length, 3);
+});
+
+test('TC-350 a resume of a part clears the request of the tracker, so a part that blocks again stays blocked', async (t) => {
+  const h = await setupStory(t, 'IMPLEMENTING', [partOf(1, { state: 'BLOCKED' })]);
+  const change = (to: 'BLOCKED' | 'CODING', reason: string, id: string): Action => ({ kind: 'set-part-state', storyKey: KEY, part: 1, to, reason, idempotencyKey: id });
+  await h.executor.execute([change('BLOCKED', 'the gates failed', 'p1')]);
+  assert.deepEqual(h.tracker.calls.of('clearRequest'), []);
+  await h.executor.execute([change('CODING', 'resume', 'p2')]);
+  assert.deepEqual(h.tracker.calls.of('clearRequest').map((call) => call.args), [[KEY]]);
 });
