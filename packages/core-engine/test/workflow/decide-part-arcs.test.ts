@@ -88,10 +88,13 @@ test('a clean rebase before the pull request runs the gates again, and a conflic
   assert.equal(must(conflict, 'run-unit').promptId, 'resolve-conflicts');
 });
 
-test('a rebase from a pull request state still returns through Gate 6 and the push', () => {
+test('TC-363 a rebase of a part with a pull request is pushed after Gates 2 to 5 and runs no Gate 6', () => {
   const record = storyWith('IMPLEMENTING', [part(1, 'REBASING', { stateBefore: 'HUMAN_REVIEW', pr: { number: 7, url: 'x' } })]);
-  const actions = decide(record, obsWith({}, { outcomes: [partGates(1, 'pre-pr', pass)] }), cfg, NOW);
-  assert.deepEqual(kinds(actions), ['commit-push', 'run-code-gates']);
+  const actions = decide(record, obsWith({}, { outcomes: [partRebase(1, [], 2), partGates(1, 'pre-pr', pass)] }), cfg, NOW);
+  assert.deepEqual(kinds(actions), ['commit-push', 'post-pr-comment', 'remove-checkout', 'set-part-state']);
+  assert.equal(must(actions, 'commit-push').push, true);
+  assert.equal(must(actions, 'commit-push').force, true);
+  assert.equal(must(actions, 'set-part-state').to, 'HUMAN_REVIEW');
   assert.equal(KEY, 'TASK-0001');
 });
 
@@ -124,6 +127,62 @@ test('TC-359 a final check that finds the default branch moved starts a rebase b
   assert.equal(must(actions, 'set-part-state').stateBefore, 'AI_REVIEW');
   assert.equal(must(actions, 'rebase').step, 'start');
   assert.equal(find(actions, 'commit-push'), undefined);
+});
+
+/** The marker of a passed review of part 1 after its first `implement-part` run. */
+const REVIEWED = `railhand:${KEY}:review-passed-01-1`;
+const implemented = { [`implement-part@1`]: 1 };
+
+/** Part 1 before its pull request, with a passed review that a rebase must not repeat. */
+function reviewedStory(state: 'AI_REVIEW' | 'REBASING') {
+  const record = storyWith('IMPLEMENTING', [part(1, state, state === 'REBASING' ? { stateBefore: 'AI_REVIEW' } : {})]);
+  record.handled.commentIds.push(REVIEWED);
+  return record;
+}
+
+test('TC-363 a rebase after a passed Gate 6 saves that the review passed, and a rebase before Gate 6 does not', () => {
+  const record = storyWith('IMPLEMENTING', [part(1, 'AI_REVIEW')]);
+  const after = [partGates(1, 'review', [report(6, 'PASSED')]), check(1, true, 2)];
+  const saved = must(decide(record, obsWith({}, { outcomes: after, rounds: implemented }), cfg, NOW), 'set-part-state');
+  assert.deepEqual(saved.handle, [...after.map((outcome) => outcome.id), REVIEWED]);
+  const before = [partGates(1, 'pre-pr', pass), check(1, true)];
+  const plain = must(decide(record, obsWith({}, { outcomes: before, rounds: implemented }), cfg, NOW), 'set-part-state');
+  assert.deepEqual(plain.handle, before.map((outcome) => outcome.id));
+});
+
+test('TC-363 after the rebase of reviewed work the gates lead to the check of the default branch, not to Gate 6', () => {
+  const outcomes = [partRebase(1, [], 2), partGates(1, 'pre-pr', pass)];
+  const actions = decide(reviewedStory('REBASING'), obsWith({}, { outcomes, rounds: implemented }), cfg, NOW);
+  assert.deepEqual(kinds(actions), ['commit-push', 'set-part-state', 'rebase']);
+  assert.equal(must(actions, 'commit-push').push, false);
+  assert.equal(must(actions, 'set-part-state').to, 'AI_REVIEW');
+  assert.equal(must(actions, 'rebase').step, 'check');
+});
+
+test('TC-363 the check after the rebase of reviewed work pushes, or rebases again without Gate 6', () => {
+  const rebased = [partRebase(1, [], 2), partGates(1, 'pre-pr', pass)];
+  const still = decide(reviewedStory('AI_REVIEW'), obsWith({}, { outcomes: [...rebased, check(1, false, 3)], rounds: implemented }), cfg, NOW);
+  assert.deepEqual(kinds(still), ['commit-push', 'run-unit']);
+  assert.equal(must(still, 'commit-push').push, true);
+  assert.equal(must(still, 'run-unit').promptId, 'write-pr-description');
+  const moved = decide(reviewedStory('AI_REVIEW'), obsWith({}, { outcomes: [...rebased, check(1, true, 3)], rounds: implemented }), cfg, NOW);
+  assert.deepEqual(kinds(moved), ['set-part-state', 'create-checkout', 'rebase']);
+  assert.equal(must(moved, 'set-part-state').to, 'REBASING');
+});
+
+test('TC-363 at the check limit reviewed work is pushed after the gates', () => {
+  const obs = obsWith({}, { outcomes: [partRebase(1, [], 2), partGates(1, 'pre-pr', pass)], rounds: { ...implemented, [`rebase@1`]: 3 * cfg.limits.maxFixRounds } });
+  const actions = decide(reviewedStory('REBASING'), obs, cfg, NOW);
+  assert.deepEqual(kinds(actions), ['commit-push', 'set-part-state', 'run-unit']);
+  assert.equal(must(actions, 'commit-push').push, true);
+  assert.equal(must(actions, 'set-part-state').to, 'AI_REVIEW');
+  assert.equal(must(actions, 'run-unit').promptId, 'write-pr-description');
+});
+
+test('TC-363 a part that was implemented again after its review runs Gate 6 after a rebase', () => {
+  const obs = obsWith({}, { outcomes: [partRebase(1, [], 2), partGates(1, 'pre-pr', pass)], rounds: { [`implement-part@1`]: 2 } });
+  const actions = decide(reviewedStory('REBASING'), obs, cfg, NOW);
+  assert.equal(must(actions, 'run-code-gates').stage, 'review');
 });
 
 test('the key of the dependency write of a Gate 5 conflict does not change when the record is saved', () => {

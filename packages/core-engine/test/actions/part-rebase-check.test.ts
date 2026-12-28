@@ -82,6 +82,25 @@ test('TC-359 after Gate 6 the part checks the default branch before the push and
   assert.ok(next.actions.some((action) => action.kind === 'run-code-gates' && action.stage === 'fix'));
 });
 
+test('TC-363 a rebase after a passed Gate 6 runs Gates 2 to 5 only and then pushes', async (t) => {
+  const h = await beforePr(t);
+  await pushToDefault(h, 'README.md', 'moved while the review ran\n');
+  await saveOutcome(h.paths.storyDir(KEY), partGates(1, 'review', [report(6, 'PASSED')]), h.clock.now());
+  await h.tick(KEY); // check: the default branch moved
+  await h.tick(KEY); // REBASING: rebase start
+  h.gates.queue([report(2, 'PASSED')], [report(2, 'PASSED')]);
+  await h.tick(KEY); // gates fix
+  await h.tick(KEY); // gates pre-pr
+  await h.tick(KEY); // AI_REVIEW and the last check
+  assert.equal((await h.record(KEY)).parts[0]?.state, 'AI_REVIEW');
+  h.units.queue('write-pr-description', { title: 'Add endpoint', summary: 'Adds the endpoint.', changes: ['Endpoint'], howToTest: 'Run the tests.', risks: 'None.' });
+  const last = await h.tick(KEY);
+  assert.deepEqual(last.report.failedStories, []);
+  assert.deepEqual(h.gates.codeRequests.map((request) => request.stage), ['fix', 'pre-pr'], 'Gate 6 does not run again');
+  assert.deepEqual((await h.codeHost?.branches(REPO))?.sort(), [BRANCH, 'main'].sort());
+  assert.ok(last.actions.some((action) => action.kind === 'run-unit' && action.promptId === 'write-pr-description'));
+});
+
 test('TC-361 a part that starts after another part was merged clones the new default branch', async (t) => {
   const h = await setupStory(t, 'IMPLEMENTING', [
     partOf(1, { state: 'DONE' }),
