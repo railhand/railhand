@@ -12,6 +12,7 @@ Agent module for `railhand` that runs tasks with the open source coding agent `p
 - Isolates the run: no extensions, no MCP servers, no skills of the user, no context files of the checkout and no approval of project files.
 - With the core block `localModel`, writes `<runDir>/pi-agent/models.json` and points `pi` at the local server. It never changes `~/.pi/agent/models.json`.
 - Reads the JSON events and reports an outcome to the engine: completed, failed, crashed, timeout or stalled. It reads the turns, the cost and the tokens.
+- Writes `agent.log` without the streamed pieces (`message_update` and `tool_execution_update`), so the log is much smaller.
 - Stops the process at `agent.maxTurns`. For a cloud run it also stops at `agent.maxCostUsd`.
 - Checks the setup with `railhand doctor`: it runs `pi --version` and reads `pi --help`.
 - Works in the modes `local`, `github-actions` and `service`. A local model needs `local` or `service`.

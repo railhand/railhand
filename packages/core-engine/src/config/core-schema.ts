@@ -171,6 +171,8 @@ export const CoreConfigSchema = z.strictObject({
     .prefault({}),
   teamLead: TeamLeadSchema.prefault({}),
   logs: z.strictObject({ retentionDays: Positive.default(90) }).prefault({}),
+  /** The automatic cleanup of finished stories (FR-816). */
+  cleanup: z.strictObject({ enabled: z.boolean().default(true), afterDays: Count.default(0) }).prefault({}),
   extraContext: z.string().default(''),
   /** A local inference server that the person starts (M7, FR-217). Without the block no local model is used. */
   localModel: LocalModelSchema.optional(),

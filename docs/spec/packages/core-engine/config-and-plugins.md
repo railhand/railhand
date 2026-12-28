@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-23
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -230,6 +230,7 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
 | `limits.maxFixRounds`, `limits.maxRefinementRounds`, `limits.maxParallelParts`, `limits.maxParallelRuns`, `limits.maxRestarts`, `limits.maxStoryCostUsd` | 3, 5, 1, 1, 3, 50 |
 | `teamLead.*` | see [team-lead](../../packages/core-engine/team-lead.md) |
 | `logs.retentionDays` | 90 |
+| `cleanup.enabled`, `cleanup.afterDays` | `true`, 0. Automatic cleanup of finished stories, and the days after `DONE` or `CANCELLED` (FR-816) |
 | `extraContext` | string, `""`, added to every prompt |
 | `localModel` | optional block (M7, FR-217). Without it, no local model is used |
 | `localModel.provider` | `splash` \| `openai-compatible` \| `anthropic-compatible`, required in the block |
@@ -448,6 +449,7 @@ localModel:
 | TC-263 | AC-218.9, AC-218.3 | the commands `check`, `start TASK-0001`, `resume TASK-0001` and `cancel TASK-0001` with a fake server, then with a closed port, then `check` without the block, then `start <file>`, `review` and `lead status` with a fake server | run the commands | the server gets `GET /health`, `GET /v1/models` and `GET /status` from each of the four commands. With a closed port each of the four exits with code 2, prints the text of AC-218.3 and the tracker gets no `findStarts` call. `check` without the block sends no request and runs its tick. `start <file>`, `review` and `lead status` send 0 requests |
 | TC-275 | AC-218.4 | a Splash fake server whose `/status` has `chat_template.later_system` `"native"`, `"patched"`, `"unsupported"`, `""`, no value, `{}`, `{"a":"native","b":"patched"}`, `{"a":"native","b":"unsupported"}`, `{"a":"native","b":1}`, the number `1` and `null` | `probeLocalModel` | `laterSystem` true, true, false, false, false, true, true, false, false, false and false (the rule of `_renders_later_system` in `install/launcher.py` of Splash 1.8.0) |
 | TC-276 | AC-217.6, AC-219.5 | `localModel.roles: [developer]` and `[]`, unknown role `ghost`, cloud `agent.model: claude-sonnet-5.5` with local `developer` and cloud `architect`, an unserved `roles.developer.model`, and `doctor` | `loadConfig`, `localModelStartErrors`, `localModelDoctorLines` | valid list accepted, `[]` rejected, unknown role rejected with known roles, cloud role skipped and `agent.model` ignored for local role, bad local role model rejected, and `doctor` prints `, roles developer` |
+| TC-277 | AC-816.1 | a config without the block `cleanup`, then `RAILHAND__CLEANUP__AFTER_DAYS=7` | load | `enabled` true and `afterDays` 0, then `afterDays` 7 |
 
 ## 5. Traceability
 
@@ -455,6 +457,7 @@ localModel:
 |---|---|---|
 | FR-201 | TC-201 to TC-203 | T-03 |
 | FR-202 | TC-204, TC-205, G-01 for AC-202.3 | T-03 |
+| FR-202 | TC-277 | T-84 |
 | FR-203 | TC-206 | T-03 |
 | FR-204 | TC-207 to TC-212, TC-226, TC-231 | T-03 |
 | FR-205 | TC-213 to TC-215 | T-03 |

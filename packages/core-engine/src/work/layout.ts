@@ -53,11 +53,14 @@ export interface WorkPaths {
   modulesDir: string;
   reposDir: string;
   storiesDir: string;
+  /** Where `cleanup unpack` writes (AC-816.11). */
+  unpackedDir: string;
   checkoutsDir: string;
   clonesDir: string;
   moduleDir(moduleId: string): string;
   repoDir(repository: string): string;
   storyDir(key: string): string;
+  unpackedStory(key: string): string;
   runLog(key: string): string;
   subTaskDir(storyKey: string, subTaskKey: string): string;
   checkoutDir(subTaskKey: string): string;
@@ -85,11 +88,13 @@ export function workPaths(workDir: string, checkoutsDir: string = join(workDir, 
     modulesDir: at('modules'),
     reposDir: at('repos'),
     storiesDir: at('stories'),
+    unpackedDir: at('unpacked'),
     checkoutsDir,
     clonesDir,
     moduleDir: (moduleId) => at('modules', safeSegment(moduleId)),
     repoDir: (repository) => at('repos', safeSegment(repository)),
     storyDir: (key) => at('stories', safeSegment(key)),
+    unpackedStory: (key) => at('unpacked', safeSegment(key)),
     runLog: (key) => at('stories', safeSegment(key), 'logs', 'run-log.jsonl'),
     subTaskDir: (storyKey, subTaskKey) => at('stories', safeSegment(storyKey), safeSegment(subTaskKey)),
     checkoutDir: (subTaskKey) => join(checkoutsDir, safeSegment(subTaskKey)),

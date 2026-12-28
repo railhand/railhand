@@ -31,7 +31,7 @@ A variable such as `RAILHAND__LIMITS__MAX_FIX_ROUNDS=2` can also set a config ke
 
 ## Commands
 
-A command with a fixed number of words stops with exit code 2 and prints its usage line when you give another number. The commands `knowledge show` and `best-practices update` accept a different number.
+A command with a fixed number of words stops with exit code 2 and prints its usage line when you give another number. The commands `knowledge show`, `best-practices update` and `cleanup` accept a different number.
 
 | Command | What it does | Takes the lock |
 |---|---|---|
@@ -42,6 +42,8 @@ A command with a fixed number of words stops with exit code 2 and prints its usa
 | `review` | Starts a review request for a pull request. | when no `serve` runs |
 | `resume` | Resumes a blocked story or part. | when no `serve` runs |
 | `cancel` | Cancels a story or part. | when no `serve` runs |
+| `cleanup` | Deletes the agent logs and compresses the files of finished stories. | when no `serve` runs |
+| `cleanup unpack` | Writes the archived files of a story to a folder. | no |
 | `knowledge refresh` | Builds the knowledge of a repository again. | when no `serve` runs |
 | `knowledge show` | Shows the knowledge files and their age. | no |
 | `knowledge clear` | Moves the knowledge files of a repository to history. | when no `serve` runs |
@@ -102,6 +104,23 @@ railhand review https://github.com/yourcompany/demo-service/pull/42
 railhand resume PAY-123
 railhand cancel PAY-124
 ```
+
+### Clean finished stories
+
+`cleanup [<key>]` cleans one or all `DONE` and `CANCELLED` stories at once. It deletes their agent logs, and **this cannot be undone**. All other files go into one compressed archive in the story folder. `story.md` and the run log stay. It ignores the keys `cleanup.enabled` and `cleanup.afterDays`. A story in another state gives exit code 2.
+
+```bash
+railhand cleanup
+railhand cleanup PAY-123
+```
+
+`cleanup unpack <key>` writes the archived files to `<workDir>/unpacked/<key>/`. It does not take the lock. It stops with exit code 2 when the folder exists already.
+
+```bash
+railhand cleanup unpack PAY-123
+```
+
+`serve` and `run-once` also clean on their own. See [Where are the logs](troubleshooting.md#where-are-the-logs).
 
 ### Knowledge and best practices
 

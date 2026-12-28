@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-13
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -158,7 +158,7 @@ Functional requirements live in the package notes, next to their design and test
   - AC-N04.1 WHEN the process is killed during any work unit and started again THE orchestrator SHALL continue the story from the last saved state and SHALL NOT repeat an external write that already happened (checked by its idempotency key).
 - **NFR-05 Limits everywhere.** Every wait, retry and loop has a limit of time, rounds or cost.
   - AC-N05.1 WHEN any limit of `limits.*`, `agent.*` or `teamLead.*` is reached THE orchestrator SHALL set the unit to `BLOCKED` or stop the wait, and send a notification. The one exception is the bot comment loop, which continues to human review and lists the open comments (AC-313.4).
-- **NFR-06 Audit log.** Every action is logged in `run-log.jsonl` with the user, the tool, the target and the UTC time. Secrets and personal data are masked. Logs are kept at least 90 days.
+- **NFR-06 Audit log.** Every action is logged in `run-log.jsonl` with the user, the tool, the target and the UTC time. Secrets and personal data are masked. The audit log (`run-log.jsonl` and the process logs) is kept at least 90 days. The output of agent runs (`agent.log`) is not part of the audit log. It is deleted when the story is finished (FR-816).
   - AC-N06.1 THE orchestrator SHALL write each external write as one JSON line with the fields `time`, `user`, `tool`, `target`, `action`, `storyKey` and `result`.
 - **NFR-07 No prompt text in code.** Prompts, roles and skills are files in packs.
   - AC-N07.1 THE CI SHALL fail when a non-test `.ts` file in `packages/` has a string or template literal longer than 400 characters.

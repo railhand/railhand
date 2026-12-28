@@ -53,6 +53,9 @@ export function parseVersion(output: string): string {
   return /\d+\.\d+\.\d+\S*/.exec(text)?.[0] ?? text;
 }
 
+/** A stdout line with a streamed piece. A later `message_end` or `tool_execution_end` line holds the full text (AC-1310.6). */
+const STREAM_UPDATE = /^\{"type":"(message_update|tool_execution_update)"/;
+
 /** The number of last lines of stderr that a failed run reports. */
 const KEPT_ERROR_LINES = 3;
 
@@ -171,7 +174,7 @@ async function runOnce(options: PiRunnerOptions, command: string, input: AgentRu
   const stopEarly = new AbortController();
   let limit: StopLimit | undefined;
   const onLine = (line: string, stream: 'stdout' | 'stderr'): void => {
-    log.add(line);
+    if (stream === 'stderr' || !STREAM_UPDATE.test(line)) log.add(line);
     input.onOutput(line);
     if (stream === 'stderr') {
       keepRecent(recentErrors, line);

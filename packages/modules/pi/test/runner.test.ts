@@ -311,3 +311,20 @@ test('TC-1330 silence while a tool runs is not a stall, and silence after the to
   assert.deepEqual(states, [false, true]);
   assert.equal((await runWith(setup, [session(), start, end], { hang: true }, { stallMs: 400, timeoutMs: 20_000 })).status, 'stalled');
 });
+
+test('TC-1344 agent.log has no streamed pieces, onOutput gets every line and the outcome is the same', async (t) => {
+  const updates = [
+    { type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: 'Hel' } },
+    { type: 'tool_execution_update', toolCallId: 't1', partialResult: 'line 1' },
+  ];
+  const plain = await setupRun(t, { fake: { fixture: 'success-cloud.jsonl' } });
+  const expected = await plain.runner.run(plain.input, NEVER);
+  const setup = await setupRun(t, { fake: { fixture: 'success-cloud.jsonl', events: updates } });
+  const seen: string[] = [];
+  const outcome = await setup.runner.run({ ...setup.input, onOutput: (line) => seen.push(line) }, NEVER);
+  assert.deepEqual({ ...outcome, logFile: '' }, { ...expected, logFile: '' });
+  for (const update of updates) assert.ok(seen.includes(JSON.stringify(update)), update.type);
+  const log = await readFile(join(setup.runDir, 'agent.log'), 'utf8');
+  assert.doesNotMatch(log, /"(message_update|tool_execution_update)"/);
+  assert.equal(log, await readFile(join(plain.runDir, 'agent.log'), 'utf8'));
+});

@@ -103,7 +103,7 @@ export async function drainRequests(
 /** How the lock treats a command (AC-802.3, AC-802.4). */
 export type CommandClass = 'queue' | 'read-only' | 'other';
 
-const QUEUED = new Set(['check', 'start', 'review', 'resume', 'cancel', 'knowledge refresh', 'knowledge clear']);
+const QUEUED = new Set(['check', 'start', 'review', 'resume', 'cancel', 'cleanup', 'knowledge refresh', 'knowledge clear']);
 const READ_ONLY = new Set([
   'lead status', 'knowledge show', 'config show', 'config schema', 'best-practices status', 'plugin list', 'doctor', 'health',
 ]);

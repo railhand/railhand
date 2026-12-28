@@ -1,6 +1,7 @@
 import type { Handler } from './context.ts';
 import { bestPracticesHandler, configHandler, doctorHandler, healthHandler, knowledgeHandler, leadHandler, pluginHandler } from './read-commands.ts';
 import { queuedHandler } from './queue-commands.ts';
+import { cleanupHandler, cleanupUnpackHandler } from './cleanup-command.ts';
 import { runOnceHandler, serveHandler } from './run-commands.ts';
 
 /** One command of the table in cli-and-platform section 3.1. */
@@ -26,6 +27,8 @@ export const COMMANDS: readonly CommandSpec[] = [
   { name: 'review', usage: 'review <pr-url>', args: 1, summary: 'Start a review request of a pull request', run: queuedHandler('review') },
   { name: 'resume', usage: 'resume <key>', args: 1, summary: 'Resume a blocked story or part', run: queuedHandler('resume') },
   { name: 'cancel', usage: 'cancel <key>', args: 1, summary: 'Cancel a story or part', run: queuedHandler('cancel') },
+  { name: 'cleanup', usage: 'cleanup [<key>]', summary: 'Delete the agent logs and compress the files of finished stories', run: cleanupHandler },
+  { name: 'cleanup unpack', usage: 'cleanup unpack <key>', args: 1, summary: 'Write the archived files of a story to <workDir>/unpacked/<key>', run: cleanupUnpackHandler },
   { name: 'knowledge refresh', usage: 'knowledge refresh <repo>', args: 1, summary: 'Make the knowledge of a repository again', run: queuedHandler('knowledge refresh') },
   { name: 'knowledge show', usage: 'knowledge show [<repo>]', summary: 'Show the knowledge files and their freshness', run: knowledgeHandler },
   { name: 'knowledge clear', usage: 'knowledge clear <repo>', args: 1, summary: 'Move the knowledge files of a repository to history', run: queuedHandler('knowledge clear') },

@@ -44,6 +44,8 @@ export interface RequestDeps {
   extraStarts: StartRequest[];
   /** Runs `knowledge refresh` and `knowledge clear`. */
   knowledge(args: string[], io: CommandIo): Promise<number>;
+  /** Runs `cleanup [<key>]` (FR-816). */
+  cleanup?(key: string | undefined, user: string): Promise<{ lines: string[]; failed: boolean }>;
   /** Called for a `check` request: the tick that handles it polls the tracker (AC-807.1). */
   onCheck?(): void;
 }
@@ -133,6 +135,14 @@ function ownerOf(args: readonly string[]): string | undefined {
   return value === undefined || value === '' ? undefined : value;
 }
 
+/** A `cleanup` request. A story that could not be cleaned moves the request to `requests/failed/`. */
+async function cleanupRequest(deps: RequestDeps, key: string | undefined, user: string): Promise<string> {
+  const report = await deps.cleanup?.(key, user);
+  if (report === undefined) throw usageError('This process cannot clean stories');
+  if (report.failed) throw new OrchError('permanent', report.lines.join('\n'), { system: 'engine' });
+  return report.lines.join('\n');
+}
+
 /** Handles one request file (AC-802.5). The result text goes to `requests/done/`, an error to `requests/failed/`. */
 export async function handleRequest(deps: RequestDeps, request: CommandRequest): Promise<string> {
   const [first, ...rest] = request.args;
@@ -147,6 +157,8 @@ export async function handleRequest(deps: RequestDeps, request: CommandRequest):
     case 'resume':
     case 'cancel':
       return signalCommand(deps, request.command, first);
+    case 'cleanup':
+      return cleanupRequest(deps, first, request.user);
     case 'knowledge refresh':
     case 'knowledge clear': {
       const lines: string[] = [];

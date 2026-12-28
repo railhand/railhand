@@ -50,6 +50,8 @@ export interface ServeDeps {
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
   /** Runs once after the first tick and then once a day (AC-810.1). */
   retention?: () => Promise<unknown>;
+  /** Runs after each tick: the cleanup of finished stories (AC-816.8). */
+  cleanup?: () => Promise<unknown>;
   /** Default `watchRequests`. A test gives its own. */
   watch?: (workDir: string, onChange: () => void) => Promise<() => void>;
   /** The web page, when the config has a `web` block (AC-813.2). */
@@ -112,6 +114,7 @@ async function iterate(deps: ServeDeps, lastRetention: number | undefined): Prom
   await guarded(deps, 'The heartbeat could not be written', () => deps.lock.heartbeat());
   // The running units and the breakers live in this process only. `railhand lead status` reads this file while the lock is held (AC-707.3).
   await guarded(deps, 'The status snapshot could not be written', () => writeStatusSnapshot(deps.workDir, deps.orch, deps.pid ?? process.pid, deps.clock));
+  await guarded(deps, 'The cleanup failed', () => deps.cleanup?.() ?? Promise.resolve());
   const now = deps.clock.now().getTime();
   if (deps.retention === undefined || (lastRetention !== undefined && now - lastRetention < DAY_MS)) return lastRetention;
   await guarded(deps, 'The retention failed', deps.retention);
@@ -119,9 +122,10 @@ async function iterate(deps: ServeDeps, lastRetention: number | undefined): Prom
 }
 
 /**
- * The loop of `serve` (FR-807). It ticks with a poll at each interval of the tracker, writes the heartbeat after each tick, runs the
- * retention once a day and wakes a tick when a file appears in `requests/`. On SIGTERM or SIGINT it stops the units (`killTree`), stops
- * the web hook and the watch, and releases the lock. It returns 130 after SIGINT and 0 after SIGTERM.
+ * The loop of `serve` (FR-807). It ticks with a poll at each interval of the tracker, writes the heartbeat and cleans finished
+ * stories after each tick, runs the retention once a day and wakes a tick when a file appears in `requests/`. On SIGTERM or
+ * SIGINT it stops the units (`killTree`), stops the web hook and the watch, and releases the lock. It returns 130 after SIGINT
+ * and 0 after SIGTERM.
  */
 export async function runServe(deps: ServeDeps): Promise<number> {
   const state: StopState = { controller: new AbortController() };
