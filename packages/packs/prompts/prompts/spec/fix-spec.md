@@ -1,6 +1,6 @@
 ---
 id: fix-spec
-version: 2
+version: 3
 description: Fixes the story spec after a review or after comments of a person
 role: architect
 skills: []
@@ -35,7 +35,7 @@ The context files of this run have `decisions.md` and the knowledge files in `kn
 4. When a finding needs an answer that only a person can give, add a question to `questions` (2 or 3 options, one recommended) and add an assumption with a default.
 5. Keep every ID that is already in use (`REQ-001`, `AC-001.1`, `TC-001`, `A-01`, `DEC-NNN`). Give a new item the next free ID. Do not renumber.
 6. Keep the rules of the first version. Each criterion has one `SHALL` and concrete values. Each criterion has a test case. Each test case has a `Covers` column and Given/When/Then with exact values. Write each mandatory section of the story kind as a Markdown heading with the exact name (for example `## Verification`). Write the behavior for one input in one place of the spec only, and give the criterion ID in any other place instead of repeating the rule. The traceability table stays complete.
-7. Keep the split rules: vertical slices, prefactoring first, expand-migrate-contract, a part fits one run, and the diff limit. Parts are independent unless a part really needs the code of another part, and then name that file or function. A part that only touches other files or other functions has an empty `dependsOn`. Do not add `dependsOn` only because two parts change the same file, because the orchestrator orders those parts itself. When the change makes a part too large, split it and update `dependsOn` only for real code dependencies.
+7. Keep the split rules: vertical slices, prefactoring first, expand-migrate-contract, a part fits one run, and the diff limit. Parts are independent unless a part really needs the code of another part, and then name that file or function. A part that only touches other files or other functions has an empty `dependsOn`. Do not add `dependsOn` only because two parts change the same file, because the orchestrator orders those parts itself. When the change makes a part too large, split it and update `dependsOn` only for real code dependencies. Text that describes a behavior goes into the part that adds the behavior, such as a README, a reference page or a help text. An earlier part never has it, because after that part is merged the text describes a feature that the code does not have.
 8. Use the exact values of the answers in `decisions.md`. Never change a decision of a person.
 9. Do not change parts that no finding touches. A part that is not changed keeps its text exactly.
 
