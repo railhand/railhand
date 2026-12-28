@@ -11,7 +11,7 @@ import type { ExecContext } from './context.ts';
 import { readPlanFiles, saveDelivery } from './delivery.ts';
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
-import { addHandled } from './record-actions.ts';
+import { addHandled, clearTrackerRequest } from './record-actions.ts';
 import { readSpec, readSpecLinks } from './spec-files.ts';
 import { planSubTaskOf, subTaskInput } from './subtask-input.ts';
 import { subTaskKeyOf } from '../workflow/ids.ts';
@@ -68,6 +68,8 @@ export async function setPartState(ctx: ExecContext, action: SetPartStateAction)
     if (action.to === 'PR_REVIEW' || action.to === 'HUMAN_REVIEW') await writePrLink(ctx, saved, part);
   }
   await ctx.runLog(action.storyKey).append({ kind: 'part-state', storyKey: action.storyKey, part: action.part, to: action.to, reason: action.reason });
+  // A resume of a part answers the request too (AC-317.3). A request that stays would resume the part again after each block.
+  if (action.reason === 'resume') await clearTrackerRequest(ctx, action.storyKey);
 }
 
 /** Writes `plan.md` and `tasks.json` of the part (AC-309.1). */

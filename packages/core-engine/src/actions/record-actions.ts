@@ -95,7 +95,7 @@ function usesRequest(action: SetStateAction): boolean {
 }
 
 /** Removes the `request` of the tracker after it was used, so the next poll does not read it again. A failure is only logged. */
-async function clearTrackerRequest(ctx: ExecContext, storyKey: string): Promise<void> {
+export async function clearTrackerRequest(ctx: ExecContext, storyKey: string): Promise<void> {
   try {
     await ctx.ports.tracker.clearRequest?.(storyKey);
   } catch (error) {
