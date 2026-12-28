@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-22
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -34,6 +34,7 @@ The orchestrator runs every gate itself and never trusts what an agent reports. 
 - AC-401.2 IF a command of a gate is empty or missing in the profile THEN THE gate SHALL be `NOT_VERIFIED` with the reason "no command in profile".
 - AC-401.3 IF the tool itself fails (the command cannot start, exits by a signal, times out, or `gitleaks` exits with a code other than 0 or 3) THEN THE gate SHALL be `ERROR`, which goes to the Team Lead as kind `transient` and never to a fix agent.
 - AC-401.4 THE orchestrator SHALL NOT lower a threshold, turn off a check or add a tool to the target repository.
+- AC-401.5 IF the checkout folder of the part is missing WHEN the code gates start THEN THE orchestrator SHALL run no gate and SHALL report a `permanent` failure that names the folder, so the Team Lead does not retry it.
 
 #### FR-402 Gates 0 and 1
 - AC-402.1 Gate 0 SHALL pass only WHEN every `dorChecks[]` item has `passed: true` and `questions[]` is empty.
@@ -128,7 +129,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
 | TC-401 | AC-401.1, AC-401.2 | profile without `architecture` | run gates | Gate 4 `NOT_VERIFIED`, reason "no command in profile" |
-| TC-402 | AC-401.3 | fake `exec` throws `ENOENT` for the lint tool, and `gitleaks` exits 1 | run gates | Gate 2 `ERROR`, Gate 5 `ERROR`, no fix action |
+| TC-402 | AC-401.3, AC-401.5 | fake `exec` throws `ENOENT` for the lint tool, and `gitleaks` exits 1. Also a checkout folder that is missing | run gates | Gate 2 `ERROR`, Gate 5 `ERROR`, no fix action. A missing folder gives a `permanent` error that names it and runs no command |
 | TC-403 | AC-402.1 | `dorChecks` with one `passed: false` | Gate 0 | `FAILED` |
 | TC-404 | AC-402.2 | feature spec without `Data Models`, and one with `## Data Models` and `Not applicable: no data` | Gate 1 script | first fails naming the section, second passes |
 | TC-405 | AC-402.3 | sentences "The API must be fast." and "The API must be fast: p95 under 200 ms." | Gate 1 script | first is a finding, second is not |

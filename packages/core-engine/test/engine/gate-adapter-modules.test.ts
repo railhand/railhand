@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
+import { isOrchError } from '@railhand/core-api';
 import { fixedClock, runGit, tempDir } from '@railhand/core-testkit';
 import { CoreConfigSchema } from '../../src/config/core-schema.ts';
 import { GateAdapter } from '../../src/engine/gate-adapter.ts';
@@ -119,4 +120,16 @@ test('parseOverridePaths reads the front matter list and the bullets below a Pat
   assert.deepEqual(parseOverridePaths(text), ['deploy/', 'infra/**', 'docs/frozen.md', 'legacy/**']);
   assert.deepEqual(parseOverridePaths('# Overrides\n\nThe JDK is 21.\n'), []);
   assert.deepEqual(parseOverridePaths(''), []);
+});
+
+test('TC-402 a missing checkout runs no gate and is a permanent error that names the folder', async (t) => {
+  const r = await rig(t, { 'profile.md': PROFILE() }, { 'api/A.kt': 'class A\n' });
+  const gone = join(r.workDir, 'gone');
+  await assert.rejects(r.adapter.run(request(r, { checkout: gone })), (error: unknown) => {
+    assert.ok(isOrchError(error));
+    assert.equal(error.kind, 'permanent');
+    assert.ok(error.message.includes(gone), error.message);
+    return true;
+  });
+  assert.deepEqual(r.commands, []);
 });
