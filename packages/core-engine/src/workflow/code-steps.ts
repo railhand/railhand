@@ -99,10 +99,21 @@ function afterUnit(pc: PartContext, outcome: UnitDone): Action[] {
   return [];
 }
 
+/**
+ * The commands of the checks that broke the gate. `report.command` also lists the commands of checks that passed, for example the
+ * secret scan of Gate 5. A broken check without a command gives the name of the gate.
+ */
+function failedCommand(report: GateReport): string {
+  const checks = report.checks ?? [];
+  const broken = checks.filter((check) => check.status === 'FAILED' || check.status === 'ERROR');
+  const commands = checks.length === 0 ? report.command : broken.flatMap((check) => (check.command === undefined ? [] : [check.command])).join(', ');
+  return commands === '' ? `Gate ${String(report.gate)}` : commands;
+}
+
 /** The text of the fix input for one failed gate (AC-410.1, AC-406.2). */
 function fixVariables(report: GateReport): Record<string, string> {
   const log = excerpt(report.excerpt, MAX_EXCERPT_LINES);
-  return { failedCommand: report.command === '' ? `Gate ${String(report.gate)}` : report.command, logExcerpt: `${report.reason}\n${log}`.trim() };
+  return { failedCommand: failedCommand(report), logExcerpt: `${report.reason}\n${log}`.trim() };
 }
 
 /** A failed gate starts a fix round or blocks the part at the limit (AC-311.1, AC-311.2). */
