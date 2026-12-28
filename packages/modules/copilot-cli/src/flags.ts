@@ -1,6 +1,11 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AgentRunInput, ModuleContext, ToolProfile } from '@railhand/core-api';
 import { buildArgs, type ArgsConfig } from './args.ts';
 import { VERSION_TIMEOUT_MS } from './runner.ts';
+
+/** A sample folder for the arguments. No file is made there. It is below the temp folder of the system (AC-N03.4). */
+const SAMPLE_DIR = join(tmpdir(), 'railhand-flags');
 
 /** The words that the CLI prints for a flag that it does not know. A known flag gives the help text or an error about its value. */
 const UNKNOWN_FLAG = /unknown option|unexpected argument|unrecognized (option|argument)/i;
@@ -11,9 +16,9 @@ const PROFILES: readonly ToolProfile[] = ['read-only', 'edit-build', 'web-resear
 function sampleInput(toolProfile: ToolProfile): AgentRunInput {
   return {
     unit: { id: 'check:flags:1', promptId: 'check', round: 1 },
-    runDir: '/tmp/railhand-flags/run',
-    cwd: '/tmp/railhand-flags/checkout',
-    promptFile: '/tmp/railhand-flags/run/prompt.md',
+    runDir: join(SAMPLE_DIR, 'run'),
+    cwd: join(SAMPLE_DIR, 'checkout'),
+    promptFile: join(SAMPLE_DIR, 'run', 'prompt.md'),
     toolProfile,
     model: 'sample-model',
     effort: 'low',

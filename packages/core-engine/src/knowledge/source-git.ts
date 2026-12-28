@@ -5,7 +5,7 @@ import { isDir, renameWithRetry } from '../platform/files.ts';
 import { requireRegularFileInside } from '../platform/regular-file.ts';
 import type { RunGitOptions } from '../platform/git.ts';
 import { localGitEnv, safeGit } from '../platform/safe-git.ts';
-import { stripCredentials } from '../work/checkouts.ts';
+import { CLONE_CONFIG, stripCredentials } from '../work/checkouts.ts';
 import type { InputHistory, KnowledgeGit, RepoRef } from './types.ts';
 
 /** The most characters of `git diff` that go to the agent. */
@@ -43,7 +43,7 @@ async function clone(repo: RepoRef, dir: string, signal: AbortSignal | undefined
   const temp = join(dirname(dir), `.source.${randomBytes(4).toString('hex')}.tmp`);
   const git = (args: string[], cwd?: string, network = false): Promise<string> => safeGit(args, gitOptions(repo, signal, cwd, network));
   try {
-    await git(['clone', '--branch', repo.defaultBranch, '--', repo.sourceUrl, temp], undefined, true);
+    await git(['clone', ...CLONE_CONFIG, '--branch', repo.defaultBranch, '--', repo.sourceUrl, temp], undefined, true);
     await git(['remote', 'set-url', 'origin', stripCredentials(repo.remoteUrl ?? repo.sourceUrl)], temp);
     await renameWithRetry(temp, dir);
   } catch (error) {

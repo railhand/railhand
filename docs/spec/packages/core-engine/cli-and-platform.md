@@ -43,6 +43,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-803.8 WHILE `repositories.roots` is not empty AND the tracker is `markdown` AND the checkout of a part is made THE orchestrator SHALL post one tracker message for each sub-task with the marker `railhand:<sub-task key>:checkout`. The message names the sub-task, the repository, the branch and the absolute folder. THE orchestrator SHALL save the marker in the story record after the post, so a repeat of the action makes no call. A tracker that fails SHALL give a warning in the log and SHALL NOT fail the checkout. Other trackers get no message, because the path is private to the computer. The message is a file in `stories/<KEY>/messages/`, so the story folder links to the code.
 - AC-803.9 WHEN a part reaches `HUMAN_REVIEW` or `DONE`, or the story is cancelled, THE checkout of the part SHALL be removed by the rule of AC-803.3. THE `remove-checkout` action SHALL come before the action that saves `HUMAN_REVIEW`, `DONE` or `CANCELLED`, so a retry or a crash cannot leave a checkout that nobody uses. The checkout SHALL stay in `CODING`, `GATES`, `AI_REVIEW`, `FIXING`, `PR_REVIEW` and `REBASING`, so every comment fix, check fix and rebase has the code. It SHALL be removed only after the required checks pass and the bot review loop has no pending fix, as part of the move to `HUMAN_REVIEW` (AC-314.1). A later step that needs the code, such as a rebase or the fix of a failed check, SHALL make a new clone of the pushed branch. A checkout that is kept by AC-803.3 stays until a person removes it.
 - AC-803.10 WHEN a review request has posted its review (or posted nothing) THE checkout `<story key>-pr` SHALL be removed by the rule of AC-803.3. A review after `resume` SHALL clone again. A cancelled review request keeps its checkout until a person removes it.
+- AC-803.11 EVERY clone that an agent reads or changes (a part or review checkout, and the knowledge source clone) SHALL have `core.autocrlf=false` and `core.longpaths=true` in its own config. Git for Windows sets `core.autocrlf=true` in the system config. `safeGit` does not read that config (D-37), but the `git` of an agent does, so an agent could write CRLF into a file that the orchestrator then commits. Without long paths Windows stops at 260 characters.
 
 #### FR-804 Logs and masking
 - AC-804.1 THE logger SHALL write JSON lines with `time`, `level` (`debug`, `info`, `warn`, `error`), `msg`, and context fields, to stdout and to the matching log file.
@@ -60,8 +61,9 @@ The CLI, the private working directory, the process lock, the request queue for 
 #### FR-806 File helpers
 - AC-806.1 `atomicWrite(path, content, options)` SHALL write a temporary file in the same folder and `rename` it, and on Windows SHALL retry `rename` up to 5 times with 50 ms, 100 ms, 200 ms, 400 ms, 800 ms waits on `EPERM` or `EBUSY`. Text is written as UTF-8 with LF. A `Uint8Array` is written as it is. `options.mode` sets the file mode of the new file. After a flush (`fsync`) of the temp file the helper renames it.
 - AC-806.2 THE file helpers SHALL write UTF-8 with LF and SHALL read LF and CRLF.
-- AC-806.3 `expandPath` SHALL turn `~` into `os.homedir()` and `/` into the separator of the system.
+- AC-806.3 `expandPath` SHALL turn a leading `~`, `~/` or `~\` into `os.homedir()` and `/` into the separator of the system. `~user` SHALL NOT change.
 - AC-806.4 THE `ModuleContext` SHALL give modules `fs.writeFileAtomic(path, data, { mode? })`, which is `atomicWrite`.
+- AC-806.5 EACH argument that can be a path SHALL take a leading `~`: `--config`, `RAILHAND_CONFIG`, `start <file>`, `markdown start <file>`, `plugin add <tarball>` and the story file path of the web page. Another text, for example a key or `@scope/name`, SHALL NOT change. A request file (AC-802.3) SHALL hold the expanded path.
 
 #### FR-807 Serve loop, polling, health and stop
 - AC-807.1 `serve` SHALL poll each tracker and code host at its interval (`markdown.pollSeconds` default 60, `jira.pollIntervalMinutes` default 10), poll the spec review only for stories in `SPEC_REVIEW` and the code host only for open PRs, and `railhand check` SHALL poll at once.
@@ -267,6 +269,11 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-857 | AC-816.10, AC-802.3 | `cleanup`, `cleanup TASK-0001`, `cleanup` of an `IMPLEMENTING` story, a held lock | command | cleaned, exit 2, request file |
 | TC-858 | AC-816.11 | the archive of TC-850, an archive with `../x`, an existing target | `cleanup unpack` | equal bytes, refused, refused |
 | TC-859 | AC-810.1 | a story ended 91 days ago with an unpacked folder | retention | both deleted |
+| TC-860 | AC-806.5 | a file `story.md` in the home folder, a running `serve` | `start ~/story.md` | the request holds the full path of the file |
+| TC-861 | AC-806.5, AC-813.1 | a file `story.md` in the home folder | `addIssue("~/story.md")` | the story file is saved |
+| TC-862 | AC-N03.4 | the source files of the packages, the scripts and the e2e harness | search for a text that starts `/tmp` | no file has one |
+| TC-863 | AC-806.5, AC-1102.4 | a story file in the home folder | `markdown start ~/home-story.md` | the file is copied to the inbox |
+| TC-864 | AC-803.11 | a developer with `core.autocrlf=true` | a part checkout and a knowledge source clone | the files keep LF, and both settings are in the config of the clone |
 
 ## 5. Traceability
 
@@ -289,3 +296,5 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | FR-814 | TC-2315 | T-79 |
 | FR-815 | TC-841 to TC-844 | T-48 |
 | FR-816 | TC-849 to TC-859 | T-84 |
+| FR-803 | TC-864 | T-86 |
+| FR-806 | TC-860 to TC-863 | T-86 |

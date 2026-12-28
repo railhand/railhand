@@ -20,6 +20,12 @@ export function stripCredentials(url: string): string {
   }
 }
 
+/**
+ * The settings that every clone for an agent gets in its own config (AC-803.11). The agent runs `git` with the system config,
+ * and Git for Windows sets `core.autocrlf=true` there, so it could write CRLF into the files that the orchestrator commits.
+ */
+export const CLONE_CONFIG: readonly string[] = ['--config', 'core.autocrlf=false', '--config', 'core.longpaths=true'];
+
 /** Options of `createCheckout`. */
 export interface CreateCheckoutOptions {
   workDir: string;
@@ -63,7 +69,7 @@ export async function createCheckout(options: CreateCheckoutOptions): Promise<Ch
     return safeGit(args, { ...(cwd === undefined ? {} : { cwd }), ...(env === undefined ? {} : { env }) });
   };
   try {
-    await git(['clone', ...(options.baseBranch === undefined ? [] : ['--branch', options.baseBranch]), '--', options.sourceUrl, temp], undefined, true);
+    await git(['clone', ...CLONE_CONFIG, ...(options.baseBranch === undefined ? [] : ['--branch', options.baseBranch]), '--', options.sourceUrl, temp], undefined, true);
     await git(['remote', 'set-url', 'origin', stripCredentials(options.remoteUrl ?? options.sourceUrl)], temp);
     if (options.branch !== undefined) await git(['checkout', '-b', options.branch], temp);
     await renameWithRetry(temp, dir);

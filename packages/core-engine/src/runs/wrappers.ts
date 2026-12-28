@@ -2,9 +2,13 @@ import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
 import { OrchError } from '@railhand/core-api';
 import { envValue, resolveExecutable } from '../platform/exec-resolve.ts';
+import { prependPath } from './sandbox.ts';
 
 /** The text that a blocked call prints (AC-606.3). */
 export const BLOCK_MESSAGE = 'blocked by railhand';
+
+/** The file that Git Bash reads before a command, on Windows only. */
+const BASH_ENV_FILE = 'bash-env.sh';
 
 /** `git` options that take the next argument as their value. */
 const VALUE_OPTIONS = ['-C', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--attr-source'];
@@ -25,6 +29,16 @@ export function wrapperFiles(platform: NodeJS.Platform): [git: string, gh: strin
 
 function shQuote(text: string): string {
   return `'${text.replaceAll("'", "'\\''")}'`;
+}
+
+function forwardSlashes(path: string): string {
+  return path.replaceAll('\\', '/');
+}
+
+/** The text of `bash-env.sh`. Git Bash needs the form `/c/folder` in `PATH`, because a `:` splits the entries. */
+export function renderBashEnv(dir: string): string {
+  const folder = forwardSlashes(dir).replace(/^([A-Za-z]):/, (_match, drive: string) => `/${drive.toLowerCase()}`);
+  return ['# Written by railhand. Git for Windows puts its own folders first on PATH, so this puts the wrapper folder first again.', `PATH=${shQuote(folder)}:"$PATH"`, ''].join('\n');
 }
 
 function requireGitPath(realGit: string, platform: NodeJS.Platform): void {
@@ -145,8 +159,24 @@ export function renderGhWrapper(platform: NodeJS.Platform): string {
 }
 
 /**
- * Writes the `git` and `gh` wrappers into a folder (AC-606.3). A run puts this folder first on its `PATH`.
- * On macOS and Linux the files are shell scripts with mode 755. On Windows they are `.cmd` files.
+ * Git Bash, which some agent tools use on Windows, does not start a `.cmd` file by its name. It needs shell scripts
+ * without an extension too. Its launcher also changes `PATH`, so `bash-env.sh` puts the folder first again.
+ */
+async function writeBashWrappers(dir: string, realGit: string): Promise<void> {
+  await writeFile(join(dir, 'git'), gitScriptSh(forwardSlashes(realGit)));
+  await writeFile(join(dir, 'gh'), renderGhWrapper('linux'));
+  await writeFile(join(dir, BASH_ENV_FILE), renderBashEnv(dir));
+}
+
+/** The env of a run with the wrappers: their folder is first on `PATH`, and on Windows `BASH_ENV` keeps it first in Git Bash. */
+export function wrapperEnv(env: Record<string, string>, dir: string, platform: NodeJS.Platform = process.platform): Record<string, string> {
+  const result = prependPath(env, dir, platform);
+  return platform === 'win32' ? { ...result, BASH_ENV: `${forwardSlashes(dir)}/${BASH_ENV_FILE}` } : result;
+}
+
+/**
+ * Writes the `git` and `gh` wrappers into a folder (AC-606.3). A run uses `wrapperEnv` to put this folder first on its `PATH`.
+ * On macOS and Linux the files are shell scripts with mode 755. On Windows they are `.cmd` files, and shell scripts for Git Bash.
  */
 export async function writeWrappers(dir: string, platform: NodeJS.Platform, realGit: string): Promise<void> {
   const [gitName, ghName] = wrapperFiles(platform);
@@ -154,10 +184,12 @@ export async function writeWrappers(dir: string, platform: NodeJS.Platform, real
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, gitName), git, { mode: 0o755 });
   await writeFile(join(dir, ghName), renderGhWrapper(platform), { mode: 0o755 });
-  if (platform !== 'win32') {
-    await chmod(join(dir, gitName), 0o755);
-    await chmod(join(dir, ghName), 0o755);
+  if (platform === 'win32') {
+    await writeBashWrappers(dir, realGit);
+    return;
   }
+  await chmod(join(dir, gitName), 0o755);
+  await chmod(join(dir, ghName), 0o755);
 }
 
 /**

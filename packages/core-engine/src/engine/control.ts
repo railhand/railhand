@@ -16,6 +16,7 @@ import type {
 import { readSpecLinks } from '../actions/spec-files.ts';
 import { orderReady, isStarved, tierReason } from '../lead/priority.ts';
 import { RunLog } from '../log/run-log.ts';
+import { expandHome } from '../platform/paths.ts';
 import { writeRequest } from '../work/requests.ts';
 import { detailsOf, openCounts, readAllFailures, readStoryFacts, selectFailures } from './control-failures.ts';
 import type { FailureFilter, LoggedFailure } from './control-failures.ts';
@@ -132,8 +133,9 @@ class EngineControl implements ControlApi {
       const { hosts, masker } = this.#orch.engine;
       const target = parseIssueInput(input, (url) => hosts.some((host) => host.parsePullRequestUrl(url) !== undefined), this.#mode);
       entry.target = target.kind === 'review' ? target.url : target.kind === 'file' ? target.path : target.key;
-      if (target.kind === 'file') await checkStoryFile(target.path);
-      const text = target.kind === 'review' ? await this.#orch.review(target.url) : target.kind === 'file' ? await this.#orch.start(target.path) : await this.#orch.queueStart(target.key, await this.#ownerOf(user), user.id);
+      const file = target.kind === 'file' ? expandHome(target.path) : '';
+      if (target.kind === 'file') await checkStoryFile(file);
+      const text = target.kind === 'review' ? await this.#orch.review(target.url) : target.kind === 'file' ? await this.#orch.start(file) : await this.#orch.queueStart(target.key, await this.#ownerOf(user), user.id);
       return { ...(target.kind === 'key' ? { key: target.key } : {}), ...(target.kind === 'review' ? { url: target.url } : {}), message: masker.mask(text) };
     });
   }

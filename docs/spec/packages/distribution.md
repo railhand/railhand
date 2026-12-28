@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-13
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -69,6 +69,7 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 | TC-1005 | AC-1002.5, AC-1003.3, AC-1003.4, AC-1004.1 | docs and workflow files | `package-docs` check and a YAML test | the sections exist, release job needs the CI jobs and runs only on `v*` tags |
 | TC-1006 | AC-1002.1, AC-1002.3 | the example workflow | a test parses the YAML | the input `action` has the options `run`, `resume`, `cancel`, the run step calls `railhand resume` and `railhand cancel`, both jobs install gitleaks, the agent install runs `install.cjs`, and the knowledge cache has the key with the run and the story key, the restore keys, the path with `repository.md`, and a cache of the story folder for each story |
 | TC-1007 | AC-1001.4, AC-1001.5 | `examples/config/local-model.yaml`, no environment variable of the config, and `packages/cli/package.json` | `config show --config <file>`, and read the package file | exit 0 and 0 HTTP requests, and `@railhand/pi` is in `dependencies` |
+| TC-1008 | AC-N03.5 | the script runner and the gitleaks installer | run `npm --version`, choose the `tar` program | `npm` starts on every system, and Windows uses `%SystemRoot%\System32\tar.exe` |
 
 ## 5. Traceability
 
@@ -78,3 +79,4 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 | FR-1002 | TC-1003, TC-1005, TC-1006 | T-32 |
 | FR-1003 | TC-1004, TC-1005 | T-33 |
 | FR-1004 | TC-1005 | T-33 |
+| NFR-03 | TC-1008 | T-86 |

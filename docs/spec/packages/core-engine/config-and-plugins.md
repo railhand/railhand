@@ -21,9 +21,9 @@ Load and check the config, load plugins, build one registry of adapters, prompts
 
 #### FR-201 Config sources and order
 The values come from command-line arguments, environment variables, one YAML file with its presets, and built-in defaults. The first match wins in this order.
-- AC-201.1 THE loader SHALL read the file from `--config`, else from `RAILHAND_CONFIG`, else from `~/.railhand/config.yaml`, and SHALL work without a file. A default file that exists but cannot be read is a config error with exit code 2.
+- AC-201.1 THE loader SHALL read the file from `--config`, else from `RAILHAND_CONFIG`, else from `~/.railhand/config.yaml`, and SHALL work without a file. A default file that exists but cannot be read is a config error with exit code 2. A leading `~` of `--config` and of `RAILHAND_CONFIG` SHALL be the home folder (AC-806.5).
 - AC-201.2 WHEN the same key is set in the file and in an environment variable THE loader SHALL use the environment value.
-- AC-201.3 THE loader SHALL convert `~` and `/` in path values to the paths of the current system (FR-806).
+- AC-201.3 THE loader SHALL convert `~` and `/` in path values to the paths of the current system (FR-806). A `command` key of a module block is a path or the name of a program, so THE loader SHALL change only a leading `~` of it, for example `~/bin/claude`.
 
 #### FR-202 Strict schema, two steps
 - AC-202.1 WHEN the file has an unknown key or a wrong type THE start SHALL stop with exit code 2 and a message that names the key path and the file.
@@ -73,6 +73,7 @@ The values come from command-line arguments, environment variables, one YAML fil
 - AC-211.2 IF the package has runtime dependencies and no `npm-shrinkwrap.json` THEN THE command SHALL stop with exit code 2 and write nothing.
 - AC-211.3 IF the unpacked package has a symbolic link, a hard link or a special file (for example a pipe) THEN THE command SHALL stop with exit code 2 and write nothing. The command checks the unpacked folder with `lstat`, not the program `tar`.
 - AC-211.4 WHEN a step after the copy fails (`npm ci`, the peer links or another error) THE command SHALL remove the half made folder in `plugins.dir`.
+- AC-211.5 THE argument of `plugin add` MAY start with `~` (AC-806.5). WHILE the system is Windows THE command SHALL look for `tar` in `%SystemRoot%\System32` before `PATH`, because the GNU `tar` of Git for Windows reads the `C:` of a path as a host name.
 
 Additional rules (D-36, NFR-05):
 - After the unpack (and after `npm ci`) `plugin add` links the host copies of `zod` and `@railhand/core-api` into `<plugin>/node_modules` (a symlink of type `dir`, a junction on Windows). On Windows the link SHALL be a junction, not a symbolic link, because a symbolic link needs Developer Mode or an elevated terminal. The plugin loader does the same at load for each module in `plugins.dir` that has no copy. An existing folder or link is never replaced (a broken link is replaced). A plugin that brings its own `zod` through its shrinkwrap keeps it, and FR-208 applies.
@@ -450,6 +451,10 @@ localModel:
 | TC-275 | AC-218.4 | a Splash fake server whose `/status` has `chat_template.later_system` `"native"`, `"patched"`, `"unsupported"`, `""`, no value, `{}`, `{"a":"native","b":"patched"}`, `{"a":"native","b":"unsupported"}`, `{"a":"native","b":1}`, the number `1` and `null` | `probeLocalModel` | `laterSystem` true, true, false, false, false, true, true, false, false, false and false (the rule of `_renders_later_system` in `install/launcher.py` of Splash 1.8.0) |
 | TC-276 | AC-217.6, AC-219.5 | `localModel.roles: [developer]` and `[]`, unknown role `ghost`, cloud `agent.model: claude-sonnet-5.5` with local `developer` and cloud `architect`, an unserved `roles.developer.model`, and `doctor` | `loadConfig`, `localModelStartErrors`, `localModelDoctorLines` | valid list accepted, `[]` rejected, unknown role rejected with known roles, cloud role skipped and `agent.model` ignored for local role, bad local role model rejected, and `doctor` prints `, roles developer` |
 | TC-277 | AC-816.1 | a config without the block `cleanup`, then `RAILHAND__CLEANUP__AFTER_DAYS=7` | load | `enabled` true and `afterDays` 0, then `afterDays` 7 |
+| TC-278 | AC-201.1, AC-806.5 | `RAILHAND_CONFIG=~/cfg/a.yaml` and `--config ~\cfg\a.yaml` on `win32` with home `C:\Users\j` | load | both read `C:\Users\j\cfg\a.yaml` |
+| TC-279 | AC-201.3 | module blocks with `command: ~/bin/claude.cmd`, `agent`, `C:/tools/copilot.cmd`, `~` and `/review` | expand, load | only the two texts with a leading `~` change |
+| TC-280 | AC-211.5, AC-806.5 | a tarball in the home folder | `plugin add ~/plug.tgz`, then `plugin add @yourcompany/plug@1.2.3` | the first installs, the second name reaches `npm pack` unchanged |
+| TC-281 | AC-211.5 | the GNU `tar` folder of Git first on `Path` | `plugin add` on `win32` and on `linux` | on `win32` `tar` gets `C:\Windows\System32` first on `Path`, on `linux` `Path` is unchanged |
 
 ## 5. Traceability
 
@@ -475,3 +480,5 @@ localModel:
 | FR-217 | TC-251 to TC-254, TC-276 (T-74) | T-54, T-74 |
 | FR-218 | TC-255 to TC-259, TC-262 (T-54), TC-275 (T-65), TC-2222 (T-55), TC-263 (T-62) | T-54, T-62, T-65 |
 | FR-219 | TC-260 to TC-262, TC-276 (T-74) | T-54, T-74 |
+| FR-201 | TC-278, TC-279 | T-86 |
+| FR-211 | TC-280, TC-281 | T-86 |

@@ -163,3 +163,11 @@ test('setFrontMatterValue keeps a real trailing comment and does not copy # from
   const singleQuoted = "---\ntitle: 'Fix #456 bug' # real comment\n---\nBody\n";
   assert.equal(setFrontMatterValue(singleQuoted, 'title', 'Other'), '---\ntitle: Other # real comment\n---\nBody\n');
 });
+
+test('TC-863 the module command start reads a file path with ~ from the home folder', async (t) => {
+  const { runtime, dir } = await makeFixture(t);
+  const { home } = runtime.env.ctx.paths;
+  await mkdir(home, { recursive: true });
+  await writeFile(join(home, 'home-story.md'), storyText({ status: 'draft' }));
+  assert.equal(await runtime.tracker.startFromFile('~/home-story.md'), join(dir, 'inbox/home-story.md'));
+});

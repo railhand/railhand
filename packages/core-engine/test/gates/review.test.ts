@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixedClock } from '@railhand/core-testkit';
@@ -24,7 +26,7 @@ const CLEAN_FEATURE = {
 };
 
 function gate1Input(reviewer: FakeReviewer, files = CLEAN_FEATURE): Parameters<typeof runGate1>[0] {
-  return { storyKey: 'AB-1', round: 1, baseDir: '/tmp/x', files, kind: 'feature', decisions: '', settings: SETTINGS, repoKnowledge: 'knowledge', knowledgeFiles: [{ name: 'knowledge/a.md', content: 'k' }] };
+  return { storyKey: 'AB-1', round: 1, baseDir: join(tmpdir(), 'x'), files, kind: 'feature', decisions: '', settings: SETTINGS, repoKnowledge: 'knowledge', knowledgeFiles: [{ name: 'knowledge/a.md', content: 'k' }] };
 }
 
 test('TC-407 the script passes and review-spec returns a HIGH finding, Gate 1 fails and the run has no issue comments', async () => {

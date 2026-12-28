@@ -12,9 +12,10 @@ import type { PreparedRun } from './prepare.ts';
 import { isGuarded } from './profiles.ts';
 import type { LocalRunDeps, RunServices, RunSpec } from './run-types.ts';
 import { dropCredentials, withLocalNoProxy } from './local-env.ts';
-import { buildAgentEnv, prependPath } from './sandbox.ts';
+import { buildAgentEnv } from './sandbox.ts';
 import { startWatchdog } from './watchdog.ts';
 import type { TripReason } from './watchdog.ts';
+import { wrapperEnv } from './wrappers.ts';
 
 const DEFAULT_GRACE_MS = 10_000;
 const MAX_MASK_BYTES = 20_000_000;
@@ -58,7 +59,7 @@ export async function sandboxEnv(services: RunServices, spec: RunSpec): Promise<
     ...(spec.profileEnv === undefined ? {} : { profileEnv: spec.profileEnv }),
   });
   const env = useLocal && deps.local !== undefined ? localEnv(built, deps.local, platform) : cloudEnv(built, deps.local, allow?.modelCredentials ?? [], platform);
-  return prependPath(env, await services.wrapperDir(), platform);
+  return wrapperEnv(env, await services.wrapperDir(), platform);
 }
 
 function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun, env: Record<string, string>, alive: Required<Pick<AgentRunInput, 'onOutput' | 'onToolState'>>): AgentRunInput {

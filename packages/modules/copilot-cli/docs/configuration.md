@@ -130,7 +130,7 @@ The paths above are only examples. The command `railhand config show` prints eac
 
 The module needs no secret and has no key for a secret. It names no environment variable and reads none. The program `copilot` uses the login that you made with `copilot login`. The module does not know where the CLI keeps this login.
 
-The engine starts the program with a short list of variables. The list has `PATH`, `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `SystemRoot`, `ComSpec`, `PATHEXT`, `LANG` and `TERM`. The engine adds `COPILOT_SKILLS_DIRS`. Any other variable of your shell does not reach the program. This includes a token variable.
+The engine starts the program with a short list of variables. The list has `PATH`, `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `SystemRoot`, `ComSpec`, `PATHEXT`, `LANG` and `TERM`. On Windows it also has `SystemDrive`, `windir`, `ProgramData`, `ProgramFiles`, `ProgramFiles(x86)` and `CLAUDE_CODE_GIT_BASH_PATH`. The engine adds `COPILOT_SKILLS_DIRS`. Any other variable of your shell does not reach the program. This includes a token variable.
 
 The CLI can also read a token from a variable. These are the names in the order of precedence:
 

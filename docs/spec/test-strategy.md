@@ -11,7 +11,7 @@ tags: [railhand, spec]
 |---|---|
 | Status | Approved |
 | Index | [README](README.md) |
-| Last updated | 2026-12-23 |
+| Last updated | 2026-12-27 |
 
 ## 1. Levels
 
@@ -31,6 +31,7 @@ tags: [railhand, spec]
 - **Test files carry the subject.** A test file is named after the unit or the behavior that it tests, for example `part-failure-counters.test.ts`. A file name never has the label of a review round or a finding ID (D-51). A test without a test case ID has a plain name that says what it checks. WHEN a test case tested a helper that no code calls any more, the test is rewritten to cover the live path and keeps its ID (D-50).
 - **Doubles only at seams.** Tests use the fakes of `core-testkit` or a fake HTTP server at a port boundary, and simple fakes of the four engine service interfaces in executor tests (FR-301 design). They never mock other internal classes or private functions. File system and `git` are real, in temp folders.
 - **Windows directory links are junctions.** On Windows a link to a folder in a test or in the e2e harness SHALL be a junction, not a symbolic link, because a symbolic link needs Developer Mode or an elevated terminal. The helper `directoryLinkType()` of `core-testkit` gives the link type for the target platform.
+- **Temp folders come from the system.** A test makes its temp folders below `os.tmpdir()`, for example with `tempDir()` of `core-testkit`. No test opens `/tmp` (AC-N03.4).
 - **Fixed time.** Logic gets a `Clock` with `now()` and `sleep()`. Tests use `fixedClock`, whose `advance(ms)` also ends pending sleeps.
 - **No network.** Unit, adapter, contract, platform and `e2e-fast` tests open no connection to a host other than `127.0.0.1`. A test helper wraps `fetch` and throws for other hosts.
 - **No paid calls in CI.** No agent CLI runs a real model in CI (D-04).

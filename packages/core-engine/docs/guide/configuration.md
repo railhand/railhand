@@ -114,7 +114,7 @@ codeHosts:
 markdown: { dir: ~/railhand }
 ```
 
-Write a path with `~` and `/`. `railhand` turns them into the paths of your system, so the same file works on Windows.
+Write a path with `~` and `/`. `railhand` turns them into the paths of your system, so the same file works on Windows. PowerShell and `cmd` do not replace `~`. So `railhand` also reads it in `--config`, `RAILHAND_CONFIG`, `start <file>`, `plugin add` and the web page.
 
 ## Environment variables
 

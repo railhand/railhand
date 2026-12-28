@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { resolveTestCommand, testSpawnPlan } from '../../packages/core-testkit/src/util/win-spawn.ts';
 
 /** Output of a finished process. */
 export interface RunResult {
@@ -18,13 +19,16 @@ export interface RunOptions {
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
 
 /**
- * Runs a program with an argument list (no shell) and collects its output.
+ * Runs a program with an argument list (no shell) and collects its output. On Windows a `.cmd` program such as `npm`
+ * runs through `cmd.exe` with escaped arguments, the same way as the fake programs of the tests.
  * A program that cannot start gives the code 127. A program that is stopped by the timeout gives a code other than 0.
  */
 export async function runCapture(command: string, args: string[], cwd: string, options: RunOptions = {}): Promise<RunResult> {
   return await new Promise((resolve) => {
     // The `timeout` option of `spawn` keeps its timer after an error on Node.js 24.12, so the process would wait 10 minutes.
-    const child = spawn(command, args, { cwd, env: options.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const env = options.env ?? process.env;
+    const plan = testSpawnPlan(resolveTestCommand(command, env), args, env);
+    const child = spawn(plan.file, plan.args, { cwd, env: options.env, windowsVerbatimArguments: plan.windowsVerbatimArguments, stdio: ['ignore', 'pipe', 'pipe'] });
     const timer = setTimeout(() => child.kill(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     const out: Buffer[] = [];
     const err: Buffer[] = [];

@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { CheckRun, Finding, PartRecord, PlanTask, PullRequestDetails, ReviewThread, Spec, StoryRecord } from '@railhand/core-api';
 import type { GateReport } from '../../src/engine/services.ts';
 import { partUnitId, planPassedMarker } from '../../src/workflow/ids.ts';
@@ -16,7 +18,7 @@ function base(promptId: string, round: number, part: number, id?: string): { id:
 
 /** A finished unit of a part. */
 export function partUnit(part: number, promptId: string, result: unknown, round = 1, ref?: string): UnitDone {
-  return { ...base(promptId, round, part), step: 'unit', ok: true, result, runDir: '/tmp/run', costUsd: 0.5, ...(ref === undefined ? {} : { ref }) };
+  return { ...base(promptId, round, part), step: 'unit', ok: true, result, runDir: join(tmpdir(), 'run'), costUsd: 0.5, ...(ref === undefined ? {} : { ref }) };
 }
 
 /** A unit of a part that failed. */

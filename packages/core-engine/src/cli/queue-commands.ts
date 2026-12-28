@@ -1,5 +1,6 @@
 import type { Orchestrator } from '../engine/orchestrator.ts';
 import { isFile } from '../engine/requests.ts';
+import { expandHome } from '../platform/paths.ts';
 import { cloneRootOf, ensureWorkDir } from '../work/layout.ts';
 import { dispatchCommand, QUEUED_MESSAGE } from '../work/requests.ts';
 import { runOnce } from '../serve/run-once.ts';
@@ -59,7 +60,9 @@ async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: st
  * queued message and exits 0. Else it takes the lock, boots the orchestrator, acts, and releases the lock.
  */
 export function queuedHandler(name: QueuedName): Handler {
-  return async (ctx, args) => {
+  return async (ctx, words) => {
+    // The argument of `start` can be a file. A shell of Windows keeps `~`, and `serve` can read the request later (AC-806.5).
+    const args = name === 'start' ? words.map((word) => expandHome(word, { platform: ctx.platform, home: ctx.home })) : words;
     const prepared = await prepareOrReport(ctx);
     if (prepared === undefined) return 2;
     const { config } = prepared.loaded;
