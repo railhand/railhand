@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-22
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -144,11 +144,12 @@ General rules: any state can go to `BLOCKED` (limit or error) or `CANCELLED` (pe
 #### FR-312 Draft PR and CI
 - AC-312.1 WHEN all gates pass THE orchestrator SHALL run the `fullCheck` command, commit with the repository format (`commitFormat`, default Conventional Commits with the sub-task key), and push the branch.
 - AC-312.2 THE orchestrator SHALL look for an open PR of the branch before it opens one, and SHALL open a draft PR only when none exists, else it SHALL update the existing PR.
-- AC-312.3 THE PR body SHALL have the result of `write-pr-description`, links to the sub-task, the story, the spec part and the PRs of blocking parts, and the gate report. It SHALL have no tool watermark (the commit trailer of section 4.2 is an idempotency key, not a watermark).
+- AC-312.3 THE PR body SHALL have the result of `write-pr-description`, links to the sub-task, the story, the spec part and the PRs of blocking parts, the gate report and no tool watermark (the commit trailer of section 4.2 is an idempotency key, not a watermark), with each link printed as the source value only WHEN it is an absolute `http` or `https` URL with a host, no user, no password and a non-loopback host, else as the sub-task key, the story key or `<story key>, part <number>`.
 - AC-312.4 WHEN a required check fails THE orchestrator SHALL move the part to `FIXING` with at most 200 log lines of the failed job.
 - AC-312.5 IF a required check has not started after `ci.waitMinutes` THEN THE orchestrator SHALL write it in the PR report and in a tracker message, and continue.
 - AC-312.6 WHERE the profile has `autonomy: unverified` THE PR SHALL get the label `not-verified`, and WHERE the AI instruction files name areas that need human review THE PR SHALL get the label `ai-needs-human`.
 - AC-312.7 WHERE the profile has `autonomy: build-only` Gate 3 SHALL run `commands.build` instead of the test commands, the report SHALL list the tests as "not run (build-only)", and the PR SHALL get the label `not-verified`.
+- AC-312.8 WHEN the final title or body has a Windows drive path, a UNC path, a user folder path (`/Users/`, `/home/`, `/root/` in any ASCII case), a `file:` URL, a run root folder or an encoded form of them THE orchestrator SHALL fail with a permanent error that names the section, the 1-based line number and the finding type without the value, and call neither `openDraftPullRequest` nor `updatePullRequest`.
 
 #### FR-313 Bot review and bot comments
 - AC-313.1 WHERE `botReviewer` is `copilot` THE orchestrator SHALL request the bot review when no bot review exists after the last push, and the review is finished WHEN a new bot review exists after the push time.
@@ -300,7 +301,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 | TC-322 | AC-310.2, AC-310.3 | `implement-part` returns `planProblem` | decide | `report-failure` kind `agent`, part stays `CODING` |
 | TC-323 | AC-311.1, AC-311.2 | Gate 3 fails in 3 rounds | decide | `fix-gate` 3 times, then `BLOCKED` |
 | TC-324 | AC-312.1, AC-312.2 | gates passed, an open PR exists for the branch | executor | `commit-push`, `updatePullRequest` called, `openDraftPullRequest` not called |
-| TC-325 | AC-312.3 | gate report and links | `open-or-update-pr` | body has links to sub-task, story, spec part and blocking PRs, and no tool name |
+| TC-325 | AC-312.3 | gate report and links | `open-or-update-pr` | body has links to sub-task, story, spec part and blocking PRs when they are browser URLs, safe key labels when they are not, a real `https://github.yourcompany.example/yourcompany/sample/issues/1` URL unchanged, and no tool name |
 | TC-326 | AC-312.4, AC-312.5 | one required check failed, one not started after 31 minutes | decide | `FIXING` with a 200-line excerpt, and a report line for the missing check |
 | TC-327 | AC-312.6 | profile `autonomy: unverified` | `open-or-update-pr` | label `not-verified` |
 | TC-328 | AC-313.1 to AC-313.3 | a bot thread and a human thread, `handle-pr-comment` returns `fix` | decide and execute | fix round, reply with commit link, only the bot thread resolved, thread ID saved |
@@ -332,6 +333,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 | TC-340 | AC-320.7 | review done, then `resume` with one new finding. A review with no posted review, and a stopped review | decide | message with counts and link, `REVIEWED`. The notice has the review link as its place, or the link of the pull request. After resume: one new comment only |
 | TC-359 | AC-316.5 | Gate 6 passes for a part without a pull request. The default branch moved, then did not move | decide and execute with a temp git repository | the next action is a rebase check. A moved default branch gives `REBASING`, a rebase, conflicts if any, and Gates 2 to 6 again. An unchanged default branch gives the push and `write-pr-description`, with no pull request before the check |
 | TC-361 | AC-310.2 | part 1 is merged on the default branch before part 2 starts coding | `start-coding` and `create-checkout` with a real remote | the checkout of part 2 is a new full clone and its branch starts at the merged head of the default branch |
+| TC-362 | AC-312.3, AC-312.8 | local tracker and spec links, paths in model text, a gate finding, a gate report line, a warning and an open comment, and allowed URL and relative path examples | `open-or-update-pr` with a fake code host and the real `markdown` module | safe key labels in `## Links`, no code host write call on a path, a permanent error with the section, line and type and no path value, updated bodies checked again, and a safe retry opens or updates the pull request |
 
 ## 6. Traceability
 
@@ -340,7 +342,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 | FR-301 | TC-301, TC-302 | T-06 |
 | FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353 | T-06 |
 | FR-303, FR-814 | TC-2316 to TC-2319 | T-79 |
-| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73) | T-07, T-69, T-73 |
+| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-362 (T-81) | T-07, T-69, T-73, T-81 |
 | FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71) | T-07, T-71 |
 | FR-320 | TC-337 to TC-340, TC-344 | T-23 |
 | FR-321 | TC-346 to TC-349 | T-23 |
