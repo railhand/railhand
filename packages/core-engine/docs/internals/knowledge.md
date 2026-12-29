@@ -6,7 +6,7 @@ The folder is `src/knowledge/`, with the commands in `src/commands/knowledge.ts`
 
 ## What the knowledge step makes
 
-For each repository the step keeps a folder `<workDir>/repos/<repository>/knowledge/`. It also keeps a full clone of the default branch in `<clone root>/.knowledge/<repository>/`. `<clone root>` is the managed root of AC-803.7.
+For each repository the step keeps a folder `<workDir>/repos/<repository>/knowledge/`. It also keeps a full clone of the default branch in `<clone root>/.knowledge/<host>--<owner>--<name>/`. `<clone root>` is the managed root of AC-803.7.
 
 | File | Who writes it | Content |
 |---|---|---|

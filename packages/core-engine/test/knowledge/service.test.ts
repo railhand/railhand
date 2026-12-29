@@ -145,3 +145,10 @@ test('TC-357 the knowledge source clone lives in the managed clone root', async 
   await rig.service.prepare(REPO, STORY);
   assert.deepEqual(rig.git.syncDirs, [join(cloneRoot, '.knowledge', REPO.name)]);
 });
+
+test('TC-866 the source clone has the name of the host, the owner and the repository, so two repositories never share it', async (t) => {
+  const cloneRoot = await tempDir(t);
+  const rig = await makeRig(t, { cloneRoot });
+  await rig.service.prepare({ ...REPO, sourceKey: 'github--team-a--demo-service' }, STORY);
+  assert.deepEqual(rig.git.syncDirs, [join(cloneRoot, '.knowledge', 'github--team-a--demo-service')]);
+});

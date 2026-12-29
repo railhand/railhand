@@ -5,6 +5,7 @@ import { sourceDirOf } from '../knowledge/kinds.ts';
 import { parseDocument, renderDocument } from '../knowledge/frontmatter.ts';
 import { atomicWrite, readOptional } from '../platform/files.ts';
 import { workPaths } from '../work/layout.ts';
+import { cloneKey } from './clones.ts';
 
 /** The name of the file that keeps the folder name of a repository (AC-803.5). */
 export const REPOSITORY_FILE = 'repository.md';
@@ -63,7 +64,7 @@ export class RepoNames {
     this.#used.add(name);
     this.#byRepository.set(repository, name);
     const data = { type: 'repository', repository, name, ...(remote === undefined ? {} : { remote }) };
-    const sourceLink = relative(join(workPaths(this.#workDir).repoDir(name)), join(sourceDirOf(this.#cloneRoot, name), 'README.md')).replaceAll('\\', '/');
+    const sourceLink = relative(join(workPaths(this.#workDir).repoDir(name)), join(sourceDirOf(this.#cloneRoot, cloneKey(ref)), 'README.md')).replaceAll('\\', '/');
     await atomicWrite(join(workPaths(this.#workDir).repoDir(name), REPOSITORY_FILE), renderDocument(data, repositoryBody(name, repository, sourceLink)));
     return name;
   }

@@ -19,7 +19,7 @@ All state of a process lives in `workDir`. The default is `~/.railhand/work`. `w
   stories/<KEY>/<SUB-TASK KEY>/subtask.md  plan.md  tasks.json  delivery.json
   checkouts/<SUB-TASK KEY>/        or <first root>/railhand-checkouts/<SUB-TASK KEY>/
   checkouts/.clones/<cloneKey>/    shallow related-repository cache
-  checkouts/.knowledge/<repository>/  full clone for the knowledge step
+  checkouts/.knowledge/<cloneKey>/    full clone for the knowledge step
 ```
 
 Short names keep Windows paths short. A name that becomes a folder name (story key, sub-task key, module ID, repository name) must pass `safeSegment`. It refuses a separator, `..`, a leading dot and a space, so a name can never leave the work folder.

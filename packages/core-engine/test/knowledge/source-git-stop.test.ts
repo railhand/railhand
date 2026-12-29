@@ -75,7 +75,8 @@ test('TC-526 a stop ends a fetch that waits for the server', async (t) => {
   t.after(() => {
     controller.abort();
   });
-  const sync = createSourceGit().sync(first, source, controller.signal).then(
+  // The repository has the same URL as the clone, else the clone counts as one of another repository and is made again.
+  const sync = createSourceGit().sync({ ...first, remoteUrl: server.url }, source, controller.signal).then(
     () => 'done',
     (error: unknown) => (error instanceof Error ? error.message : 'failed'),
   );

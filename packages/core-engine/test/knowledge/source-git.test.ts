@@ -88,3 +88,26 @@ test('TC-507 history survives a commit that is not in the clone', async (t) => {
   assert.match(missing.log, /not available/);
   assert.deepEqual(missing.added, []);
 });
+
+/** A bare repository with one commit whose README names it. */
+async function namedRemote(root: string, name: string): Promise<string> {
+  const work = join(root, `${name}-work`);
+  const bare = join(root, `${name}.git`);
+  await runGit(['init', '-b', 'main', work]);
+  await writeFile(join(work, 'README.md'), `${name}\n`);
+  await commitAll(work, name);
+  await runGit(['clone', '--bare', work, bare]);
+  return bare;
+}
+
+test('TC-866 a source clone of another repository is cloned again and never read', async (t) => {
+  const root = await tempDir(t);
+  const dir = join(root, 'source');
+  const git = createSourceGit();
+  const repo = async (name: string): Promise<RepoRef> => ({ name: 'lib', sourceUrl: await namedRemote(root, name), defaultBranch: 'main', gitEnv: GIT_ENV });
+  const [first, second] = [await repo('team-a'), await repo('team-b')];
+  await git.sync(first, dir);
+  await git.sync(second, dir);
+  assert.equal(await readFile(join(dir, 'README.md'), 'utf8'), 'team-b\n');
+  assert.equal((await runGit(['config', '--get', 'remote.origin.url'], { cwd: dir })).trim(), second.sourceUrl);
+});

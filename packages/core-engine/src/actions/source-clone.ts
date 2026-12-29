@@ -2,6 +2,7 @@ import { parseRepoRef } from '@railhand/core-api';
 import type { StoryRecord } from '@railhand/core-api';
 import { sourceDirOf } from '../knowledge/kinds.ts';
 import { isDir } from '../platform/files.ts';
+import { cloneKey } from '../repos/clones.ts';
 import type { ExecContext } from './context.ts';
 
 /**
@@ -12,9 +13,9 @@ import type { ExecContext } from './context.ts';
 export async function sourceCloneOf(ctx: ExecContext, record: StoryRecord, signal: AbortSignal | undefined): Promise<string | undefined> {
   const { repository } = record;
   if (repository === undefined) return undefined;
-  const folder = ctx.options.repoFolder?.(repository) ?? parseRepoRef(repository)?.name;
-  if (folder === undefined) return undefined;
-  const source = sourceDirOf(ctx.paths.checkoutsDir, folder);
+  const ref = parseRepoRef(repository);
+  if (ref === undefined) return undefined;
+  const source = sourceDirOf(ctx.paths.checkoutsDir, cloneKey(ref));
   if (!(await isDir(source))) await ctx.services.knowledge.ensureSource?.(repository, signal);
   return (await isDir(source)) ? source : undefined;
 }

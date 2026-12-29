@@ -15,9 +15,12 @@ export function knowledgeDirOf(workDir: string, repository: string): string {
   return join(workPaths(workDir).repoDir(repository), 'knowledge');
 }
 
-/** `<clone root>/.knowledge/<repository>` (AC-501.3, AC-803.7). */
-export function sourceDirOf(cloneRoot: string, repository: string): string {
-  return join(cloneRoot, '.knowledge', safeSegment(repository));
+/**
+ * `<clone root>/.knowledge/<key>` (AC-501.3, AC-803.7). The key is the `cloneKey` of the repository: the clone root can be shared by
+ * several work folders, and a folder name of `repos/` is unique only inside one of them.
+ */
+export function sourceDirOf(cloneRoot: string, key: string): string {
+  return join(cloneRoot, '.knowledge', safeSegment(key));
 }
 
 /** UTC time without milliseconds, for example `2026-10-18T09:12:00Z`. */
