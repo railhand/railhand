@@ -5,20 +5,12 @@ import { reviewAnalyzedMarker } from './ids.ts';
 import { knowledgeStep } from './knowledge-step.ts';
 import { isPrFix } from './part-helpers.ts';
 import { decidePrFixStart } from './pr-fix-steps.ts';
-import { REPOSITORY_QUESTION_ID } from './repository-answer.ts';
+import { REPOSITORY_QUESTION } from './repository-answer.ts';
 import { askRound, block, lastOutcome, pendingIds, setState } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 import type { Outcome, UnitDone } from './types.ts';
 
 const ANALYZE = 'analyze-requirements';
-
-const REPOSITORY_QUESTION: Question = {
-  id: REPOSITORY_QUESTION_ID,
-  title: 'No target repository was found. Which repository should be changed?',
-  context: 'The story names no repository, and the analysis could not find one. Write a repository URL, host:owner/name, a key of repositories.catalog or owner/name when one catalog entry has it.',
-  options: [],
-  recommended: '',
-};
 
 const REVIEW_URL_QUESTION: Question = {
   id: 'Q-PULL-REQUEST',

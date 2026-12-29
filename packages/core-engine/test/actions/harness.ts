@@ -21,7 +21,7 @@ import { decide, decideStart } from '../../src/workflow/decide.ts';
 import { openRound } from '../../src/workflow/ids.ts';
 import type { HostFacts } from '../../src/workflow/part-types.ts';
 import type { Observation, WorkflowConfig } from '../../src/workflow/types.ts';
-import { buildCfg } from '../builders.ts';
+import { buildCfg, GITHUB_HOST } from '../builders.ts';
 import { observeParts } from './observe-parts.ts';
 import { FakeFailures, FakeGates, FakeKnowledge, FakeProfiles, FakeUnits } from './fakes.ts';
 
@@ -149,7 +149,7 @@ export async function makeHarness(t: TestContext, options: HarnessOptions = {}):
   const masker = new Masker();
   const runLog = (key: string): RunLog => new RunLog(paths.runLog(key), { clock, masker });
   const codeHost = options.codeHost === true ? await FakeCodeHost.create({ dir: join(workDir, 'remote'), hostId: 'github', clock }) : undefined;
-  const cfg = buildCfg(options.config, repositoryNormalizer(options.catalog ?? {}, codeHost === undefined ? [] : [codeHost]));
+  const cfg = buildCfg(options.config, repositoryNormalizer(options.catalog ?? {}, [codeHost ?? GITHUB_HOST]));
   const stopped: string[] = [];
   const executor = makeExecutor({ options, workDir, stopped, codeHost, ports: { tracker, docs, notifier }, services: { units, gates, knowledge, failures, profiles }, state, runLog, clock, out });
 

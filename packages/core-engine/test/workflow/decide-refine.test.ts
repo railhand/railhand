@@ -222,3 +222,11 @@ test('TC-2318 an invalid answer at the round limit still leads to BLOCKED when t
   assert.equal(find(next, 'post-questions'), undefined);
   assert.equal(must(next, 'set-state').to, 'BLOCKED');
 });
+
+test('TC-2318 an SSH URL or an unknown code host ID as answer to Q-REPOSITORY is not saved', async (t) => {
+  const repoCfg = await repositoryCfg(t);
+  for (const answer of ['A: git@github.com:railhand/railhand.git', 'githb:railhand/railhand', 'Public:railhand/railhand', 'public:railhand/railhand?tab=readme']) {
+    const { record, obs } = repositoryRound(answer);
+    assert.equal(must(decide(record, obs, repoCfg, NOW), 'set-state').patch?.repository, undefined, answer);
+  }
+});

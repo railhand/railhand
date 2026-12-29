@@ -139,3 +139,19 @@ test('TC-2318 the repository question names the accepted forms', () => {
   assert.match(context, /host:owner\/name/);
   assert.match(context, /repositories\.catalog/);
 });
+
+test('TC-2318 a saved repository of an unknown code host is not used: no knowledge step, and the question is asked again', () => {
+  const record = buildRecord('ANALYZING', { repository: 'githb:yourcompany/sample' });
+  assert.deepEqual(kinds(decide(record, buildObs(), cfg, NOW)), ['run-unit']);
+  const outcome = unitDone('analyze-requirements', review({ targetRepository: 'github:yourcompany/sample' }));
+  const actions = decide(record, buildObs({ outcomes: [outcome] }), cfg, NOW);
+  assert.deepEqual(must(actions, 'post-questions').round.questions.map((question) => question.id), ['Q-REPOSITORY']);
+});
+
+test('TC-2318 a story after Gate 0 with an SSH URL as repository asks Q-REPOSITORY instead of a knowledge step', () => {
+  const record = buildRecord('SPEC_DRAFTING', { repository: 'git@github.com:yourcompany/sample.git' });
+  const actions = decide(record, buildObs(), cfg, NOW);
+  assert.deepEqual(must(actions, 'post-questions').round.questions.map((question) => question.id), ['Q-REPOSITORY']);
+  assert.equal(must(actions, 'set-state').stateBefore, 'SPEC_DRAFTING');
+  assert.equal(find(actions, 'prepare-knowledge'), undefined);
+});
