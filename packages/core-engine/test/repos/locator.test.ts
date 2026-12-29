@@ -148,3 +148,18 @@ test('TC-822 locate rejects path traversal names in local search', async (t) => 
   assert.equal(await locator.locate('../outside', {}), undefined);
   assert.equal(await locator.locate('..\\outside', {}), undefined);
 });
+
+test('TC-822 a clone of the orchestrator is never taken for a repository of the user', async (t) => {
+  const f = await fixture(t);
+  const cloneRoot = join(f.root, 'dev', 'railhand-checkouts');
+  const managed = join(cloneRoot, '.knowledge', 'lib');
+  await runGit(['clone', f.remote, managed]);
+  const calls: string[][] = [];
+  const config = { ...CONFIG, roots: [join(f.root, 'dev')] };
+  const locator = new RepositoryLocator({ workDir: f.workDir, clonesDir: join(cloneRoot, '.clones'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config, git: recorder(calls) });
+  // The target repository is a clone of the orchestrator too, so its parent folder holds other clones of the orchestrator.
+  assert.equal((await locator.locate('lib', { targetPath: join(cloneRoot, '.knowledge', 'app') }))?.path, f.related);
+  assert.equal((await locator.locate('lib', { targetPath: join(cloneRoot, 'TASK-0001-01') }))?.path, f.related);
+  const alone = new RepositoryLocator({ workDir: f.workDir, clonesDir: join(cloneRoot, '.clones'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: CONFIG });
+  assert.equal(await alone.locate('lib', { targetPath: join(cloneRoot, '.knowledge', 'app') }), undefined);
+});

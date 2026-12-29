@@ -1,10 +1,11 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { formatRepoRef, parseRepoRef } from '@railhand/core-api';
 import type { Clock, CodeHost, LocatedRepo, ModuleLogger, RepoHints, RepoLocator, RepoRef, RunMode } from '@railhand/core-api';
 import { safeGit } from '../platform/safe-git.ts';
 import { requireRegularFileInside } from '../platform/regular-file.ts';
 import type { CoreConfig } from '../config/core-schema.ts';
+import { workPaths } from '../work/layout.ts';
 import { Clones, cloneKey } from './clones.ts';
 import { SearchLimiter } from './rate-limit.ts';
 
@@ -42,6 +43,12 @@ async function isGitRepo(dir: string): Promise<boolean> {
   return stat(join(dir, '.git')).then(() => true, () => false);
 }
 
+/** True when `dir` is `root` or a folder inside it. */
+function isInside(root: string, dir: string): boolean {
+  const path = relative(root, dir);
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+
 function remoteName(url: string): string {
   return url.trim().replace(/\/+$/, '').replace(/\.git$/, '').split(/[/:\\]/).at(-1) ?? '';
 }
@@ -57,10 +64,13 @@ export class RepositoryLocator implements RepoLocator {
   readonly #git: GitCall;
   readonly #clones: Clones;
   readonly #limiters = new Map<string, SearchLimiter>();
+  /** The managed clone root (AC-803.7). The `.clones/` folder is a direct child of it. */
+  readonly #cloneRoot: string;
 
   constructor(options: LocatorOptions) {
     this.#options = options;
     this.#git = options.git ?? defaultGit;
+    this.#cloneRoot = dirname(options.clonesDir ?? workPaths(options.workDir).clonesDir);
     this.#clones = new Clones({
       workDir: options.workDir,
       clock: options.clock,
@@ -92,9 +102,10 @@ export class RepositoryLocator implements RepoLocator {
     return this.#git(['show', `origin/${located.defaultBranch ?? 'main'}:${path}`], located.path);
   }
 
+  /** A folder in the managed clone root holds clones of the orchestrator, never a repository of the user, so it is not searched (AC-808.1). */
   #searchDirs(hints: RepoHints): string[] {
     const parent = hints.targetPath === undefined ? [] : [dirname(hints.targetPath)];
-    return [...new Set([...parent, ...this.#options.config.roots])];
+    return [...new Set([...parent, ...this.#options.config.roots])].filter((dir) => !isInside(this.#cloneRoot, dir));
   }
 
   async #locateLocal(name: string, hints: RepoHints): Promise<LocatedRepository | undefined> {
