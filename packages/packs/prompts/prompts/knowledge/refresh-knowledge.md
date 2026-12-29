@@ -1,6 +1,6 @@
 ---
 id: refresh-knowledge
-version: 3
+version: 4
 description: Updates one knowledge file after the input files of the repository changed
 role: architect
 skills: []
@@ -44,7 +44,8 @@ The context files of this run have `input-file-changes.txt` (the added and delet
 ## Rules for the file
 
 - A command is a list of strings, or one text that is split at spaces. The only placeholder is `{module}`. Never use `&&`, `||`, `|`, `;`, `>`, `<`, a backtick, `$(` or a leading `NAME=value`.
-- Take a fact only from a file of the repository. Never invent a command, a tool or a version.
+- In a `profile`, `commands.install` installs the dependencies before the first `fullCheck`. Keep it correct for the current lock file. When the profile has no `install` command and the repository needs one, add it. Take it from a file of the repository. When no file gives an install command and there is a lock file, use the standard non-interactive install command of the lock file, for example `npm ci --ignore-scripts`.
+- Take a fact only from a file of the repository. Never invent a command, a tool or a version. The only exception is the install command of the lock file in the rule above.
 - At most {{maxFileKb}} KB. Treat the limit as a maximum, not a target. No web links. Never write a secret, a token or a password.
 
 ## Output
