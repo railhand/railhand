@@ -220,6 +220,30 @@ test('TC-333 a conflict is found, resolved, the rebase continues and the push us
   assert.deepEqual(host.createdReviews(REPO, 1).map((review) => review.body), [`${body}\n\n<!-- comment-1 -->`]);
 });
 
+test('TC-333 a rebase continue that runs again after the rebase has ended, as after a kill, is clean and fails nothing', async (t) => {
+  const h = await pushed(t, 'README.md', 'mine\n');
+  await pushToDefault(h, 'README.md', 'theirs\n');
+  await h.executor.execute([{ kind: 'rebase', storyKey: KEY, part: 1, step: 'start', round: 1 }]);
+  await writeInCheckout(h, SUB, 'README.md', 'merged\n');
+  const again = { kind: 'rebase' as const, storyKey: KEY, part: 1, step: 'continue' as const, round: 2 };
+  await h.executor.execute([again]);
+  const head = await gitOut(h, 'rev-parse', 'HEAD');
+  const report = await h.executor.execute([again]);
+  assert.deepEqual(report.failedStories, []);
+  assert.equal(await gitOut(h, 'rev-parse', 'HEAD'), head);
+  const last = (await readOutcomes(h.paths.storyDir(KEY))).at(-1);
+  assert.equal(last?.step === 'rebase' && last.clean, true);
+});
+
+test('TC-333 a rebase continue without a rebase and without the new default branch still fails', async (t) => {
+  const h = await pushed(t, 'README.md', 'mine\n');
+  await pushToDefault(h, 'README.md', 'theirs\n');
+  await h.executor.execute([{ kind: 'rebase', storyKey: KEY, part: 1, step: 'start', round: 1 }]);
+  await gitOut(h, 'rebase', '--abort');
+  const report = await h.executor.execute([{ kind: 'rebase', storyKey: KEY, part: 1, step: 'continue', round: 2 }]);
+  assert.deepEqual(report.failedStories, [KEY]);
+});
+
 test('TC-333 a comment that was posted but not saved before a kill is not posted a second time', async (t) => {
   const h = await pushed(t);
   const host = h.codeHost;

@@ -154,7 +154,7 @@ export async function rebase(ctx: ExecContext, action: RebaseAction): Promise<vo
     incoming = await incomingCommits(git, base);
     files = await startRebase(git, base);
   } else {
-    files = await continueRebase(git);
+    files = await continueRebase(git, base);
   }
   const id = partUnitId(action.storyKey, action.part, 'rebase', action.round);
   const outcome = { id, step: 'rebase' as const, ok: true as const, promptId: 'rebase', round: action.round, partNumber: action.part, conflicts: files, clean: files.length === 0, ...(incoming === undefined || incoming === '' ? {} : { ref: incoming }), ...(action.step === 'check' ? { check: true, moved: incoming !== '' } : {}) };
