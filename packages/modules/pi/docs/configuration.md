@@ -162,13 +162,25 @@ For the private agent folder, extensions and custom providers, see [How it works
 
 This config runs a cloud provider in `service` mode, with a model for one role and shorter time limits than the defaults. The model names are examples. Use names that your provider accepts.
 
+The tracker is `atlassian`, because the tracker `markdown` works in `local` mode only. The blocks `atlassian`, `jira` and `confluence` are explained in the [configuration page of atlassian](../../atlassian/docs/configuration.md). To open pull requests, also add a `codeHosts` block, as in [service.yaml](../../../cli/examples/config/service.yaml).
+
 ```yaml
 # example-config
 mode: service
-user: { name: jdoe }
-modules: { tracker: markdown, agent: pi }
+user: { name: railhand-bot, email: railhand-bot@yourcompany.example }
+modules: { tracker: atlassian, agent: pi }
 repositories: { roots: [~/projects] }
-markdown: { dir: ~/railhand }
+atlassian:
+  siteUrl: https://yourcompany.atlassian.net
+  auth:
+    method: api-token
+    emailEnv: RAILHAND_ATLASSIAN_EMAIL
+    tokenEnv: RAILHAND_ATLASSIAN_TOKEN
+jira:
+  projects:
+    PAY: {}
+confluence:
+  basePageId: "123456789"
 pi:
   command: pi
   provider: anthropic

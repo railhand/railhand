@@ -120,7 +120,9 @@ Warning: the client secret and the session secret protect an admin page. Keep th
 
 ## Full example
 
-This config runs the page in `service` mode with a login by OIDC. Two groups of the provider get the role `admin` and the role `operator`. Everyone else who is in `oidc.groups` can only read. The block shows the keys that matter for the login.
+This block sets up a login by OIDC for the page in `service` mode. Two groups of the provider get the role `admin` and the role `operator`. Everyone else who is in `oidc.groups` can only read. The block shows the keys that matter for the login.
+
+It is not a full config, because a `service` config also needs the tracker `atlassian`. Start from [service.yaml](../../../cli/examples/config/service.yaml) and add these keys after you install the plugin.
 
 ```yaml
 mode: service

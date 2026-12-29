@@ -179,6 +179,7 @@ This config sets every block. It uses the defaults of most keys, and it changes 
 ```yaml
 # example-config
 mode: local
+user: { name: jdoe }
 modules:
   tracker: atlassian
   notifiers: [jira-mention]
