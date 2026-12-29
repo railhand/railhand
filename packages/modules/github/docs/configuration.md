@@ -77,7 +77,7 @@ The login secrets are different. The config only names the variables, and you ch
 | `RAILHAND_GITHUB_APP_ID` | `codeHosts.auth.appIdEnv` | The App ID of the GitHub App. |
 | `RAILHAND_GITHUB_APP_KEY` | `codeHosts.auth.privateKeyEnv` | The whole private key in PEM format, with the `BEGIN` and `END` lines. One line with `\n` for the line breaks also works. |
 
-The module reads a variable at each call, so a new token works without a restart. It reads the key only from the variable and never from a file path. It never writes a token, a key or a login token of an App to a log or into an error message.
+A running process keeps the variables that it had at its start. After you change a token or a key, restart `railhand serve`. The module reads the key only from the variable and never from a file path. It never writes a token, a key or a login token of an App to a log or into an error message.
 
 Warning: a token or a GitHub App gives access to your real repositories. Create one only when you are ready to let `railhand` open real draft pull requests. Use a test repository first.
 

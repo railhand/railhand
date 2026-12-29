@@ -141,7 +141,7 @@ The secrets are different variables. The config only names them, and you choose 
 | `RAILHAND_LDAP_PASSWORD` | `ldap.bindPasswordEnv` | The password of the service account. |
 | `RAILHAND_WEB_SECRET` | `web.sessionSecretEnv` | The secret that signs the session cookies. It needs at least 32 characters. |
 
-The password that a person types in the form is never a variable. The module passes it to the directory and never stores or logs it. The module reads the service password at each login, so a new password works without a restart. The engine hides the value in its logs.
+The password that a person types in the form is never a variable. The module passes it to the directory and never stores or logs it. A running process keeps the variables that it had at its start, so restart `railhand serve` after you change the service password. The engine hides the value in its logs.
 
 1. Make a long random text for the session secret. Run the command that fits your system.
 
