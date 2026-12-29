@@ -10,7 +10,11 @@ import type { RebaseDone } from './types.ts';
  * and looks for commits of the default branch that the part branch does not have (`rebase` step `check`).
  */
 
-/** How many checks one part may make for each fix round that the story allows. A default branch that moves all the time must not loop for ever (NFR-05). */
+/**
+ * How many rebase steps one part may make for each fix round that the story allows, before it stops checking the default branch.
+ * The number of steps counts every `rebase` action (`check`, `start` and `continue`), so one rebase uses two or more of them.
+ * A default branch that moves all the time must not loop for ever (NFR-05). The conflict rounds have their own limit (AC-316.4).
+ */
 const CHECKS_PER_ROUND = 3;
 
 /** True while the part has not used all its checks of the default branch (NFR-05). */
