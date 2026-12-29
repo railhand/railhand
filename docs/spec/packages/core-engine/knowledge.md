@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-13
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -77,7 +77,7 @@ Additional rules (D-42):
 #### FR-507 Incremental refresh
 - AC-507.1 WHEN a file is expired THE orchestrator SHALL run `refresh-knowledge` with the current file, `git log` and `git diff` of its input files between `sourceCommit` and the current commit, and the added and deleted input files.
 - AC-507.2 WHEN the result is `changed: false` THE orchestrator SHALL set only `validated` and `sourceCommit`.
-- AC-507.3 WHEN the result is `changed: true` THE orchestrator SHALL move the old file to `history/<name>-<updated>.md` with `:` replaced by `-` (for example `profile-2026-10-18T09-12-00Z.md`), save the new content, set `updated`, and add the `changeLogLine`.
+- AC-507.3 WHEN the result is `changed: true` THE orchestrator SHALL move the old file to `history/<name>-<updated>.md` with `:` replaced by `-` (for example `profile-2026-10-18T09-12-00Z.md`), save the new content, set `updated`, and add the `changeLogLine`. WHEN the orchestrator adds a change log line to a knowledge file THE file SHALL keep only the last 20 entries of `## Change log`.
 - AC-507.4 THE `refresh-knowledge` unit SHALL receive the configured `knowledge.maxFileKb` as the prompt variable `maxFileKb`. THE prompt SHALL require updated content to stay within that value.
 
 #### FR-508 Knowledge version per mode
@@ -198,7 +198,7 @@ verified: true
 | TC-511 | AC-506.1 | `validated` 2026-10-18T00:00Z, ttl `7d` | `isFresh` at 2026-10-24T23:59Z and 2026-10-25T00:01Z | true, false |
 | TC-512 | AC-506.2 | changed `pom.xml` hash | `isFresh` | false |
 | TC-513 | AC-507.1, AC-507.2 | refresh result `changed: false` | service | only `validated` and `sourceCommit` change, `updated` stays |
-| TC-514 | AC-507.3 | refresh result `changed: true` | service | old file in `history/`, `updated` set, change log line added |
+| TC-514 | AC-507.3 | refresh result `changed: true` | service | old file in `history/`, `updated` set, change log line added. A change log with more than 20 entries keeps the last 20 |
 | TC-515 | AC-508.2 | GitHub Actions mode, `profile.md` updated differs from the record | unit run | `knowledge-changed` event in the run log, the new time saved in the record and the PR report line |
 | TC-516 | AC-509.1, AC-509.2 | index `versionModel: minor`, version `4.1.3`, files `common.md`, `4.1.md` | merge | one file, common rules first, `libraryFiles` with two entries |
 | TC-517 | AC-509.3 | version `4.3.0`, lines `4.1`, `4.2` | merge | uses `4.2.md`, notification kind `best-practices-missing` with the exact command |

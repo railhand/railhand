@@ -1,4 +1,4 @@
-import { appendChangeLog, parseDocument, renderDocument, setSection, withMeta } from './frontmatter.ts';
+import { appendChangeLog, keepLastChangeLogEntries, parseDocument, renderDocument, setSection, withMeta } from './frontmatter.ts';
 import { checkBeforeSave, checkKnowledgeFile, describeFindings } from './checks.ts';
 import type { KnowledgeFile, KnowledgeStore } from './files.ts';
 import { inputsHashOf } from './inventory.ts';
@@ -22,11 +22,15 @@ export function prepareProfile(content: string, differences: readonly string[]):
   return renderDocument({ ...doc.data, verified: false }, body);
 }
 
-/** Adds a change log line `<date>: <text>` to the content, when the text has a change log section. */
+/** The change log of a knowledge file keeps this many entries, so it cannot grow over the size limit. `history/` has the older files. */
+const MAX_CHANGE_LOG_ENTRIES = 20;
+
+/** Adds a change log line `<date>: <text>` to the content, when the text has a change log section, and removes the oldest entries. */
 export function withChangeLog(content: string, ctx: Pick<KnowledgeContext, 'clock'>, line: string | undefined): string {
   const doc = parseDocument(content);
   if (doc === undefined || line === undefined || line.trim() === '') return content;
-  return renderDocument(doc.data, appendChangeLog(doc.body, `${isoSeconds(ctx.clock.now()).slice(0, 10)}: ${line.trim()}`));
+  const body = appendChangeLog(doc.body, `${isoSeconds(ctx.clock.now()).slice(0, 10)}: ${line.trim()}`);
+  return renderDocument(doc.data, keepLastChangeLogEntries(body, MAX_CHANGE_LOG_ENTRIES));
 }
 
 /** The keys that the agent owns in a file: it may change or remove them. Every other key of the old file stays when the agent leaves it out. */
