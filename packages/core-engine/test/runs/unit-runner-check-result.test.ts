@@ -89,3 +89,20 @@ test('TC-636 the failure keeps the newest refused result that passed the schema,
     assert.equal((result.refusedResult as { summary: string } | undefined)?.summary, summary);
   }
 });
+
+test('TC-636 the repair run of a long result gets the whole result, so no part of it is lost', async (t) => {
+  // The four knowledge files of `analyze-repository` can make a result much longer than 50,000 characters.
+  const long = JSON.stringify({ summary: 'done', changedFiles: [], notes: ['a'.repeat(120_000), 'last note of the result'] });
+  const kit = await makeRunner(t, { behaviors: [writes(long), writes(VALID_AGENT_RESULT)] });
+  let calls = 0;
+  const checkResult = (): string[] => {
+    calls += 1;
+    return calls === 1 ? ['summary: The file has 41000 bytes, the limit is 40960 bytes'] : [];
+  };
+  const result = await kit.runner.run(kit.input({ checkResult }));
+  assert.ok(result.ok);
+  assert.equal(result.runs, 2);
+  const repairPrompt = await readFile(kit.agent.inputs[1]?.promptFile ?? '', 'utf8');
+  assert.ok(repairPrompt.includes('last note of the result'), 'the repair prompt has the end of the earlier result');
+  assert.ok(repairPrompt.includes(long), 'the repair prompt has the whole earlier result');
+});

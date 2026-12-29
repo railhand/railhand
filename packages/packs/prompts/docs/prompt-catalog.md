@@ -56,7 +56,7 @@ The column "Tool profile" is the value of `toolProfileOf` in the engine. It come
 | `write-pr-description` | developer | Writes the title and the description of the pull request of one part. | `pr-description` | read-only | Delivery, before the draft pull request opens |
 | `handle-pr-comment` | developer | Decides if a pull request comment needs a code fix or a reply, and fixes the code when needed. | `pr-comment` | edit-build | Part state `PR_REVIEW`, for each open review thread |
 | `lead-triage` | team-lead | Chooses the next action for a failed work unit from a fixed list. | `lead-decision` | read-only | Team Lead advisor, after an unclear failure |
-| `repair-result` | inherit, the role of the failed run | Repairs a `result.json` that is not valid against the output schema. | the schema of the failed run | read-only | Agent run, once after an invalid `result.json` |
+| `repair-result` | inherit, the role of the failed run | Repairs a `result.json` that is not valid against the output schema, or that failed a check of its content. | the schema of the failed run | read-only | Agent run, once after an invalid `result.json` |
 
 Some facts are not clear from the table:
 
