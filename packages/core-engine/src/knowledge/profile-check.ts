@@ -59,8 +59,9 @@ function blockedForProfile(ctx: KnowledgeContext, store: KnowledgeStore, why: st
 }
 
 /** A timeout or a stop is not a fault of the profile, so there is no fix round (AC-504.4, AC-504.6). */
-function blockedForTimeout(ctx: KnowledgeContext, store: KnowledgeStore, argv: readonly string[]): ProfileGateOutcome {
-  return blockedForProfile(ctx, store, `The command ${argv.join(' ')} timed out or was stopped, so it is not a fault of the profile`);
+function blockedForTimeout(ctx: KnowledgeContext, store: KnowledgeStore, key: 'install' | 'fullCheck', argv: readonly string[]): ProfileGateOutcome {
+  const more = `When it needs more time, set timeouts.${key} (minutes) in ${store.path('profile.md')}`;
+  return blockedForProfile(ctx, store, `The command ${argv.join(' ')} timed out or was stopped, so it is not a fault of the profile. ${more}`);
 }
 
 /** Why the fix rounds did not help. `excerpt` is already masked (`excerptOf`), so its end is safe to show. */
@@ -75,7 +76,7 @@ async function failedTool(ctx: KnowledgeContext, profile: Profile): Promise<stri
     const parsed = parseCommand(tool.command);
     if (!parsed.ok) return tool.name;
     try {
-      const result = await runProfileCommand(ctx, profile, parsed.argv);
+      const result = await runProfileCommand(ctx, profile, 'tools', parsed.argv);
       if (result.exitCode !== 0) return tool.name;
       if (tool.expect !== undefined && !matchesExpect(tool.expect, result.output)) return tool.name;
     } catch {
@@ -188,9 +189,9 @@ async function installDependencies(ctx: KnowledgeContext, store: KnowledgeStore,
   const line = profile.commands.install;
   const parsed = line === undefined ? undefined : parseCommand(line);
   if (!parsed?.ok) return 'continue';
-  const result = await runProfileCommand(ctx, profile, parsed.argv);
+  const result = await runProfileCommand(ctx, profile, 'install', parsed.argv);
   if (stopped(ctx)) return STOPPED;
-  if (result.timedOut || result.exitCode === -1) return blockedForTimeout(ctx, store, parsed.argv);
+  if (result.timedOut || result.exitCode === -1) return blockedForTimeout(ctx, store, 'install', parsed.argv);
   if (result.exitCode === 0) return 'continue';
   const blocked = await fixRound(ctx, store, file, parsed.argv.join(' '), excerptOf(ctx, result.output));
   return blocked ?? 'retry';
@@ -210,14 +211,14 @@ async function verify(ctx: KnowledgeContext, store: KnowledgeStore, file: Knowle
   }
   const installed = await installDependencies(ctx, store, file, profile);
   if (installed !== 'continue') return installed;
-  const result = await runProfileCommand(ctx, profile, parsed.argv);
+  const result = await runProfileCommand(ctx, profile, 'fullCheck', parsed.argv);
   if (stopped(ctx)) return STOPPED;
   if (result.exitCode === 0) {
     await markVerified(store, file);
     await writeFixRounds(store.dir, 0);
     return { status: 'ok' };
   }
-  if (result.timedOut || result.exitCode === -1) return blockedForTimeout(ctx, store, parsed.argv);
+  if (result.timedOut || result.exitCode === -1) return blockedForTimeout(ctx, store, 'fullCheck', parsed.argv);
   const blocked = await fixRound(ctx, store, file, parsed.argv.join(' '), excerptOf(ctx, result.output));
   return blocked ?? 'retry';
 }

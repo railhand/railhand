@@ -5,12 +5,16 @@ import { parseDocument, renderDocument } from './frontmatter.ts';
 const CommandValue = z.union([z.string(), z.array(z.string())]);
 const EnvValue = z.union([z.string(), z.null()]).transform((value) => value ?? '');
 
+/** `timeouts` in minutes per command. An entry that is not a number is dropped, as the gates do. */
+const Timeouts = z.record(z.string(), z.unknown()).transform((record) => Object.fromEntries(Object.entries(record).filter((entry): entry is [string, number] => typeof entry[1] === 'number')));
+
 const ProfileSchema = z.object({
   technologies: z.array(z.object({ name: z.string(), version: z.union([z.null(), z.coerce.string()]).transform((value) => value ?? '') })).default([]),
   tools: z.array(z.object({ name: z.string(), command: CommandValue, expect: z.string().optional() })).default([]),
   env: z.record(z.string(), EnvValue).default({}),
   commands: z.record(z.string(), CommandValue).default({}),
   verified: z.boolean().optional(),
+  timeouts: Timeouts.optional().catch(undefined),
   autonomy: z.string().optional(),
   humanReviewAreas: z.array(z.string()).optional().catch(undefined),
 });
