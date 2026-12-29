@@ -105,6 +105,8 @@ Legend: purple is the state that waits for a person and teal is the end.
 
 The state `REBASING` is not in the figure. The part goes there when the default branch moved or the pull request is in conflict. It always returns to the state before. After a rebase, gates 2 to 5 run again. Gate 6 does not run again when the work already passed it.
 
+You can add commits to the branch of the pull request. Railhand takes them before it works on the part again, and it never removes a commit that it did not create. When your commits and its own commits cannot be joined by a fast forward, the part becomes `BLOCKED` and the message says what to do.
+
 - A part starts coding only when the first plan of every part has passed and every part that blocks it is `DONE`.
 - A part opens a draft pull request. It never merges it.
 - When the part has a bot reviewer (`codeHosts.botReviewer: copilot`), the orchestrator answers the bot comments. After `limits.maxFixRounds` rounds it goes on to `HUMAN_REVIEW` and lists the open comments in the pull request.
