@@ -87,8 +87,11 @@ export interface KnowledgeGit {
   history(dir: string, from: string, to: string, paths: string[]): Promise<InputHistory>;
 }
 
-/** The result of one agent unit. A failure never throws. `error` keeps the `OrchError` of a failed run so transient errors can be retried (AC-511.2). */
-export type UnitOutcome<T> = { ok: true; result: T } | { ok: false; message: string; error?: OrchError };
+/**
+ * The result of one agent unit. A failure never throws. `error` keeps the `OrchError` of a failed run so transient errors can be retried (AC-511.2).
+ * `refusedResult` is a result that passed the schema and that `checkResult` refused (`UnitFailure.refusedResult`).
+ */
+export type UnitOutcome<T> = { ok: true; result: T } | { ok: false; message: string; error?: OrchError; refusedResult?: T };
 
 /** What every unit call has. */
 export interface UnitCall {

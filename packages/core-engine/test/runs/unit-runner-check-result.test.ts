@@ -71,3 +71,21 @@ test('TC-636 the extra check never sees a result that failed the schema', async 
   assert.equal(result.runs, 2);
   assert.deepEqual(seen, [{ summary: 'done', changedFiles: [], notes: [] }]);
 });
+
+test('TC-636 the failure keeps the newest refused result that passed the schema, and none after a run that did not complete', async (t) => {
+  const second = JSON.stringify({ summary: 'second', changedFiles: [], notes: [] });
+  const refuse = (): string[] => ['summary: still wrong'];
+  const cases = [
+    { behaviors: [writes(VALID_AGENT_RESULT), writes(second)], summary: 'second' },
+    { behaviors: [writes(VALID_AGENT_RESULT), writes('{"summary": 1}')], summary: 'done' },
+    { behaviors: [writes('{"summary": 1}'), writes(second)], summary: 'second' },
+    { behaviors: [writes('{"summary": 1}'), writes('{"summary": 2}')], summary: undefined },
+    { behaviors: [writes(VALID_AGENT_RESULT), () => ({ status: 'failed' as const })], summary: undefined },
+  ];
+  for (const { behaviors, summary } of cases) {
+    const kit = await makeRunner(t, { behaviors });
+    const result = await kit.runner.run(kit.input({ checkResult: refuse }));
+    assert.ok(!result.ok);
+    assert.equal((result.refusedResult as { summary: string } | undefined)?.summary, summary);
+  }
+});
