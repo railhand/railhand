@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-10-25
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -70,8 +70,8 @@ THIRD_PARTY_LICENSES.md
 
 | ID | Role | Output schema | Main variables |
 |---|---|---|---|
-| `analyze-repository` | architect | `repo-knowledge` | `repoKnowledge` (inventory), `maxFileKb` (configured knowledge file size), context files |
-| `refresh-knowledge` | architect | `knowledge-refresh` | `currentFile`, `gitLog`, `diff`, `maxFileKb` (configured knowledge file size) |
+| `analyze-repository` | architect | `repo-knowledge` | `repoKnowledge` (inventory), `maxFileKb` (configured knowledge file size less 1 KB, AC-503.5), context files |
+| `refresh-knowledge` | architect | `knowledge-refresh` | `currentFile`, `gitLog`, `diff`, `maxFileKb` (configured knowledge file size less 1 KB, AC-507.4) |
 | `fix-profile` | architect | `knowledge-refresh` | `currentFile`, `failedCommand`, `logExcerpt` |
 | `update-best-practices` | architect | `best-practices-update` | `technology`, `versionLine`, `currentFile` |
 | `analyze-requirements` | architect | `requirements-review` | `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary` |
