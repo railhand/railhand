@@ -162,8 +162,12 @@ export async function assertPlainTodo(git: GitContext): Promise<void> {
   if (bad !== undefined) throw new OrchError('permanent', `The rebase todo list has a line that is not a plain pick: ${JSON.stringify(bad.slice(0, 80))}. The rebase is not continued.`, { system: 'git' });
 }
 
-/** Marks the resolved files, continues the rebase and returns the files of the next conflict, empty when the rebase is done. */
-export async function continueRebase(git: GitContext): Promise<string[]> {
+/**
+ * Marks the resolved files, continues the rebase onto `base` and returns the files of the next conflict, empty when the rebase is done.
+ * With no open rebase and `base` in the branch it is done already: the action runs again after a kill, or the agent ended the rebase.
+ */
+export async function continueRebase(git: GitContext, base?: string): Promise<string[]> {
+  if (base !== undefined && !(await rebaseInProgress(git)) && (await incomingCommits(git, base)) === '') return [];
   await assertPlainTodo(git);
   await run(git, ['add', '--all']);
   try {

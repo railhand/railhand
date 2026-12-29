@@ -98,6 +98,17 @@ test('TC-524 knowledge refresh shows the approval question when the commands cha
   assert.match(io.lines.join('\n'), /fullCheck: mvn clean verify/);
 });
 
+test('TC-535 a blocked knowledge refresh says to run the command again, not to resume a story that does not exist', async (t) => {
+  const rig = await ready(t);
+  rig.commandResults.java = { exitCode: 1, output: 'java: not found', timedOut: false };
+  const io = output();
+  assert.equal(await knowledgeCommand(['refresh', REPO.name], depsOf(rig), io), 1);
+  const text = io.errors.join('\n');
+  assert.match(text, /The profile check for demo-service is blocked/);
+  assert.match(text, /run again: railhand knowledge refresh demo-service/);
+  assert.doesNotMatch(text, /railhand resume|resume the story/);
+});
+
 test('TC-510 an unknown sub-command or a missing argument exits with code 2', async (t) => {
   const rig = await makeRig(t);
   const io = output();

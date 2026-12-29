@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { ErrorKind, OutputSchemaId } from '@railhand/core-api';
 import { CallLog } from '@railhand/core-testkit';
-import type { CodeGateRequest, FailureSink, GateReport, GateRequest, GateService, ProfileService, RepoSettings, SpecGateRequest, KnowledgeAnswer, KnowledgeCallOptions, KnowledgeResult, KnowledgeStep, StepFailure, UnitService } from '../../src/engine/services.ts';
+import type { CodeGateRequest, InstallRequest, FailureSink, GateReport, GateRequest, GateService, ProfileService, RepoSettings, SpecGateRequest, KnowledgeAnswer, KnowledgeCallOptions, KnowledgeResult, KnowledgeStep, StepFailure, UnitService } from '../../src/engine/services.ts';
 import { packVariableProblems } from './pack-variables.ts';
 import { formatUnitId } from '../../src/runs/unit-id.ts';
 import type { UnitFailure, UnitInput, UnitResult } from '../../src/runs/types.ts';
@@ -60,7 +60,16 @@ export class FakeGates implements GateService {
   readonly requests: SpecGateRequest[] = [];
   /** The requests of the code gates. */
   readonly codeRequests: CodeGateRequest[] = [];
+  /** The requests of the install before an agent. */
+  readonly installs: InstallRequest[] = [];
+  /** What the install does instead of its success. */
+  installFailure: (() => Promise<string | undefined>) | undefined;
   readonly #queue: GateReport[][] = [];
+
+  install(request: InstallRequest): Promise<string | undefined> {
+    this.installs.push(request);
+    return this.installFailure?.() ?? Promise.resolve(undefined);
+  }
 
   queue(...reports: GateReport[][]): this {
     this.#queue.push(...reports);
