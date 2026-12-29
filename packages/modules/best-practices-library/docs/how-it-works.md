@@ -143,7 +143,7 @@ The module returns the library file, and only the text of `BP-KOTLIN-003` is you
 
 - The errors of the module for a bad reference, a read only source and a folder or file that cannot be read have the kind `permanent`. A failed write gives the error of the system as it is. The module does not retry, because it makes no network call.
 - A rename on Windows is tried again up to 5 times, after 50, 100, 200, 400 and 800 milliseconds, when the system answers `EPERM` or `EBUSY`. This is a function of the engine.
-- The module sets no time limit and no size limit. The command `best-practices update` checks the size of a new file against `knowledge.maxFileKb`, and it scans the text for secrets before it writes.
+- The module sets no time limit and no size limit. The command `best-practices update` checks each new file against a fixed limit of 20 KB (AC-2102.1). The key `knowledge.maxFileKb` does not change this limit. The command also scans the text for secrets before it writes.
 
 ### Safety rules
 
