@@ -107,10 +107,15 @@ export interface AnalyzeCall extends UnitCall {
   checkResult?: (result: RepoKnowledge) => readonly string[];
 }
 
+/** The call of `refresh-knowledge`, with the same kind of result check as `AnalyzeCall` (AC-507.4). */
+export interface RefreshCall extends UnitCall {
+  checkResult?: (result: KnowledgeRefresh) => readonly string[];
+}
+
 /** The four agent runs of the knowledge step. The real one is `createKnowledgeUnits`. */
 export interface KnowledgeUnits {
   analyze(call: AnalyzeCall): Promise<UnitOutcome<RepoKnowledge>>;
-  refresh(call: UnitCall): Promise<UnitOutcome<KnowledgeRefresh>>;
+  refresh(call: RefreshCall): Promise<UnitOutcome<KnowledgeRefresh>>;
   fixProfile(call: UnitCall): Promise<UnitOutcome<KnowledgeRefresh>>;
   updateBestPractices(call: UnitCall): Promise<UnitOutcome<BestPracticesUpdate>>;
 }

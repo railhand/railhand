@@ -4,8 +4,9 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CoreConfigSchema } from '../../src/config/core-schema.ts';
 import { knowledgeDirOf } from '../../src/knowledge/kinds.ts';
-import { approveAndPrepare, knowledge, makeRig, REPO, rulesText, STORY } from './service-helpers.ts';
+import { approveAndPrepare, knowledge, makeRig, profileText, REPO, rulesText, STORY } from './service-helpers.ts';
 import type { Rig } from './service-helpers.ts';
+import type { RefreshCall } from '../../src/knowledge/types.ts';
 
 const dirOf = (root: string): string => knowledgeDirOf(root, REPO.name);
 
@@ -38,7 +39,49 @@ test('TC-537 refresh-knowledge receives the configured knowledge file size limit
   const result = await rig.service.prepare(REPO, STORY);
   assert.equal(result.status, 'ready');
   assert.ok(limits.length > 0);
-  assert.ok(limits.every((limit) => limit === '32'));
+  assert.ok(limits.every((limit) => limit === '31'));
+});
+
+/** The problems that the check of each refresh call finds in each of the given contents. The refresh itself changes nothing. */
+async function refreshProblems(t: Parameters<typeof makeRig>[0], file: string, contents: string[]): Promise<(readonly string[])[]> {
+  const rig = await readyRig(t);
+  rig.clock.advance(8 * 86_400_000);
+  const problems: (readonly string[])[] = [];
+  rig.units.refreshQueue = [
+    (call) => {
+      if (call.variables.currentFile?.includes(file) === true) {
+        const check = (call as RefreshCall).checkResult;
+        assert.ok(check, 'the call has a result check');
+        for (const content of contents) problems.push(check({ changed: true, content, changeLogLine: 'Rule text changed' }));
+        problems.push(check({ changed: false }));
+      }
+      return { ok: true, result: { changed: false } };
+    },
+  ];
+  await rig.service.prepare(REPO, STORY);
+  return problems;
+}
+
+/** A valid `standards.md` of exactly `bytes` bytes, as an agent gives it. */
+function standardsOfSize(bytes: number): string {
+  const base = rulesText('standards', 'STD-001');
+  return base.replace('The rule text.', `The rule text.${'x'.repeat(bytes - Buffer.byteLength(base))}`);
+}
+
+test('TC-537 content at the limit that the prompt gets still fits after the orchestrator adds its text', async (t) => {
+  // The default limit is 40 KB, the prompt gets 39 KB.
+  const problems = await refreshProblems(t, '# standards', [standardsOfSize(39 * 1024), standardsOfSize(40 * 1024)]);
+  assert.deepEqual(problems[0], []);
+  assert.match(problems[1]?.join() ?? '', /^The file has \d+ bytes, the limit is 40960 bytes$/);
+  assert.deepEqual(problems[2], []);
+});
+
+test('TC-527 the refresh gives the runner the checks of a save, without the version check', async (t) => {
+  const noLog = rulesText('standards', 'STD-001').replace(/\n## Change log[\s\S]*$/, '\n');
+  assert.deepEqual((await refreshProblems(t, '# standards', [noLog]))[0], ['The file has no section "## Change log"']);
+  // A version that is a phrase does not lose the refresh, because the best-practices merge handles it (AC-509.6).
+  const phrase = profileText({}, { technologies: [{ name: 'spring-boot', version: 'the newest one' }] });
+  assert.deepEqual((await refreshProblems(t, '# Profile', [phrase]))[0], []);
 });
 
 test('TC-514 changed true moves the old file to history, sets updated and adds the change log line', async (t) => {
