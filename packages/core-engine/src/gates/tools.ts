@@ -46,7 +46,7 @@ function wordsOf(line: string, module: string | undefined): { words: string[]; s
 }
 
 /** The time limit of a command in milliseconds: `timeouts` of the profile in minutes, default 30 and 60 for `fullCheck` (section 3.1). */
-export function timeoutMs(profile: GateProfile, key: string): number {
+export function timeoutMs(profile: { timeouts?: Record<string, number> | undefined }, key: string): number {
   const minutes = profile.timeouts?.[key] ?? (key === 'fullCheck' ? 60 : 30);
   return minutes * 60_000;
 }

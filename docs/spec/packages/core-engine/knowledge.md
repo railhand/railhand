@@ -51,7 +51,7 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 
 #### FR-504 Profile check
 - AC-504.1 AFTER the analysis and the approval of FR-512 THE orchestrator SHALL run each `tools[]` check of the profile (`command` and an expected version pattern) and IF a tool is missing THEN the story SHALL become `BLOCKED` with the tool name.
-- AC-504.2 AFTER the approval of FR-512 THE orchestrator SHALL run `commands.fullCheck` once with the `env` of the profile (for example `JAVA_HOME`) and SHALL set `verified: true` WHEN it exits 0.
+- AC-504.2 AFTER the approval of FR-512 THE orchestrator SHALL run `commands.fullCheck` once with the `env` of the profile (for example `JAVA_HOME`) and SHALL set `verified: true` WHEN it exits 0. The profile check SHALL give `commands.fullCheck` and `commands.install` the time limits of `timeouts` in the profile (quality-gates section 3.1: 30 minutes by default, 60 for `fullCheck`), and the reason of a timeout SHALL name the `timeouts` key.
 - AC-504.3 WHEN the check fails THE orchestrator SHALL run `fix-profile` with the log excerpt, at most 2 rounds, and IF it still fails THEN the story SHALL become `BLOCKED` with the reason of AC-504.7.
 - AC-504.4 WHEN `fullCheck` times out or is stopped (it is not a fault of the profile) THE story SHALL become `BLOCKED` at once with a message that says so, and `fix-profile` SHALL NOT run.
 - AC-504.5 WHEN the profile is not verified, `commands.fullCheck` is set and `commands.install` is not empty, THE orchestrator SHALL run `commands.install` once with the `env` of the profile and the approved commands, AFTER the approval of FR-512 and the tool checks and BEFORE the first `fullCheck`. A zero exit code continues to `fullCheck`. A missing or empty `commands.install` runs nothing. An already verified profile runs no install command.
@@ -191,7 +191,7 @@ verified: true
 | TC-504 | AC-502.3 | extra file with pattern `*.bazel` | inventory | `BUILD.bazel` is an input |
 | TC-505 | AC-503.2 | result with one difference "README says Java 17, pom says 21" | save | `## Differences` has the line |
 | TC-506 | AC-504.1 | tool `java` check output without "version \"21" | profile check | `BLOCKED` with `java` |
-| TC-507 | AC-504.2 to AC-504.4 | `fullCheck` fails twice, `fix-profile` gives two new profiles, both fail. Also a `fullCheck` that times out | profile check | 2 fix rounds, then `BLOCKED` with the `overrides.md` path. The timeout gives `BLOCKED` at once and no fix round |
+| TC-507 | AC-504.2 to AC-504.4 | `fullCheck` fails twice, `fix-profile` gives two new profiles, both fail. Also a `fullCheck` that times out | profile check | 2 fix rounds, then `BLOCKED` with the `overrides.md` path. The timeout gives `BLOCKED` at once and no fix round, and names `timeouts.fullCheck`. With `timeouts` in the profile, `install` and `fullCheck` get these limits, without it 30 and 60 minutes |
 | TC-508 | AC-505.1, AC-505.2 | a file without `## Change log`, one of 21 KB, one with `https://x.example`, one with a fake leak | checks | four findings, nothing saved |
 | TC-509 | AC-505.3, AC-511.1 | refresh of `standards.md` fails checks | service run | old file kept, warning logged, story continues |
 | TC-510 | AC-505.4 | knowledge clear | command | `overrides.md` still exists, unchanged |
