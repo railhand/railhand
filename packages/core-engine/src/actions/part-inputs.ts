@@ -1,15 +1,14 @@
 import { join } from 'node:path';
-import { parseRepoRef } from '@railhand/core-api';
 import type { StoryRecord } from '@railhand/core-api';
-import { sourceDirOf } from '../knowledge/kinds.ts';
-import { isDir } from '../platform/files.ts';
 import type { ContextFile, UnitInput } from '../runs/types.ts';
 import type { RunUnitAction } from '../workflow/actions.ts';
+import { startUnitId } from '../engine/tick.ts';
 import type { ExecContext } from './context.ts';
 import { readGateReport, readPlanFiles } from './delivery.ts';
 import { diffText, gitContext } from './git.ts';
 import { findPart, partEnv } from './part-env.ts';
 import { partContextFiles } from './part-context.ts';
+import { sourceCloneOf } from './source-clone.ts';
 import { readSpec } from './spec-files.ts';
 import { readKnowledge } from './unit-inputs.ts';
 import { subTaskKeyOf } from '../workflow/ids.ts';
@@ -36,12 +35,9 @@ async function profileEnvOf(ctx: ExecContext, record: StoryRecord, promptId: str
 }
 
 /** The folder where an agent reads the code: the checkout of the part, or for the plan prompts the source clone of the knowledge. */
-async function codeFolder(ctx: ExecContext, record: StoryRecord, checkoutDir: string, promptId: string): Promise<string | undefined> {
-  if (DEVELOPER_PROMPTS.includes(promptId)) return checkoutDir;
-  if (record.repository === undefined) return undefined;
-  const folder = ctx.options.repoFolder?.(record.repository) ?? parseRepoRef(record.repository)?.name ?? '';
-  const source = folder === '' ? undefined : sourceDirOf(ctx.paths.checkoutsDir, folder);
-  return source !== undefined && (await isDir(source)) ? source : undefined;
+async function codeFolder(ctx: ExecContext, record: StoryRecord, checkoutDir: string, action: RunUnitAction): Promise<string | undefined> {
+  if (DEVELOPER_PROMPTS.includes(action.promptId)) return checkoutDir;
+  return sourceCloneOf(ctx, record, ctx.options.signalOf?.(startUnitId(action)));
 }
 
 async function diffOf(ctx: ExecContext, storyKey: string, partNumber: number): Promise<string> {
@@ -80,7 +76,7 @@ export async function buildPartUnitInput(ctx: ExecContext, record: StoryRecord, 
     ...action.variables,
   };
 
-  const checkout = await codeFolder(ctx, record, ctx.paths.checkoutDir(subTaskKey), action.promptId);
+  const checkout = await codeFolder(ctx, record, ctx.paths.checkoutDir(subTaskKey), action);
   const extraSkills = extraSkillsOf(record, action.promptId);
   const profileEnv = await profileEnvOf(ctx, record, action.promptId);
   return {

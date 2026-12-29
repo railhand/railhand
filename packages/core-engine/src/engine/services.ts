@@ -155,6 +155,8 @@ export interface KnowledgeStep {
   prepare(repository: string, story: StoryRecord, options?: KnowledgeCallOptions): Promise<KnowledgeResult>;
   /** Gives the answers of a person to an approval round. The workflow calls `prepare` again after `approved`. */
   answer(repository: string, story: StoryRecord, answers: RoundAnswers, user: TrackerUser): Promise<KnowledgeAnswer>;
+  /** Makes the source clone of the repository when it is missing (AC-808.7). Optional: a step without clones has none. */
+  ensureSource?(repository: string, signal?: AbortSignal): Promise<void>;
 }
 
 /** One failure of a work unit for the Team Lead (FR-702). */

@@ -2,15 +2,15 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { errorMessage, parseRepoRef } from '@railhand/core-api';
 import type { Issue, StoryRecord } from '@railhand/core-api';
-import { sourceDirOf } from '../knowledge/kinds.ts';
-import { isDir } from '../platform/files.ts';
 import type { ContextFile, UnitInput } from '../runs/types.ts';
 import type { RunUnitAction } from '../workflow/actions.ts';
+import { startUnitId } from '../engine/tick.ts';
 import type { ExecContext } from './context.ts';
 import { knowledgeContextFiles } from './part-context.ts';
 import { readStoryKnowledge } from './knowledge-read.ts';
 import { relatedContext } from './related-repositories.ts';
 import { readStoryText } from './review-files.ts';
+import { sourceCloneOf } from './source-clone.ts';
 import { readTextOr } from './json-file.ts';
 
 const DEFAULT_MAX_ATTACHMENT_BYTES = 2_000_000;
@@ -69,12 +69,10 @@ async function attachmentFiles(ctx: ExecContext, storyKey: string, issue: Issue)
 }
 
 /** The folder of the target repository as a line for `repositories.md`, and the folder itself (AC-808.7). */
-async function locatedRepositories(ctx: ExecContext, record: StoryRecord): Promise<{ line: string; path?: string }> {
+async function locatedRepositories(ctx: ExecContext, record: StoryRecord, signal: AbortSignal | undefined): Promise<{ line: string; path?: string }> {
   const ref = record.repository === undefined ? undefined : parseRepoRef(record.repository);
-  const folder = record.repository === undefined ? undefined : (ctx.options.repoFolder?.(record.repository) ?? ref?.name);
-  if (ref === undefined || folder === undefined) return { line: '' };
-  const source = sourceDirOf(ctx.paths.checkoutsDir, folder);
-  if (!(await isDir(source))) return { line: '' };
+  const source = ref === undefined ? undefined : await sourceCloneOf(ctx, record, signal);
+  if (ref === undefined || source === undefined) return { line: '' };
   return { line: `- ${ref.name}: ${source} (clone)`, path: source };
 }
 
@@ -90,7 +88,7 @@ export async function buildUnitInput(ctx: ExecContext, record: StoryRecord, acti
   const attachments = await attachmentFiles(ctx, record.key, issue);
   const requirements = await readTextOr(join(storyDir, 'requirements.md'), '');
   const decisions = await readTextOr(join(storyDir, 'decisions.md'), '');
-  const target = await locatedRepositories(ctx, record);
+  const target = await locatedRepositories(ctx, record, ctx.options.signalOf?.(startUnitId(action)));
   const related = await relatedContext(ctx.ports.locator, record, storyDir, action.promptId, target.path);
   const repositories = [target.line, ...related.lines].filter((line) => line !== '').join('\n');
   // The analysis of a review request reads the pull request too (AC-320.3). The text is saved by `review-read`.
