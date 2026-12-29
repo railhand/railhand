@@ -9,7 +9,10 @@ export function checkoutsOf(options: Pick<ExecutorOptions, 'checkoutsDir'>): { c
   return options.checkoutsDir === undefined ? {} : { checkoutsDir: options.checkoutsDir };
 }
 
-/** Removes the checkout of a sub-task or of a review request when its work is safe on the remote (AC-803.3). A missing checkout is fine. */
-export function releaseCheckoutOf(ctx: ExecContext, subTaskKey: string): Promise<ReleaseResult> {
-  return releaseCheckout({ workDir: ctx.options.workDir, ...checkoutsOf(ctx.options), subTaskKey, logger: ctx.options.logger ?? NOOP_LOGGER });
+/**
+ * Removes the checkout of a sub-task or of a review request when its work is safe on the remote (AC-803.3). A missing checkout is fine.
+ * With `branch` (a part), a checkout on another branch is not the one of the part and is kept.
+ */
+export function releaseCheckoutOf(ctx: ExecContext, subTaskKey: string, branch?: string): Promise<ReleaseResult> {
+  return releaseCheckout({ workDir: ctx.options.workDir, ...checkoutsOf(ctx.options), subTaskKey, ...(branch === undefined ? {} : { branch }), logger: ctx.options.logger ?? NOOP_LOGGER });
 }
