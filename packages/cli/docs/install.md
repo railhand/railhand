@@ -48,10 +48,18 @@ Use this page to install the `railhand` command on macOS, Linux or Windows. You 
 
 ### Install the pinned gitleaks and set PATH
 
-1. In a clone of the repository, install the pinned release into a folder:
+1. In a clone of the repository, install the pinned release into a folder of your user.
+
+   macOS and Linux:
 
    ```bash
-   npm run install-gitleaks -- --dest <folder>
+   npm run install-gitleaks -- --dest "$HOME/.local/bin"
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
+   npm run install-gitleaks -- --dest "$HOME\.local\bin"
    ```
 
    The command downloads release 8.28.0 and checks its SHA-256 from `scripts/gitleaks-checksums.json`.
@@ -79,18 +87,16 @@ Use this page to install the `railhand` command on macOS, Linux or Windows. You 
    gitleaks.exe version
    ```
 
-## Check if a release exists
+## Choose how to install
 
-Before release 1.0, the packages are not on the npm registry. Check this first. The choice of the next steps depends on the result.
+The packages are on the npm registry. The first release is `0.1.0`. To see the newest version, run this command:
 
 ```bash
 npm view @railhand/cli version
 ```
 
-The command prints a version number when a release exists. It stops with the error `E404` when there is no release yet.
-
-- A version number: go on with [Install from npm](#install-from-npm).
-- The error `E404`: go on with [Install from a clone](#install-from-a-clone).
+- To use a release: go on with [Install from npm](#install-from-npm).
+- To run code that is not released, or to change the code: go on with [Install from a clone](#install-from-a-clone).
 
 ## Install from npm
 
@@ -110,7 +116,7 @@ Use `railhand` in every command of the guide as it is written. The install puts 
 
 ## Install from a clone
 
-Use this way when there is no release. A source checkout needs Node.js 24.12 or newer, npm 11.10 or newer, `npm ci --ignore-scripts` and `npm run build`. The repository workflow uses `npm ci`, not `npm install`.
+Use this way for code that is not released. A source checkout needs Node.js 24.12 or newer, npm 11.10 or newer, `npm ci --ignore-scripts` and `npm run build`. The repository workflow uses `npm ci`, not `npm install`.
 
 1. Clone the repository, install the packages and build them:
 
@@ -174,13 +180,13 @@ The command `plugin add` uses `npm` and `tar`. It refuses a package with a link 
 
 The login modules `auth-oidc` and `auth-ldap` are not bundled. The web page needs one of them in service mode. Add one only when you set `web.auth` in your config.
 
-When a release exists, install the plugin by name:
+Install the plugin by name:
 
 ```bash
 railhand plugin add @railhand/auth-oidc@0.1.0
 ```
 
-With no release, build a tarball in a clone. Then add the tarball. Run the first two commands in the root of the clone:
+For code that is not released, build a tarball in a clone. Then add the tarball. Run the first two commands in the root of the clone:
 
 ```bash
 npm run build

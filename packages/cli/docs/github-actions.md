@@ -8,7 +8,7 @@ The file is `examples/github-actions/railhand.yml`. It runs the mode `github-act
 
 A real run of this workflow writes to Jira and GitHub and calls the Claude model, which costs money. Test the setup on your computer first, with the steps of [Debug the workflow on your computer](#debug-the-workflow-on-your-computer).
 
-The workflow installs `@railhand/cli` from the npm registry. Before release 1.0 there is no such package, so the install step fails. Check with `npm view @railhand/cli version`. An `E404` error means that there is no release yet.
+The workflow installs `@railhand/cli` from the npm registry. The key `RAILHAND_VERSION` in the workflow selects the version, and version `0.1.0` is on the registry. To see the newest version, run `npm view @railhand/cli version`.
 
 ## How the workflow works
 
@@ -86,13 +86,13 @@ The watchdog runs on the second schedule. It uses `GITHUB_TOKEN` with `permissio
 
 1. Copy `examples/github-actions/railhand.yml` to `.github/workflows/railhand.yml` of a repository.
 2. Copy `examples/config/github-actions.yaml` to `.github/railhand.yaml` in the same repository. Change the values that name your organization, your Jira site and your project. See [Examples](examples.md).
-3. Create a GitHub App with these rights: contents, pull requests, checks (read) and actions (read). Install it for your organization.
+3. Create a GitHub App with these rights: Contents and Pull requests (read and write), Checks (read), Actions (read) and Commit statuses (read). Install it for your organization.
 4. Add these repository secrets. Never write a value into a file of the repository.
 
    | Secret | Used for |
    |---|---|
    | `ANTHROPIC_API_KEY` | The agent. Set `claudeCode.authEnv: ANTHROPIC_API_KEY` in the config. |
-   | `DEEPSEEK_API_KEY` (optional) | The agent module `pi` with DeepSeek. Set `pi.authEnv: DEEPSEEK_API_KEY` in the config and map the secret in the workflow `env:` step that runs `railhand`. |
+   | `DEEPSEEK_API_KEY` (optional) | The agent module `pi` with DeepSeek, in place of `ANTHROPIC_API_KEY`. It needs more changes, see [DeepSeek key in GitHub Actions](#deepseek-key-in-github-actions). |
    | `RAILHAND_ATLASSIAN_EMAIL` | The Atlassian account. |
    | `RAILHAND_ATLASSIAN_TOKEN` | The Atlassian API token. |
    | `RAILHAND_GITHUB_APP_ID` | The GitHub App. |
@@ -112,18 +112,44 @@ The agent in this mode needs a long-lived credential, never the short-lived toke
 
 ### DeepSeek key in GitHub Actions
 
-To use the module `pi` with DeepSeek, map the secret in the workflow `env:` block:
+The example workflow and the example config use the agent `claude-code`. The DeepSeek keys alone do not change the agent. The config stays valid, and Claude Code gets the model `deepseek-flash`. To use the module `pi` with DeepSeek, do all of these steps. Skip steps 7 and 8 of the list above, but check `RAILHAND_VERSION`.
 
-```yaml
-      env:
-        DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-```
+1. Add the repository secret `DEEPSEEK_API_KEY`.
+2. In `.github/railhand.yaml`, delete the whole block `claudeCode`. Then select the module and set its keys:
 
-A GitHub secret becomes an environment variable only when the workflow maps it in `env:`. The workflow runner does this substitution. Railhand does not fetch GitHub Secrets itself.
+   ```yaml
+   modules:
+     tracker: atlassian
+     agent: pi
+     notifiers: [jira-mention]
+   pi:
+     provider: deepseek
+     authEnv: DEEPSEEK_API_KEY
+   agent:
+     model: deepseek-flash
+   ```
 
-The name on the left is the environment variable name that `pi.authEnv` must name. The secret name on the right may be different. The `env:` block must be on the step that runs `railhand`, for example the step `Run railhand for one story`.
+3. In the `env` block at the top of the workflow, replace the line `RAILHAND_CLAUDE_CODE_VERSION` with `RAILHAND_PI_VERSION: "1.10.0"`. The module `pi` was checked with this version of `pi`.
+4. Replace the whole step "Install railhand and the agent" with this step. It has no Claude Code package, no `install.cjs` and no `claude --version`:
 
-In the railhand config, set `pi.provider: deepseek`, `pi.authEnv: DEEPSEEK_API_KEY` and `agent.model: deepseek-flash`. See [DeepSeek cloud configuration](../../modules/pi/docs/configuration.md#deepseek-cloud-example) for the YAML and model rules. `pi.provider` and `pi.authEnv` are required in `github-actions` mode without a local model.
+   ```yaml
+   - name: Install railhand and the agent
+     run: |
+       npm install --global --ignore-scripts "@railhand/cli@${RAILHAND_VERSION}" "@earendil-works/pi-coding-agent@${RAILHAND_PI_VERSION}"
+       pi --version
+   ```
+
+5. In the `env` of the step "Run railhand for one story", replace the line `ANTHROPIC_API_KEY` with this line:
+
+   ```yaml
+   DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+   ```
+
+These steps were not run on a real runner.
+
+A GitHub secret becomes an environment variable only when the workflow maps it in `env:`. The workflow runner does this substitution. Railhand does not fetch GitHub Secrets itself. The name on the left is the environment variable name that `pi.authEnv` must name. The secret name on the right may be different.
+
+See [DeepSeek cloud configuration](../../modules/pi/docs/configuration.md#deepseek-cloud-example) for the model rules. `pi.provider` and `pi.authEnv` are required in `github-actions` mode.
 
 ## Keep private values out of the file
 
@@ -133,7 +159,7 @@ Your config file is in the repository. Values such as your e-mail address or the
 
 You can run the same steps without a runner. The steps are the same as in the section "Debug GitHub Actions mode locally" of [Run modes](../../core-engine/docs/guide/run-modes.md#debug-github-actions-mode-locally).
 
-1. Install `railhand`, `git`, `gitleaks` and the agent CLI as in [Install railhand](install.md). Then set the same variables as a job. Use your own tokens. Set `RAILHAND_CONFIG` to your copy of `github-actions.yaml`.
+1. Install `railhand`, `git`, `gitleaks` and the agent CLI as in [Install railhand](install.md). Then set the same variables as a job. Use your own tokens. Set `RAILHAND_CONFIG` to your copy of `github-actions.yaml`. With the module `pi`, set `DEEPSEEK_API_KEY` in place of `ANTHROPIC_API_KEY`.
 
    macOS and Linux:
 

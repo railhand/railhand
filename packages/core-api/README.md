@@ -25,7 +25,7 @@ A module author adds it to their own plugin project as a dev dependency and impo
 npm install --save-dev @railhand/core-api
 ```
 
-The packages are not on the npm registry before release 1.0. The package has no `railhand` field, so the plugin loader never treats it as a plugin.
+The package is on the npm registry, and the first release is `0.1.0`. The package has no `railhand` field, so the plugin loader never treats it as a plugin.
 
 To work on this repository you need Node.js 24.12 or newer and npm 11.10 or newer:
 

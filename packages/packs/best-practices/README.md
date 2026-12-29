@@ -18,7 +18,7 @@ An AI agent writes better code when it knows the common good practices of the la
 
 The pack is part of the `railhand` distribution. [`@railhand/cli`](../../cli/README.md) lists it in `dependencies`, so a normal install of `railhand` has it. Nothing else is needed.
 
-To use your own rules, set `bestPracticesLibrary.overrideDir` (your rules replace rules of this pack by rule ID) or, in local mode, `bestPracticesLibrary.dir`. See [Configure](#configure). Another pack package must be named in `bestPracticesLibrary.pack` and must be found by its name from the module (the module uses `import.meta.resolve`). The packages are not on the npm registry before release 1.0.
+To use your own rules, set `bestPracticesLibrary.overrideDir` (your rules replace rules of this pack by rule ID) or, in local mode, `bestPracticesLibrary.dir`. See [Configure](#configure). Another pack package must be named in `bestPracticesLibrary.pack` and must be found by its name from the module (the module uses `import.meta.resolve`). This pack is on the npm registry, and the first release is `0.1.0`.
 
 To work on this repository you need Node.js 24.12 or newer and npm 11.10 or newer:
 

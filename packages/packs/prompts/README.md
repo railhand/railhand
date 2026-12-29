@@ -25,7 +25,7 @@ To use your own pack, build a package with the manifest kind `prompt-pack` and i
 railhand plugin add <tarball | name@version>
 ```
 
-Then set `prompts.pack` to the name of your package (see [Configure](#configure)). The packages are not on the npm registry before release 1.0.
+Then set `prompts.pack` to the name of your package (see [Configure](#configure)). This pack is on the npm registry, and the first release is `0.1.0`.
 
 To work on this repository you need Node.js 24.12 or newer and npm 11.10 or newer:
 
