@@ -35,6 +35,22 @@ export async function realInsideCheckout(checkout: string, path: string): Promis
 }
 
 /**
+ * True when the path, or a folder above it and below the checkout root, has its own `.git` file or folder. Such a place is a submodule
+ * or another repository, and `ls-files` of the checkout does not list the files in it. A link as the last name is not followed,
+ * because the delete removes only the link.
+ */
+async function inNestedRepository(root: string, rel: string): Promise<boolean> {
+  let folder = root;
+  for (const name of rel.split(sep)) {
+    folder = join(folder, name);
+    const isFolder = await lstat(folder).then((info) => info.isDirectory(), () => false);
+    if (!isFolder) return false;
+    if (await lstat(join(folder, '.git')).then(() => true, () => false)) return true;
+  }
+  return false;
+}
+
+/**
  * `protected` when the path is a git folder, is inside one, or has tracked files. `rel` is the real path below the checkout.
  * Tracked files are compared without case, because a disk can ignore the case of letters. `unknown` when `ls-files` failed.
  * Only a `free` path is deleted (fail closed).
@@ -89,7 +105,9 @@ async function cleanOne(ctx: ToolContext, { field, path }: CleanPath): Promise<C
   const target = await diskPath(full);
   const root = await realFolder(ctx.checkout);
   if (insideCheckout(root, target) === undefined) return outside;
-  const protection = await protectionOf(ctx, relative(root, target));
+  const rel = relative(root, target);
+  if (await inNestedRepository(root, rel)) return refused(`the profile ${field} path ${path} is in a submodule or another git repository, so it is not deleted`);
+  const protection = await protectionOf(ctx, rel);
   if (protection === 'unknown') return refused(`git could not list the tracked files, so the profile ${field} path ${path} is not deleted`, 'transient');
   if (protection === 'protected') return refused(`the profile ${field} path ${path} is the git folder or has tracked files, so it is not deleted`);
   await rm(target, { recursive: true, force: true });
@@ -98,7 +116,8 @@ async function cleanOne(ctx: ToolContext, { field, path }: CleanPath): Promise<C
 
 /**
  * Deletes the coverage report file and the test result folders of the profile before the run (AC-404.1).
- * A blank path, the checkout root, a path outside the checkout, a git folder or a path with tracked files is an error.
+ * A blank path, the checkout root, a path outside the checkout, a git folder, a path with tracked files or a path in a submodule
+ * or another repository is an error.
  */
 export async function cleanBefore(ctx: ToolContext): Promise<CleanError | undefined> {
   for (const entry of cleanPaths(ctx.profile)) {
