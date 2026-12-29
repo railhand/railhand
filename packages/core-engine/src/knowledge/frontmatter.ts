@@ -62,6 +62,23 @@ export function appendChangeLog(body: string, line: string): string {
   return lines.join('\n');
 }
 
+/**
+ * Removes the oldest entries of `## Change log` when it has more than `keep` entries. An entry starts with `- ` or `* `
+ * at the start of a line, and the lines up to the next entry belong to it.
+ */
+export function keepLastChangeLogEntries(body: string, keep: number): string {
+  const lines = body.split('\n');
+  const start = headingIndex(lines, 'Change log');
+  if (start === -1) return body;
+  const end = sectionEnd(lines, start);
+  const entries = lines.flatMap((line, index) => (index > start && index < end && /^[-*] /.test(line) ? [index] : []));
+  const [oldest] = entries;
+  const firstKept = entries.at(-keep);
+  if (oldest === undefined || firstKept === undefined) return body;
+  lines.splice(oldest, firstKept - oldest);
+  return lines.join('\n');
+}
+
 /** Replaces the text of the section `## <title>`. A missing section is added before `## Change log`, or at the end. */
 export function setSection(body: string, title: string, text: string): string {
   const lines = body.split('\n');

@@ -80,8 +80,10 @@ jobs:
         with:
           node-version: '26'
           registry-url: https://registry.npmjs.org
+      # This job may publish. A global install does not read `min-release-age` of `.npmrc` (NFR-13), so the version is exact.
+      # Change the two copies of this line together.
       - name: Update npm (the repository needs npm 11.10 or newer)
-        run: npm install --global npm@11
+        run: npm install --global --ignore-scripts npm@11.21.3
       - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Publish all public packages to the public registry
@@ -96,7 +98,10 @@ jobs:
           fi
           dist_tag=latest
           case "$TAG_NAME" in *-*) dist_tag=next ;; esac
-          npm publish --workspaces --provenance --access public --ignore-scripts --tag "$dist_tag"
+          # npm stops at the first package that it cannot publish, also at one of an earlier run of this job.
+          # The script then publishes the packages that are not on the registry yet (AC-1004.2).
+          npm publish --workspaces --provenance --access public --ignore-scripts --tag "$dist_tag" ||
+            node scripts/publish-missing.ts --tag "$dist_tag"
 
   publish-image:
     name: publish-image (Docker)
@@ -121,8 +126,10 @@ jobs:
         with:
           node-version: '26'
           cache: npm
+      # This job may publish. A global install does not read `min-release-age` of `.npmrc` (NFR-13), so the version is exact.
+      # Change the two copies of this line together.
       - name: Update npm (the repository needs npm 11.10 or newer)
-        run: npm install --global npm@11
+        run: npm install --global --ignore-scripts npm@11.21.3
       - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Build the image and check it (the same check as the CI job docker)

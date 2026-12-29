@@ -153,6 +153,18 @@ test('TC-1005 the image push targets GHCR with secrets by name only and guards a
   assert.match(runs, /npm run docker:smoke|docker tag/);
 });
 
+test('TC-1005 the publish jobs install no program with a floating version and run no install script', () => {
+  const jobs = workflow('release.yml').jobs;
+  for (const name of ['publish-npm', 'publish-image']) {
+    const installs = (jobs[name]?.steps ?? []).flatMap((step) => (step.run ?? '').split('\n')).filter((line) => /\bnpm (install|i) /.test(line));
+    // These jobs may publish, and the `min-release-age` of `.npmrc` does not count for a global install.
+    for (const line of installs) assert.match(line.trim(), /^npm install --global --ignore-scripts npm@11\.\d+\.\d+$/, name);
+    assert.equal(installs.length, 1, `${name} updates npm once`);
+    const minor = Number(/npm@11\.(\d+)/.exec(installs[0] ?? '')?.[1]);
+    assert.ok(minor >= 10, `${name}: the repository needs npm 11.10 or newer`);
+  }
+});
+
 test('TC-1005 the README has the service mode section with the volume, the variables, the health check and a Kubernetes example', () => {
   assert.match(readme, /^## Docker image and service mode/m);
   for (const part of ['/data', 'RAILHAND__MODE', 'RAILHAND__WORK_DIR', 'RAILHAND__PLUGINS__DIR', 'railhand health', 'GITLEAKS_SHA256']) assert.ok(readme.includes(part), part);

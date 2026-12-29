@@ -271,6 +271,38 @@ test('TC-1003 the watchdog ignores its own successful runs and counts only runs 
   assert.equal(watchdogStarts([]), true);
 });
 
+// `gh` runs its `--jq` filters with its own jq engine. The fake above only compares their text, so these tests run the
+// filters of the workflow with the program `jq`. CI must have it. On a computer without `jq` only these tests are skipped.
+const jqMissing = spawnSync('jq', ['--version']).status !== 0;
+const jqSkip = jqMissing && process.env.CI !== 'true' && 'jq is not installed';
+
+/** The output lines of one `--jq` filter of the watchdog for a JSON value. `command` is the start of the `gh` call. */
+function filterOfWatchdog(command: 'gh run list' | 'gh run view', input: unknown): string[] {
+  const script = job('watchdog').steps[0]?.run ?? '';
+  const filter = new RegExp(`${command} [^)]*?--jq '([^']*)'`).exec(script)?.[1];
+  assert.ok(filter !== undefined, `the call of ${command} has a --jq filter`);
+  const result = spawnSync('jq', ['-r', filter], { input: JSON.stringify(input), encoding: 'utf8' });
+  assert.equal(result.status, 0, result.error?.message ?? result.stderr);
+  // `jq` for Windows ends a line with CR LF.
+  return result.stdout.split(/\r?\n/).filter((line) => line !== '');
+}
+
+test('TC-1003 jq runs the run list filter of the watchdog: one line with the ID and the time in seconds for each run', { skip: jqSkip }, () => {
+  const runs = [
+    { databaseId: 5, createdAt: '2026-01-01T00:00:00Z' },
+    { databaseId: 4, createdAt: '2025-12-31T23:59:00Z' },
+  ];
+  assert.deepEqual(filterOfWatchdog('gh run list', runs), ['5 1767225600', '4 1767225540']);
+  assert.deepEqual(filterOfWatchdog('gh run list', []), []);
+});
+
+test('TC-1003 jq runs the run view filter of the watchdog: it counts only a job list-due that ended with success', { skip: jqSkip }, () => {
+  const count = (...jobs: [string, string][]): string[] => filterOfWatchdog('gh run view', { jobs: jobs.map(([name, conclusion]) => ({ name, conclusion })) });
+  assert.deepEqual(count(['list-due', 'success'], ['run', 'skipped']), ['1']);
+  assert.deepEqual(count(['list-due', 'skipped'], ['watchdog', 'success']), ['0']);
+  assert.deepEqual(count(['list-due', 'failure'], ['run', 'success']), ['0']);
+});
+
 /** Runs the `list-due` script for one issue input and returns its result and `GITHUB_OUTPUT` text. */
 function listDueWith(issue: string): BashResult & { output: string } {
   const dir = mkdtempSync(join(tmpdir(), 'railhand-list-due-'));

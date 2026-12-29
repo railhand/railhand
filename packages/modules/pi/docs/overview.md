@@ -29,9 +29,9 @@ The effort levels are `off`, `minimal`, `low`, `medium`, `high`, `xhigh` and `ma
 |---|---|---|
 | `local` | yes | Uses your own login of `pi`, or `pi.authEnv`, or a local model. |
 | `github-actions` | yes | Needs `pi.authEnv` and `pi.provider`. The block `localModel` is not allowed in this mode. |
-| `service` | yes | Needs `pi.authEnv` and `pi.provider`, or a local model. |
+| `service` | yes | Needs `pi.authEnv` and `pi.provider`, unless every role uses the local model (`localModel` without `roles`). |
 
-`localModel` is for a model server that the user runs with an OpenAI-compatible or Anthropic-compatible API. Railhand probes it. `https://api.deepseek.com` is not a `localModel` target. A `localModel` run reports cost 0, has no cost limit and is refused in `github-actions` mode. For the DeepSeek API use the cloud path through `pi.provider`, `pi.authEnv` and `agent.model`. See [Configuration](configuration.md#deepseek-cloud-example) and [Run railhand with a local model](../../../core-engine/docs/guide/local-model.md).
+`localModel` is for your own model server, not for the DeepSeek API. See [localModel is not the DeepSeek cloud path](configuration.md#localmodel-is-not-the-deepseek-cloud-path).
 
 The module needs no other module. To use Claude Code instead, see the [README of claude-code](../../claude-code/README.md).
 

@@ -142,8 +142,6 @@ export interface KnowledgeOptions {
   /** The lock per repository (AC-802.6). Default: a new one. */
   mutex?: KeyedMutex;
   runCommand?: CommandRunner;
-  /** The longest time of one profile command. Default 30 minutes. */
-  commandTimeoutMs?: number;
   /** Hides secrets in log excerpts that go to the agent. */
   mask?: (text: string) => string;
 }

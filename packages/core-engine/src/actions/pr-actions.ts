@@ -53,7 +53,7 @@ async function addLabels(ctx: ExecContext, env: PartEnv, number: number, autonom
  * after a crash opens no second pull request. The body has the description, the links and the gate report, and no tool mark (AC-312.3).
  * The labels follow the profile (AC-312.6, AC-312.7).
  * A title or a body with a local path stops the action before any call of the code host. Its text and warnings are not saved,
- * so a later try without them is not stopped (AC-003.4).
+ * so a later try without them is not stopped (AC-312.8, D-108).
  */
 export async function openOrUpdatePr(ctx: ExecContext, action: OpenOrUpdatePrAction): Promise<void> {
   const env = await partEnv(ctx, action.storyKey, action.part);

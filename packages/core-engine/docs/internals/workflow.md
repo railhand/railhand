@@ -101,7 +101,7 @@ The engine can stop at any line, so each step must be safe to run again.
 - A write that is not safe to repeat has an `idempotencyKey`. A hidden marker such as `railhand:<key>:round-<n>` in a comment lets the engine find its own write.
 - The executor writes one run log event for each external write, with the user, the tool, the target and the result.
 - The step of a part is found from the newest pending outcome of the part, never from memory. A restart continues at the same step.
-- Git work is also repeatable. The commit has the trailer `Railhand-Unit`, so a retry finds the commit. The push uses `--force-with-lease` only after a rebase.
+- Git work is also repeatable. The commit has the trailer `Railhand-Unit`, so a retry finds the commit. The push uses `--force-with-lease` only after a rebase, with the last head of the remote branch that the checkout has as the expected commit.
 
 ## Parts and delivery
 

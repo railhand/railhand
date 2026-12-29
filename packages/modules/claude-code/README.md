@@ -152,7 +152,7 @@ When the config has the core block `localModel` (provider `splash` or `anthropic
 - It writes no `--max-budget-usd`, and it adds `--disallowedTools WebSearch`. No tool list holds `WebSearch`.
 - It reports `costUsd` 0, also when the stream has a cost.
 - It refuses to start a run that has no target while the context has a local model. This stops a call to the cloud by mistake.
-- In `service` mode it needs no `claudeCode.authEnv` while `localModel` is set.
+- In `service` mode it needs no `claudeCode.authEnv` when every role uses the local model. With `localModel.roles`, the cloud roles still need it.
 
 For the setup, the probe, the limits and the common problems, see the guide page [Run railhand with a local model](../../core-engine/docs/guide/local-model.md).
 

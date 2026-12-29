@@ -55,7 +55,7 @@ The key does two things. It names the variable that `railhand doctor` checks in 
 
 Do not choose a name that starts with `RAILHAND_`. The sandbox never passes such a name to the agent, so the credential would not arrive.
 
-While the core block `localModel` is set, `authEnv` is not needed in any mode. The run then uses the local server and no cloud credential.
+When every role uses the local model (`localModel` without `localModel.roles`), `authEnv` is not needed in any mode. Such a run uses the local server and no cloud credential. With `localModel.roles` (mixed mode), `service` mode still needs `authEnv` for the cloud roles.
 
 You can set `authEnv` in `local` mode too. Then the run uses that credential and not your login. The module does not check the variable in `local` mode.
 

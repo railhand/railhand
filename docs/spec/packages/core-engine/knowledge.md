@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-13
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -51,12 +51,12 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 
 #### FR-504 Profile check
 - AC-504.1 AFTER the analysis and the approval of FR-512 THE orchestrator SHALL run each `tools[]` check of the profile (`command` and an expected version pattern) and IF a tool is missing THEN the story SHALL become `BLOCKED` with the tool name.
-- AC-504.2 AFTER the approval of FR-512 THE orchestrator SHALL run `commands.fullCheck` once with the `env` of the profile (for example `JAVA_HOME`) and SHALL set `verified: true` WHEN it exits 0.
+- AC-504.2 AFTER the approval of FR-512 THE orchestrator SHALL run `commands.fullCheck` once with the `env` of the profile (for example `JAVA_HOME`) and SHALL set `verified: true` WHEN it exits 0. The profile check SHALL give `commands.fullCheck` and `commands.install` the time limits of `timeouts` in the profile (quality-gates section 3.1: 30 minutes by default, 60 for `fullCheck`), and the reason of a timeout SHALL name the `timeouts` key.
 - AC-504.3 WHEN the check fails THE orchestrator SHALL run `fix-profile` with the log excerpt, at most 2 rounds, and IF it still fails THEN the story SHALL become `BLOCKED` with the reason of AC-504.7.
 - AC-504.4 WHEN `fullCheck` times out or is stopped (it is not a fault of the profile) THE story SHALL become `BLOCKED` at once with a message that says so, and `fix-profile` SHALL NOT run.
 - AC-504.5 WHEN the profile is not verified, `commands.fullCheck` is set and `commands.install` is not empty, THE orchestrator SHALL run `commands.install` once with the `env` of the profile and the approved commands, AFTER the approval of FR-512 and the tool checks and BEFORE the first `fullCheck`. A zero exit code continues to `fullCheck`. A missing or empty `commands.install` runs nothing. An already verified profile runs no install command.
 - AC-504.6 WHEN `commands.install` exits with a non-zero code THE orchestrator SHALL run `fix-profile` with that command and its log excerpt, as in AC-504.3. A new profile needs approval before the check runs again. WHEN `commands.install` times out or is stopped THE story SHALL become `BLOCKED` with the message of AC-504.4 and `fix-profile` SHALL NOT run.
-- AC-504.7 WHEN the profile gate blocks THE reason SHALL contain the cause, the instruction to fix the cause and resume the story in the web page or with `railhand resume <story-key>`, the absolute path of `overrides.md`, and a clear explanation that the file is optional, is never created or edited by railhand, holds plain Markdown facts or rules for agents, and cannot repair a failed profile command by itself. WHEN `fix-profile` returns `changed: false` and a non-empty `changeLogLine`, the reason SHALL include that text as the cause.
+- AC-504.7 WHEN the profile gate blocks THE reason SHALL contain the cause, the instruction to fix the cause and resume the story in the web page or with `railhand resume <story-key>`, the absolute path of `overrides.md`, and a clear explanation that the file is optional, is never created or edited by railhand, holds plain Markdown facts or rules for agents, and cannot repair a failed profile command by itself. WHEN `fix-profile` returns `changed: false` and a non-empty `changeLogLine`, the reason SHALL include that text as the cause. These rules apply to every block of the profile gate, except the block of a stopped step. WHEN the check still fails after the fix rounds, the cause SHALL name the last failed command and the end of its masked log.
 
 #### FR-505 File format and checks before save
 - AC-505.1 EACH knowledge file SHALL start with YAML front matter: `type: repo-knowledge`, `kind`, `repository`, `created`, `updated`, `validated`, `sourceCommit`, `inputsHash`, and for best practices `technology`, `technologyVersion`, `provider`, `libraryFiles[]`.
@@ -77,7 +77,7 @@ Additional rules (D-42):
 #### FR-507 Incremental refresh
 - AC-507.1 WHEN a file is expired THE orchestrator SHALL run `refresh-knowledge` with the current file, `git log` and `git diff` of its input files between `sourceCommit` and the current commit, and the added and deleted input files.
 - AC-507.2 WHEN the result is `changed: false` THE orchestrator SHALL set only `validated` and `sourceCommit`.
-- AC-507.3 WHEN the result is `changed: true` THE orchestrator SHALL move the old file to `history/<name>-<updated>.md` with `:` replaced by `-` (for example `profile-2026-10-18T09-12-00Z.md`), save the new content, set `updated`, and add the `changeLogLine`.
+- AC-507.3 WHEN the result is `changed: true` THE orchestrator SHALL move the old file to `history/<name>-<updated>.md` with `:` replaced by `-` (for example `profile-2026-10-18T09-12-00Z.md`), save the new content, set `updated`, and add the `changeLogLine`. WHEN the orchestrator adds a change log line to a knowledge file THE file SHALL keep only the last 20 entries of `## Change log`.
 - AC-507.4 THE `refresh-knowledge` unit SHALL receive the configured `knowledge.maxFileKb` as the prompt variable `maxFileKb`. THE prompt SHALL require updated content to stay within that value.
 
 #### FR-508 Knowledge version per mode
@@ -191,14 +191,14 @@ verified: true
 | TC-504 | AC-502.3 | extra file with pattern `*.bazel` | inventory | `BUILD.bazel` is an input |
 | TC-505 | AC-503.2 | result with one difference "README says Java 17, pom says 21" | save | `## Differences` has the line |
 | TC-506 | AC-504.1 | tool `java` check output without "version \"21" | profile check | `BLOCKED` with `java` |
-| TC-507 | AC-504.2 to AC-504.4 | `fullCheck` fails twice, `fix-profile` gives two new profiles, both fail. Also a `fullCheck` that times out | profile check | 2 fix rounds, then `BLOCKED` with the `overrides.md` path. The timeout gives `BLOCKED` at once and no fix round |
+| TC-507 | AC-504.2 to AC-504.4 | `fullCheck` fails twice, `fix-profile` gives two new profiles, both fail. Also a `fullCheck` that times out | profile check | 2 fix rounds, then `BLOCKED` with the `overrides.md` path. The timeout gives `BLOCKED` at once and no fix round, and names `timeouts.fullCheck`. With `timeouts` in the profile, `install` and `fullCheck` get these limits, without it 30 and 60 minutes |
 | TC-508 | AC-505.1, AC-505.2 | a file without `## Change log`, one of 21 KB, one with `https://x.example`, one with a fake leak | checks | four findings, nothing saved |
 | TC-509 | AC-505.3, AC-511.1 | refresh of `standards.md` fails checks | service run | old file kept, warning logged, story continues |
 | TC-510 | AC-505.4 | knowledge clear | command | `overrides.md` still exists, unchanged |
 | TC-511 | AC-506.1 | `validated` 2026-10-18T00:00Z, ttl `7d` | `isFresh` at 2026-10-24T23:59Z and 2026-10-25T00:01Z | true, false |
 | TC-512 | AC-506.2 | changed `pom.xml` hash | `isFresh` | false |
 | TC-513 | AC-507.1, AC-507.2 | refresh result `changed: false` | service | only `validated` and `sourceCommit` change, `updated` stays |
-| TC-514 | AC-507.3 | refresh result `changed: true` | service | old file in `history/`, `updated` set, change log line added |
+| TC-514 | AC-507.3 | refresh result `changed: true` | service | old file in `history/`, `updated` set, change log line added. A change log with more than 20 entries keeps the last 20 |
 | TC-515 | AC-508.2 | GitHub Actions mode, `profile.md` updated differs from the record | unit run | `knowledge-changed` event in the run log, the new time saved in the record and the PR report line |
 | TC-516 | AC-509.1, AC-509.2 | index `versionModel: minor`, version `4.1.3`, files `common.md`, `4.1.md` | merge | one file, common rules first, `libraryFiles` with two entries |
 | TC-517 | AC-509.3 | version `4.3.0`, lines `4.1`, `4.2` | merge | uses `4.2.md`, notification kind `best-practices-missing` with the exact command |
@@ -217,7 +217,7 @@ verified: true
 | TC-532 | AC-511.2 | `analyze-repository` fails with a `transient` `OrchError` (HTTP 503 or socket drop) while `profile.md` is missing, then with an `agent` error, then with a `transient` error while `profile.md` exists, plus `knowledge refresh` and an orchestrator tick with Team Lead | `createKnowledgeUnits`, `KnowledgeService.prepare`, `knowledgeCommand` and `Orchestrator` | throws the `transient` `OrchError` when `profile.md` is missing, returns `blocked` for an `agent` error, returns `ready` when `profile.md` exists, `knowledge refresh` prints the error and exits with 1, and the Team Lead schedules `LEAD-TRANSIENT` and retries without consuming a fix round |
 | TC-533 | AC-504.5, AC-512.1 | profiles with `commands.install` `npm ci --ignore-scripts`, without it, and with the owner adding it in a `change` answer | the knowledge step | after approval the install command runs before `fullCheck` and only once for the verified profile, a profile without it keeps the old order, and `change` accepts the name `install` |
 | TC-534 | AC-504.6 | a failing `commands.install`, then a `fix-profile` result with another install command, a failed install with no profile change, and an install that times out or is stopped | the knowledge step | the failure goes to `fix-profile` with the command and excerpt, `fullCheck` does not run, a changed command needs a new approval, a timeout or stop blocks without a fix round |
-| TC-535 | AC-504.7 | a failed profile check and a `fix-profile` result with `changed: false` and a `changeLogLine` | the knowledge step | the blocked reason explains how to resume, calls `overrides.md` optional and never written by railhand, explains what a person may write there and includes the change-log explanation |
+| TC-535 | AC-504.7 | a failed profile check and a `fix-profile` result with `changed: false` and a `changeLogLine`, a missing tool, a `fullCheck` and an `install` that time out, and a check that fails after 2 fix rounds | the knowledge step | each blocked reason explains how to resume, calls `overrides.md` optional and never written by railhand, explains what a person may write there and includes the change-log explanation. The reason after 2 fix rounds names the last failed command and the end of its masked log |
 
 ## 5. Traceability
 

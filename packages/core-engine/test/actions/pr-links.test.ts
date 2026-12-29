@@ -141,6 +141,61 @@ test('TC-362 findLocalPath allows web URLs, relative paths, diff names, commands
   assert.deepEqual(inBody(after), { section: 'body', line: 1, type: 'user path' });
 });
 
+test('TC-362 findLocalPath reads file: as a URL only when no name character is before it', () => {
+  for (const text of ['The Dockerfile:/app line changed', 'docker/Dockerfile:/opt/app', 'Makefile:\\build', 'env_file:/app', 'compose-file:/app', 'app.file:/app']) {
+    assert.equal(findLocalPath(text, '', []), undefined, text);
+    assert.equal(inBody(text), undefined, text);
+  }
+  assertTitles('file URL', ['FILE:/opt/app', '(file:///opt/app)', '<file:/opt/app>', 'url=file:///opt/app', 'git+file:///opt/app', 'see%2Ffile:/opt/app']);
+});
+
+test('TC-362 findLocalPath allows web routes that start with users, home or root', () => {
+  const routes = [
+    'GET /users/{id}',
+    'GET /users/42/orders',
+    'Redirect /users/jdoe to the profile page',
+    'Open `/Users/{id}` in the admin page',
+    'The /home/dashboard page',
+    'See /home/dashboard?next=/settings',
+    'Links: /home/dashboard,/settings and `/home/dashboard/`',
+    'The /home/{section}/edit route',
+    'POST /root/items',
+    'POST /root/items.',
+    'GET /root/items/ and /ROOT/Items',
+    'Call /root/items?sort=name.asc',
+    'The users\\jdoe key',
+  ];
+  for (const text of routes) {
+    assert.equal(findLocalPath(text, '', []), undefined, text);
+    assert.equal(inBody(text), undefined, text);
+  }
+});
+
+test('TC-362 findLocalPath finds each form of a user folder path', () => {
+  assertTitles('user path', [
+    'See /Users/jdoe',
+    'See /uSers/jdoe',
+    'See /Users/.hidden',
+    'See /Users/Jürgen',
+    'See \\users\\jdoe',
+    'See \\USERS\\jdoe\\notes',
+    'See /home/jdoe/notes',
+    'See \\Home\\jdoe\\notes',
+    'See `/home/jdoe/.ssh`',
+    'See /root/.ssh',
+    'See /root/.bashrc.',
+    'See /Root/notes.txt',
+    'See /root/work/notes',
+    'See \\root\\work\\notes',
+  ]);
+  assertTitles('user path', ['%2FUsers%2Fjdoe', '&#92;users&#92;jdoe', '%2Froot%2F.ssh']);
+});
+
+test('TC-362 findLocalPath still finds a run folder or the home folder that looks like a web route', () => {
+  const roots = ['/home/jdoe', '/root', '/users/jdoe'];
+  assertTitles('run root', ['See /home/jdoe', 'See /root/items', 'See /users/jdoe/orders'], roots);
+});
+
 test('TC-362 localPathError names the section, the line and the type only', () => {
   assert.equal(localPathError({ section: 'Links', line: 14, type: 'run root' }), 'The pull request text has a local path in section "Links" at line 14 (type: run root).');
 });

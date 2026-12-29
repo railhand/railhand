@@ -19,6 +19,10 @@ export const MAX_FIX_ROUNDS = 2;
 /** What the profile gate decided. `ok` means the profile is approved and checked. */
 export type ProfileGateOutcome = { status: 'ok' } | { status: 'needs-approval'; round: QuestionRound } | { status: 'blocked'; reason: string };
 
+/** How much of the end of a log goes into a blocked reason. A person reads it, so it is shorter than the excerpt for the agent. */
+const REASON_LOG_LINES = 20;
+const REASON_LOG_CHARS = 2000;
+
 /** What the gate gives when a stop, the kill switch or `cancel` aborted the step. The caller discards it. */
 const STOPPED: ProfileGateOutcome = { status: 'blocked', reason: 'The profile check was stopped' };
 
@@ -54,13 +58,25 @@ function blockedForProfile(ctx: KnowledgeContext, store: KnowledgeStore, why: st
   };
 }
 
+/** A timeout or a stop is not a fault of the profile, so there is no fix round (AC-504.4, AC-504.6). */
+function blockedForTimeout(ctx: KnowledgeContext, store: KnowledgeStore, key: 'install' | 'fullCheck', argv: readonly string[]): ProfileGateOutcome {
+  const more = `When it needs more time, set timeouts.${key} (minutes) in ${store.path('profile.md')}`;
+  return blockedForProfile(ctx, store, `The command ${argv.join(' ')} timed out or was stopped, so it is not a fault of the profile. ${more}`);
+}
+
+/** Why the fix rounds did not help. `excerpt` is already masked (`excerptOf`), so its end is safe to show. */
+function roundsUsedUp(failedCommand: string, excerpt: string): string {
+  const tail = excerpt.split('\n').slice(-REASON_LOG_LINES).join('\n').slice(-REASON_LOG_CHARS);
+  return `The profile check still fails after ${String(MAX_FIX_ROUNDS)} fix rounds. Last failed command: ${failedCommand}\nThe end of its log:\n${tail}`;
+}
+
 /** Runs the check of each tool of the profile (AC-504.1). Returns the name of the first tool that fails. */
 async function failedTool(ctx: KnowledgeContext, profile: Profile): Promise<string | undefined> {
   for (const tool of profile.tools) {
     const parsed = parseCommand(tool.command);
     if (!parsed.ok) return tool.name;
     try {
-      const result = await runProfileCommand(ctx, profile, parsed.argv);
+      const result = await runProfileCommand(ctx, profile, 'tools', parsed.argv);
       if (result.exitCode !== 0) return tool.name;
       if (tool.expect !== undefined && !matchesExpect(tool.expect, result.output)) return tool.name;
     } catch {
@@ -97,7 +113,7 @@ async function fixRound(ctx: KnowledgeContext, store: KnowledgeStore, file: Know
   const used = await readFixRounds(store.dir);
   if (used >= MAX_FIX_ROUNDS) {
     await writeFixRounds(store.dir, 0);
-    return blockedForProfile(ctx, store, `The profile check still fails after ${String(MAX_FIX_ROUNDS)} fix rounds`);
+    return blockedForProfile(ctx, store, roundsUsedUp(failedCommand, excerpt));
   }
   await writeFixRounds(store.dir, used + 1);
   const run = await ctx.units.fixProfile({
@@ -148,7 +164,7 @@ export async function gateProfile(ctx: KnowledgeContext, store: KnowledgeStore):
   for (;;) {
     if (stopped(ctx)) return STOPPED;
     const file = await store.read('profile.md');
-    if (file === undefined) return { status: 'blocked', reason: 'profile.md is missing' };
+    if (file === undefined) return blockedForProfile(ctx, store, 'profile.md is missing');
     const read = readProfile(file.text);
     if (!read.ok) return blockedForProfile(ctx, store, read.reason);
     const { profile } = read;
@@ -162,7 +178,7 @@ export async function gateProfile(ctx: KnowledgeContext, store: KnowledgeStore):
     if (waiting !== undefined) return waiting;
     const tool = await failedTool(ctx, profile);
     if (stopped(ctx)) return STOPPED;
-    if (tool !== undefined) return { status: 'blocked', reason: `The tool ${tool} is missing or has the wrong version. Install it, or change tools in profile.md` };
+    if (tool !== undefined) return blockedForProfile(ctx, store, `The tool ${tool} is missing or has the wrong version. Install it, or change tools in profile.md`);
     const outcome = await verify(ctx, store, file, profile);
     if (outcome !== 'retry') return outcome;
   }
@@ -173,9 +189,9 @@ async function installDependencies(ctx: KnowledgeContext, store: KnowledgeStore,
   const line = profile.commands.install;
   const parsed = line === undefined ? undefined : parseCommand(line);
   if (!parsed?.ok) return 'continue';
-  const result = await runProfileCommand(ctx, profile, parsed.argv);
+  const result = await runProfileCommand(ctx, profile, 'install', parsed.argv);
   if (stopped(ctx)) return STOPPED;
-  if (result.timedOut || result.exitCode === -1) return { status: 'blocked', reason: `The command ${parsed.argv.join(' ')} timed out or was stopped, so it is not a fault of the profile. Run it again` };
+  if (result.timedOut || result.exitCode === -1) return blockedForTimeout(ctx, store, 'install', parsed.argv);
   if (result.exitCode === 0) return 'continue';
   const blocked = await fixRound(ctx, store, file, parsed.argv.join(' '), excerptOf(ctx, result.output));
   return blocked ?? 'retry';
@@ -195,14 +211,14 @@ async function verify(ctx: KnowledgeContext, store: KnowledgeStore, file: Knowle
   }
   const installed = await installDependencies(ctx, store, file, profile);
   if (installed !== 'continue') return installed;
-  const result = await runProfileCommand(ctx, profile, parsed.argv);
+  const result = await runProfileCommand(ctx, profile, 'fullCheck', parsed.argv);
   if (stopped(ctx)) return STOPPED;
   if (result.exitCode === 0) {
     await markVerified(store, file);
     await writeFixRounds(store.dir, 0);
     return { status: 'ok' };
   }
-  if (result.timedOut || result.exitCode === -1) return { status: 'blocked', reason: `The command ${parsed.argv.join(' ')} timed out or was stopped, so it is not a fault of the profile. Run it again` };
+  if (result.timedOut || result.exitCode === -1) return blockedForTimeout(ctx, store, 'fullCheck', parsed.argv);
   const blocked = await fixRound(ctx, store, file, parsed.argv.join(' '), excerptOf(ctx, result.output));
   return blocked ?? 'retry';
 }

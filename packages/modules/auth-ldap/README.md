@@ -18,14 +18,14 @@ In service mode the web page can start actions and turn on the kill switch, so o
 
 ## Install
 
-This plugin is not bundled in the `railhand` distribution. The install command is:
+This plugin is not bundled in the `railhand` distribution. Version `0.1.0` is on the npm registry, but it cannot be installed with `railhand plugin add`. The package has a runtime dependency (`ldapts`), so `plugin add` needs the file `npm-shrinkwrap.json` in the package. Version `0.1.0` does not have it, and the command stops with exit code 2. See [npm-shrinkwrap.json](#npm-shrinkwrapjson-not-in-the-package-yet).
+
+With a later release that has the file, install the plugin by name and check it with `railhand doctor`:
 
 ```bash
-railhand plugin add @railhand/auth-ldap@0.1.0
+railhand plugin add @railhand/auth-ldap@<version>
 railhand doctor
 ```
-
-The package has a runtime dependency (`ldapts`), so `railhand plugin add` needs the file `npm-shrinkwrap.json` in the package. That file is not yet in the repository, so the command stops with exit code 2 until a person adds it for a release. The steps are in [npm-shrinkwrap.json](#npm-shrinkwrapjson-not-in-the-package-yet).
 
 To work on the code of this repository, install the workspace from the repository root:
 
@@ -38,7 +38,7 @@ npm ci --ignore-scripts
 > **Security.** This plugin decides who may open an admin page.
 > - Keep the password of the service account in an environment variable and never in the config file. The config holds only the name of the variable.
 > - Use `ldaps://` only. The plugin refuses `ldap://` and has no setting to switch off the certificate check.
-> - Without `groupFilter`, every user that `userFilter` finds can log in. Set `groupFilter` (and `allowedGroups` where it fits) to limit access.
+> - Only `allowedGroups` (with a `groupFilter` that has `{dn}` or `{username}`) or a `groupFilter` without a placeholder limits the access. In every other case, each user that `userFilter` finds can log in. Without `web.roles` of `web-ui`, each of them is an `admin`.
 > - The limits of failed logins are kept in memory and use the address of the client from the web server. Behind a reverse proxy that address is the address of the proxy unless the web server sees the real one. List the proxy in `web.trustedProxies` of the `web-ui` module, or all users share one source limit. See [Limits of failed logins](#limits-of-failed-logins).
 > - The tests use a fake directory only. A person must run the [manual check](#manual-check-a-person-with-a-real-directory) with a real directory, and must review the security code before each merge: `src/provider.ts`, `src/login-limiter.ts`, `src/login-guard.ts`, `src/escape.ts`, `src/input.ts` and `src/ldapts-client.ts`.
 
@@ -293,9 +293,9 @@ Details that the spec does not fix. Each entry says what was chosen and why.
 
 `railhand plugin add` runs `npm ci --omit=dev --ignore-scripts` and stops with exit code 2 when a package with runtime dependencies has no `npm-shrinkwrap.json` (AC-211.2). This package has the runtime dependency `ldapts`, so it needs the file before release.
 
-The file is not committed, on purpose. `npm ci` also checks the `devDependencies` of `package.json`. They are `@railhand/core-api` and `@railhand/core-testkit`, which are not on npm before the core packages are published. A shrinkwrap made now would lack them and `npm ci` would fail (checked offline: `ENOTCACHED` for `@railhand/core-api`). A file with made-up entries would be wrong, so none was written.
+The file is not in the repository yet. `npm ci` also checks the `devDependencies` of `package.json`. They are `@railhand/core-api` and `@railhand/core-testkit`. These packages were not on npm when the module was written, so no correct file could be made. They are on the registry now, so a person can make the file before the next release.
 
-Steps for a person, after the core packages are published, in a clean copy of the package folder, with network access:
+Steps for a person, in a clean copy of the package folder, with network access:
 
 ```bash
 cd packages/modules/auth-ldap

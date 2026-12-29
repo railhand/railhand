@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { timeoutMs } from '../gates/tools.ts';
 import { exec } from '../platform/exec.ts';
 import { buildAgentEnv } from '../runs/sandbox.ts';
 import { assertApproved } from './approved-profile.ts';
@@ -27,11 +28,14 @@ export function commandEnv(ctx: KnowledgeContext, profile: Profile): Record<stri
   return buildAgentEnv(base, { profileEnv, ...ctx.options.envAllow });
 }
 
-/** Runs one profile command in `source/`. It refuses a profile that is not approved (D-27, AC-512.2). */
-export async function runProfileCommand(ctx: KnowledgeContext, profile: Profile, argv: string[]): Promise<CommandResult> {
+/**
+ * Runs one profile command in `source/`. It refuses a profile that is not approved (D-27, AC-512.2).
+ * `key` names the command in `timeouts` of the profile, so the check gives it the same time as the gates do.
+ */
+export async function runProfileCommand(ctx: KnowledgeContext, profile: Profile, key: string, argv: string[]): Promise<CommandResult> {
   await assertApproved(ctx.dir, profile);
   const run = ctx.options.runCommand ?? defaultCommandRunner;
-  return run(argv, { cwd: ctx.sourceDir, env: commandEnv(ctx, profile), timeoutMs: ctx.options.commandTimeoutMs ?? 30 * 60_000, ...(ctx.signal === undefined ? {} : { signal: ctx.signal }) });
+  return run(argv, { cwd: ctx.sourceDir, env: commandEnv(ctx, profile), timeoutMs: timeoutMs(profile, key), ...(ctx.signal === undefined ? {} : { signal: ctx.signal }) });
 }
 
 /** The last lines of the output of a failed command, masked, for `fix-profile` (AC-504.3). */

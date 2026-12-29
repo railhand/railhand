@@ -19,8 +19,8 @@ flowchart TB
   subgraph S2["2. Service Bind and User Lookup (conn 1)"]
     direction LR
     SBIND["Service account bind<br/>ldaps:// TLS"]:::module --> SEARCH["Search user (RFC 4515)<br/>require exactly 1 DN"]:::module
-    SBIND -->|bind error| FAIL2["Setup error"]:::blocked
-    SEARCH -->|0 or >1 entries| FAIL2
+    SBIND -->|bind refused| FAIL2["Setup error"]:::blocked
+    SEARCH -->|0 or >1 entries| NOUSER["Wrong user name<br/>or password"]:::blocked
   end
 
   subgraph S3["3. User Bind and Group Check (conn 2)"]

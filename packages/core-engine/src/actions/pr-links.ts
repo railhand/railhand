@@ -29,7 +29,7 @@ export function safePrLink(value: string, fallback: string): string {
   return value;
 }
 
-/** The kinds of local path that must not be in the title or the body of a pull request (AC-003.2). */
+/** The kinds of local path that must not be in the title or the body of a pull request (AC-312.8). */
 export type PrPathType = 'drive path' | 'UNC path' | 'user path' | 'file URL' | 'run root';
 
 /** Where the first local path is. It has no part of the path. */
@@ -39,17 +39,31 @@ export interface PrTextFinding {
   type: PrPathType;
 }
 
-/** A path inside an `http` or `https` URL is allowed (AC-003.9). */
+/** A path inside an `http` or `https` URL is allowed (AC-312.8, D-108). */
 const WEB_URL = /https?:\/\/[^\s<>()"']+/gi;
-const FILE_URL = /file:[\\/]/i;
+/** `file:` is a URL scheme only at the start of a name, so `Dockerfile:/app` is not one. */
+const FILE_URL = /(?<![A-Za-z0-9._-])file:[\\/]/i;
 const DRIVE_PATH = /(?<![A-Za-z0-9])[A-Za-z]:[\\/]/;
 const UNC_PATH = /(?<![A-Za-z0-9._-])(?:\\\\|\/\/)[A-Za-z0-9._$-]+[\\/]/;
-const USER_PATH = /(?<![A-Za-z0-9._-])[\\/](?:users|home|root)[\\/]/i;
+/**
+ * The forms of a user folder path (AC-312.8). Many web routes start with `/users/`, `/home/` or `/root/`, so the word alone is not enough.
+ * The folders of the run and the home folder of this computer do not need these forms, because the run root check finds them.
+ */
+const USER_PATHS = [
+  // `/Users/jdoe` with at least one capital letter. `/users/{id}` in lower case is a web route.
+  /(?<![A-Za-z0-9._-])[\\/](?!users)[Uu][Ss][Ee][Rr][Ss][\\/]+[\p{L}\p{N}_.]/u,
+  // `\users\jdoe` in any case, because a web route has no backslash.
+  /(?<![A-Za-z0-9._-])\\users\\+[\p{L}\p{N}_.]/iu,
+  // `/home/jdoe/notes`: a name and something below it. `/home/dashboard` is a web route.
+  /(?<![A-Za-z0-9._-])[\\/]home[\\/]+[\p{L}\p{N}_.][^\\/\s"'`<>()[\]{},;|?#]*[\\/]+[^\\/\s"'`<>]/iu,
+  // `/root/.ssh`, `/root/notes.txt` or `/root/work/notes`: a dot before a name, or a second part. `/root/items` is a web route.
+  /(?<![A-Za-z0-9._-])[\\/]root[\\/]+[^\\/\s"'`<>()[\]{},;|?#]*(?:\.[\p{L}\p{N}_]|[\\/]+[^\\/\s"'`<>])/iu,
+];
 const DECODE_LEVELS = 2;
 
 /**
  * One pattern for each folder of the run: either separator, any letter case, and only as a whole name.
- * A period after the folder is part of the name only when a name character follows, so a sentence end does not hide it (AC-003.6).
+ * A period after the folder is part of the name only when a name character follows, so a sentence end does not hide it (AC-312.8).
  */
 function rootPatterns(roots: readonly string[]): RegExp[] {
   return roots
@@ -71,7 +85,7 @@ function numericEntity(entity: string, value: string): string {
 }
 
 /**
- * One level of decoding (DEC-005). The pairs of backslashes go first, so the two backslashes of an encoded UNC path
+ * One level of decoding (AC-312.8, D-108). The pairs of backslashes go first, so the two backslashes of an encoded UNC path
  * (`%5C%5C`) are still two when this level is checked.
  */
 function decodeOnce(text: string): string {
@@ -89,7 +103,7 @@ function pathType(text: string, roots: readonly RegExp[]): PrPathType | undefine
   if (roots.some((root) => root.test(text))) return 'run root';
   if (DRIVE_PATH.test(text)) return 'drive path';
   if (UNC_PATH.test(text)) return 'UNC path';
-  return USER_PATH.test(text) ? 'user path' : undefined;
+  return USER_PATHS.some((pattern) => pattern.test(text)) ? 'user path' : undefined;
 }
 
 /** Checks one line as it is and after each level of decoding. */
@@ -119,7 +133,7 @@ function findInBody(body: string, roots: readonly RegExp[]): PrTextFinding | und
 }
 
 /**
- * The first local path in the title or the body of a pull request (AC-003.1, AC-003.6 to AC-003.9).
+ * The first local path in the title or the body of a pull request (AC-312.8).
  * `roots` are the folders of the current run. The title is checked first.
  */
 export function findLocalPath(title: string, body: string, roots: readonly string[]): PrTextFinding | undefined {
@@ -128,7 +142,7 @@ export function findLocalPath(title: string, body: string, roots: readonly strin
   return type === undefined ? findInBody(body, patterns) : { section: 'title', line: 1, type };
 }
 
-/** The error text of a finding. It never has the matched text (AC-003.2). */
+/** The error text of a finding. It never has the matched text (AC-312.8). */
 export function localPathError(finding: PrTextFinding): string {
   return `The pull request text has a local path in section "${finding.section}" at line ${String(finding.line)} (type: ${finding.type}).`;
 }
