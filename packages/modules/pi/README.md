@@ -53,7 +53,7 @@ pi:
   authEnv: ANTHROPIC_API_KEY
 ```
 
-In `local` mode you can omit the `pi` block. Then `pi` uses your own login. In `github-actions` and `service` mode without a local model, `pi.authEnv` and `pi.provider` are required. For all keys, see [Configuration reference](#configuration-reference).
+In `local` mode you can omit the `pi` block. Then `pi` uses your own login. In `github-actions` and `service` mode, `pi.authEnv` and `pi.provider` are required. The one exception is `service` mode where every role uses the local model (`localModel` without `roles`). For all keys, see [Configuration reference](#configuration-reference).
 
 For the DeepSeek cloud path, see [the DeepSeek cloud example](docs/configuration.md#deepseek-cloud-example). Set `pi.provider: deepseek`, `pi.authEnv: DEEPSEEK_API_KEY` and `agent.model: deepseek-flash`. For the GitHub Actions secret mapping, see [DeepSeek key in GitHub Actions](../../cli/docs/github-actions.md#deepseek-key-in-github-actions).
 
@@ -116,7 +116,7 @@ pi:
   command: pi              # program name on PATH, or an absolute path. Default "pi"
   # The next keys have no value by default. Each one is optional.
   # provider: anthropic    # the provider of a cloud run. Required when authEnv is set
-  # authEnv: ANTHROPIC_API_KEY   # the variable with the key. Required in github-actions and service without a local model
+  # authEnv: ANTHROPIC_API_KEY   # the variable with the key. Required in github-actions, and in service unless every role is local
   # extraArgs: []          # added at the end of every call, flags that change the isolation are refused
   # tools:                 # replaces the tools of a profile. The key web-research is refused
   #   read-only: [read, ls]
@@ -130,7 +130,7 @@ The block is strict, an unknown key stops the start. The limits of a run (`agent
 
 - `local` without `authEnv`: the login of `pi` of the developer. Nothing is stored by this module.
 - With `pi.authEnv`: the variable that the config names. The engine puts only that variable into the run environment. The folder `<runDir>/pi-agent/` is private (mode 700).
-- With a local model: no cloud key. The file `models.json` holds `$<apiKeyEnv>` or the word `local`, never a key value.
+- For a run on the local model: no cloud key. The file `models.json` holds `$<apiKeyEnv>` or the word `local`, never a key value.
 
 With `pi.authEnv`, the run uses the private folder `<runDir>/pi-agent` and does not read `~/.pi/agent/auth.json` or `~/.pi/agent/models.json`. A key saved only with `/login` in `pi`, or only in the global `models.json`, is not used. Set `pi.authEnv` for a reproducible API-key setup. See [Configuration](docs/configuration.md#environment-variables-and-secrets).
 

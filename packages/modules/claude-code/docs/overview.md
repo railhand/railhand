@@ -27,7 +27,7 @@ The module has one config block, `claudeCode`. It makes one adapter for the `Age
 | `github-actions` | yes | `claudeCode.authEnv` is required. Its variable holds the credential. |
 | `service` | yes | `claudeCode.authEnv` is required. Its variable holds the credential. |
 
-The block `localModel` is allowed in `local` and `service` mode. With it, `claudeCode.authEnv` is not needed. The block is refused in `github-actions` mode.
+The block `localModel` is allowed in `local` and `service` mode, and refused in `github-actions` mode. When every role uses the local model, `claudeCode.authEnv` is not needed. With `localModel.roles`, `service` mode still needs `claudeCode.authEnv` for the cloud roles.
 
 The module reports these capabilities to the engine:
 

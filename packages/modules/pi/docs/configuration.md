@@ -50,7 +50,7 @@ A cloud run with `pi.authEnv` needs a model. Set `agent.model` or `roles.<role>.
 
 For the tested `pi` 1.10.0 the bundled DeepSeek catalog contains the model IDs `deepseek-flash` and `deepseek-v4-pro`. The model list depends on the installed `pi` version. Verify the ID with `pi --list-models deepseek` or the model picker.
 
-In `service` and `github-actions` modes without a local model, `pi.provider` and `pi.authEnv` are required. In `local` mode `pi.authEnv` is optional. When it is omitted, `pi` uses its own stored login.
+The table [Modes and the local model](#modes-and-the-local-model) shows in which modes these two keys are required.
 
 ## All keys
 
@@ -61,7 +61,7 @@ The block is `pi`. It is strict, so an unknown key stops the start.
 | `pi` | object | all defaults | The block of the module. | no |
 | `pi.command` | text | `pi` | The program to start. Use a name on `PATH` or an absolute path. | no |
 | `pi.provider` | text | none | The provider of a cloud run, for example `anthropic` or `deepseek`. | when `pi.authEnv` is set |
-| `pi.authEnv` | variable name | none | The name of the variable that holds the key of the provider. Never write the key here. | in `github-actions` and `service` without a local model |
+| `pi.authEnv` | variable name | none | The name of the variable that holds the key of the provider. Never write the key here. | in `github-actions`, and in `service` unless every role is local (`localModel` without `roles`) |
 | `pi.extraArgs` | list of text | none | Arguments that the module adds at the end of every call. | no |
 | `pi.tools` | object | none | A list of tools for `read-only` or `edit-build`. It replaces the built-in list of that profile. | no |
 | `pi.authPatterns` | list of text | none | Regular expressions for error texts that mean a login problem. | no |
@@ -86,13 +86,13 @@ The built-in tools of the profile `read-only` are `read`, `grep`, `find`, `ls` a
 
 ### Modes and the local model
 
-| Mode | Without `localModel` | With `localModel` |
-|---|---|---|
-| `local` | `pi.authEnv` is optional. Without it `pi` uses your own login. | The run uses the local server. |
-| `service` | `pi.authEnv` and `pi.provider` are required. | The run uses the local server. No key is needed. |
-| `github-actions` | `pi.authEnv` and `pi.provider` are required. | Not allowed. The start stops. |
+With `localModel` and no `localModel.roles`, every role uses the local model. With `localModel.roles`, only the listed roles use it and the other roles run in the cloud. This is mixed mode.
 
-In `service` and `github-actions` modes without a local model, `pi.provider` and `pi.authEnv` are required. In `local` mode `pi.authEnv` is optional. When it is omitted, `pi` uses its own stored login.
+| Mode | Without `localModel` | `localModel` without `roles` | `localModel` with `roles` |
+|---|---|---|---|
+| `local` | `pi.authEnv` is optional. Without it `pi` uses your own login. | Every run uses the local server. | The listed roles use the local server. For the cloud roles `pi.authEnv` is optional. |
+| `service` | `pi.authEnv` and `pi.provider` are required. | Every run uses the local server. No key is needed. | `pi.authEnv` and `pi.provider` are required, for the cloud roles. |
+| `github-actions` | `pi.authEnv` and `pi.provider` are required. | Not allowed. The start stops. | Not allowed. The start stops. |
 
 The keys of `localModel` are in the [configuration page of the guide](../../../core-engine/docs/guide/configuration.md). The core also reads these keys:
 
