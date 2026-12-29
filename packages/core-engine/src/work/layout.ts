@@ -21,10 +21,20 @@ export function safeSegment(name: string): string {
 /** The folder inside the first root of `repositories.roots` that holds the checkouts (AC-803.7). The name cannot be the name of a repository of the user. */
 const CHECKOUTS_FOLDER = 'railhand-checkouts';
 
-/** The one folder that holds all clones the orchestrator makes (AC-803.7). */
-export function cloneRootOf(roots: readonly string[], workDir: string): string {
+/** The clone root inside the first root of `repositories.roots`, or `undefined` without a root. */
+function rootedCloneRoot(roots: readonly string[]): string | undefined {
   const [first] = roots;
-  return first === undefined ? join(workDir, 'checkouts') : join(first, CHECKOUTS_FOLDER);
+  return first === undefined ? undefined : join(first, CHECKOUTS_FOLDER);
+}
+
+/** The one folder that holds all clones the orchestrator makes (AC-803.7). It is the only place that decides it. */
+export function cloneRootOf(roots: readonly string[], workDir: string): string {
+  return rootedCloneRoot(roots) ?? join(workDir, 'checkouts');
+}
+
+/** The folder of the related-repository cache in the clone root (AC-808.3). */
+export function clonesDirOf(cloneRoot: string): string {
+  return join(cloneRoot, '.clones');
 }
 
 /**
@@ -32,9 +42,9 @@ export function cloneRootOf(roots: readonly string[], workDir: string): string {
  * tracker `markdown` also gets the message with the folder. Without a root the executor keeps `<workDir>/checkouts` and posts nothing.
  */
 export function checkoutsOption(roots: readonly string[], tracker: string): { checkoutsDir?: string; announceCheckouts?: true } {
-  const [first] = roots;
-  if (first === undefined) return {};
-  return { checkoutsDir: join(first, CHECKOUTS_FOLDER), ...(tracker === 'markdown' ? { announceCheckouts: true as const } : {}) };
+  const checkoutsDir = rootedCloneRoot(roots);
+  if (checkoutsDir === undefined) return {};
+  return { checkoutsDir, ...(tracker === 'markdown' ? { announceCheckouts: true as const } : {}) };
 }
 
 /** All paths of the working directory (section 3.2). Each helper checks the name that it gets. */
@@ -73,7 +83,7 @@ export interface WorkPaths {
  */
 export function workPaths(workDir: string, checkoutsDir: string = join(workDir, 'checkouts')): WorkPaths {
   const at = (...parts: string[]): string => join(workDir, ...parts);
-  const clonesDir = join(checkoutsDir, '.clones');
+  const clonesDir = clonesDirOf(checkoutsDir);
   return {
     workDir,
     lockFile: at('.lock'),

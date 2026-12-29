@@ -49,7 +49,7 @@ async function fixture(t: TestContext, branch: 'main' | 'feature'): Promise<{ ro
 async function setup(t: TestContext, branch: 'main' | 'feature', related: string[]): Promise<Harness> {
   const { roots } = await fixture(t, branch);
   const workDir = await tempDir(t);
-  const locator = new RepositoryLocator({ workDir, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { roots: [roots], pullDefaultBranch: true, catalog: {}, cacheMaxMb: 5000 } });
+  const locator = new RepositoryLocator({ cloneRoot: join(workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { roots: [roots], pullDefaultBranch: true, catalog: {}, cacheMaxMb: 5000 } });
   const h = await makeHarness(t, { locator });
   await mkdir(join(h.paths.checkoutsDir, '.knowledge', 'github--yourcompany--sample'), { recursive: true });
   await h.start(featureStart());
@@ -111,7 +111,7 @@ test('FR-808 a huge README and a long file list are cut', async (t) => {
   await runGit(['add', '.'], { cwd: lib });
   await runGit(['commit', '-m', 'many'], { cwd: lib });
   await runGit(['push'], { cwd: lib });
-  const locator = new RepositoryLocator({ workDir: await tempDir(t), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { roots: [roots], pullDefaultBranch: true, catalog: {}, cacheMaxMb: 5000 } });
+  const locator = new RepositoryLocator({ cloneRoot: join(await tempDir(t), 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { roots: [roots], pullDefaultBranch: true, catalog: {}, cacheMaxMb: 5000 } });
   const record = buildRecord('ANALYZING', { repository: 'github:yourcompany/sample' });
   const dir = await tempDir(t);
   await saveRelatedNames(dir, ['lib']);
@@ -133,7 +133,7 @@ test('FR-808 a README that is a symlink to a file outside the repository is not 
   await runGit(['add', '.'], { cwd: lib });
   await runGit(['commit', '-m', 'readme link'], { cwd: lib });
   await runGit(['push'], { cwd: lib });
-  const locator = new RepositoryLocator({ workDir: await tempDir(t), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { roots: [roots], pullDefaultBranch: true, catalog: {}, cacheMaxMb: 5000 } });
+  const locator = new RepositoryLocator({ cloneRoot: join(await tempDir(t), 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { roots: [roots], pullDefaultBranch: true, catalog: {}, cacheMaxMb: 5000 } });
   const dir = await tempDir(t);
   await saveRelatedNames(dir, ['lib']);
   const context = await relatedContext(locator, buildRecord('ANALYZING', { repository: 'github:yourcompany/sample' }), dir, 'write-spec', undefined);

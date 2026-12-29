@@ -5,7 +5,6 @@ import type { Clock, CodeHost, LocatedRepo, ModuleLogger, RepoHints, RepoLocator
 import { safeGit } from '../platform/safe-git.ts';
 import { requireRegularFileInside } from '../platform/regular-file.ts';
 import type { CoreConfig } from '../config/core-schema.ts';
-import { workPaths } from '../work/layout.ts';
 import { Clones, cloneKey } from './clones.ts';
 import { SearchLimiter } from './rate-limit.ts';
 
@@ -20,9 +19,8 @@ export interface LocatedRepository extends LocatedRepo {
 
 /** What the locator needs (FR-808). */
 export interface LocatorOptions {
-  workDir: string;
-  /** The folder of the related-repository cache. Default: `<workDir>/checkouts/.clones`. */
-  clonesDir?: string;
+  /** The managed clone root (AC-803.7). The related-repository cache is in it. */
+  cloneRoot: string;
   mode: RunMode;
   clock: Clock;
   logger?: ModuleLogger;
@@ -64,17 +62,13 @@ export class RepositoryLocator implements RepoLocator {
   readonly #git: GitCall;
   readonly #clones: Clones;
   readonly #limiters = new Map<string, SearchLimiter>();
-  /** The managed clone root (AC-803.7). The `.clones/` folder is a direct child of it. */
-  readonly #cloneRoot: string;
 
   constructor(options: LocatorOptions) {
     this.#options = options;
     this.#git = options.git ?? defaultGit;
-    this.#cloneRoot = dirname(options.clonesDir ?? workPaths(options.workDir).clonesDir);
     this.#clones = new Clones({
-      workDir: options.workDir,
+      cloneRoot: options.cloneRoot,
       clock: options.clock,
-      ...(options.clonesDir === undefined ? {} : { clonesDir: options.clonesDir }),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
       ...(options.sizeOf === undefined ? {} : { sizeOf: options.sizeOf }),
     });
@@ -105,7 +99,7 @@ export class RepositoryLocator implements RepoLocator {
   /** A folder in the managed clone root holds clones of the orchestrator, never a repository of the user, so it is not searched (AC-808.1). */
   #searchDirs(hints: RepoHints): string[] {
     const parent = hints.targetPath === undefined ? [] : [dirname(hints.targetPath)];
-    return [...new Set([...parent, ...this.#options.config.roots])].filter((dir) => !isInside(this.#cloneRoot, dir));
+    return [...new Set([...parent, ...this.#options.config.roots])].filter((dir) => !isInside(this.#options.cloneRoot, dir));
   }
 
   async #locateLocal(name: string, hints: RepoHints): Promise<LocatedRepository | undefined> {

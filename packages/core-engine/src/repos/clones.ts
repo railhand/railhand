@@ -4,7 +4,7 @@ import type { Clock, ModuleLogger, RepoRef } from '@railhand/core-api';
 import { atomicWrite } from '../platform/files.ts';
 import { localGitEnv, safeGit } from '../platform/safe-git.ts';
 import { KeyedMutex } from '../work/keyed-mutex.ts';
-import { safeSegment, workPaths } from '../work/layout.ts';
+import { clonesDirOf, safeSegment } from '../work/layout.ts';
 
 const USED_FILE = '.railhand-used';
 const MB = 1024 * 1024;
@@ -21,9 +21,8 @@ export interface CloneSource {
 
 /** Parts of the clone cache that a test can replace. */
 export interface ClonesOptions {
-  workDir: string;
-  /** The folder of the related-repository cache. Default: `<workDir>/checkouts/.clones`. */
-  clonesDir?: string;
+  /** The managed clone root (AC-803.7). It has no default, so a caller cannot put clones in another folder by mistake. */
+  cloneRoot: string;
   clock: Clock;
   logger?: ModuleLogger;
   /** The size of a folder in MB. Default: the sum of its file sizes. */
@@ -63,7 +62,7 @@ export class Clones {
 
   constructor(options: ClonesOptions) {
     this.#options = options;
-    this.#dir = options.clonesDir ?? workPaths(options.workDir).clonesDir;
+    this.#dir = clonesDirOf(options.cloneRoot);
   }
 
   /** The folder of a clone. */

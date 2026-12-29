@@ -107,7 +107,7 @@ test('TC-835 an accepted start saves the repository as host:owner/name', async (
 test('TC-835 the knowledge step names the value and the three forms when no form fits', async (t) => {
   const root = await tempDir(t);
   const host = await FakeCodeHost.create({ dir: join(root, 'remote'), hostId: 'github' });
-  const sources = new RepoSources({ codeHost: (id) => (id === 'github' ? host : undefined), names: new RepoNames(join(root, 'work')) });
+  const sources = new RepoSources({ codeHost: (id) => (id === 'github' ? host : undefined), names: new RepoNames(join(root, 'work'), join(root, 'work', 'checkouts')) });
   await assert.rejects(
     () => sources.knowledgeRepo('https://other.example/yourcompany/api'),
     (error: unknown) => error instanceof Error && error.message.includes('https://other.example/yourcompany/api') && error.message.includes('host id>:<owner>/<name>') && error.message.includes('repositories.catalog'),

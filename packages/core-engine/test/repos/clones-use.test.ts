@@ -8,7 +8,7 @@ test('TC-824 two parallel uses of the same clone run one after the other and bot
   const root = await tempDir(t);
   const repo = { hostId: 'public', owner: 'team-a', name: 'lib' };
   const host = await FakeCodeHost.create({ dir: join(root, 'host'), hostId: 'public', repos: [repo] });
-  const clones = new Clones({ workDir: join(root, 'work'), clock: fixedClock('2026-10-28T10:00:00Z') });
+  const clones = new Clones({ cloneRoot: join(root, 'work', 'checkouts'), clock: fixedClock('2026-10-28T10:00:00Z') });
   const source = { name: cloneKey(repo), cloneUrl: host.bareRepoPath(repo), defaultBranch: 'main' };
   const [first, second, third] = await Promise.all([clones.use(source), clones.use(source), clones.use(source)]);
   assert.equal(first, second);
