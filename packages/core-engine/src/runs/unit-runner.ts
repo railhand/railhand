@@ -10,7 +10,7 @@ import { effortOf, launchRun, modelOf } from './launch.ts';
 import type { Executed } from './launch.ts';
 import { isLocalRun, logRunStart, prepareRun, roleOf } from './prepare.ts';
 import { limitsFor, toolProfileOf } from './profiles.ts';
-import { keepInvalidResult, MAX_REPAIR_TEXT, RESULT_FILE, readResult, withExtraCheck } from './result.ts';
+import { keepInvalidResult, RESULT_FILE, readResult, withExtraCheck } from './result.ts';
 import type { ResultCheck } from './result.ts';
 import type { RunServices, RunSpec, UnitRunnerDeps } from './run-types.ts';
 import { formatUnitId, runDirOf } from './unit-id.ts';
@@ -126,7 +126,8 @@ export class UnitRunner {
       unit: { ...first.spec.unit, id: unitId, promptId: REPAIR_PROMPT_ID },
       prompt,
       runDir: runDirOf(input.baseDir, unitId, `after-${input.promptId}`),
-      vars: { ...first.spec.vars, result: check.text.slice(0, MAX_REPAIR_TEXT), validationErrors: validationText(check) },
+      // Never cut the earlier result: the repair run writes all of it again, so it would lose the part that it does not see.
+      vars: { ...first.spec.vars, result: check.text, validationErrors: validationText(check) },
       limits: first.spec.limits,
     };
     return this.#attempt(spec, input.checkResult);

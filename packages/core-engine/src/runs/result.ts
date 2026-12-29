@@ -9,9 +9,6 @@ import type { OutputOf, ResultExtraCheck, UnitSuccess } from './types.ts';
 /** The name of the one output file of a run (AC-601.2). */
 export const RESULT_FILE = 'result.json';
 
-/** The most characters of an invalid result that go to a repair run. */
-export const MAX_REPAIR_TEXT = 50_000;
-
 /** The most bytes of `result.json` that are read. A bigger file is invalid. */
 const MAX_RESULT_BYTES = 5_000_000;
 
