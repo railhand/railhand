@@ -48,7 +48,7 @@ The Dockerfile has three stages. The stage `gitleaks` downloads the release and 
 
 ## Build the image
 
-This build makes an image with the code of your clone, so it installs the packages from tarballs. Release `0.1.0` also has the image `ghcr.io/railhand/railhand:0.1.0`. You may have to log in to the GitHub Container Registry before you can pull it. The script `scripts/docker-context.ts` makes the build context. Do not use the repository folder as the build context.
+This build makes an image with the code of your clone, so it installs the packages from tarballs. Release `0.1.0` also has the image `ghcr.io/railhand/railhand:0.1.0`. The image is public, so you can pull it without a login. It is built only for `linux/amd64`. Pull it with `docker pull --platform linux/amd64 ghcr.io/railhand/railhand:0.1.0`. On an `arm64` computer, for example a Mac with Apple Silicon, add the same `--platform` option to `docker run`. The script `scripts/docker-context.ts` makes the build context. Do not use the repository folder as the build context.
 
 1. Build the packages and make the context. Run these commands in the root of the clone.
 
