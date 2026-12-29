@@ -564,6 +564,12 @@ test('TC-362 the work folder, the story folder, the checkouts and the home folde
   await assertRootsStopped(h, [h.paths.workDir, h.paths.storyDir(KEY), h.paths.checkoutsDir, h.paths.checkoutDir(SUB), homedir()]);
 });
 
+test('TC-362 the home folder of this computer alone stops the pull request', async (t) => {
+  const h = await reviewed(t);
+  await assertStopped(h, openPr('pr-home', { body: `See ${homedir()}` }), 'body', 1, 'run root');
+  await assertNoPullRequest(h);
+});
+
 test('TC-362 a checkout root outside the work folder and its checkout folder stop the pull request', async (t) => {
   const checkoutsDir = await tempDir(t);
   const h = await reviewed(t, { checkoutsDir });
