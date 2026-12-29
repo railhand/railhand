@@ -4,6 +4,7 @@ import type { Question, RequirementsReview, Spec, StoryRecord } from '@railhand/
 import { buildPartRecord, buildStoryRecord } from '@railhand/core-testkit';
 import { CoreConfigSchema } from '../src/config/core-schema.ts';
 import { repositoryNormalizer } from '../src/engine/repo-resolve.ts';
+import type { RepositoryHost } from '../src/engine/repo-resolve.ts';
 import type { GateReport, StepFailure } from '../src/engine/services.ts';
 import type { GatesDone, KnowledgeDone, Observation, Outcome, StepFailed, UnitDone, WorkflowConfig } from '../src/workflow/types.ts';
 import { workflowConfig } from '../src/workflow/types.ts';
@@ -13,13 +14,16 @@ export { buildPartRecord };
 /** The key of the story in the tests. */
 export const KEY = 'TASK-0001';
 
+/** A code host of the tests that reads no URL. With its ID, `github:owner/name` names a configured code host (AC-814.2). `buildCfg` also knows `public`. */
+export const GITHUB_HOST: RepositoryHost = { hostId: 'github', parseRepositoryUrl: () => undefined };
+
 /** The workflow settings with the defaults of the core config. */
 export function buildCfg(patch: Record<string, unknown> = {}, resolveRepository?: (value: string) => string | undefined): WorkflowConfig {
   const core = CoreConfigSchema.parse({ user: { name: 'jdoe' }, ...patch });
   return workflowConfig(
     core,
     (url) => url.startsWith('https://github.yourcompany.example/'),
-    resolveRepository ?? repositoryNormalizer(core.repositories.catalog, []),
+    resolveRepository ?? repositoryNormalizer(core.repositories.catalog, [GITHUB_HOST, { ...GITHUB_HOST, hostId: 'public' }]),
   );
 }
 

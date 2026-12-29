@@ -1,7 +1,16 @@
-import type { RoundAnswer } from '@railhand/core-api';
+import type { Question, RoundAnswer } from '@railhand/core-api';
 
 /** The question that asks for the target repository when Gate 0 finds none (AC-303.4, AC-814.4). */
 export const REPOSITORY_QUESTION_ID = 'Q-REPOSITORY';
+
+/** The question itself. */
+export const REPOSITORY_QUESTION: Question = {
+  id: REPOSITORY_QUESTION_ID,
+  title: 'No target repository was found. Which repository should be changed?',
+  context: 'The story names no repository that a configured code host can read, and the analysis could not find one. Write a repository URL, host:owner/name, a key of repositories.catalog or owner/name when one catalog entry has it.',
+  options: [],
+  recommended: '',
+};
 
 const QUESTION_LABEL = /^(?:Q\s*\d+|answer)\s*[:.)-]\s*/i;
 const OPTION_LABEL = /^(?:option\s+)?[A-Za-z]\s*[:.,)-]\s*/i;

@@ -179,6 +179,8 @@ export interface KnowledgeContext {
   commit: string;
   warnings: string[];
   force: boolean;
+  /** What a person does after a block, when there is no story to resume (`knowledge refresh`). It ends the sentence "Fix the cause above, then ...". */
+  nextStep?: string;
   /** Aborts the agent runs and the profile commands of the step (a stop, the kill switch, `cancel`). */
   signal?: AbortSignal;
 }

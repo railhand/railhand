@@ -9,6 +9,7 @@ import type { ExecContext } from './context.ts';
 import { dropKnowledgeAnswers, readKnowledgeAnswers } from './knowledge-answers.ts';
 import { keepKnowledgeWarnings } from './knowledge-read.ts';
 import { logTail } from './log-tail.ts';
+import { installForAgent } from './part-install.ts';
 import { saveGateOutcome, saveOutcome } from './outcomes.ts';
 import { buildReviewUnitInput, isReviewUnit } from './review-units.ts';
 import { findPart } from './part-env.ts';
@@ -54,6 +55,7 @@ export async function runUnit(ctx: ExecContext, action: RunUnitAction): Promise<
     : action.partNumber === undefined
       ? await buildUnitInput(ctx, record, action)
       : await buildPartUnitInput(ctx, record, { ...action, partNumber: action.partNumber });
+  await installForAgent(ctx, record, action);
   const result = await ctx.services.units.run(input);
   const storyDir = ctx.paths.storyDir(action.storyKey);
   const now = ctx.clock.now();
