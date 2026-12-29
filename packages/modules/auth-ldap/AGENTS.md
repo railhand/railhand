@@ -26,7 +26,7 @@ Milestone: M5. Spec: `../../../docs/spec/packages/auth-plugins.md`. Read the spe
 - `src/connection.ts`: the small interface to a directory (`LdapConnection`). Tests use a fake of it.
 - `src/ldapts-client.ts`: the only file that imports `ldapts`. TLS settings are fixed here.
 - `test/`: `fake-ldap.ts` (in-memory directory), `helpers.ts`, one test file for each source file.
-- `npm-shrinkwrap.json`: needed before release because of the runtime dependency. It is not committed yet. The README section `npm-shrinkwrap.json` has the steps (it needs the published core packages).
+- `npm-shrinkwrap.json`: needed in a release because of the runtime dependency. It is not committed yet, and `0.1.0` was published without it. The README section `npm-shrinkwrap.json` has the steps.
 
 ## Security rules for this package
 

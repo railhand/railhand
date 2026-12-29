@@ -130,12 +130,11 @@ Test-NetConnection -ComputerName ldap.yourcompany.example -Port 636
 
 ### `plugin add` stops with exit code 2
 
-This is a known gap. The package `@railhand/auth-ldap` has the runtime dependency `ldapts`. The command `railhand plugin add` refuses a package with a runtime dependency and no `npm-shrinkwrap.json`. The repository does not have that file yet. The README explains why, in the section [npm-shrinkwrap.json](../README.md#npm-shrinkwrapjson-not-in-the-package-yet).
+This is a known gap: version `0.1.0` of `auth-ldap` cannot be installed with `railhand plugin add`. The package has the runtime dependency `ldapts`. The command refuses a package with a runtime dependency and no `npm-shrinkwrap.json`. The repository does not have that file yet. The README explains why, in the section [npm-shrinkwrap.json](../README.md#npm-shrinkwrapjson-not-in-the-package-yet).
 
-What you see depends on the source:
+With a tarball and with the name `@railhand/auth-ldap@0.1.0`, the command prints this text to the error output and ends with exit code 2: `@railhand/auth-ldap has runtime dependencies and no npm-shrinkwrap.json. Nothing was installed`.
 
-- With a tarball, the command prints this text to the error output and ends with exit code 2: `@railhand/auth-ldap has runtime dependencies and no npm-shrinkwrap.json. Nothing was installed`.
-- With a name such as `@railhand/auth-ldap@0.1.0`, the command first calls `npm pack`. A version that is not on the registry ends with exit code 1 and `npm pack failed for <source>: <text of npm>`. This path needs a network and was not tested.
+With a name, the command first downloads the package with `npm pack`. A version that is not on the registry ends with exit code 1 and `npm pack failed for <source>: <text of npm>`.
 
 The command writes nothing in `plugins.dir` in both cases. It does not even make the folder.
 

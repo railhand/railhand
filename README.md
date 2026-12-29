@@ -202,7 +202,7 @@ web: {}
 
 Restart `railhand serve` and open the address that the process prints, for example `http://127.0.0.1:8787`. The page listens only on `127.0.0.1` and needs no login in local mode. To use another port, set `web.port`. See [Web UI configuration](packages/modules/web-ui/docs/configuration.md) for all options and service mode.
 
-For container deployments, pull the base image from GitHub Container Registry:
+For container deployments, pull the base image from GitHub Container Registry. The registry may ask you to log in first (`docker login ghcr.io`):
 
 ```bash
 docker pull ghcr.io/railhand/railhand:0.1.0
@@ -211,6 +211,8 @@ docker pull ghcr.io/railhand/railhand:0.1.0
 <details>
 <summary>Or run from a local repository clone</summary>
 
+A clone has no global package folder, so copy the example config from the clone. Then edit it as in step 2.
+
 On macOS and Linux:
 
 ```bash
@@ -218,6 +220,8 @@ npm ci --ignore-scripts
 npm run build
 npm run install-gitleaks -- --dest ~/.local/bin   # keep this folder on your PATH
 alias railhand="node $PWD/packages/cli/dist/bin.js"
+mkdir -p ~/.railhand
+cp packages/cli/examples/config/local-markdown.yaml ~/.railhand/config.yaml
 railhand --help
 ```
 
@@ -227,7 +231,10 @@ On Windows (PowerShell):
 npm ci --ignore-scripts
 npm run build
 npm run install-gitleaks -- --dest "$HOME\.local\bin"   # keep this folder on your PATH
-function railhand { node .\packages\cli\dist\bin.js @args }
+$railhandCli = "$PWD\packages\cli\dist\bin.js"
+function railhand { node $railhandCli @args }
+New-Item -ItemType Directory -Force "$HOME\.railhand"
+Copy-Item "packages\cli\examples\config\local-markdown.yaml" "$HOME\.railhand\config.yaml"
 railhand --help
 ```
 
@@ -260,7 +267,7 @@ All 20 packages use the `@railhand` npm scope and the Apache License 2.0. Each p
 | Modules | [`@railhand/slack-webhook`](packages/modules/slack-webhook/README.md) | Notifier for a Slack incoming webhook |
 | Modules | [`@railhand/web-ui`](packages/modules/web-ui/README.md) | Optional web page with story list, kill switch and failure view |
 | Modules | [`@railhand/auth-oidc`](packages/modules/auth-oidc/README.md) | Login plugin for OpenID Connect providers (installed separately) |
-| Modules | [`@railhand/auth-ldap`](packages/modules/auth-ldap/README.md) | Login plugin for LDAP over TLS (installed separately) |
+| Modules | [`@railhand/auth-ldap`](packages/modules/auth-ldap/README.md) | Login plugin for LDAP over TLS (installed separately). Version `0.1.0` cannot be installed with `railhand plugin add` |
 | Packs | [`@railhand/prompts`](packages/packs/prompts/README.md) | Content pack: 21 prompts, 4 roles and 6 skills as Markdown files, no code |
 | Packs | [`@railhand/best-practices`](packages/packs/best-practices/README.md) | Content pack: best-practices rules for 9 technologies, no code |
 
@@ -303,6 +310,8 @@ See [AGENTS.md](AGENTS.md) for the full coding standards and agent rules.
 | `npm run scrub-fixture -- <file>` | | Removes tokens, emails and home folders from recorded fixtures |
 | `npm run install-gitleaks` | | Installs the pinned `gitleaks` release with a SHA-256 check |
 | `npm run tc-index` | | Regenerates `docs/spec/tc-index.json` from the spec |
+| `npm run check:agent-flags` | | Asks the installed `claude`, `agent` and `copilot` CLIs about the flags of the agent modules (run `npm run build` first) |
+| `npm run rewrite-doc-links` | | Changes Markdown links that leave a repository into absolute URLs, in place. With `-- --check` it only reports |
 
 Details of the scripts: [scripts/README.md](scripts/README.md).
 
