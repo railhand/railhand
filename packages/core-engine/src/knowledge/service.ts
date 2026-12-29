@@ -24,6 +24,13 @@ import type { AnswerResult, CoreKind, KnowledgeContext, KnowledgeGit, KnowledgeO
 
 type Provider = Pick<BestPracticesProvider, 'id' | 'list' | 'read'>;
 
+/** The options of one `prepare` call. */
+interface PrepareFlags {
+  force?: boolean;
+  signal?: AbortSignal;
+  nextStep?: string;
+}
+
 /** The knowledge step of a story (FR-501): files, freshness, refresh, best practices and the profile gate. */
 export class KnowledgeService {
   private readonly git: KnowledgeGit;
@@ -58,9 +65,10 @@ export class KnowledgeService {
    * Makes sure that the knowledge of a repository is ready (AC-501.1).
    * The workflow posts the round of `needs-approval` and calls `prepare` again after the answer.
    * `force` treats all files as expired (the command `knowledge refresh`).
+   * `nextStep` replaces the "resume the story" text of a blocked reason when no story exists.
    */
-  prepare(repo: RepoRef, story: StoryRef, flags: { force?: boolean; signal?: AbortSignal } = {}): Promise<PrepareResult> {
-    return this.mutex.run(repo.name, () => this.prepareLocked(repo, story, flags.force === true, flags.signal));
+  prepare(repo: RepoRef, story: StoryRef, flags: PrepareFlags = {}): Promise<PrepareResult> {
+    return this.mutex.run(repo.name, () => this.prepareLocked(repo, story, flags));
   }
 
   private async knownFiles(): Promise<KnownFiles> {
@@ -72,7 +80,7 @@ export class KnowledgeService {
     return sourceDirOf(this.options.cloneRoot ?? join(this.options.workDir, 'checkouts'), repository);
   }
 
-  private makeContext(repo: RepoRef, story: StoryRef, parts: Pick<KnowledgeContext, 'files' | 'inventory' | 'previous' | 'commit' | 'force'> & { signal?: AbortSignal }): KnowledgeContext {
+  private makeContext(repo: RepoRef, story: StoryRef, parts: Pick<KnowledgeContext, 'files' | 'inventory' | 'previous' | 'commit' | 'force' | 'signal' | 'nextStep'>): KnowledgeContext {
     return {
       git: this.git,
       units: this.units,
@@ -89,19 +97,20 @@ export class KnowledgeService {
     };
   }
 
-  private async openContext(repo: RepoRef, story: StoryRef, force: boolean, signal: AbortSignal | undefined): Promise<KnowledgeContext> {
+  private async openContext(repo: RepoRef, story: StoryRef, { force, signal, nextStep }: PrepareFlags): Promise<KnowledgeContext> {
     const dir = knowledgeDirOf(this.options.workDir, repo.name);
     const sourceDir = this.sourceDir(repo.name);
     const commit = await this.git.sync(repo, sourceDir, signal);
     const files = await this.git.listFiles(sourceDir, repo.defaultBranch);
     const inventory = await buildInventory(files, (path) => this.git.readFile(sourceDir, path), await this.knownFiles(), commit);
-    return this.makeContext(repo, story, { files, inventory, previous: await readInventory(dir), commit, force, ...(signal === undefined ? {} : { signal }) });
+    const optional = { ...(signal === undefined ? {} : { signal }), ...(nextStep === undefined ? {} : { nextStep }) };
+    return this.makeContext(repo, story, { files, inventory, previous: await readInventory(dir), commit, force: force === true, ...optional });
   }
 
-  private async prepareLocked(repo: RepoRef, story: StoryRef, force: boolean, signal: AbortSignal | undefined): Promise<PrepareResult> {
+  private async prepareLocked(repo: RepoRef, story: StoryRef, flags: PrepareFlags): Promise<PrepareResult> {
     let ctx: KnowledgeContext;
     try {
-      ctx = await this.openContext(repo, story, force, signal);
+      ctx = await this.openContext(repo, story, flags);
     } catch (error) {
       if (isOrchError(error) && error.kind === 'transient') throw error;
       return { status: 'blocked', reason: `The repository ${repo.name} could not be read: ${errorMessage(error)}` };

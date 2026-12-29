@@ -132,7 +132,7 @@ export async function runGate3(ctx: ToolContext, options: Gate3Options): Promise
   const cleanError = await cleanBefore(ctx);
   const finish = (checks: CheckResult[], excerpts: string[], extras: Partial<GateResult> = {}): GateResult =>
     gateFromChecks(3, checks, ctx.clock.now().getTime() - started, excerpts, { notRun: [...notRun], ...extras });
-  if (cleanError !== undefined) return finish([cleanError], ['']);
+  if (cleanError !== undefined) return finish([cleanError.check], [''], { errorKind: cleanError.errorKind });
   const tests = await runTests(ctx, options);
   if (tests.checks.some((check) => check.status === 'FAILED' || check.status === 'ERROR')) return finish(tests.checks, tests.excerpts);
   const quality = await qualityChecks(ctx, options);

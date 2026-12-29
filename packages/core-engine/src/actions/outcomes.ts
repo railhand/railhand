@@ -73,19 +73,21 @@ export function highestRounds(all: readonly Outcome[]): Record<string, number> {
 }
 
 /**
- * Saves the outcome of a gate run. A report with the status `ERROR` is a tool failure of kind `transient` (AC-401.3): it goes to the
- * Team Lead, and the saved outcome is a failed one. `state` is the state of the story or the part, for the failure record.
+ * Saves the outcome of a gate run. A report with the status `ERROR` is a tool failure (AC-401.3): it goes to the Team Lead, and the
+ * saved outcome is a failed one. The kind is `transient`, or the kind of the report. A `permanent` report wins, because a retry
+ * cannot repair it. `state` is the state of the story or the part, for the failure record.
  */
 export async function saveGateOutcome(ctx: ExecContext, done: Extract<NewOutcome, { step: 'gates' | 'review-gates' }>, reports: readonly GateReport[], failureOf: { storyKey: string; state: string }): Promise<void> {
   const storyDir = ctx.paths.storyDir(failureOf.storyKey);
   const now = ctx.clock.now();
-  const error = reports.find((report) => report.status === 'ERROR');
+  const errors = reports.filter((report) => report.status === 'ERROR');
+  const error = errors.find((report) => report.errorKind === 'permanent') ?? errors[0];
   if (error === undefined) {
     await saveOutcome(storyDir, done, now);
     return;
   }
   const part = done.partNumber === undefined ? {} : { partNumber: done.partNumber };
-  const failure: StepFailure = { storyKey: failureOf.storyKey, ...part, unitId: done.id, step: done.promptId, state: failureOf.state, kind: 'transient', message: error.reason, logExcerpt: error.excerpt, time: now.toISOString() };
+  const failure: StepFailure = { storyKey: failureOf.storyKey, ...part, unitId: done.id, step: done.promptId, state: failureOf.state, kind: error.errorKind ?? 'transient', message: error.reason, logExcerpt: error.excerpt, time: now.toISOString() };
   ctx.services.failures.report(failure);
   await saveOutcome(storyDir, { id: done.id, promptId: done.promptId, round: done.round, ...part, step: 'gates', ok: false, failure }, now);
 }

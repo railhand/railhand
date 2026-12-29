@@ -78,7 +78,7 @@ test('TC-532 knowledge refresh prints a transient error and returns exit code 1'
 
 test('TC-532 Team Lead retries prepare-knowledge after a transient error without blocking and without consuming a fix round', async (t) => {
   const h = await makeEngine(t);
-  await h.addStory(buildRecord('ANALYZING', { repository: 'gh:acme/service' }));
+  await h.addStory(buildRecord('ANALYZING', { repository: 'github:acme/service' }));
   let attempts = 0;
   h.knowledge.prepare = () => {
     attempts += 1;

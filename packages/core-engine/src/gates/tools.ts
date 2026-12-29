@@ -57,9 +57,9 @@ function fail(command: string, durationMs: number, reason: string, exitCode?: nu
 
 /**
  * Runs one command of the profile in the checkout with `exec` (an argument list, no shell, no extra flag, FR-805 and AC-401.4).
- * `key` names the timeout. A program that cannot start, a stop by a signal and a timeout give `error`.
+ * `key` names the timeout. A program that cannot start, a stop by a signal and a timeout give `error`. `signal` stops the command.
  */
-export async function runTool(ctx: ToolContext, key: string, line: string, options: { input?: string; module?: string } = {}): Promise<ToolRun> {
+export async function runTool(ctx: ToolContext, key: string, line: string, options: { input?: string; module?: string; signal?: AbortSignal } = {}): Promise<ToolRun> {
   const { words, shown } = wordsOf(line, options.module);
   line = shown;
   const program = words[0] ?? '';
@@ -74,6 +74,7 @@ export async function runTool(ctx: ToolContext, key: string, line: string, optio
       env: ctx.env,
       timeoutMs: timeoutMs(ctx.profile, key),
       ...(options.input === undefined ? {} : { input: options.input }),
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
     });
     const output = result.stdout + (result.stderr === '' ? '' : `${result.stdout.endsWith('\n') || result.stdout === '' ? '' : '\n'}${result.stderr}`);
     if (result.timedOut) return fail(line, elapsed(), `timed out after ${String(timeoutMs(ctx.profile, key) / 60_000)} minutes`, undefined, output);

@@ -113,3 +113,11 @@ test('TC-835 the knowledge step names the value and the three forms when no form
     (error: unknown) => error instanceof Error && error.message.includes('https://other.example/yourcompany/api') && error.message.includes('host id>:<owner>/<name>') && error.message.includes('repositories.catalog'),
   );
 });
+
+test('TC-2315 host:owner/name is accepted only with a configured code host ID and safe owner and name characters', async (t) => {
+  const normalize = await normalizer(t, { bad: 'githb:yourcompany/app', odd: 'public:your company/app' });
+  assert.equal(normalize('public:your-company/app_1.x'), 'public:your-company/app_1.x');
+  for (const value of ['git@github.com:yourcompany/app.git', 'githb:yourcompany/app', 'Public:yourcompany/app', 'public:yourcompany/app?x=1', 'public:yourcompany/app#main', 'public:yourcompany/..', 'bad', 'odd']) {
+    assert.equal(normalize(value), undefined, value);
+  }
+});

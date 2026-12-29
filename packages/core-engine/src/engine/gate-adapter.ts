@@ -6,15 +6,16 @@ import type { CoreConfig } from '../config/core-schema.ts';
 import { crapSection } from '../gates/excerpt.ts';
 import { runGates } from '../gates/runner.ts';
 import { runGate1 } from '../gates/spec-gates.ts';
+import { installDependencies, installFailure } from '../gates/install.ts';
 import type { GateDeps, GateExec, GateResult, ReviewRunner } from '../gates/types.ts';
 import { knowledgeDirOf } from '../knowledge/kinds.ts';
 import { isDir } from '../platform/files.ts';
 import { buildAgentEnv } from '../runs/sandbox.ts';
 import { forAutonomy } from '../workflow/autonomy.ts';
-import type { FileProfileService } from './profile-service.ts';
+import type { FileProfileService, ProfileFacts } from './profile-service.ts';
 import { readOverridePaths } from './override-paths.ts';
 import { runPullRequestGates } from './review-gates.ts';
-import type { CodeGateRequest, GateReport, GateRequest, GateService, PullRequestGateRequest, PullRequestGateResult, SpecGateRequest } from './services.ts';
+import type { CodeGateRequest, GateReport, GateRequest, GateService, InstallRequest, PullRequestGateRequest, PullRequestGateResult, SpecGateRequest } from './services.ts';
 import { readTextOr } from '../actions/json-file.ts';
 
 /** What the gate adapter needs from the composition root. */
@@ -61,6 +62,7 @@ export function toReport(result: GateResult): GateReport {
   return {
     gate: result.gate,
     status: result.status,
+    ...(result.errorKind === undefined ? {} : { errorKind: result.errorKind }),
     command: result.command,
     ...(result.exitCode === undefined ? {} : { exitCode: result.exitCode }),
     durationMs: result.durationMs,
@@ -90,11 +92,24 @@ export class GateAdapter implements GateService {
 
   /** The diff only checks of a review request. No command of the profile runs (AC-320.4). */
   async runPullRequest(input: PullRequestGateRequest): Promise<PullRequestGateResult> {
-    const { config, profiles, reviewChecks, baseEnv, buildCredentials } = this.#options;
+    const { config, profiles, reviewChecks } = this.#options;
     const facts = await profiles.facts(input.repository);
-    const env = buildAgentEnv(baseEnv, { profileEnv: facts.env, ...(buildCredentials === undefined ? {} : { buildCredentials }) });
+    const env = this.#envOf(facts);
     const overridePaths = await readOverridePaths(this.#options.workDir, this.#options.folderOf(input.repository));
     return runPullRequestGates({ deps: this.#deps, profile: facts.gate, settings: { gates: config.gates, maxFixRounds: config.limits.maxFixRounds }, env, overridePaths, reviewChecks, toReport }, input);
+  }
+
+  /** Installs the dependencies of a part checkout. `facts` has no command of a profile that is not approved (D-27). */
+  async install(input: InstallRequest): Promise<string | undefined> {
+    const { exec, clock, profiles } = this.#options;
+    const facts = await profiles.facts(input.repository);
+    const run = await installDependencies({ exec, clock, checkout: input.checkout, env: this.#envOf(facts), profile: facts.gate }, input.signal);
+    return run === undefined ? undefined : installFailure(run);
+  }
+
+  #envOf(facts: ProfileFacts): Record<string, string> {
+    const { baseEnv, buildCredentials } = this.#options;
+    return buildAgentEnv(baseEnv, { profileEnv: facts.env, ...(buildCredentials === undefined ? {} : { buildCredentials }) });
   }
 
   get #deps(): GateDeps {
@@ -115,11 +130,11 @@ export class GateAdapter implements GateService {
     if (!(await isDir(join(input.checkout, '.git')))) {
       throw new OrchError('permanent', `The checkout folder of the part is missing: ${input.checkout}. Put the folder back, then resume the story.`, { system: 'engine' });
     }
-    const { workDir, config, profiles, reviewChecks, baseEnv, buildCredentials, folderOf } = this.#options;
+    const { workDir, config, profiles, reviewChecks, folderOf } = this.#options;
     const facts = await (input.stage === 'review' ? profiles.facts(input.repository) : profiles.approvedFacts(input.repository));
     const profile = forAutonomy(facts.gate, input.autonomy);
     const folder = folderOf(input.repository);
-    const env = buildAgentEnv(baseEnv, { profileEnv: facts.env, ...(buildCredentials === undefined ? {} : { buildCredentials }) });
+    const env = this.#envOf(facts);
     const gates = input.stage === 'review' ? ([6] as const) : ([2, 3, 4, 5] as const);
     const results = await runGates(
       {
@@ -143,6 +158,7 @@ export class GateAdapter implements GateService {
         ...(input.gateResults === undefined ? {} : { gateResults: input.gateResults }),
         ...(input.contextFiles === undefined ? {} : { contextFiles: input.contextFiles }),
         reviewChecks,
+        ...(input.signal === undefined ? {} : { signal: input.signal }),
       },
       this.#deps,
     );
