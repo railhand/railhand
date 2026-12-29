@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdir, readdir, symlink, truncate, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, truncate, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import type { AuthUser } from '@railhand/core-api';
-import { buildStartRequest, directoryLinkType } from '@railhand/core-testkit';
+import { buildStartRequest } from '@railhand/core-testkit';
 import { createControlApi } from '../../src/engine/control.ts';
+import { fileLink } from '../link-helpers.ts';
 import { buildRecord, makeEngine } from './helpers.ts';
 import type { EngineHarness } from './helpers.ts';
 
@@ -84,7 +85,7 @@ test('addIssue refuses a story file that is a link', async (t) => {
   await writeFile(secret, 'a secret');
   const folder = join(h.workDir, 'story-folder');
   await mkdir(folder);
-  await symlink(process.platform === 'win32' ? folder : secret, join(h.workDir, 'link.md'), process.platform === 'win32' ? directoryLinkType() : 'file');
+  await fileLink(secret, folder, join(h.workDir, 'link.md'));
   await assert.rejects(() => control.addIssue(join(h.workDir, 'link.md'), LOCAL), /not a regular file/);
   await h.orch.stop();
 });
