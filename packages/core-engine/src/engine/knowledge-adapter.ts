@@ -1,8 +1,18 @@
 import type { RoundAnswers, StoryRecord, TrackerUser } from '@railhand/core-api';
+import { sourceDirOf } from '../knowledge/kinds.ts';
 import type { KnowledgeService } from '../knowledge/service.ts';
-import type { StoryRef } from '../knowledge/types.ts';
+import type { KnowledgeGit, StoryRef } from '../knowledge/types.ts';
+import { isDir } from '../platform/files.ts';
+import type { KeyedMutex } from '../work/keyed-mutex.ts';
 import type { RepoSources } from './repo-sources.ts';
 import type { KnowledgeAnswer, KnowledgeCallOptions, KnowledgeResult, KnowledgeStep } from './services.ts';
+
+/** What `ensureSource` needs. The mutex is the one of the knowledge service, so a sync never runs during a knowledge step of the repository. */
+export interface SourceClones {
+  git: KnowledgeGit;
+  mutex: KeyedMutex;
+  cloneRoot: string;
+}
 
 function storyRef(story: StoryRecord): StoryRef {
   return { key: story.key, owner: { id: story.owner, name: story.owner } };
@@ -15,10 +25,22 @@ function storyRef(story: StoryRecord): StoryRef {
 export class KnowledgeAdapter implements KnowledgeStep {
   readonly #service: KnowledgeService;
   readonly #sources: RepoSources;
+  readonly #clones: SourceClones | undefined;
 
-  constructor(service: KnowledgeService, sources: RepoSources) {
+  constructor(service: KnowledgeService, sources: RepoSources, clones?: SourceClones) {
     this.#service = service;
     this.#sources = sources;
+    this.#clones = clones;
+  }
+
+  async ensureSource(repository: string, signal?: AbortSignal): Promise<void> {
+    const clones = this.#clones;
+    if (clones === undefined) return;
+    const repo = await this.#sources.knowledgeRepo(repository);
+    const dir = sourceDirOf(clones.cloneRoot, repo.name);
+    await clones.mutex.run(repo.name, async () => {
+      if (!(await isDir(dir))) await clones.git.sync(repo, dir, signal);
+    });
   }
 
   async prepare(repository: string, story: StoryRecord, options: KnowledgeCallOptions = {}): Promise<KnowledgeResult> {

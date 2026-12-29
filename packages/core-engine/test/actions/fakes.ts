@@ -90,6 +90,8 @@ export class FakeKnowledge implements KnowledgeStep {
   readonly calls = new CallLog();
   readonly #prepare: KnowledgeResult[] = [];
   readonly #answer: KnowledgeAnswer[] = [];
+  /** Not set by default, like a knowledge step without source clones. */
+  ensureSource?: NonNullable<KnowledgeStep['ensureSource']>;
 
   queuePrepare(...results: KnowledgeResult[]): this {
     this.#prepare.push(...results);
