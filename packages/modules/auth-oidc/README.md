@@ -40,7 +40,7 @@ npm ci --ignore-scripts
 > - Use `https` for the issuer, the redirect URL and the `publicUrl` of the web page. Plain `http` is allowed only for a loopback host (`127.0.0.1`, `localhost` or `[::1]`). In service mode the plugin refuses a plain `http` issuer and plain `http` endpoints of the discovery document, but the config check accepts a loopback `http` `redirectUrl` in any mode, so do not use one in service mode.
 > - A person must review the security code before each merge: `src/jwt.ts`, `src/claims.ts`, `src/jwks.ts` and `src/provider.ts`.
 
-Register the orchestrator as a web application at your identity provider. Use the authorization code flow and the redirect URL `https://orch.yourcompany.example/login/callback`. Then add this to your config file (by default `~/.railhand/config.yaml`):
+Register the orchestrator as a web application at your identity provider. Use the authorization code flow and the redirect URL `https://orch.yourcompany.example/login/callback`. Then add this to your config file (by default `~/.railhand/config.yaml`). These lines are a part of a config. A `service` config also needs the tracker `atlassian`.
 
 ```yaml
 mode: service

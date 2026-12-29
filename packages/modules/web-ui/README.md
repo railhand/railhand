@@ -60,7 +60,7 @@ user:
 web: {}
 ```
 
-Service mode behind a TLS proxy, with a login plugin and the session secret in an environment variable:
+Service mode behind a TLS proxy, with a login plugin and the session secret in an environment variable. These lines are a part of a config. A `service` config also needs the tracker `atlassian`.
 
 ```yaml
 mode: service
