@@ -128,7 +128,8 @@ async function refresh(deps: KnowledgeCommandDeps, args: string[], io: CommandIo
   }
   let result;
   try {
-    result = await deps.service.prepare(repo, { key: `knowledge-${name}`, owner: deps.owner }, { force: true });
+    // The key `knowledge-<repo>` is not a story, so a blocked reason must not tell a person to resume it.
+    result = await deps.service.prepare(repo, { key: `knowledge-${name}`, owner: deps.owner }, { force: true, nextStep: `run again: railhand knowledge refresh ${name}` });
   } catch (error) {
     if (!isOrchError(error)) throw error;
     io.err(error.message);
