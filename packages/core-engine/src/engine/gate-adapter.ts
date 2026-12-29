@@ -62,6 +62,7 @@ export function toReport(result: GateResult): GateReport {
   return {
     gate: result.gate,
     status: result.status,
+    ...(result.errorKind === undefined ? {} : { errorKind: result.errorKind }),
     command: result.command,
     ...(result.exitCode === undefined ? {} : { exitCode: result.exitCode }),
     durationMs: result.durationMs,
