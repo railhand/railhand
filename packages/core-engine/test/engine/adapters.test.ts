@@ -218,7 +218,7 @@ test('the model credentials are the authEnv names of the blocks of the agent mod
 async function sources(t: Parameters<typeof tempDir>[0]): Promise<{ sources: RepoSources; names: RepoNames; host: FakeCodeHost; root: string }> {
   const root = await tempDir(t);
   const host = await FakeCodeHost.create({ dir: join(root, 'remote'), hostId: 'github' });
-  const names = new RepoNames(join(root, 'work'));
+  const names = new RepoNames(join(root, 'work'), join(root, 'work', 'checkouts'));
   const found = new RepoSources({ codeHost: (id) => (id === 'github' ? host : undefined), names });
   return { sources: found, names, host, root };
 }

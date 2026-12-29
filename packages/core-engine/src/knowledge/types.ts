@@ -136,8 +136,8 @@ export type CommandRunner = (argv: string[], options: { cwd: string; env: Record
 /** The settings of the service. */
 export interface KnowledgeOptions {
   workDir: string;
-  /** The managed clone root (AC-803.7). Default: `<workDir>/checkouts`. */
-  cloneRoot?: string;
+  /** The managed clone root (AC-803.7). */
+  cloneRoot: string;
   config: Pick<CoreConfig, 'knowledge' | 'bestPractices'>;
   logger: ModuleLogger;
   /** A copy of `process.env`. The sandbox filter decides what a profile command sees. */

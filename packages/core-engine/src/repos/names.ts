@@ -28,7 +28,7 @@ export class RepoNames {
   readonly #byRepository = new Map<string, string>();
   readonly #used = new Set<string>();
 
-  constructor(workDir: string, cloneRoot: string = workPaths(workDir).checkoutsDir) {
+  constructor(workDir: string, cloneRoot: string) {
     this.#workDir = workDir;
     this.#cloneRoot = cloneRoot;
   }

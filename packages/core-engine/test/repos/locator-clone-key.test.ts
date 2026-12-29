@@ -14,7 +14,7 @@ test('TC-823 two repositories with the same name and different owners get differ
   ];
   const host = await FakeCodeHost.create({ dir: join(root, 'host'), hostId: 'public', repos });
   const workDir = join(root, 'work');
-  const locator = new RepositoryLocator({ workDir, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [host], config: CONFIG });
+  const locator = new RepositoryLocator({ cloneRoot: join(workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [host], config: CONFIG });
   const first = await locator.locate('lib', { catalogRef: 'public:team-a/lib' });
   const second = await locator.locate('lib', { catalogRef: 'public:team-b/lib' });
   assert.ok(first !== undefined && second !== undefined);

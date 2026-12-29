@@ -134,7 +134,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   const names = new RepoNames(core.workDir, cloneRoot);
   await names.load();
   const hosts = adapters.codeHosts;
-  const locator = options.locator ?? adapters.locator ?? new RepositoryLocator({ workDir: core.workDir, clonesDir: paths.clonesDir, mode: options.mode, clock: options.clock, logger, hosts, config: core.repositories });
+  const locator = options.locator ?? adapters.locator ?? new RepositoryLocator({ cloneRoot, mode: options.mode, clock: options.clock, logger, hosts, config: core.repositories });
   const sources = new RepoSources({ codeHost: (id) => hosts.find((host) => host.hostId === id), names });
   const running = new RunningUnits();
   const mutex = new KeyedMutex();

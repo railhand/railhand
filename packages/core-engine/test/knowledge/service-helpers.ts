@@ -1,6 +1,7 @@
 import type { BestPracticesUpdate, KnowledgeRefresh, Notification, RepoKnowledge } from '@railhand/core-api';
 import { fixedClock, tempDir } from '@railhand/core-testkit';
 import type { FixedClock } from '@railhand/core-testkit';
+import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { CoreConfigSchema } from '../../src/config/core-schema.ts';
 import { createLogger } from '../../src/log/logger.ts';
@@ -154,6 +155,7 @@ export async function makeRig(t: TestContext, extra: Partial<KnowledgeOptions> =
   const units = new FakeUnits();
   const options: KnowledgeOptions = {
     workDir: root,
+    cloneRoot: join(root, 'checkouts'),
     config,
     logger: createLogger({ clock, masker: new Masker(), stdout: (line) => logLines.push(line) }),
     baseEnv: { PATH: '/usr/bin' },

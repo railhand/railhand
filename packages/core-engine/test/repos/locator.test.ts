@@ -51,7 +51,7 @@ function logger(lines: string[]) {
 test('TC-822 a related repository on the default branch with a clean tree is pulled', async (t) => {
   const f = await fixture(t);
   const calls: string[][] = [];
-  const locator = new RepositoryLocator({ workDir: f.workDir, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: CONFIG, git: recorder(calls) });
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: CONFIG, git: recorder(calls) });
   const found = await locator.locate('lib', { targetPath: f.target });
   assert.ok(found !== undefined);
   assert.equal(found.path, f.related);
@@ -67,7 +67,7 @@ test('TC-822 a related repository on a feature branch is not changed, fetch and 
   await runGit(['commit', '-am', 'feature'], { cwd: f.related });
   const calls: string[][] = [];
   const lines: string[] = [];
-  const locator = new RepositoryLocator({ workDir: f.workDir, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), logger: logger(lines), hosts: [], config: { ...CONFIG, roots: [join(f.root, 'dev')] }, git: recorder(calls) });
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), logger: logger(lines), hosts: [], config: { ...CONFIG, roots: [join(f.root, 'dev')] }, git: recorder(calls) });
   const found = await locator.locate('lib', {});
   assert.ok(found !== undefined);
   assert.equal(found.readFromRemote, true);
@@ -85,7 +85,7 @@ test('TC-822 a repository is also found by the URL of origin when its folder has
   const renamed = join(f.root, 'other', 'lib-work');
   await mkdir(join(f.root, 'other'), { recursive: true });
   await runGit(['clone', f.remote, renamed]);
-  const locator = new RepositoryLocator({ workDir: f.workDir, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { ...CONFIG, roots: [join(f.root, 'other')] } });
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { ...CONFIG, roots: [join(f.root, 'other')] } });
   const found = await locator.locate('lib', {});
   assert.equal(found?.path, renamed);
 });
@@ -94,7 +94,7 @@ test('TC-823 a repository that is not found locally comes from the catalog as a 
   const root = await tempDir(t);
   const host = await FakeCodeHost.create({ dir: join(root, 'host'), hostId: 'public', repos: [{ hostId: 'public', owner: 'org', name: 'lib' }] });
   const workDir = join(root, 'work');
-  const locator = new RepositoryLocator({ workDir, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [host], config: { ...CONFIG, catalog: { lib: 'public:org/lib' } } });
+  const locator = new RepositoryLocator({ cloneRoot: join(workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [host], config: { ...CONFIG, catalog: { lib: 'public:org/lib' } } });
   const found = await locator.locate('lib', {});
   assert.ok(found !== undefined);
   assert.equal(found.origin, 'clone');
@@ -109,7 +109,7 @@ test('TC-357 the locator puts the related clone cache in the configured managed 
   const root = await tempDir(t);
   const host = await FakeCodeHost.create({ dir: join(root, 'host'), hostId: 'public', repos: [{ hostId: 'public', owner: 'org', name: 'lib' }] });
   const clonesDir = join(root, 'railhand-checkouts', '.clones');
-  const locator = new RepositoryLocator({ workDir: join(root, 'work'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [host], config: { ...CONFIG, catalog: { lib: 'public:org/lib' } }, clonesDir });
+  const locator = new RepositoryLocator({ cloneRoot: join(root, 'railhand-checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [host], config: { ...CONFIG, catalog: { lib: 'public:org/lib' } } });
   const found = await locator.locate('lib', {});
   assert.equal(found?.path, join(clonesDir, 'public--org--lib'));
   assert.equal(await stat(join(clonesDir, 'public--org--lib', 'README.md')).then((entry) => entry.isFile()), true);
@@ -119,7 +119,7 @@ test('TC-823 the mode service skips the local search and uses the code search of
   const root = await tempDir(t);
   const host = await FakeCodeHost.create({ dir: join(root, 'host'), hostId: 'public', repos: [{ hostId: 'public', owner: 'org', name: 'lib' }] });
   host.setSearchHits([{ repo: { hostId: 'public', owner: 'org', name: 'lib' }, path: 'README.md' }]);
-  const locator = new RepositoryLocator({ workDir: join(root, 'work'), mode: 'service', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [host], config: CONFIG });
+  const locator = new RepositoryLocator({ cloneRoot: join(root, 'work', 'checkouts'), mode: 'service', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [host], config: CONFIG });
   assert.equal((await locator.locate('lib', {}))?.origin, 'clone');
   assert.equal(await locator.locate('missing', {}), undefined);
 });
@@ -128,7 +128,7 @@ test('TC-825 the 11th code search in one minute waits until the minute ends', as
   const root = await tempDir(t);
   const clock = fixedClock('2026-10-28T10:00:00Z');
   const host = await FakeCodeHost.create({ dir: join(root, 'host'), hostId: 'public', repos: [] });
-  const locator = new RepositoryLocator({ workDir: join(root, 'work'), mode: 'service', clock, hosts: [host], config: CONFIG });
+  const locator = new RepositoryLocator({ cloneRoot: join(root, 'work', 'checkouts'), mode: 'service', clock, hosts: [host], config: CONFIG });
   for (let index = 0; index < 10; index += 1) await locator.locate(`none-${String(index)}`, {});
   assert.equal(host.calls.of('searchCode').length, 10);
   const eleventh = locator.locate('none-10', {});
@@ -144,7 +144,7 @@ test('TC-822 locate rejects path traversal names in local search', async (t) => 
   const f = await fixture(t);
   const outside = join(f.root, 'outside');
   await runGit(['init', '-b', 'main', outside]);
-  const locator = new RepositoryLocator({ workDir: f.workDir, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { ...CONFIG, roots: [join(f.root, 'dev')] } });
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { ...CONFIG, roots: [join(f.root, 'dev')] } });
   assert.equal(await locator.locate('../outside', {}), undefined);
   assert.equal(await locator.locate('..\\outside', {}), undefined);
 });
@@ -156,10 +156,10 @@ test('TC-822 a clone of the orchestrator is never taken for a repository of the 
   await runGit(['clone', f.remote, managed]);
   const calls: string[][] = [];
   const config = { ...CONFIG, roots: [join(f.root, 'dev')] };
-  const locator = new RepositoryLocator({ workDir: f.workDir, clonesDir: join(cloneRoot, '.clones'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config, git: recorder(calls) });
+  const locator = new RepositoryLocator({ cloneRoot, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config, git: recorder(calls) });
   // The target repository is a clone of the orchestrator too, so its parent folder holds other clones of the orchestrator.
   assert.equal((await locator.locate('lib', { targetPath: join(cloneRoot, '.knowledge', 'app') }))?.path, f.related);
   assert.equal((await locator.locate('lib', { targetPath: join(cloneRoot, 'TASK-0001-01') }))?.path, f.related);
-  const alone = new RepositoryLocator({ workDir: f.workDir, clonesDir: join(cloneRoot, '.clones'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: CONFIG });
+  const alone = new RepositoryLocator({ cloneRoot, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: CONFIG });
   assert.equal(await alone.locate('lib', { targetPath: join(cloneRoot, '.knowledge', 'app') }), undefined);
 });

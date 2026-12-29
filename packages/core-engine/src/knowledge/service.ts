@@ -77,7 +77,7 @@ export class KnowledgeService {
   }
 
   private sourceDir(repo: RepoRef): string {
-    return sourceDirOf(this.options.cloneRoot ?? join(this.options.workDir, 'checkouts'), repo.sourceKey ?? repo.name);
+    return sourceDirOf(this.options.cloneRoot, repo.sourceKey ?? repo.name);
   }
 
   private makeContext(repo: RepoRef, story: StoryRef, parts: Pick<KnowledgeContext, 'files' | 'inventory' | 'previous' | 'commit' | 'force' | 'signal' | 'nextStep'>): KnowledgeContext {
