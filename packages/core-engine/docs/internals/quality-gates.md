@@ -102,7 +102,7 @@ The matcher for paths is `glob.ts`. It supports `*`, `**`, `?` and `{a,b}`. A pa
 
 ## The report
 
-`renderGateReport` in `report.ts` writes the Markdown report with one row for each gate. It lists the spec findings, the standards findings, the tests that did not run and the warnings. The function `toReport` in `gate-adapter.ts` makes the shorter report that a fix agent reads. It has the failed command, a log excerpt of at most 200 lines and the CRAP list.
+`renderGateReport` in `report.ts` writes the Markdown report with one row for each gate. It lists the spec findings, the standards findings, the tests that did not run and the warnings. The function `toReport` in `gate-adapter.ts` makes the shorter report that a fix agent reads. It has the failed command, a log excerpt of at most 200 lines and the CRAP list. The whole output of a command is masked before it is cut to the excerpt.
 
 ## Where to change
 

@@ -13,6 +13,8 @@ export interface ToolContext {
   checkout: string;
   env: Record<string, string>;
   profile: GateProfile;
+  /** Hides secrets (FR-804). */
+  mask(text: string): string;
 }
 
 /** The outcome of one tool run: `ok` for exit code 0, `failed` for another exit code, `error` when the tool itself failed (AC-401.3). */
@@ -92,9 +94,9 @@ export function checkOfRun(id: string, run: ToolRun): CheckResult {
   return { id, status, reason: run.reason, command: run.command, ...(run.exitCode === undefined ? {} : { exitCode: run.exitCode }), durationMs: run.durationMs };
 }
 
-/** The log excerpt of a run that did not pass. */
-export function excerptOfRun(run: ToolRun): string {
-  return run.kind === 'ok' ? '' : excerpt(run.output === '' ? run.reason : run.output, MAX_LOG_LINES);
+/** The log excerpt of a run that did not pass. It goes to a fix agent, so the whole output is masked before the cut (AC-804.5). */
+export function excerptOfRun(ctx: Pick<ToolContext, 'mask'>, run: ToolRun): string {
+  return run.kind === 'ok' ? '' : excerpt(ctx.mask(run.output === '' ? run.reason : run.output), MAX_LOG_LINES);
 }
 
 /** A check for a command that the profile does not set (AC-401.2). */

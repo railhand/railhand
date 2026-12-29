@@ -149,6 +149,7 @@ export async function createServices(input: ServiceInput): Promise<BuiltServices
       coverage: input.adapters.coverage,
       agents: tracked,
       clock: input.options.clock,
+      mask: (text) => input.masker.mask(text),
       logger: input.logger,
       profiles: files,
       reviewChecks: input.options.registry.reviewChecks,

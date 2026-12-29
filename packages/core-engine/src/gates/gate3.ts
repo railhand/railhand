@@ -52,7 +52,7 @@ async function runTests(ctx: ToolContext, options: Gate3Options): Promise<{ chec
   for (const entry of lines) {
     const run = await runTool(ctx, entry.key, entry.line, entry.module === undefined ? {} : { module: entry.module });
     checks.push(checkOfRun(entry.id, run));
-    excerpts.push(excerptOfRun(run));
+    excerpts.push(excerptOfRun(ctx, run));
     if (run.kind !== 'ok') break;
   }
   return { checks, excerpts };

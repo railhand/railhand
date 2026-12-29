@@ -161,6 +161,7 @@ export function gateDeps(patch: Partial<GateDeps> & { exec?: GateExec } = {}): G
     coverage: [],
     agents: new FakeReviewer(),
     clock: fixedClock('2026-01-01T00:00:00Z'),
+    mask: (text) => text,
     ...patch,
   };
 }

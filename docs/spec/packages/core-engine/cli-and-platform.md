@@ -50,6 +50,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-804.2 THE masking helper SHALL replace with `***` the values of every secret read through `secrets.get`, strings that match known token formats (`ghp_`, `github_pat_`, `gho_`, `ghs_`, `xox`, `sk-ant-`, JWT `eyJ...`, `Bearer <value>`, `Basic <value>`), and email addresses (kept as `j***@example.com`).
 - AC-804.3 EVERY log line, failure record, notification text (`title`, `action`, `where` and `report`, for every notifier including `console`), control API answer and line of CLI output SHALL pass through the masking helper. The `recipients` of a notification are not masked, because a module needs the email address for a mention.
 - AC-804.4 THE run log SHALL have one event per external write with `time`, `user`, `tool`, `target`, `action`, `storyKey`, `result`, and one `agent-run` event for each agent run with the prompt ID, prompt version, prompt hash, role, skill hashes, tool profile, model and config hash, and an `agent-run-end` event with the status, the session ID and, when the agent module reports them, the token numbers (AC-608.8) (NFR-06, TC-610).
+- AC-804.5 WHEN a text that can hold a secret is cut, for example the output of a command, a CI log or an error text, THE code SHALL mask the whole text before the cut. A cut can divide a secret, and a part of a secret is not found by the mask.
 
 #### FR-805 Process helpers
 - AC-805.1 THE helper `exec(command, args, options)` SHALL use `spawn` with an argument list, `shell: false` and an explicit `env`, and SHALL find the executable on `PATH` (with `PATHEXT` on Windows).
@@ -221,6 +222,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-812 | AC-803.5, AC-803.1, AC-803.6 | `team-a/common-lib` is located first, then `team-b/common-lib` | locator | folders `common-lib` and `team-b--common-lib`, `repository.md` has `[[` links. A restart keeps both names |
 | TC-813 | AC-804.1, AC-804.3, AC-804.4 | an external write of the executor, and a log line with a secret | run log | one JSON line with `time`, `user`, `tool`, `target`, `action`, `storyKey` and `result`, secrets masked, lines in call order |
 | TC-814 | AC-804.2, AC-804.3 | text with a secret value, `ghp_abc123`, `Bearer xyz`, `jdoe@example.com` | `mask` | `***`, `***`, `Bearer ***`, `j***@example.com` |
+| TC-868 | AC-804.5 | a failed command of Gates 2 to 4 and of `commands.install` that prints a secret, a failed CI check whose log has one, and a module that cuts an error text with one | gate run, observe, module outcome | no part of the secret in the log excerpt or the message, `***` in its place |
 | TC-815 | AC-805.1, AC-805.2 | on Windows CI: `npm.cmd --version` and an argument with `&` and spaces | `exec` | runs, argument reaches the script unchanged |
 | TC-816 | AC-805.3, AC-805.4 | a parent script that starts a child that sleeps, timeout 1 s (all three systems) | `exec` | both processes stopped within 5 s |
 | TC-817 | AC-806.1 | fake `rename` fails twice with `EBUSY` on `win32` | `atomicWrite` | success on the third try |
@@ -284,7 +286,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | FR-801 | TC-801, TC-802 | T-11 |
 | FR-802 | TC-803, TC-805 to TC-807 (T-04), TC-804 (T-10), TC-808 (T-09) | T-04, T-09, T-10 |
 | FR-803 | TC-809 to TC-811 (T-04), TC-812, TC-836 to TC-839 (T-11), TC-867 | T-04, T-11 |
-| FR-804 | TC-610, TC-813, TC-814 | T-04 |
+| FR-804 | TC-610, TC-813, TC-814, TC-868 | T-04 |
 | FR-805 | TC-815, TC-816 | T-04 |
 | FR-806 | TC-817, TC-818 | T-04 |
 | FR-807 | TC-819 to TC-821 | T-11 |

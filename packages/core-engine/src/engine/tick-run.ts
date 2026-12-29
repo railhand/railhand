@@ -93,6 +93,7 @@ export class TickRunner {
         return { botReviewer: host?.botReviewer ?? 'none', reviewers: host?.reviewers ?? [], reviewerTeams: host?.reviewerTeams ?? [] };
       },
       requestSignals: (key) => this.#shared.signals.of(key),
+      mask: (text) => this.#engine.masker.mask(text),
       ...(readGenerated === undefined ? {} : { generatedPaths: readGenerated }),
     };
   }

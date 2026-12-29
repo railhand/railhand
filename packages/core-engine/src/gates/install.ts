@@ -55,10 +55,10 @@ export function installFailure(run: ToolRun): string {
 }
 
 /** The results of the gates that need the dependencies, when the install failed: the first one has the failure, the others did not run. */
-export function installFailedGates(run: ToolRun, gates: readonly GateId[]): GateResult[] {
+export function installFailedGates(ctx: Pick<ToolContext, 'mask'>, run: ToolRun, gates: readonly GateId[]): GateResult[] {
   return gates.map((gate, index) =>
     index === 0
-      ? gateFromChecks(gate, [{ ...checkOfRun('install', run), reason: installFailure(run) }], run.durationMs, [excerptOfRun(run)])
+      ? gateFromChecks(gate, [{ ...checkOfRun('install', run), reason: installFailure(run) }], run.durationMs, [excerptOfRun(ctx, run)])
       : simpleGate(gate, 'NOT_VERIFIED', 'not run, because commands.install failed'),
   );
 }

@@ -9,7 +9,7 @@ async function commandCheck(ctx: ToolContext, key: 'format' | 'lint' | 'architec
   const line = ctx.profile.commands[key];
   if (!hasCommand(line)) return { check: missingCommand(key), excerpt: '' };
   const run = await runTool(ctx, key, line);
-  return { check: checkOfRun(key, run), excerpt: excerptOfRun(run) };
+  return { check: checkOfRun(key, run), excerpt: excerptOfRun(ctx, run) };
 }
 
 /**
