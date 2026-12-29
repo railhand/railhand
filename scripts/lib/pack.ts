@@ -106,9 +106,10 @@ interface PackedPackage {
   files: { path: string }[];
 }
 
+/** The first package of `npm pack --json`. npm 12 prints an object with the package names as keys, older versions print a list. */
 function parsePackOutput(stdout: string): PackedPackage | undefined {
   try {
-    return (JSON.parse(stdout) as PackedPackage[])[0];
+    return Object.values(JSON.parse(stdout) as Record<string, PackedPackage>)[0];
   } catch {
     return undefined;
   }
