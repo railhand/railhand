@@ -71,7 +71,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-807.3 WHEN `SIGTERM` or `SIGINT` comes THE orchestrator SHALL stop the running agent runs with `killTree`, save the state, release the lock and exit within 25 seconds.
 
 #### FR-808 Related repositories
-- AC-808.1 WHILE the mode is `local` THE locator SHALL search (for related repositories only, because the target repository is always cloned, AC-803.2) the parent folder of the target repository, then each folder of `repositories.roots`, matching by folder name and by `git remote get-url origin`.
+- AC-808.1 WHILE the mode is `local` THE locator SHALL search (for related repositories only, because the target repository is always cloned, AC-803.2) the parent folder of the target repository, then each folder of `repositories.roots`, matching by folder name and by `git remote get-url origin`. It SHALL NOT search a folder inside the managed clone root (AC-803.7), because these folders hold clones of the orchestrator. The target repository folder is often such a clone.
 - AC-808.2 WHEN a local repository is on the default branch with a clean tree and `pullDefaultBranch` is true THE locator SHALL run `git pull --ff-only`. In all other cases it SHALL NOT change the user's checkout, SHALL run `git fetch`, read files of `origin/<default>` with `git show`, and log a warning.
 - AC-808.3 WHEN a related repository is not found locally, or the mode is `github-actions` or `service`, THE locator SHALL use `repositories.catalog` and `searchCode` of all code hosts, and SHALL make a shallow clone (`--depth 1`) into `<clone root>/.clones/<cloneKey>/` (AC-803.7), fetched again before each new use. Two uses of the same clone at the same time SHALL run one after the other.
 - AC-808.4 THE `<clone root>/.clones/` folder SHALL keep at most `repositories.cacheMaxMb` (default 5000) MB, deleting the least recently used clone first.
@@ -228,7 +228,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-819 | AC-807.1 | `SPEC_REVIEW` story and a `PLANNING` story | poll | only the first gets a review poll |
 | TC-820 | AC-807.2 | heartbeat 4 minutes old, poll 60 s | `health` | exit 0. At 6 minutes: exit 1 |
 | TC-821 | AC-807.3 | `SIGTERM` during a fake agent run | serve | run stopped, state saved, lock removed, exit within 25 s |
-| TC-822 | AC-808.1, AC-808.2 | related repository in `roots`, on a feature branch | locator | no checkout change, `git fetch` and `git show` used, warning |
+| TC-822 | AC-808.1, AC-808.2 | related repository in `roots`, on a feature branch. Also a clone of the related repository in the managed clone root, with a target folder in that root | locator | no checkout change, `git fetch` and `git show` used, warning. The managed clone is never used as the repository of the user |
 | TC-823 | AC-808.3 | not found locally, catalog has `public:org/lib` | locator | shallow clone in `<clone root>/.clones/public--org--lib` |
 | TC-824 | AC-808.4 | clones of 3000, 2500 and 100 MB (fake sizes), limit 5000 | cleanup | the least recently used is deleted first until under 5000 |
 | TC-825 | AC-808.5 | 12 search requests in one minute | locator | the 11th waits until the minute ends (fake clock) |

@@ -99,7 +99,7 @@ The command `health` exits with 0 when the heartbeat is younger than three poll 
 
 `RepositoryLocator` (`repos/locator.ts`) finds repositories that a story only reads. The target repository is always cloned, so the locator is for related repositories. The target folder in `repositories.md` is the knowledge source clone. The locator is never used for the target repository.
 
-1. In the mode `local`, it looks in the parent folder of the target and in each folder of `repositories.roots`. It matches by folder name and by the URL of `origin`.
+1. In the mode `local`, it looks in the parent folder of the target and in each folder of `repositories.roots`. It matches by folder name and by the URL of `origin`. A folder inside the managed clone root is not searched.
 2. A local repository on a clean default branch gets `git pull --ff-only` when `repositories.pullDefaultBranch` is true. In all other cases the engine never changes your checkout. It runs `git fetch` and reads files with `git show origin/<default>:<path>`.
 3. When the repository is not found, or the mode is `github-actions` or `service`, it uses `repositories.catalog` and the code search of the code hosts. Then it makes a shallow clone in `<clone root>/.clones/`.
 4. `SearchLimiter` allows at most 10 code search calls per minute for each code host. `Clones` keeps at most `repositories.cacheMaxMb` and deletes the least recently used clone first.
