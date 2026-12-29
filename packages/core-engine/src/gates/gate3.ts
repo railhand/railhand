@@ -1,7 +1,6 @@
-import { realpath, rm } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import type { CoverageModel, CoverageReader } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
+import { cleanBefore, realInsideCheckout } from './clean.ts';
 import { analyzeCrap, parseComplexity } from './crap.ts';
 import type { CrapAnalysis } from './crap.ts';
 import { newCodeCoverage } from './coverage.ts';
@@ -9,9 +8,8 @@ import type { CollectedDiff } from './diff.ts';
 import { gateFromChecks } from './result.ts';
 import { checkOfRun, excerptOfRun, hasCommand, missingCommand, runTool } from './tools.ts';
 import type { ToolContext } from './tools.ts';
-import type { CheckResult, CrapEntry, GateInput, GateProfile, GateResult } from './types.ts';
+import type { CheckResult, CrapEntry, GateInput, GateResult } from './types.ts';
 import { isRegularFileInside } from '../platform/regular-file.ts';
-import { safeGit } from '../platform/safe-git.ts';
 
 /** What Gate 3 needs besides the tool context. */
 export interface Gate3Options {
@@ -21,70 +19,6 @@ export interface Gate3Options {
   maxCrap: number;
   readers: readonly CoverageReader[];
   diff: () => Promise<CollectedDiff>;
-}
-
-function insideCheckout(checkout: string, path: string): string | undefined {
-  const full = resolve(checkout, path);
-  const rel = relative(checkout, full);
-  return rel === '' || rel.startsWith('..') || isAbsolute(rel) ? undefined : full;
-}
-
-/** Like `insideCheckout`, and the real folder of the path (links resolved) must be inside the real checkout too. A link in the checkout cannot lead out of it. */
-async function realInsideCheckout(checkout: string, path: string): Promise<string | undefined> {
-  const full = insideCheckout(checkout, path);
-  if (full === undefined) return undefined;
-  const root = await realpath(checkout).catch(() => checkout);
-  let folder = dirname(full);
-  for (;;) {
-    const real = await realpath(folder).catch(() => undefined);
-    if (real !== undefined) return insideCheckout(root, real) === undefined && real !== root ? undefined : full;
-    const parent = dirname(folder);
-    if (parent === folder) return undefined;
-    folder = parent;
-  }
-}
-
-/** True when the path is the git folder, is inside it, or has tracked files. These are never deleted. A failed `ls-files` counts as tracked (fail closed). */
-async function isProtected(ctx: ToolContext, full: string): Promise<boolean> {
-  const rel = relative(ctx.checkout, full);
-  if (rel.split(/[\\/]/)[0]?.toLowerCase() === '.git') return true;
-  const tracked = await safeGit(['ls-files', '--', rel], { cwd: ctx.checkout }).catch(() => 'unknown');
-  return tracked.trim() !== '';
-}
-
-interface CleanPath {
-  field: 'coverageReport' | 'testResults';
-  path: string;
-}
-
-function cleanPaths(profile: GateProfile): CleanPath[] {
-  const paths: CleanPath[] = [];
-  if (profile.coverageReport !== undefined) paths.push({ field: 'coverageReport', path: profile.coverageReport });
-  for (const path of profile.testResults ?? []) paths.push({ field: 'testResults', path });
-  return paths;
-}
-
-/** True when the path is the checkout root itself, also through a link. The root is never deleted. */
-async function isCheckoutRoot(checkout: string, path: string): Promise<boolean> {
-  if (resolve(checkout, path) === resolve(checkout)) return true;
-  const root = await realpath(checkout).catch(() => undefined);
-  return root !== undefined && (await realpath(resolve(checkout, path)).catch(() => undefined)) === root;
-}
-
-/**
- * Deletes the coverage report file and the test result folders of the profile before the run (AC-404.1).
- * A blank path, the checkout root, a path outside the checkout, the git folder or a path with tracked files is an error.
- */
-async function cleanBefore(ctx: ToolContext): Promise<CheckResult | undefined> {
-  for (const { field, path } of cleanPaths(ctx.profile)) {
-    if (path.trim() === '') return { id: 'clean', status: 'ERROR', reason: `the profile field ${field} is blank. Set a path inside the checkout or remove the field` };
-    if (await isCheckoutRoot(ctx.checkout, path)) return { id: 'clean', status: 'ERROR', reason: `the profile ${field} path ${path} is the checkout root, so it is not deleted` };
-    const full = await realInsideCheckout(ctx.checkout, path);
-    if (full === undefined) return { id: 'clean', status: 'ERROR', reason: `the profile ${field} path ${path} is outside the checkout` };
-    if (await isProtected(ctx, full)) return { id: 'clean', status: 'ERROR', reason: `the profile ${field} path ${path} is the git folder or has tracked files, so it is not deleted` };
-    await rm(full, { recursive: true, force: true });
-  }
-  return undefined;
 }
 
 interface TestLine {
