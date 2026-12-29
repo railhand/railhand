@@ -141,6 +141,14 @@ test('TC-362 findLocalPath allows web URLs, relative paths, diff names, commands
   assert.deepEqual(inBody(after), { section: 'body', line: 1, type: 'user path' });
 });
 
+test('TC-362 findLocalPath reads file: as a URL only when no name character is before it', () => {
+  for (const text of ['The Dockerfile:/app line changed', 'docker/Dockerfile:/opt/app', 'Makefile:\\build', 'env_file:/app', 'compose-file:/app', 'app.file:/app']) {
+    assert.equal(findLocalPath(text, '', []), undefined, text);
+    assert.equal(inBody(text), undefined, text);
+  }
+  assertTitles('file URL', ['FILE:/opt/app', '(file:///opt/app)', '<file:/opt/app>', 'url=file:///opt/app', 'git+file:///opt/app', 'see%2Ffile:/opt/app']);
+});
+
 test('TC-362 localPathError names the section, the line and the type only', () => {
   assert.equal(localPathError({ section: 'Links', line: 14, type: 'run root' }), 'The pull request text has a local path in section "Links" at line 14 (type: run root).');
 });

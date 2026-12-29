@@ -41,7 +41,8 @@ export interface PrTextFinding {
 
 /** A path inside an `http` or `https` URL is allowed (AC-003.9). */
 const WEB_URL = /https?:\/\/[^\s<>()"']+/gi;
-const FILE_URL = /file:[\\/]/i;
+/** `file:` is a URL scheme only at the start of a name, so `Dockerfile:/app` is not one. */
+const FILE_URL = /(?<![A-Za-z0-9._-])file:[\\/]/i;
 const DRIVE_PATH = /(?<![A-Za-z0-9])[A-Za-z]:[\\/]/;
 const UNC_PATH = /(?<![A-Za-z0-9._-])(?:\\\\|\/\/)[A-Za-z0-9._$-]+[\\/]/;
 const USER_PATH = /(?<![A-Za-z0-9._-])[\\/](?:users|home|root)[\\/]/i;
