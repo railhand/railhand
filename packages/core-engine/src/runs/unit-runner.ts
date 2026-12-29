@@ -86,7 +86,8 @@ export class UnitRunner {
     };
     const first = await this.#attempt(spec, input.checkResult);
     const check = first.check;
-    if (check !== undefined && !check.ok && check.reason === 'invalid') return this.#finish(first, await this.#repair(first, check, input));
+    // No text (an empty file, or one that is too big to read) means no repair: the repair run would make up the content.
+    if (check !== undefined && !check.ok && check.reason === 'invalid' && check.text.trim() !== '') return this.#finish(first, await this.#repair(first, check, input));
     return this.#finish(first, undefined);
   }
 

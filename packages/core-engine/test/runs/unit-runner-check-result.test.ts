@@ -106,3 +106,15 @@ test('TC-636 the repair run of a long result gets the whole result, so no part o
   assert.ok(repairPrompt.includes('last note of the result'), 'the repair prompt has the end of the earlier result');
   assert.ok(repairPrompt.includes(long), 'the repair prompt has the whole earlier result');
 });
+
+test('TC-603 a result with no text to repair gets no repair run, so an empty answer cannot replace it', async (t) => {
+  // An empty file and a file over 5 MB give no text. A repair run would invent the content, for example an empty list of findings.
+  for (const text of ['', '   \n', JSON.stringify({ summary: 'a'.repeat(5_000_001), changedFiles: [], notes: [] })]) {
+    const kit = await makeRunner(t, { behaviors: [writes(text), writes(VALID_AGENT_RESULT)] });
+    const result = await kit.runner.run(kit.input());
+    assert.ok(!result.ok, `length ${String(text.length)}`);
+    assert.equal(result.outcome, 'invalid-result');
+    assert.equal(result.runs, 1);
+    assert.equal(kit.agent.inputs.length, 1);
+  }
+});
