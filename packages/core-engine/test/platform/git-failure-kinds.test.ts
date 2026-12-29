@@ -44,26 +44,26 @@ async function failureOf(args: string[], options: Parameters<typeof runGit>[1]):
   assert.fail('git did not fail');
 }
 
-test('TC-702 a git server error 503 is transient', async (t) => {
+test('TC-738 a git server error 503 is transient', async (t) => {
   const url = await serve(t, 'HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
   const error = await failureOf(['clone', url, join(await tempDir(t), 'x')], {});
   assert.equal(error.kind, 'transient');
 });
 
-test('TC-702 a refused connection is transient', async (t) => {
+test('TC-738 a refused connection is transient', async (t) => {
   const error = await failureOf(['clone', 'http://127.0.0.1:1/org/lib.git', join(await tempDir(t), 'x')], {});
   assert.equal(error.kind, 'transient');
 });
 
 const UNAUTHORIZED = 'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm="x"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n';
 
-test('TC-702 an authentication failure stays permanent', async (t) => {
+test('TC-738 an authentication failure stays permanent', async (t) => {
   const url = await serve(t, UNAUTHORIZED);
   const error = await failureOf(['clone', url, join(await tempDir(t), 'x')], {});
   assert.equal(error.kind, 'permanent');
 });
 
-test('TC-702 an authentication failure asks no credential helper of the system or global git config', async (t) => {
+test('TC-738 an authentication failure asks no credential helper of the system or global git config', async (t) => {
   const url = await serve(t, UNAUTHORIZED);
   // A planted computer: each git config has a helper that leaves a file behind when git asks it.
   const home = await tempDir(t);
@@ -84,7 +84,7 @@ test('TC-702 an authentication failure asks no credential helper of the system o
   assert.deepEqual(ran(), [false, false]);
 });
 
-test('TC-702 a git call that hangs stops at the time limit and is transient', async (t) => {
+test('TC-738 a git call that hangs stops at the time limit and is transient', async (t) => {
   const url = await serve(t, undefined);
   const started = Date.now();
   const error = await failureOf(['ls-remote', url], { timeoutMs: 400 });
@@ -93,7 +93,7 @@ test('TC-702 a git call that hangs stops at the time limit and is transient', as
   assert.match(error.message, /timeout/);
 });
 
-test('TC-702 an aborted git call stops and is reported', async (t) => {
+test('TC-738 an aborted git call stops and is reported', async (t) => {
   const url = await serve(t, undefined);
   const controller = new AbortController();
   setTimeout(() => {
@@ -103,7 +103,7 @@ test('TC-702 an aborted git call stops and is reported', async (t) => {
   assert.match(error.message, /abort/);
 });
 
-test('TC-702 the git env turns off every prompt, also the one of Git Credential Manager on Windows', () => {
+test('TC-738 the git env turns off every prompt, also the one of Git Credential Manager on Windows', () => {
   const env = gitEnv({ EXTRA: 'x' });
   assert.equal(env.GIT_TERMINAL_PROMPT, '0');
   assert.equal(env.GIT_ASKPASS, '');
@@ -111,13 +111,13 @@ test('TC-702 the git env turns off every prompt, also the one of Git Credential 
   assert.equal(env.EXTRA, 'x');
 });
 
-test('TC-702 network commands get a long default limit and local commands a short one', () => {
+test('TC-738 network commands get a long default limit and local commands a short one', () => {
   assert.equal(defaultGitTimeoutMs(['clone', 'x']), 600_000);
   assert.equal(defaultGitTimeoutMs(['-c', 'a=b', 'fetch', 'origin']), 600_000);
   assert.equal(defaultGitTimeoutMs(['status']), 60_000);
 });
 
-test('TC-702 classifyGitFailure maps the typical texts', () => {
+test('TC-738 classifyGitFailure maps the typical texts', () => {
   for (const text of ['fatal: unable to access: Could not resolve host: x', 'Connection timed out', 'early EOF', 'error: RPC failed; HTTP 502', 'The requested URL returned error: 429', 'Connection reset by peer', 'rate limit exceeded']) {
     assert.equal(classifyGitFailure(text, false), 'transient', text);
   }
