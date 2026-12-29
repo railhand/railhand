@@ -30,9 +30,22 @@ async function run(root: string, source: string, exec: ExecFn = fakeExec([])): P
   return { code, err };
 }
 
-test('plugin add refuses a tarball with an absolute symlink and writes nothing', { skip: process.platform === 'win32' && 'a symlink needs a privilege on Windows' }, async (t) => {
+test('plugin add refuses a tarball with an absolute symlink and writes nothing', async (t) => {
   const root = await tempDir(t);
-  const src = await sourceOf(root, (dir) => symlink('/etc', `${dir}/link`));
+  const system = { refusedLink: false };
+  const src = await sourceOf(root, async (dir) => {
+    try {
+      await symlink('/etc', `${dir}/link`);
+    } catch (error) {
+      // Windows without Developer Mode refuses a symlink. Every other error is a failure of the test.
+      if ((error as NodeJS.ErrnoException).code !== 'EPERM') throw error;
+      system.refusedLink = true;
+    }
+  });
+  if (system.refusedLink) {
+    t.skip('this system refuses to make a symlink (EPERM)');
+    return;
+  }
   tar(['-czf', `${root}/bad.tgz`, '-C', src, 'package']);
   const { code, err } = await run(root, `${root}/bad.tgz`);
   assert.equal(code, 2);
