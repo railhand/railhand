@@ -5,7 +5,9 @@ import { settingsOf } from './code-gates.ts';
 import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
 import { readDelivery, saveDelivery } from './delivery.ts';
-import { commitAll, continueRebase, fetchOrigin, gitContext, headSha, incomingCommits, pushBranch, startRebase } from './git.ts';
+import { commitAll, continueRebase, fetchOrigin, gitContext, headSha, incomingCommits, isStalePush, pushBranch, startRebase } from './git.ts';
+import type { GitContext } from './git.ts';
+import { foreignCommitsError, takeRemoteCommits } from './part-branch.ts';
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
 import { saveOutcome } from './outcomes.ts';
@@ -29,7 +31,8 @@ function needBranch(env: PartEnv): string {
 
 /**
  * Commits the work of the part with the trailer of the unit, and pushes the branch (AC-312.1). A retry finds the commit by its trailer.
- * `force` pushes with `--force-with-lease` to the branch of the part only (AC-316.3).
+ * `force` pushes with `--force-with-lease` to the branch of the part only (AC-316.3). The lease is the last head of the remote that
+ * Railhand knows, so a commit of another person stops the push (AC-316.7).
  */
 export async function commitPush(ctx: ExecContext, action: CommitPushAction): Promise<void> {
   const env = await partEnv(ctx, action.storyKey, action.part);
@@ -40,11 +43,22 @@ export async function commitPush(ctx: ExecContext, action: CommitPushAction): Pr
   await commitAll(git, message, action.commit.unitId);
   if (!action.push) return;
   const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'git', target: branch, action: 'push', idempotencyKey: action.idempotencyKey };
-  await externalWrite(ctx, event, () => pushBranch(git, branch, action.force === true));
+  const force = action.force === true;
+  const expected = force ? (await readDelivery(env.subTaskDir)).headSha : undefined;
+  await externalWrite(ctx, event, () => pushPartBranch(git, branch, force, expected));
   const sha = await headSha(git);
   // `pushedAt` is the time when the branch last moved. A repeat of the push with the same commit (after a kill) must not move it,
   // else a bot review that came after the first push would count as older than the push and the part would wait for it for ever.
   await saveDelivery(env.subTaskDir, (old) => ({ ...old, pushedAt: old.headSha === sha && old.pushedAt !== undefined ? old.pushedAt : ctx.clock.now().toISOString(), headSha: sha }));
+}
+
+/** The push of a part branch. A refused push means that the remote has commits of another person. */
+async function pushPartBranch(git: GitContext, branch: string, force: boolean, expected: string | undefined): Promise<void> {
+  try {
+    await pushBranch(git, branch, force, expected);
+  } catch (error) {
+    throw isStalePush(error) ? foreignCommitsError(branch, git.cwd, error) : error;
+  }
 }
 
 /** Requests the human reviewers (AC-314.1). With no reviewer in the config nothing is requested. */
@@ -135,7 +149,8 @@ export async function rebase(ctx: ExecContext, action: RebaseAction): Promise<vo
     incoming = await incomingCommits(git, base);
     files = [];
   } else if (action.step === 'start') {
-    await fetchOrigin(git);
+    // The fetch of the part branch comes first: a rebase of an old local branch would remove the commits of other people with the push.
+    await takeRemoteCommits(git, needBranch(env), env.subTaskDir);
     incoming = await incomingCommits(git, base);
     files = await startRebase(git, base);
   } else {

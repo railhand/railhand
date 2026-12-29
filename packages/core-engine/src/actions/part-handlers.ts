@@ -9,6 +9,8 @@ import { checkoutsOf, releaseCheckoutOf } from './checkout-folder.ts';
 import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
 import { readPlanFiles, saveDelivery } from './delivery.ts';
+import { gitContext } from './git.ts';
+import { takeRemoteCommits } from './part-branch.ts';
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
 import { addHandled, clearTrackerRequest } from './record-actions.ts';
@@ -132,7 +134,10 @@ export async function closeSubtask(ctx: ExecContext, action: CloseSubtaskAction)
   });
 }
 
-/** Makes the checkout of a part on a new branch from the default branch, or from the pushed branch of the part (AC-310.2). An existing checkout stays. */
+/**
+ * Makes the checkout of a part on a new branch from the default branch, or from the pushed branch of the part (AC-310.2).
+ * An existing checkout stays. From the pushed branch it first gets the new commits of the remote (AC-316.7).
+ */
 export async function makeCheckout(ctx: ExecContext, action: CreateCheckoutAction): Promise<void> {
   const env = await partEnv(ctx, action.storyKey, action.part);
   const info = await env.host.repoInfo(env.repo);
@@ -148,6 +153,7 @@ export async function makeCheckout(ctx: ExecContext, action: CreateCheckoutActio
     ...(pushed ? {} : { branch }),
     env: gitEnv,
   });
+  if (pushed && !result.created) await takeRemoteCommits(gitContext(ctx, result.dir, gitEnv), branch, env.subTaskDir);
   await ctx.runLog(action.storyKey).append({ kind: 'checkout', storyKey: action.storyKey, part: action.part, created: result.created });
   if (ctx.options.announceCheckouts === true) await announceCheckout(ctx, env, branch, result.dir);
 }

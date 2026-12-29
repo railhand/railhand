@@ -54,9 +54,45 @@ export async function headSha(git: GitContext): Promise<string> {
   return (await run(git, ['rev-parse', 'HEAD'])).trim();
 }
 
-/** Pushes the branch. `force` uses `--force-with-lease` and never plain `--force` (AC-316.3). */
-export async function pushBranch(git: GitContext, branch: string, force: boolean): Promise<void> {
-  await run(git, ['push', ...(force ? ['--force-with-lease'] : []), '--set-upstream', 'origin', `${branch}:${branch}`], 300_000, {}, true);
+/**
+ * Pushes the branch. `force` uses `--force-with-lease=<branch>:<expected>` and never plain `--force` (AC-316.3). `expected` is the commit
+ * that the remote branch must have, without it the branch must not exist. A lease without a value would take the last fetch as the
+ * expected commit, so it would protect nothing after a fetch.
+ */
+export async function pushBranch(git: GitContext, branch: string, force: boolean, expected?: string): Promise<void> {
+  const lease = force ? [`--force-with-lease=${branch}:${expected ?? ''}`] : [];
+  await run(git, ['push', ...lease, '--set-upstream', 'origin', `${branch}:${branch}`], 300_000, {}, true);
+}
+
+/** True for a push that the remote refused because its branch is not the one that the push expects. A rule of the server is not meant. */
+export function isStalePush(error: unknown): boolean {
+  return error instanceof OrchError && /\[rejected\].*\((?:stale info|fetch first|non-fast-forward)\)/.test(error.message);
+}
+
+/** The commit of `origin/<branch>` after a fetch, or `undefined` when the remote has no such branch. */
+export async function remoteBranchSha(git: GitContext, branch: string): Promise<string | undefined> {
+  const ref = `refs/remotes/origin/${branch}`;
+  const lines = (await run(git, ['for-each-ref', '--format=%(refname) %(objectname)', ref])).split('\n');
+  return lines.find((line) => line.startsWith(`${ref} `))?.slice(ref.length + 1);
+}
+
+/** How many commits `from` has that `other` does not have. */
+export async function commitsOnlyIn(git: GitContext, from: string, other: string): Promise<number> {
+  return Number((await run(git, ['rev-list', '--count', from, `^${other}`])).trim());
+}
+
+/** Moves the current branch forward to `commit`. It fails when that is not a fast forward or would overwrite a changed file. */
+export async function fastForward(git: GitContext, commit: string): Promise<void> {
+  await run(git, ['merge', '--ff-only', commit]);
+}
+
+/**
+ * The merge commits of `base..HEAD` that changed something themselves, for example a conflict that a person solved. A rebase replays
+ * no merge commit, so these changes would be lost. A clean merge shows no combined diff and is not listed.
+ */
+export async function mergesWithOwnChanges(git: GitContext, base: string): Promise<string[]> {
+  const text = await run(git, ['log', '--merges', '--cc', '--format=%x00%h', `${base}..HEAD`]);
+  return text.split('\0').filter((entry) => entry.includes('\ndiff --')).map((entry) => entry.slice(0, entry.indexOf('\n')));
 }
 
 /** Fetches all branches from `origin`. */
@@ -84,9 +120,19 @@ export async function incomingCommits(git: GitContext, base: string, max = 50): 
   return (await run(git, ['log', '--oneline', `-${String(max)}`, `HEAD..${base}`])).trim();
 }
 
-/** Starts the rebase onto `base`. Returns the conflicted files, empty when the rebase is clean. A rebase that was left open is aborted first. */
-export async function startRebase(git: GitContext, base: string): Promise<string[]> {
+/** Aborts a rebase that was left open. */
+export async function abortRebase(git: GitContext): Promise<void> {
   if (await rebaseInProgress(git)) await run(git, ['rebase', '--abort']);
+}
+
+/**
+ * Starts the rebase onto `base`. Returns the conflicted files, empty when the rebase is clean. A rebase that was left open is aborted first.
+ * A merge commit with own changes stops it, because the rebase would drop those changes (AC-316.7).
+ */
+export async function startRebase(git: GitContext, base: string): Promise<string[]> {
+  await abortRebase(git);
+  const merges = await mergesWithOwnChanges(git, base);
+  if (merges.length > 0) throw new OrchError('permanent', `The branch in ${git.cwd} has a merge commit (${merges.join(', ')}) with own changes, and a rebase would drop them. Rebase the branch yourself and push it, then run "git fetch origin" and "git reset --hard" to the new branch in that folder and resume the part.`, { system: 'git' });
   try {
     await run(git, ['rebase', base]);
     return [];

@@ -14,7 +14,7 @@ export interface PendingThread {
 export interface Delivery {
   /** UTC time of the last push. */
   pushedAt?: string;
-  /** The commit of the last push. */
+  /** The head of the part branch on the remote that the checkout has: the last push, or the last commits that it took. A force push expects it (AC-316.7). */
   headSha?: string;
   /** The commit for which a bot review was requested. */
   botRequestedFor?: string;
