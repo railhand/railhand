@@ -12,7 +12,7 @@ export interface ReviewRunner {
 
 /** The commands of `profile.md` (quality-gates section 3.1). An empty or missing command means "not set". */
 export interface ProfileCommands {
-  /** Installs the dependencies of the repository before the profile check. */
+  /** Installs the dependencies of the repository before the profile check, and in the checkout of a part before the agent and the gates. */
   install?: string;
   format?: string;
   lint?: string;
@@ -189,6 +189,8 @@ export interface GateInput {
   reviewChecks?: readonly ReviewCheck[];
   /** The name of the gitleaks program. Default `gitleaks`. */
   gitleaks?: string;
+  /** A stop, the kill switch and `cancel` abort it. It stops `commands.install`. */
+  signal?: AbortSignal;
 }
 
 /** The things that `runGates` uses from outside (quality-gates section 3.3). */

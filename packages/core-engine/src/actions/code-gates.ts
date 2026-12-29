@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { CodeGateRequest, GateReport, RepoSettings } from '../engine/services.ts';
+import { startUnitId } from '../engine/tick.ts';
 import { atomicWrite } from '../platform/files.ts';
 import type { RunCodeGatesAction } from '../workflow/actions.ts';
 import { partUnitId, stagePrompt, subTaskKeyOf } from '../workflow/ids.ts';
@@ -91,11 +92,15 @@ async function buildRequest(ctx: ExecContext, env: PartEnv, action: RunCodeGates
 /**
  * Runs the code gates of a part (AC-311.1). A gate with the status `ERROR` is a tool failure of kind `transient`. It goes to the Team Lead
  * and never to a fix agent (AC-401.3). The latest report of each gate is kept for the pull request.
+ * A stop of the run saves nothing, so the gates run again later.
  */
 export async function runCodeGates(ctx: ExecContext, action: RunCodeGatesAction): Promise<void> {
   const env = await partEnv(ctx, action.storyKey, action.part);
   const settings = await settingsOf(ctx, env.repository);
-  const reports = await ctx.services.gates.run(await buildRequest(ctx, env, action, settings));
+  const signal = ctx.options.signalOf?.(startUnitId(action));
+  const request = await buildRequest(ctx, env, action, settings);
+  const reports = await ctx.services.gates.run(signal === undefined ? request : { ...request, signal });
+  if (signal?.aborted === true) return;
   await saveReports(env.subTaskDir, reports, settings.autonomy);
   const promptId = stagePrompt(action.stage);
   const id = partUnitId(action.storyKey, action.part, promptId, action.round);
