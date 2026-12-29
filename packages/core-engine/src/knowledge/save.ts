@@ -65,15 +65,30 @@ function coreText(ctx: KnowledgeContext, kind: CoreKind, content: string, previo
 }
 
 /**
- * The problems that the checks of a save would find in the content of the agent, without the secret scan (AC-505.2, AC-503.3),
- * and for a profile also a version that is not a version (AC-503.4). A save does not refuse such a profile, the guard of AC-509.6 handles it.
+ * The `maxFileKb` that a prompt gets. It is 1 KB under the limit of the check, because a save checks the whole file:
+ * the text of the agent plus the front matter and the change log line that the orchestrator adds (AC-503.5, AC-507.4).
+ */
+export function promptLimitKb(maxFileKb: number): string {
+  return String(Math.max(1, maxFileKb - 1));
+}
+
+/**
+ * The problems that would make a save refuse the content of the agent, without the secret scan (AC-505.2).
  * It is the same text and the same checks as `saveCoreFile`, so a save never fails for a reason that this list did not show.
  */
-export function checkCoreContent(ctx: KnowledgeContext, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): string[] {
+export function saveProblems(ctx: KnowledgeContext, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): string[] {
   const { text } = coreText(ctx, kind, content, previous);
-  const problems = checkKnowledgeFile(text, kind, ctx.options.config.knowledge.maxFileKb).map((finding) => finding.message);
+  return checkKnowledgeFile(text, kind, ctx.options.config.knowledge.maxFileKb).map((finding) => finding.message);
+}
+
+/**
+ * The `saveProblems` of an analysis (AC-503.3), and for a profile also a version that is not a version (AC-503.4).
+ * A save does not refuse such a profile, the guard of AC-509.6 handles it.
+ */
+export function checkCoreContent(ctx: KnowledgeContext, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): string[] {
+  const problems = saveProblems(ctx, kind, content, previous);
   if (kind !== 'profile') return problems;
-  const profile = readProfile(text);
+  const profile = readProfile(coreText(ctx, kind, content, previous).text);
   return profile.ok ? [...problems, ...versionProblems(profile.profile.technologies)] : problems;
 }
 

@@ -14,7 +14,7 @@ test('TC-536 analyze-repository receives the configured knowledge file size limi
   const rig = await makeRig(t, { config });
   await rig.service.prepare(REPO, STORY);
   const analysis = rig.units.calls.find((entry) => entry.unit === 'analyze');
-  assert.equal(analysis?.call.variables.maxFileKb, '32');
+  assert.equal(analysis?.call.variables.maxFileKb, '31');
 });
 
 test('TC-527 the analysis gives the runner a check that names each kind with a problem', async (t) => {

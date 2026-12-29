@@ -1,7 +1,7 @@
 import type { OrchError, RepoKnowledge } from '@railhand/core-api';
 import { analysisContext } from './context-files.ts';
 import type { KnowledgeFile, KnowledgeStore } from './files.ts';
-import { checkCoreContent, prepareProfile, saveCoreFile } from './save.ts';
+import { checkCoreContent, prepareProfile, promptLimitKb, saveCoreFile } from './save.ts';
 import type { CoreKind, KnowledgeContext } from './types.ts';
 
 /** The result of an analysis: the kinds that were saved and a message for each kind that was not. */
@@ -33,7 +33,7 @@ export async function analyzeRepository(ctx: KnowledgeContext, store: KnowledgeS
     repository: ctx.repo.name,
     round: 1,
     sourceDir: ctx.sourceDir,
-    variables: { repoKnowledge: inventorySummary(ctx), maxFileKb: String(ctx.options.config.knowledge.maxFileKb) },
+    variables: { repoKnowledge: inventorySummary(ctx), maxFileKb: promptLimitKb(ctx.options.config.knowledge.maxFileKb) },
     contextFiles: await analysisContext(ctx, store),
     checkResult: (result) => missing.flatMap((kind) => checkCoreContent(ctx, kind, contentOf(result, kind), existing.get(kind)).map((message) => `${kind}: ${message}`)),
     ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),
