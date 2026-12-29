@@ -141,7 +141,7 @@ Railhand disables extensions with `--no-extensions`. A provider that exists only
 
 For where the key comes from, see [Configuration](configuration.md#environment-variables-and-secrets). It also covers `/login` and `local` mode without `pi.authEnv`.
 
-`localModel` is for a model server that the user runs with an OpenAI-compatible or Anthropic-compatible API. Railhand probes it and gives the run a local target. `https://api.deepseek.com` is not a `localModel` target. A `localModel` run reports cost 0, has no cost limit and is refused in `github-actions` mode. For the DeepSeek API use the cloud path through `pi.provider`, `pi.authEnv` and `agent.model`. See [Run railhand with a local model](../../../core-engine/docs/guide/local-model.md) and [Configuration](configuration.md#deepseek-cloud-example).
+`localModel` is for your own model server, not for the DeepSeek API. See [localModel is not the DeepSeek cloud path](configuration.md#localmodel-is-not-the-deepseek-cloud-path).
 
 ## Next steps
 
