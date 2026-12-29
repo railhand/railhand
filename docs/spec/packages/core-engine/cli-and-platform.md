@@ -77,7 +77,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-808.4 THE `<clone root>/.clones/` folder SHALL keep at most `repositories.cacheMaxMb` (default 5000) MB, deleting the least recently used clone first.
 - AC-808.5 THE locator SHALL make at most 10 code search calls per minute per code host.
 - AC-808.6 THE locator SHALL implement `readFile(located, path)`: it refuses a link, a special file and a path outside the repository (D-37), and for a repository with `readFromRemote` it reads `origin/<default>:<path>` with `git show`. The code that reads related repositories (their README and context files) SHALL only use `readFile`.
-- AC-808.7 WHEN a story-level prompt needs the target repository folder in `repositories.md` THE orchestrator SHALL name the knowledge source clone of AC-501.3 when it exists. It SHALL NOT call the repository locator for the target repository and SHALL NOT make a second shallow clone of it. The locator serves related repositories only.
+- AC-808.7 WHEN a story-level prompt needs the target repository folder in `repositories.md` THE orchestrator SHALL name the knowledge source clone of AC-501.3. WHEN a story-level or plan prompt needs the clone and it is missing (for example after an update or a change of `repositories.roots`), THE orchestrator SHALL sync it first, and a failed sync fails the unit. It SHALL NOT call the repository locator for the target repository and SHALL NOT make a second shallow clone of it. The locator serves related repositories only.
 
 #### FR-809 `run-once` and GitHub Actions mode (M5)
 - AC-809.1 `railhand run-once [--issue KEY]` SHALL call `findStarts` and accept new starts, load the state, run all due units (a unit is due when it is ready by `decide`, its due time is not after `now`, or a signal, answer or PR change waits for it) of each tracked story (or of one story) in Team Lead order until none is due, save the state and exit.
@@ -274,6 +274,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-862 | AC-N03.4 | the source files of the packages, the scripts and the e2e harness | search for a text that starts `/tmp` | no file has one |
 | TC-863 | AC-806.5, AC-1102.4 | a story file in the home folder | `markdown start ~/home-story.md` | the file is copied to the inbox |
 | TC-864 | AC-803.11 | a developer with `core.autocrlf=true` | a part checkout and a knowledge source clone | the files keep LF, and both settings are in the config of the clone |
+| TC-865 | AC-808.7 | a story that passed the knowledge step and has no source clone | a plan unit and a story unit, then a second unit | the clone is synced first, the plan unit runs in it and `repositories.md` names it. A clone that exists is not synced |
 | TC-867 | AC-803.7 | a folder of a sub-task with a checkout of another repository, of another branch or with a detached head, a checkout in an open rebase, and a detached review checkout | `createCheckout` and `releaseCheckout` | the wrong checkouts give a `permanent` error with the folder and stay as they are. The open rebase and the review checkout are used again. A checkout on another branch is not removed |
 
 ## 5. Traceability
@@ -287,7 +288,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | FR-805 | TC-815, TC-816 | T-04 |
 | FR-806 | TC-817, TC-818 | T-04 |
 | FR-807 | TC-819 to TC-821 | T-11 |
-| FR-808 | TC-822 to TC-825 | T-11 |
+| FR-808 | TC-822 to TC-825, TC-865 | T-11 |
 | FR-809 | TC-826 (T-11), TC-827, TC-831 (T-32), TC-845 | T-11, T-32 |
 | FR-810 | TC-828 | T-11 |
 | FR-811 | TC-829, TC-845 | T-11 |
