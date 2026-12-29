@@ -4,12 +4,12 @@ import { join } from 'node:path';
 import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext, ToolProfile } from '@railhand/core-api';
 import { buildArgs, processCwd, SETTINGS_CONTENT, SETTINGS_FILE } from './args.ts';
 import { localModelEnv } from './local-model.ts';
-import { decideOutcome, type OutcomeRules } from './outcome.ts';
+import { decideOutcome, maskFinished, type OutcomeRules } from './outcome.ts';
 import { listRunSkills, missingSkills, SKILLS_DIR } from './skills.ts';
 import { StreamParser } from './stream.ts';
 
 /** What the runner uses of the module context. */
-export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'localModel'>;
+export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask' | 'localModel'>;
 
 /** Options of `createClaudeCodeRunner` (FR-1306). `ctx` is an addition to the spec signature, the runner needs `exec`. */
 export interface ClaudeCodeRunnerOptions {
@@ -93,7 +93,7 @@ export function createClaudeCodeRunner(options: ClaudeCodeRunnerOptions): AgentR
     capabilities: CAPABILITIES,
     async version(): Promise<string> {
       const result = await ctx.exec(command, ['--version'], { timeoutMs: VERSION_TIMEOUT_MS });
-      if (result.exitCode !== 0) throw ctx.error('permanent', `"${command} --version" failed with exit code ${String(result.exitCode)}`, { stderr: result.stderr.slice(0, 300) });
+      if (result.exitCode !== 0) throw ctx.error('permanent', `"${command} --version" failed with exit code ${String(result.exitCode)}`, { stderr: (ctx.mask?.(result.stderr) ?? result.stderr).slice(0, 300) });
       return parseVersion(result.stdout);
     },
     run: (input, signal) => runOnce(options, command, input, signal),
@@ -150,7 +150,7 @@ async function runOnce(options: ClaudeCodeRunnerOptions, command: string, input:
       signal: AbortSignal.any([signal, stopEarly.signal]),
       onLine,
     });
-    const decision = decideOutcome({
+    const decision = decideOutcome(maskFinished({
       summary: parser.summary(),
       exitCode: result.exitCode,
       timedOut: result.timedOut,
@@ -158,7 +158,7 @@ async function runOnce(options: ClaudeCodeRunnerOptions, command: string, input:
       aborted: signal.aborted,
       expectedSkills,
       ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
-    }, { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] } satisfies OutcomeRules);
+    }, ctx), { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] } satisfies OutcomeRules);
     const local = input.localModel !== undefined;
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, local ? { ...decision.error.details, costUsd: 0 } : decision.error.details);
     return { ...decision.outcome, ...(local ? { costUsd: 0 } : {}), logFile };

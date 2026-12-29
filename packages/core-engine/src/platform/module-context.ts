@@ -76,6 +76,7 @@ export async function createModuleContext(moduleId: string, deps: ModuleContextD
       runCommand: deps.runCommand ?? defaultRunCommand(),
     }),
     clock: deps.clock,
+    mask: (text) => deps.masker.mask(text),
     error: (kind, message, details) => new OrchError(kind, message, { system: moduleId, ...(details === undefined ? {} : { details }) }),
     isOrchError,
     fs: { writeFileAtomic: (path, data, options) => atomicWrite(path, data, options ?? {}) },

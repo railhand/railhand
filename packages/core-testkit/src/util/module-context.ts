@@ -181,6 +181,7 @@ export async function testModuleContext(options: TestModuleContextOptions = {}):
     },
     secrets: { get: (name) => Promise.resolve(secrets[name] === '' ? undefined : secrets[name]) },
     clock,
+    mask: (text) => Object.values(secrets).filter((value) => value !== '').reduce((out, value) => out.replaceAll(value, '***'), text),
     error: (kind, message, details) => new OrchError(kind, message, { system, ...(details === undefined ? {} : { details }) }),
     isOrchError,
     fs: { writeFileAtomic },

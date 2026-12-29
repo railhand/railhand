@@ -82,6 +82,7 @@ async function adapterWith(t: Parameters<typeof tempDir>[0], calls: { program: s
     agents: { run: () => Promise.reject(new Error('no agent run expected')) },
     clock: fixedClock('2026-10-28T10:00:00Z'),
     profiles: new FileProfileService(workDir, folderOf),
+    mask: (text) => text,
     reviewChecks: [],
     baseEnv: extra.baseEnv ?? { PATH: process.env.PATH ?? '' },
     ...(extra.buildCredentials === undefined ? {} : { buildCredentials: extra.buildCredentials }),

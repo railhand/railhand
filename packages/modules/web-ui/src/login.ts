@@ -16,6 +16,8 @@ export interface LoginEnv {
   sessions: SessionManager;
   origins: Origins;
   logger: ModuleLogger;
+  /** Hides secrets in an error text before it is cut (AC-804.5). */
+  mask?: (text: string) => string;
   /** The `web.trustedProxies` list (AC-1705.4). */
   trustedProxies?: readonly string[];
 }
@@ -45,14 +47,14 @@ function sendStep(res: ServerResponse, env: LoginEnv, step: AuthStep, error?: st
   sendText(res, error === undefined ? 200 : 401, HTML, loginFormPage(step.fields, error ?? step.error), { 'Set-Cookie': cookie });
 }
 
-/** The text for the log. */
-function failureText(error: unknown): string {
-  return error instanceof Error && error.message !== '' ? error.message.slice(0, 200) : 'The login failed';
+/** The text for the log. It is masked before it is cut (AC-804.5). */
+function failureText(error: unknown, env: LoginEnv): string {
+  return error instanceof Error && error.message !== '' ? (env.mask?.(error.message) ?? error.message).slice(0, 200) : 'The login failed';
 }
 
 /** The text for the user. Only the text of an `OrchError` is shown. */
-function shownText(error: unknown): string {
-  return isOrchErrorShape(error) ? failureText(error) : 'The login failed';
+function shownText(error: unknown, env: LoginEnv): string {
+  return isOrchErrorShape(error) ? failureText(error, env) : 'The login failed';
 }
 
 /** A logged-in user: sets the session cookie and removes the login cookie. */
@@ -86,8 +88,8 @@ export async function loginCallback(req: IncomingMessage, res: ServerResponse, e
     sendText(res, 200, HTML, continuePage(), { 'Set-Cookie': done.cookies });
     return done;
   } catch (error) {
-    env.logger.warn('login failed', { provider: env.auth.id, reason: failureText(error) });
-    sendText(res, 403, HTML, messagePage('Login failed', shownText(error)), { 'Set-Cookie': env.sessions.clearLogin() });
+    env.logger.warn('login failed', { provider: env.auth.id, reason: failureText(error, env) });
+    sendText(res, 403, HTML, messagePage('Login failed', shownText(error, env)), { 'Set-Cookie': env.sessions.clearLogin() });
     return undefined;
   }
 }
@@ -105,8 +107,8 @@ export async function loginSubmit(req: IncomingMessage, res: ServerResponse, env
     sendRedirect(res, '/', { 'Set-Cookie': done.cookies });
     return done;
   } catch (error) {
-    env.logger.warn('login failed', { provider: env.auth.id, reason: failureText(error) });
-    sendStep(res, env, await env.auth.begin(authRequest(req, env, {})), shownText(error));
+    env.logger.warn('login failed', { provider: env.auth.id, reason: failureText(error, env) });
+    sendStep(res, env, await env.auth.begin(authRequest(req, env, {})), shownText(error, env));
     return undefined;
   }
 }

@@ -4,7 +4,7 @@ Use this page to add the `oidc` block to your config, to name the secret and to 
 
 ## Minimal example
 
-Add the block `oidc` to your config file, which is `~/.railhand/config.yaml` by default. Then set `web.auth` to `oidc`. The block below is for `service` mode. It shows only the keys that this module needs, so it is not a full config.
+Add the block `oidc` to your config file, which is `~/.railhand/config.yaml` by default. Then set `web.auth` to `oidc`. The block below is for `service` mode. It shows only the keys that this module needs, so it is not a full config. A `service` config also needs the tracker `atlassian`.
 
 ```yaml
 mode: service

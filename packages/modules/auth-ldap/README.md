@@ -42,7 +42,7 @@ npm ci --ignore-scripts
 > - The limits of failed logins are kept in memory and use the address of the client from the web server. Behind a reverse proxy that address is the address of the proxy unless the web server sees the real one. List the proxy in `web.trustedProxies` of the `web-ui` module, or all users share one source limit. See [Limits of failed logins](#limits-of-failed-logins).
 > - The tests use a fake directory only. A person must run the [manual check](#manual-check-a-person-with-a-real-directory) with a real directory, and must review the security code before each merge: `src/provider.ts`, `src/login-limiter.ts`, `src/login-guard.ts`, `src/escape.ts`, `src/input.ts` and `src/ldapts-client.ts`.
 
-Add this to your config file (by default `~/.railhand/config.yaml`):
+Add this to your config file (by default `~/.railhand/config.yaml`). These lines are a part of a config. A `service` config also needs the tracker `atlassian`.
 
 ```yaml
 mode: service

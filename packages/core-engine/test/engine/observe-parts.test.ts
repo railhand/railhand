@@ -29,7 +29,7 @@ test('observe reads the bot review of a pull request only when the code host ask
   const paths = workPaths(root);
   const record: StoryRecord = buildRecord('IMPLEMENTING', { parts: [buildPartRecord({ number: 1, subTaskKey: 'TASK-0001-01', state: 'PR_REVIEW', pr: { number: 1, url: 'https://github.yourcompany.example/yourcompany/sample/pull/1' } })] });
   await saveDelivery(paths.subTaskDir(record.key, 'TASK-0001-01'), (old) => ({ ...old, pushedAt: '2026-10-28T09:00:00.000Z' }));
-  const deps = (botReviewer: 'copilot' | 'none') => ({ paths, tracker: new FakeIssueTracker(), codeHost: () => host, hostFacts: () => ({ botReviewer, reviewers: [], reviewerTeams: [] }) });
+  const deps = (botReviewer: 'copilot' | 'none') => ({ paths, tracker: new FakeIssueTracker(), codeHost: () => host, hostFacts: () => ({ botReviewer, reviewers: [], reviewerTeams: [] }), mask: (text: string) => text });
   await observeParts(deps('none'), record);
   assert.equal(reads, 0);
   await observeParts(deps('copilot'), record);
@@ -48,10 +48,30 @@ test('TC-356 observeStory reads generatedPaths from ports when a story has parts
       tracker,
       docs: new FakeDocsStore(),
       codeHost: () => undefined,
+      mask: (text) => text,
       hostFacts: () => ({ botReviewer: 'none', reviewers: [], reviewerTeams: [] }),
       generatedPaths: () => Promise.resolve(['build/']),
     },
     new Date('2026-10-28T10:00:00Z'),
   );
   assert.deepEqual(observed.observation.generatedPaths, ['build/']);
+});
+
+test('TC-868 the log of a failed CI check is masked before it goes to the workflow', async (t) => {
+  const root = await tempDir(t);
+  const host = await FakeCodeHost.create({ dir: join(root, 'remote'), hostId: 'github' });
+  const work = await tempDir(t);
+  await runGit(['clone', host.bareRepoPath(REPO), work]);
+  await runGit(['checkout', '-b', 'ai/x'], { cwd: work });
+  await runGit(['commit', '--allow-empty', '-m', 'x'], { cwd: work });
+  await runGit(['push', 'origin', 'ai/x'], { cwd: work });
+  await host.openDraftPullRequest(REPO, { title: 'x', body: 'x', head: 'ai/x', base: 'main' });
+  const { headSha } = await host.readPullRequest(REPO, 1);
+  host.setChecks(headSha, [{ id: 'c1', name: 'build', status: 'completed', conclusion: 'failure', source: 'check-run' }]);
+  host.setCheckLog('c1', 'error: request with tok-3f9a1c7e5b2d8a4f was refused');
+  const record = buildRecord('IMPLEMENTING', { repository: 'github:yourcompany/sample', parts: [buildPartRecord({ number: 1, subTaskKey: 'TASK-0001-01', state: 'PR_REVIEW', pr: { number: 1, url: 'https://github.yourcompany.example/yourcompany/sample/pull/1' } })] });
+  const hostFacts = () => ({ botReviewer: 'none' as const, reviewers: [], reviewerTeams: [] });
+  const mask = (text: string): string => text.replaceAll('tok-3f9a1c7e5b2d8a4f', '***');
+  const observed = await observeParts({ paths: workPaths(root), tracker: new FakeIssueTracker(), codeHost: () => host, hostFacts, mask }, record);
+  assert.deepEqual(observed[1]?.checkLogs, { c1: 'error: request with *** was refused' });
 });

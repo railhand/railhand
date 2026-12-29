@@ -33,7 +33,7 @@ On a Mac with an older default Node.js, run `export PATH=/opt/homebrew/bin:$PATH
 
 ## Configure
 
-Select the module in your config file (`~/.railhand/config.yaml`). This example runs every role on a local Splash server:
+Select the module in your config file (`~/.railhand/config.yaml`). This example runs every role on a local Splash server. These lines are a part of a config. A `local` config also needs `user.name`.
 
 ```yaml
 mode: local

@@ -67,6 +67,7 @@ async function rig(t: TestContext, knowledge: Record<string, string>, changed: R
     agents,
     clock: fixedClock('2026-10-28T10:00:00Z'),
     profiles: new FileProfileService(workDir, folderOf),
+    mask: (text) => text,
     reviewChecks: [],
     baseEnv: { PATH: process.env.PATH ?? '' },
     folderOf,

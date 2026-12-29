@@ -105,6 +105,11 @@ export interface ModuleContext {
   http: ModuleHttp;
   secrets: ModuleSecrets;
   clock: Clock;
+  /**
+   * Hides secrets in a text, as the log does (FR-804). A module calls it before it cuts a text that can hold a secret (AC-804.5),
+   * because a part of a secret is not found any more. Optional, so code for the earlier contract still compiles (D-46).
+   */
+  mask?(text: string): string;
   /** Makes an `OrchError` with the ID of the module as its system. */
   error(kind: ErrorKind, message: string, details?: Record<string, unknown>): OrchError;
   /** True for an `OrchError`, also for one made by another copy of `core-api`. */

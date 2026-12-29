@@ -127,3 +127,15 @@ test('a write error of agent.log logs a warning and does not stop the run', asyn
   assert.equal(outcome.status, 'completed');
   assert.ok(warnings.some((message) => message.includes('agent.log')));
 });
+
+const CUT_SECRET = 'tok-3f9a1c7e5b2d8a4f';
+
+test('TC-868 a secret that the cut of an error message would divide is masked before the cut', async (t) => {
+  const setup = await setupRun(t);
+  await setup.fake.configure({ exitCode: 1, stderr: `${'x'.repeat(190)} ${CUT_SECRET}` });
+  setup.ctx.mask = (text) => text.replaceAll(CUT_SECRET, '***');
+  const outcome = await setup.runner.run(setup.input, NEVER);
+  assert.equal(outcome.status, 'crashed');
+  assert.match(outcome.message ?? '', /xxx \*\*\*/);
+  assert.ok(!(outcome.message ?? '').includes('tok-3'), outcome.message);
+});

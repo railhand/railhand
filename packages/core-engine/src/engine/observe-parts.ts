@@ -18,6 +18,8 @@ export interface PartObserveDeps {
   hostFacts(hostId: string): HostFacts;
   /** Signals that a request file gave for a sub-task key and that no tracker has yet. */
   requestSignals?(key: string): Signal[];
+  /** Hides secrets in a CI log, which goes to a fix agent (AC-804.5). */
+  mask(text: string): string;
 }
 
 const NO_FACTS: HostFacts = { botReviewer: 'none', reviewers: [], reviewerTeams: [] };
@@ -36,7 +38,7 @@ async function prFacts(deps: PartObserveDeps, record: StoryRecord, part: PartRec
   const info = await host.repoInfo(repo);
   const checks = await host.listChecks(repo, pr.headSha);
   const checkLogs: Record<string, string> = {};
-  for (const check of checks.filter((entry) => entry.conclusion === 'failure')) checkLogs[check.id] = await host.readCheckLog(repo, check, 200);
+  for (const check of checks.filter((entry) => entry.conclusion === 'failure')) checkLogs[check.id] = deps.mask(await host.readCheckLog(repo, check, 200));
   const asksBot = deps.hostFacts(repo.hostId).botReviewer === 'copilot';
   const botReview = pushedAt === undefined || !asksBot ? undefined : await host.latestBotReview(repo, pr.number, pushedAt);
   const threads = await host.listReviewThreads(repo, pr.number);

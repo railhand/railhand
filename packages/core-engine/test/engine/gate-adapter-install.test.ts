@@ -24,7 +24,7 @@ interface Setup {
 }
 
 /** A gate adapter with a fake `exec`, a checkout with one commit and a profile with an install command. */
-async function setup(t: TestContext, approved = true): Promise<Setup> {
+async function setup(t: TestContext, approved = true, output = ''): Promise<Setup> {
   const workDir = await tempDir(t);
   const dir = join(workPaths(workDir).repoDir(folderOf()), 'knowledge');
   await mkdir(join(dir, 'history'), { recursive: true });
@@ -41,12 +41,15 @@ async function setup(t: TestContext, approved = true): Promise<Setup> {
     config: CoreConfigSchema.parse({ workDir }),
     exec: (program, args, options = {}) => {
       calls.push({ line: [program, ...args].join(' '), options });
-      return Promise.resolve({ exitCode: program === 'npm' && args[0] === 'ci' && options.signal?.aborted === true ? -1 : 0, stdout: '', stderr: '', timedOut: false });
+      const stopped = program === 'npm' && args[0] === 'ci' && options.signal?.aborted === true;
+      const failed = output !== '' && program === 'npm' && args[0] === 'run';
+      return Promise.resolve({ exitCode: stopped ? -1 : failed ? 1 : 0, stdout: failed ? output : '', stderr: '', timedOut: false });
     },
     coverage: [],
     agents: { run: () => Promise.reject(new Error('no agent run expected')) },
     clock: fixedClock('2026-10-28T10:00:00Z'),
     profiles: new FileProfileService(workDir, folderOf),
+    mask: (text) => text.replaceAll('tok-3f9a1c7e5b2d8a4f', '***'),
     reviewChecks: [],
     baseEnv: { PATH: process.env.PATH ?? '' },
     folderOf,
@@ -88,4 +91,10 @@ test('TC-436 a stop reaches commands.install of the gates and of the install bef
   assert.equal(reports[0]?.status, 'ERROR');
   assert.match((await s.adapter.install({ repository: REPOSITORY, checkout: s.checkout, signal: controller.signal })) ?? '', /stopped/);
   assert.deepEqual(s.calls.map((call) => [call.line, call.options.signal === controller.signal]), [['npm ci', true], ['npm ci', true]]);
+});
+
+test('TC-868 the gate adapter masks the output of a failed command before it makes the report', async (t) => {
+  const s = await setup(t, true, 'error: request with tok-3f9a1c7e5b2d8a4f was refused\n');
+  const reports = await s.adapter.run(request(s));
+  assert.equal(reports[0]?.excerpt, 'error: request with *** was refused');
 });

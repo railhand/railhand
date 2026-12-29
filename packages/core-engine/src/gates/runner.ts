@@ -34,13 +34,13 @@ function lazyDiff(input: GateInput): () => Promise<CollectedDiff> {
  */
 export async function runGates(input: GateInput, deps: GateDeps): Promise<GateResult[]> {
   const wanted = new Set(input.gates ?? DEFAULT_GATES);
-  const ctx: ToolContext = { exec: deps.exec, clock: deps.clock, checkout: input.checkout, env: input.env, profile: input.profile };
+  const ctx: ToolContext = { exec: deps.exec, clock: deps.clock, checkout: input.checkout, env: input.env, profile: input.profile, mask: (text) => deps.mask(text) };
   const diff = lazyDiff(input);
   const results: GateResult[] = [];
   const needDependencies = ([2, 3, 4] as const).filter((gate) => wanted.has(gate));
   const broken = needDependencies.length === 0 ? undefined : await installDependencies(ctx, input.signal);
   if (broken !== undefined) {
-    results.push(...installFailedGates(broken, needDependencies));
+    results.push(...installFailedGates(ctx, broken, needDependencies));
     for (const gate of needDependencies) wanted.delete(gate);
   }
   if (wanted.has(2)) results.push(await runGate2(ctx));

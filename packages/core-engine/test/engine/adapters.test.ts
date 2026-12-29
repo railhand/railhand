@@ -98,6 +98,7 @@ async function gateAdapter(t: Parameters<typeof tempDir>[0], agents: { run(input
     agents,
     clock: fixedClock('2026-10-28T10:00:00Z'),
     profiles: new FileProfileService(workDir, folderOf),
+    mask: (text) => text,
     reviewChecks: [],
     baseEnv: { PATH: process.env.PATH ?? '' },
     folderOf,

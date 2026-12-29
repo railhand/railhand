@@ -39,6 +39,7 @@ Legend: green is your module, blue is a service of the core, gray is an outside 
 | `http` | `ModuleHttp` | HTTP calls with `json`, `text` and `request`. |
 | `secrets` | `ModuleSecrets` | `get(name)` reads a secret. |
 | `clock` | `Clock` | `now()` and `sleep(ms, signal?)`. |
+| `mask?` | function | `mask(text)` hides secrets in a text, as the log does. Call it before you cut a text that can hold a secret. |
 | `error` | function | `error(kind, message, details?)` makes an `OrchError`. |
 | `isOrchError` | function | `isOrchError(value)` is a type guard for an `OrchError`. |
 | `fs` | `ModuleFs` | `writeFileAtomic(path, data, options?)` writes a file safely. |
@@ -144,6 +145,8 @@ function readRecord(ctx: ModuleContext, text: string): StoryRecord {
 ```
 
 Because of these helpers, a module needs no runtime import of `core-api`.
+
+Mask a text before you cut it. A cut can divide a secret, and the engine does not find a part of a secret. The member is optional, so write `(ctx.mask?.(text) ?? text).slice(0, 300)`.
 
 ## Next steps
 

@@ -105,6 +105,7 @@ export const moduleContext: Record<keyof ModuleContext, true> = {
   http: true,
   secrets: true,
   clock: true,
+  mask: true,
   error: true,
   isOrchError: true,
   fs: true,

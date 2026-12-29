@@ -154,13 +154,14 @@ flowchart LR
 | TC-735 | AC-707.5 | two active stories with `agent-run-end` events (one with repair and failed runs, one with only valid runs), one active story with no agent runs, and a status without any runs | `lead status`, and the data of the orchestrator | section `Agent runs:` with one line for each story that ran an agent, repair and failed counts shown only when above 0, no line for the story without runs, and no section when no story has runs |
 | TC-736 | AC-706.6 | open records of the actions `lead`, `report-failure` and `accept-start` and of a unit `fix-spec`, and a successful unit `write-spec` | tick, once with a unit that ended after the records and once before them | after: one `close-record` for each record of an action without a unit and none for `fix-spec`. Before: none |
 | TC-737 | AC-706.5 | a story with failure records `retrying`, `waiting` and `blocked` | `set-state` to `DONE` | the first two are `resolved` with the reason "The story is done.", the `blocked` record is unchanged |
+| TC-738 | AC-702.1 | `git` against a server on `127.0.0.1` that answers 503 or 401, refuses the connection or never answers, an aborted call, the environment of `git` and typical error texts. The test reads no system and no global git config | `runGit`, `gitEnv`, `classifyGitFailure` | 401 is `permanent`, the other failures are `transient`, an abort is reported, no prompt is possible, network commands get a long time limit, and no credential helper of the computer runs |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-701 | TC-701, TC-703 (T-10), TC-702, TC-732 (T-11) | T-10, T-11 |
-| FR-702 | TC-704 to TC-710, TC-729, TC-730 | T-10 |
+| FR-702 | TC-704 to TC-710, TC-729, TC-730, TC-738 | T-10 |
 | FR-703 | TC-711 to TC-716 | T-10 |
 | FR-704 | TC-717 to TC-721 (T-10), TC-722 (T-11) | T-10, T-11 |
 | FR-705 | TC-723, TC-733 | T-10 |

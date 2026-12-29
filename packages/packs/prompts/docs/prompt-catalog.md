@@ -73,8 +73,8 @@ A variable is a value that the engine puts into the prompt, for example the spec
 
 | Prompt | Variables |
 |---|---|
-| `analyze-repository` | `repoKnowledge` |
-| `refresh-knowledge` | `currentFile`, `gitLog`, `diff` |
+| `analyze-repository` | `repoKnowledge`, `maxFileKb` |
+| `refresh-knowledge` | `currentFile`, `gitLog`, `diff`, `maxFileKb` |
 | `fix-profile` | `currentFile`, `failedCommand`, `logExcerpt` |
 | `update-best-practices` | `technology`, `versionLine`, `currentFile` |
 | `analyze-requirements` | `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary` |

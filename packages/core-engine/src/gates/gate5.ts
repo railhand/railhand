@@ -21,7 +21,7 @@ async function licensesCheck(ctx: ToolContext): Promise<{ check: CheckResult; ex
   const line = ctx.profile.commands.licenses;
   if (!hasCommand(line)) return { check: { id: 'licenses', status: 'NOT_VERIFIED', reason: 'no command in profile' }, excerpt: '' };
   const run = await runTool(ctx, 'licenses', line);
-  return { check: checkOfRun('licenses', run), excerpt: excerptOfRun(run) };
+  return { check: checkOfRun('licenses', run), excerpt: excerptOfRun(ctx, run) };
 }
 
 /**

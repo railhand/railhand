@@ -94,7 +94,7 @@ interface Call {
 }
 
 /** A runner that fakes npm and the installed `railhand`. `failOffline` makes the offline install fail. */
-function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: string; doctorCode?: number; installCode?: number } = {}): Runner {
+function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: string; doctorCode?: number; installCode?: number; byName?: boolean } = {}): Runner {
   return async (command, args, run): Promise<RunnerResult> => {
     calls.push({ command, args, cwd: run.cwd, ...(args[0] === 'install' ? { json: await readFile(join(run.cwd, 'package.json'), 'utf8') } : {}) });
     if (args[0] === 'pack') {
@@ -102,7 +102,9 @@ function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: st
       const cli = name === '@s/cli';
       const files = ['package.json', 'dist/index.js', ...(cli ? ['dist/bin.js', ...['local-markdown', 'local-atlassian', 'github-actions', 'service'].map((entry) => `examples/config/${entry}.yaml`)] : [])];
       const filename = `${name.replace('@', '').replace('/', '-')}-0.1.0.tgz`;
-      return { code: 0, stdout: JSON.stringify([{ name, filename, files: files.map((path) => ({ path })) }]), stderr: '' };
+      const packed = { name, filename, files: files.map((path) => ({ path })) };
+      // npm 12 prints an object with the package names as keys, older versions print a list.
+      return { code: 0, stdout: JSON.stringify(options.byName === true ? { [name]: packed } : [packed]), stderr: '' };
     }
     if (args[0] === 'install') {
       if (options.installCode !== undefined) return { code: options.installCode, stdout: '', stderr: 'boom' };
@@ -154,6 +156,13 @@ test('TC-1001 packSmoke passes when doctor lists the bundled plugins', async (t)
   const install = calls.find((call) => call.args[0] === 'install');
   assert.ok(install?.args.includes('--ignore-scripts') && install.args.includes('--offline'));
   assert.ok(log.some((line) => line.includes('offline')));
+});
+
+test('TC-1001 packSmoke reads the pack output of npm 12, an object with the package names as keys', async (t) => {
+  const calls: Call[] = [];
+  const { code, log } = await run(t, fakeRunner(calls, { doctor: '@s/mod 0.1.0 (module x, distribution)', byName: true }));
+  assert.equal(code, 0, log.join('\n'));
+  assert.ok(calls.find((call) => call.args[0] === 'install')?.json?.includes('s-mod-0.1.0.tgz'));
 });
 
 test('TC-1001 packSmoke falls back to the registry for the external libraries and says so', async (t) => {

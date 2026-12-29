@@ -26,6 +26,8 @@ export interface GateAdapterOptions {
   coverage: readonly CoverageReader[];
   agents: ReviewRunner;
   clock: Clock;
+  /** Hides secrets in the log excerpt that goes to a fix agent (AC-804.5). */
+  mask(text: string): string;
   logger?: ModuleLogger;
   profiles: FileProfileService;
   reviewChecks: readonly ReviewCheck[];
@@ -103,7 +105,8 @@ export class GateAdapter implements GateService {
   async install(input: InstallRequest): Promise<string | undefined> {
     const { exec, clock, profiles } = this.#options;
     const facts = await profiles.facts(input.repository);
-    const run = await installDependencies({ exec, clock, checkout: input.checkout, env: this.#envOf(facts), profile: facts.gate }, input.signal);
+    const context = { exec, clock, checkout: input.checkout, env: this.#envOf(facts), profile: facts.gate, mask: (text: string) => this.#options.mask(text) };
+    const run = await installDependencies(context, input.signal);
     return run === undefined ? undefined : installFailure(run);
   }
 
@@ -114,7 +117,7 @@ export class GateAdapter implements GateService {
 
   get #deps(): GateDeps {
     const { exec, coverage, agents, clock, logger } = this.#options;
-    return { exec, coverage, agents, clock, ...(logger === undefined ? {} : { logger }) };
+    return { exec, coverage, agents, clock, mask: (text) => this.#options.mask(text), ...(logger === undefined ? {} : { logger }) };
   }
 
   async #spec(input: SpecGateRequest): Promise<GateResult> {

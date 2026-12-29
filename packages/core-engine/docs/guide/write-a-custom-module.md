@@ -253,6 +253,7 @@ Legend: blue is the engine, green is your module, yellow is a secret store, gray
 | `ctx.http` | HTTP calls with a time limit, retries and a mapped error. |
 | `ctx.secrets.get('NAME')` | The value of an environment variable. The value is then masked in every log. |
 | `ctx.clock` | The time. Never call `Date.now()`. |
+| `ctx.mask?.(text)` | Hides secrets in a text. Call it before you cut a text that can hold a secret. |
 | `ctx.error(kind, message)` | An error of the kind `transient`, `permanent`, `agent` or `unknown`. The Team Lead decides from the kind. |
 | `ctx.exec(command, args)` | A program with an argument list and no shell. |
 | `ctx.fs.writeFileAtomic(path, data)` | A safe write of a file. |

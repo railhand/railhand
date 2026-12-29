@@ -24,6 +24,8 @@ export interface ServerDeps {
   notifier: WebNotifier;
   files: Map<string, StaticFile>;
   logger: ModuleLogger;
+  /** Hides secrets in an error text before it is cut (AC-804.5). */
+  mask?: (text: string) => string;
   clock: Clock;
   roles?: WebBlock['roles'];
   trustedProxies?: WebBlock['trustedProxies'];
@@ -49,6 +51,7 @@ export class RequestHandler {
       authKind: deps.auth.kind,
       sessions: deps.sessions,
       notifier: deps.notifier,
+      ...(deps.mask === undefined ? {} : { mask: deps.mask }),
       ...(deps.roles === undefined ? {} : { roles: deps.roles }),
       ...(deps.trustedProxies === undefined ? {} : { trustedProxies: deps.trustedProxies }),
       audit: (event) => {
@@ -60,6 +63,7 @@ export class RequestHandler {
       sessions: deps.sessions,
       origins: deps.origins,
       logger: deps.logger,
+      ...(deps.mask === undefined ? {} : { mask: deps.mask }),
       ...(deps.trustedProxies === undefined ? {} : { trustedProxies: deps.trustedProxies }),
     };
   }

@@ -199,6 +199,8 @@ export interface GateDeps {
   coverage: readonly CoverageReader[];
   agents: ReviewRunner;
   clock: Clock;
+  /** Hides secrets in the output of a command, before it is cut to a log excerpt (AC-804.5). */
+  mask(text: string): string;
   logger?: ModuleLogger;
 }
 

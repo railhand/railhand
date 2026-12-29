@@ -5,11 +5,11 @@ import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, Mo
 import { agentDirOf, buildArgs, hasToolsFor, usesAgentDir, type PiArgsConfig } from './args.ts';
 import { DEFAULT_COMMAND } from './config.ts';
 import { piModelsJson } from './models-json.ts';
-import { decideOutcome, type OutcomeRules, type StopLimit } from './outcome.ts';
+import { decideOutcome, maskFinished, type OutcomeRules, type StopLimit } from './outcome.ts';
 import { PiStreamParser } from './stream.ts';
 
 /** What the runner uses of the module context. */
-export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'fs' | 'localModel'>;
+export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask' | 'fs' | 'localModel'>;
 
 /** Options of `createPiRunner`. */
 export interface PiRunnerOptions {
@@ -147,7 +147,7 @@ export function createPiRunner(options: PiRunnerOptions): AgentRunner {
     capabilities: CAPABILITIES,
     async version(): Promise<string> {
       const result = await ctx.exec(command, ['--version'], { timeoutMs: VERSION_TIMEOUT_MS });
-      if (result.exitCode !== 0) throw ctx.error('permanent', `"${command} --version" failed with exit code ${String(result.exitCode)}`, { stderr: result.stderr.slice(0, 300) });
+      if (result.exitCode !== 0) throw ctx.error('permanent', `"${command} --version" failed with exit code ${String(result.exitCode)}`, { stderr: (ctx.mask?.(result.stderr) ?? result.stderr).slice(0, 300) });
       return parseVersion(result.stdout);
     },
     run: (input, signal) => runOnce(options, command, input, signal),
@@ -197,7 +197,7 @@ async function runOnce(options: PiRunnerOptions, command: string, input: AgentRu
       onLine,
     });
     const rules: OutcomeRules = { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] };
-    const decision = decideOutcome({
+    const decision = decideOutcome(maskFinished({
       summary: parser.summary(),
       exitCode: result.exitCode,
       timedOut: result.timedOut,
@@ -206,7 +206,7 @@ async function runOnce(options: PiRunnerOptions, command: string, input: AgentRu
       local: input.localModel !== undefined,
       ...(limit === undefined ? {} : { limit }),
       ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
-    }, rules);
+    }, ctx), rules);
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, decision.error.details);
     return { ...decision.outcome, logFile };
   } finally {

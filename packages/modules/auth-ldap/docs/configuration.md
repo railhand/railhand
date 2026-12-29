@@ -4,7 +4,7 @@ Use this page to set the block `ldap`, to name the password of the service accou
 
 ## Minimal example
 
-Put this in your config file, which is `~/.railhand/config.yaml` by default. The block `web` chooses the login method `ldap`. The block `ldap` has the five keys that you must set.
+Put this in your config file, which is `~/.railhand/config.yaml` by default. The block `web` chooses the login method `ldap`. The block `ldap` has the five keys that you must set. These lines are a part of a config. A `service` config also needs the tracker `atlassian`.
 
 ```yaml
 mode: service
