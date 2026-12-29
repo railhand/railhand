@@ -29,7 +29,7 @@ export function safePrLink(value: string, fallback: string): string {
   return value;
 }
 
-/** The kinds of local path that must not be in the title or the body of a pull request (AC-003.2). */
+/** The kinds of local path that must not be in the title or the body of a pull request (AC-312.8). */
 export type PrPathType = 'drive path' | 'UNC path' | 'user path' | 'file URL' | 'run root';
 
 /** Where the first local path is. It has no part of the path. */
@@ -39,7 +39,7 @@ export interface PrTextFinding {
   type: PrPathType;
 }
 
-/** A path inside an `http` or `https` URL is allowed (AC-003.9). */
+/** A path inside an `http` or `https` URL is allowed (AC-312.8, D-108). */
 const WEB_URL = /https?:\/\/[^\s<>()"']+/gi;
 /** `file:` is a URL scheme only at the start of a name, so `Dockerfile:/app` is not one. */
 const FILE_URL = /(?<![A-Za-z0-9._-])file:[\\/]/i;
@@ -50,7 +50,7 @@ const DECODE_LEVELS = 2;
 
 /**
  * One pattern for each folder of the run: either separator, any letter case, and only as a whole name.
- * A period after the folder is part of the name only when a name character follows, so a sentence end does not hide it (AC-003.6).
+ * A period after the folder is part of the name only when a name character follows, so a sentence end does not hide it (AC-312.8).
  */
 function rootPatterns(roots: readonly string[]): RegExp[] {
   return roots
@@ -72,7 +72,7 @@ function numericEntity(entity: string, value: string): string {
 }
 
 /**
- * One level of decoding (DEC-005). The pairs of backslashes go first, so the two backslashes of an encoded UNC path
+ * One level of decoding (AC-312.8, D-108). The pairs of backslashes go first, so the two backslashes of an encoded UNC path
  * (`%5C%5C`) are still two when this level is checked.
  */
 function decodeOnce(text: string): string {
@@ -120,7 +120,7 @@ function findInBody(body: string, roots: readonly RegExp[]): PrTextFinding | und
 }
 
 /**
- * The first local path in the title or the body of a pull request (AC-003.1, AC-003.6 to AC-003.9).
+ * The first local path in the title or the body of a pull request (AC-312.8).
  * `roots` are the folders of the current run. The title is checked first.
  */
 export function findLocalPath(title: string, body: string, roots: readonly string[]): PrTextFinding | undefined {
@@ -129,7 +129,7 @@ export function findLocalPath(title: string, body: string, roots: readonly strin
   return type === undefined ? findInBody(body, patterns) : { section: 'title', line: 1, type };
 }
 
-/** The error text of a finding. It never has the matched text (AC-003.2). */
+/** The error text of a finding. It never has the matched text (AC-312.8). */
 export function localPathError(finding: PrTextFinding): string {
   return `The pull request text has a local path in section "${finding.section}" at line ${String(finding.line)} (type: ${finding.type}).`;
 }
