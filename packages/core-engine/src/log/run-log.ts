@@ -28,6 +28,11 @@ export class RunLog {
     this.options = options;
   }
 
+  /** Masks a text. A caller that cuts a text before `append` uses it first, so the cut cannot divide a secret. */
+  mask(text: string): string {
+    return this.options.masker.mask(text);
+  }
+
   /** Adds an event. `time` is set from the clock. */
   append(event: RunLogEvent): Promise<void> {
     const time = this.options.clock.now().toISOString();

@@ -40,6 +40,7 @@ export async function runProfileCommand(ctx: KnowledgeContext, profile: Profile,
 
 /** The last lines of the output of a failed command, masked, for `fix-profile` (AC-504.3). */
 export function excerptOf(ctx: KnowledgeContext, output: string): string {
-  const tail = output.split('\n').slice(-60).join('\n').slice(-6000);
-  return ctx.options.mask === undefined ? tail : ctx.options.mask(tail);
+  // Mask the whole output before the cut. A secret that the cut divides does not match any more and would stay in the text (AC-804.2).
+  const safe = ctx.options.mask === undefined ? output : ctx.options.mask(output);
+  return safe.split('\n').slice(-60).join('\n').slice(-6000);
 }

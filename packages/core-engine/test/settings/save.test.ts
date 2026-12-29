@@ -248,3 +248,15 @@ test('TC-248 a writer that throws gives write-failed and the old bytes stay', as
   assert.deepEqual(await readdir(h.dir), ['config.yaml']);
   assert.equal(h.audit.at(-1)?.result, 'failed');
 });
+
+test('TC-238 a secret that the 300 character cut of a write error divides is masked first', async (t) => {
+  const h = await harness(t, { yaml: MAIN, sections: [jiraSection([{ path: PAY, value: NEW_FLOW }])] });
+  const token = 'tok-3f9a1c7e5b2d8a4f';
+  h.masker.register(token);
+  const hash = (await opened(h)).fileHash ?? '';
+  const files = { ...h.deps.files, writeFileAtomic: () => Promise.reject(new Error(`${'x '.repeat(145)}${token}`)) };
+  const result = await createSettingsHost({ ...h.deps, files }).save?.('example.limits', {}, hash, USER);
+  assert.ok(result && !result.ok);
+  assert.ok(!result.error.message.includes(token.slice(0, 10)));
+  assert.match(result.error.message, /x \*\*\*$/);
+});

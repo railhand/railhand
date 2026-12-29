@@ -76,7 +76,7 @@ export async function recordUncaught(log: RecordLog, error: unknown, origin: Unc
     step: 'process',
     what: 'process crash',
     errorKind: 'unknown',
-    message: shortMessage(message),
+    message: shortMessage(log.mask(message)),
     attempt: 1,
     origin,
     logExcerpt: stack,

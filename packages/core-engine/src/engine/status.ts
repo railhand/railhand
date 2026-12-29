@@ -1,5 +1,6 @@
 import type { FailureRecord } from '@railhand/core-api';
 import type { BlockedEntry, LeadStatusData, StoryRuns, StoryTokens, WaitEntry } from '../commands/lead-status.ts';
+import type { Masker } from '../log/mask.ts';
 import { readRunLog } from '../log/run-log.ts';
 import type { RunLogEvent } from '../log/run-log.ts';
 import { runStatsOfEvents } from '../log/run-stats.ts';
@@ -24,13 +25,15 @@ function lastBlockReason(events: readonly RunLogEvent[], part: number | undefine
 }
 
 /** The blocked story and the blocked parts with their own reasons. A part does not get the reason of the story. */
-function blockedOf(item: Prepared, events: readonly RunLogEvent[]): BlockedEntry[] {
+function blockedOf(item: Prepared, events: readonly RunLogEvent[], masker: Masker): BlockedEntry[] {
+  // Mask before the cut. A reason from the record is not masked yet, and the CLI masks only the cut text.
+  const short = (reason: string): string => masker.mask(reason).slice(0, 300);
   const last = item.record.history.at(-1);
   const storyReason = lastBlockReason(events, undefined) ?? (last?.to === 'BLOCKED' ? last.reason : undefined) ?? 'blocked';
-  const story: BlockedEntry[] = item.record.state === 'BLOCKED' ? [{ storyKey: item.record.key, reason: storyReason.slice(0, 300) }] : [];
+  const story: BlockedEntry[] = item.record.state === 'BLOCKED' ? [{ storyKey: item.record.key, reason: short(storyReason) }] : [];
   const parts = item.record.parts
     .filter((part) => part.state === 'BLOCKED' && part.removed !== true)
-    .map((part) => ({ storyKey: item.record.key, partNumber: part.number, reason: (lastBlockReason(events, part.number) ?? 'blocked').slice(0, 300) }));
+    .map((part) => ({ storyKey: item.record.key, partNumber: part.number, reason: short(lastBlockReason(events, part.number) ?? 'blocked') }));
   return [...story, ...parts];
 }
 
@@ -65,7 +68,7 @@ export async function leadStatusData(engine: Engine, runner: TickRunner): Promis
   for (const item of items) {
     const events = await readRunLog(engine.paths.runLog(item.record.key)).catch(() => []);
     failures.push(...readFailureRecords(events));
-    blocked.push(...blockedOf(item, events));
+    blocked.push(...blockedOf(item, events, engine.masker));
     const usage = usageOfEvents(events);
     if (usage !== undefined) tokens.push({ storyKey: item.record.key, usage });
     const stats = runStatsOfEvents(events);

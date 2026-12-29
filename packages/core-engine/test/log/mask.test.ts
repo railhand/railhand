@@ -48,3 +48,11 @@ test('TC-814 Masker keeps registered secrets and maskValue works deep', () => {
   assert.equal(masker.mask('hunter22'), '***');
   assert.equal(masker.values.length, 1);
 });
+
+test('TC-814 mask stays fast on a very long line without an address, such as the progress dots of a test run', () => {
+  const dots = '.'.repeat(200_000);
+  const started = performance.now();
+  assert.equal(mask(`${dots} jdoe@yourcompany.example`, []), `${dots} j***@yourcompany.example`);
+  // A pattern with quadratic time needs more than 30 s here, a linear one far under 1 s.
+  assert.ok(performance.now() - started < 10_000, 'the mask took too long');
+});

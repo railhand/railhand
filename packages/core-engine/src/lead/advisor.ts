@@ -71,7 +71,7 @@ export function lastLines(text: string, max: number): string {
   return lines.length <= max ? text : lines.slice(-max).join('\n');
 }
 
-/** Builds the incident of a failure (AC-704.2). The log excerpt is cut to `maxLogLines` and masked. */
+/** Builds the incident of a failure (AC-704.2). The log excerpt is masked and then cut to `maxLogLines`, so the cut cannot divide a secret. */
 export function buildIncident(failure: Failure, facts: IncidentFacts): Incident {
   const { counters, cfg } = facts;
   const family = unitFamily(failure.unitId);
@@ -82,7 +82,7 @@ export function buildIncident(failure: Failure, facts: IncidentFacts): Incident 
     state: failure.state,
     errorKind: failure.kind,
     message: facts.mask(failure.message),
-    logExcerpt: facts.mask(lastLines(failure.logExcerpt ?? '', cfg.maxLogLines)),
+    logExcerpt: lastLines(facts.mask(failure.logExcerpt ?? ''), cfg.maxLogLines),
     counters: { fixRounds: counters.fixRounds, adviceCalls: counters.adviceCalls, transientRetries: counters.transientRetries, restarts: counters.restarts, replans: counters.replans },
     limitsLeft: {
       fixRounds: Math.max(0, cfg.maxFixRounds - counters.fixRounds),
@@ -99,7 +99,7 @@ export function buildIncident(failure: Failure, facts: IncidentFacts): Incident 
 
 /** The text of the incident file, as the prompt `lead-triage` reads it (AC-704.2). */
 export function renderIncident(incident: Incident, options: { maxLogLines: number; mask: (text: string) => string }): string {
-  const log = options.mask(lastLines(incident.logExcerpt, options.maxLogLines));
+  const log = lastLines(options.mask(incident.logExcerpt), options.maxLogLines);
   const lines = [
     `story: ${incident.story}`,
     ...(incident.part === undefined ? [] : [`part: ${String(incident.part)}`]),

@@ -7,6 +7,8 @@ import type { Failure, OpenRecord } from './types.ts';
 /** Where failure records are written. `RunLog` fits it: the story run log, or `process.jsonl` without a story. */
 export interface RecordLog {
   append(event: RunLogEvent): Promise<void>;
+  /** Hides secrets. `append` masks too, but a text that is cut must be masked before the cut. */
+  mask(text: string): string;
 }
 
 /** The event kind of a failure record in the run log (AC-706.2). */
@@ -23,7 +25,7 @@ export function failureId(unitId: string): string {
   return `F-${digest(unitId)}`;
 }
 
-/** Cuts a message to 500 characters (AC-706.1). The log masks it when it writes it. */
+/** Cuts a message to 500 characters (AC-706.1). The caller masks it first, so the cut cannot divide a secret. */
 export function shortMessage(message: string): string {
   return message.length <= MAX_MESSAGE ? message : `${message.slice(0, MAX_MESSAGE - 3)}...`;
 }
@@ -50,7 +52,7 @@ export async function openFailureRecord(log: RecordLog, failure: Failure, input:
     step: failure.step,
     what: input.what ?? whatOf(failure),
     errorKind: failure.kind,
-    message: shortMessage(failure.message),
+    message: shortMessage(log.mask(failure.message)),
     attempt: input.attempt,
     ...(input.limit === undefined ? {} : { limit: input.limit }),
     ...(input.decision === undefined ? {} : { decision: input.decision }),

@@ -13,7 +13,11 @@ const TOKEN_PATTERNS: RegExp[] = [
 ];
 
 const AUTH_HEADER = /\b(Bearer|Basic) +[A-Za-z0-9._~+/=-]+/gi;
-const EMAIL = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})/g;
+/**
+ * The part before `@` has a length limit of 253 (a whole address has at most 254). Without it, the search on a long line
+ * with no `@`, such as the progress dots of a test run, takes quadratic time and blocks the process.
+ */
+const EMAIL = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{0,252}@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})/g;
 
 /**
  * Replaces secret values, known token formats, `Bearer` and `Basic` values and email addresses (AC-804.2).

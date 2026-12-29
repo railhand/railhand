@@ -23,7 +23,7 @@ export interface ExecutorPorts {
 }
 
 /** The run log of one story. `RunLog` fits it. */
-export type RunLogSource = (storyKey: string) => Pick<RunLog, 'append'>;
+export type RunLogSource = (storyKey: string) => Pick<RunLog, 'append' | 'mask'>;
 
 /** Settings of the executor. */
 export interface ExecutorOptions {

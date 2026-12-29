@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { knowledgeDirOf } from '../../src/knowledge/kinds.ts';
+import { Masker } from '../../src/log/mask.ts';
 import { askedQuestionId, knowledge, makeRig, profileText, REPO, STORY } from './service-helpers.ts';
 import type { Rig } from './service-helpers.ts';
 
@@ -119,4 +120,26 @@ test('TC-525 an unknown answer or an unknown command name is refused', async (t)
   assert.equal((await approve(rig, 'maybe')).status, 'invalid');
   assert.equal((await approve(rig, 'change\nbogus: x')).status, 'invalid');
   assert.equal((await approve(rig, 'change\nfullCheck: a && b')).status, 'needs-approval');
+});
+
+test('TC-507 a secret that a cut of the log divides does not reach fix-profile', async (t) => {
+  // The excerpt is the last 60 lines and at most 6000 characters. Each case puts a secret across one of these two cuts.
+  const token = 'tok-3f9a1c7e5b2d8a4f';
+  const keyLines = ['key-line-one-aaaa', 'key-line-two-bbbb', 'key-line-three-cccc'];
+  const cases = [
+    { secret: token, leaked: token.slice(-9), output: `start ${token}\n${'y'.repeat(5990)}` },
+    { secret: keyLines.join('\n'), leaked: 'key-line-three-cccc', output: [...keyLines, ...Array.from({ length: 59 }, (_, index) => `line ${String(index)}`)].join('\n') },
+  ];
+  for (const { secret, leaked, output } of cases) {
+    const masker = new Masker();
+    masker.register(secret);
+    const rig = await makeRig(t, { mask: (text) => masker.mask(text) });
+    rig.commandResults.mvn = { exitCode: 1, output, timedOut: false };
+    await rig.service.prepare(REPO, STORY);
+    await approve(rig);
+    await rig.service.prepare(REPO, STORY);
+    const excerpt = rig.units.calls.find((entry) => entry.unit === 'fix')?.call.variables.logExcerpt ?? '';
+    assert.ok(!excerpt.includes(leaked), `a part of the secret is in the excerpt: ${leaked}`);
+    assert.match(excerpt, /\*\*\*/);
+  }
 });
