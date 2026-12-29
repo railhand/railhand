@@ -45,7 +45,20 @@ const WEB_URL = /https?:\/\/[^\s<>()"']+/gi;
 const FILE_URL = /(?<![A-Za-z0-9._-])file:[\\/]/i;
 const DRIVE_PATH = /(?<![A-Za-z0-9])[A-Za-z]:[\\/]/;
 const UNC_PATH = /(?<![A-Za-z0-9._-])(?:\\\\|\/\/)[A-Za-z0-9._$-]+[\\/]/;
-const USER_PATH = /(?<![A-Za-z0-9._-])[\\/](?:users|home|root)[\\/]/i;
+/**
+ * The forms of a user folder path (AC-312.8). Many web routes start with `/users/`, `/home/` or `/root/`, so the word alone is not enough.
+ * The folders of the run and the home folder of this computer do not need these forms, because the run root check finds them.
+ */
+const USER_PATHS = [
+  // `/Users/jdoe` with at least one capital letter. `/users/{id}` in lower case is a web route.
+  /(?<![A-Za-z0-9._-])[\\/](?!users)[Uu][Ss][Ee][Rr][Ss][\\/]+[\p{L}\p{N}_.]/u,
+  // `\users\jdoe` in any case, because a web route has no backslash.
+  /(?<![A-Za-z0-9._-])\\users\\+[\p{L}\p{N}_.]/iu,
+  // `/home/jdoe/notes`: a name and something below it. `/home/dashboard` is a web route.
+  /(?<![A-Za-z0-9._-])[\\/]home[\\/]+[\p{L}\p{N}_.][^\\/\s"'`<>()[\]{},;|?#]*[\\/]+[^\\/\s"'`<>]/iu,
+  // `/root/.ssh`, `/root/notes.txt` or `/root/work/notes`: a dot before a name, or a second part. `/root/items` is a web route.
+  /(?<![A-Za-z0-9._-])[\\/]root[\\/]+[^\\/\s"'`<>()[\]{},;|?#]*(?:\.[\p{L}\p{N}_]|[\\/]+[^\\/\s"'`<>])/iu,
+];
 const DECODE_LEVELS = 2;
 
 /**
@@ -90,7 +103,7 @@ function pathType(text: string, roots: readonly RegExp[]): PrPathType | undefine
   if (roots.some((root) => root.test(text))) return 'run root';
   if (DRIVE_PATH.test(text)) return 'drive path';
   if (UNC_PATH.test(text)) return 'UNC path';
-  return USER_PATH.test(text) ? 'user path' : undefined;
+  return USER_PATHS.some((pattern) => pattern.test(text)) ? 'user path' : undefined;
 }
 
 /** Checks one line as it is and after each level of decoding. */
