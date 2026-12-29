@@ -203,6 +203,7 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 **Module context and port additions (all optional or additive).**
 
 - `ExecOptions.stallMs` stops the program and its process tree when it writes nothing to stdout or stderr for that many milliseconds. `ExecResult.stalled` is then `true`.
+- `ModuleContext.mask?(text)` hides secrets as the log does. A module calls it before it cuts a text that can hold a secret (AC-804.5). It is optional, so the major version stays 1.
 - `ModuleContext.isOrchError(value)` is the type guard `isOrchError`. `ModuleContext.fs.writeFileAtomic(path, data, { mode? })` is the atomic file write of the core (temp file, flush, rename, retry on Windows). `data` is text (written with LF) or bytes.
 - `HttpInit.retries` is the number of retries of a `transient` HTTP error. The default is 3. `0` means no retry, for a POST that is not idempotent.
 - `CodeHost.listReviews(repo, n)` gives the submitted reviews of a pull request with their bodies, so a caller can look for a hidden marker before it posts a review.

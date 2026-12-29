@@ -35,6 +35,8 @@ export interface ApiEnv {
   roles?: WebBlock['roles'];
   /** The `web.trustedProxies` list (AC-1705.4). */
   trustedProxies?: WebBlock['trustedProxies'];
+  /** Hides secrets in an error text before it is cut (AC-804.5). */
+  mask?: (text: string) => string;
   audit(event: AuditEvent): void;
 }
 
@@ -74,8 +76,9 @@ function stripControl(text: string): string {
 }
 
 /** The text of an error without control characters and cut to a short length. */
-export function userMessage(error: unknown): string {
-  const text = error instanceof Error ? error.message : '';
+export function userMessage(error: unknown, mask: (text: string) => string = (text) => text): string {
+  // Mask before the cut, because a part of a secret is not found by the mask.
+  const text = error instanceof Error ? mask(error.message) : '';
   const clean = stripControl(text).trim();
   return clean === '' ? 'The action failed' : clean.slice(0, MAX_MESSAGE);
 }
@@ -160,7 +163,7 @@ async function change(call: ApiCall, action: WebAction, target: string | undefin
     env.audit({ ...base, ok: true });
     return result;
   } catch (error) {
-    const detail = userMessage(error);
+    const detail = userMessage(error, env.mask);
     env.audit({ ...base, ok: false, detail });
     throw new HttpError(400, isOrchErrorShape(error) ? detail : 'The action failed');
   }

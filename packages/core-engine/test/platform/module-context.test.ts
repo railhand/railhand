@@ -268,3 +268,10 @@ test('TC-846 a program that starts with env node can run without an env of the m
   assert.equal(result.exitCode, 0, result.stderr);
   assert.equal(result.stdout.trim(), 'shim 1.0');
 });
+
+test('TC-868 the module context gives the mask of the core, so a module can mask a text before it cuts it', async (t) => {
+  const r = await rig(t);
+  r.masker.register('tok-3f9a1c7e5b2d8a4f');
+  const ctx = await createModuleContext('github', r.deps);
+  assert.equal(ctx.mask?.('a tok-3f9a1c7e5b2d8a4f b'), 'a *** b');
+});

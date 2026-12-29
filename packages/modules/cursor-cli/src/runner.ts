@@ -5,11 +5,11 @@ import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, Mo
 import { buildArgs } from './args.ts';
 import { parseVersion, resolveCommand } from './command.ts';
 import { DEFAULT_COMMAND } from './config.ts';
-import { decideOutcome } from './outcome.ts';
+import { decideOutcome, maskFinished } from './outcome.ts';
 import { StreamParser } from './stream.ts';
 
 /** What the runner uses of the module context. */
-export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger'>;
+export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask'>;
 
 /** Options of `createCursorCliRunner`. */
 export interface CursorCliRunnerOptions {
@@ -82,7 +82,7 @@ export function createCursorCliRunner(options: CursorCliRunnerOptions): AgentRun
   const find = async (env?: Record<string, string>): Promise<{ command: string; stdout: string }> => {
     const found = await resolveCommand(ctx, resolved ?? configured, env);
     if (found.result.exitCode !== 0) {
-      throw ctx.error('permanent', `"${found.command} --version" failed with exit code ${String(found.result.exitCode)}`, { stderr: found.result.stderr.slice(0, 300) });
+      throw ctx.error('permanent', `"${found.command} --version" failed with exit code ${String(found.result.exitCode)}`, { stderr: (ctx.mask?.(found.result.stderr) ?? found.result.stderr).slice(0, 300) });
     }
     resolved = found.command;
     return { command: found.command, stdout: found.result.stdout };
@@ -123,14 +123,14 @@ async function runOnce(options: CursorCliRunnerOptions, command: string, input: 
       signal,
       onLine,
     });
-    const decision = decideOutcome({
+    const decision = decideOutcome(maskFinished({
       summary: parser.summary(),
       exitCode: result.exitCode,
       timedOut: result.timedOut,
       stalled: result.stalled === true,
       aborted: signal.aborted,
       ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
-    }, { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
+    }, ctx), { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, decision.error.details);
     return { ...decision.outcome, logFile };
   } finally {

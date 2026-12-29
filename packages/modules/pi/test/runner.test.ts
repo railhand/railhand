@@ -328,3 +328,14 @@ test('TC-1344 agent.log has no streamed pieces, onOutput gets every line and the
   assert.doesNotMatch(log, /"(message_update|tool_execution_update)"/);
   assert.equal(log, await readFile(join(plain.runDir, 'agent.log'), 'utf8'));
 });
+
+const CUT_SECRET = 'tok-3f9a1c7e5b2d8a4f';
+
+test('TC-868 a secret that the cut of an error message would divide is masked before the cut', async (t) => {
+  const setup = await setupRun(t);
+  setup.ctx.mask = (text) => text.replaceAll(CUT_SECRET, '***');
+  const outcome = await runWith(setup, [session(), turnStart()], { exitCode: 1, stderr: `${'x'.repeat(290)} ${CUT_SECRET}` });
+  assert.equal(outcome.status, 'crashed');
+  assert.match(outcome.message ?? '', /xxx \*\*\*/);
+  assert.ok(!(outcome.message ?? '').includes('tok-3'), outcome.message);
+});

@@ -131,3 +131,8 @@ test('testModuleContext has isOrchError and fs.writeFileAtomic', async () => {
   assert.deepEqual(await readdir(join(ctx.dataDir, 'deep')), ['f.bin']);
   if (process.platform !== 'win32') assert.equal((await stat(file)).mode & 0o777, 0o600);
 });
+
+test('TC-906 testModuleContext masks the secrets of the options, as the module context of the core does', async () => {
+  const ctx = await testModuleContext({ moduleId: 'demo', secrets: { TOKEN: 'tok-3f9a1c7e5b2d8a4f', EMPTY: '' } });
+  assert.equal(ctx.mask?.('a tok-3f9a1c7e5b2d8a4f b'), 'a *** b');
+});

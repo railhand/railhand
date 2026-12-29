@@ -1,4 +1,4 @@
-import type { AgentRunOutcome, ErrorKind } from '@railhand/core-api';
+import type { AgentRunOutcome, ErrorKind, ModuleContext } from '@railhand/core-api';
 import type { StreamSummary } from './stream.ts';
 
 /** The facts of a finished process. */
@@ -83,4 +83,15 @@ export function decideOutcome(done: Finished, rules: OutcomeRules = NO_RULES): D
     return { outcome: { status: 'crashed', message: `the Cursor CLI exited with exit code ${String(exitCode)}${tail === '' ? '' : `: ${tail.slice(0, 200)}`}`, ...common(summary) } };
   }
   return { outcome: { status: 'failed', message: 'the Cursor CLI ended without a result event', ...common(summary) } };
+}
+
+/** Masks the texts of a finished run that `decideOutcome` cuts to a short message, so no cut can divide a secret (AC-804.5). */
+export function maskFinished(done: Finished, ctx: Pick<ModuleContext, 'mask'>): Finished {
+  const mask = (text: string): string => ctx.mask?.(text) ?? text;
+  const { summary } = done;
+  const masked = {
+    ...summary,
+    ...(summary.resultText === undefined ? {} : { resultText: mask(summary.resultText) }),
+  };
+  return { ...done, summary: masked, ...(done.lastErrorLine === undefined ? {} : { lastErrorLine: mask(done.lastErrorLine) }) };
 }

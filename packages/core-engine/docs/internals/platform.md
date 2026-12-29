@@ -86,6 +86,7 @@ The run log (`log/run-log.ts`) is one JSON line for each event of a story, in `s
 - `ctx.http`, which uses `fetch` with a 30 second limit and retries a `transient` error up to 3 times. A wait of more than 60 seconds is not waited for in the call. The error goes up at once with the full `retryAfterMs`, so the Team Lead can wait
 - `ctx.secrets.get`, which reads an environment variable, or the keychain for a `keychain:` name on macOS and Linux
 - `isOrchError`, `error` and `fs.writeFileAtomic`
+- `mask`, so a module can hide secrets in a text before it cuts it
 
 ## Serve, run-once and polling
 

@@ -3,12 +3,12 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext, ToolProfile } from '@railhand/core-api';
 import { buildArgs, SKILLS_DIR, skillsEnv } from './args.ts';
-import { decideOutcome } from './outcome.ts';
+import { decideOutcome, maskFinished } from './outcome.ts';
 import { StreamParser } from './stream.ts';
 import { readUsage } from './usage.ts';
 
 /** What the runner uses of the module context. */
-export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger'>;
+export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask'>;
 
 /** Options of `createCopilotRunner`. */
 export interface CopilotRunnerOptions {
@@ -92,7 +92,7 @@ export function createCopilotRunner(options: CopilotRunnerOptions): AgentRunner 
     capabilities: CAPABILITIES,
     async version(): Promise<string> {
       const result = await ctx.exec(command, ['--version'], { timeoutMs: VERSION_TIMEOUT_MS });
-      if (result.exitCode !== 0) throw ctx.error('permanent', `"${command} --version" failed with exit code ${String(result.exitCode)}`, { stderr: result.stderr.slice(0, 300) });
+      if (result.exitCode !== 0) throw ctx.error('permanent', `"${command} --version" failed with exit code ${String(result.exitCode)}`, { stderr: (ctx.mask?.(result.stderr) ?? result.stderr).slice(0, 300) });
       return parseVersion(result.stdout);
     },
     run: (input, signal) => runOnce(options, command, input, signal),
@@ -129,14 +129,14 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
     const usage = await readUsage(input.runDir);
     if (usage.warning !== undefined) log.add(usage.warning);
     const cost = usage.costUsd === undefined ? {} : { costUsd: usage.costUsd };
-    const decision = decideOutcome({
+    const decision = decideOutcome(maskFinished({
       summary: parser.summary(),
       exitCode: result.exitCode,
       timedOut: result.timedOut,
       stalled: result.stalled === true,
       aborted: signal.aborted,
       ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
-    }, { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
+    }, ctx), { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, { ...decision.error.details, ...cost });
     return { ...decision.outcome, ...cost, logFile };
   } finally {

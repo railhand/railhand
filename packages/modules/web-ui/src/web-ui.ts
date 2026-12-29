@@ -14,6 +14,8 @@ export interface WebUiOptions {
   mode: RunMode;
   clock: Clock;
   logger: ModuleLogger;
+  /** Hides secrets in an error text before it is cut (AC-804.5). */
+  mask?: (text: string) => string;
   notifier: WebNotifier;
   /** The session secret from `web.sessionSecretEnv`, when set. */
   secret?: string;
@@ -83,6 +85,7 @@ export class WebUiServer implements WebUi {
       notifier,
       files,
       logger,
+      ...(this.#options.mask === undefined ? {} : { mask: this.#options.mask }),
       clock,
       ...(web.roles === undefined ? {} : { roles: web.roles }),
       ...(web.trustedProxies === undefined ? {} : { trustedProxies: web.trustedProxies }),
