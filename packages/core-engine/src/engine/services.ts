@@ -83,6 +83,8 @@ export interface SpecGateRequest {
 export interface GateReport {
   gate: GateId;
   status: GateStatus;
+  /** The error kind for the Team Lead when the status is `ERROR` (AC-401.3). */
+  errorKind?: ErrorKind;
   command: string;
   exitCode?: number;
   durationMs: number;
