@@ -96,7 +96,10 @@ jobs:
           fi
           dist_tag=latest
           case "$TAG_NAME" in *-*) dist_tag=next ;; esac
-          npm publish --workspaces --provenance --access public --ignore-scripts --tag "$dist_tag"
+          # npm stops at the first package that it cannot publish, also at one of an earlier run of this job.
+          # The script then publishes the packages that are not on the registry yet (AC-1004.2).
+          npm publish --workspaces --provenance --access public --ignore-scripts --tag "$dist_tag" ||
+            node scripts/publish-missing.ts --tag "$dist_tag"
 
   publish-image:
     name: publish-image (Docker)
