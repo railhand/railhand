@@ -128,7 +128,7 @@ A module imports only the types of `core-api`. It never imports another module o
 
 `workDir` is private orchestrator state. It holds the lock file `.lock`, stories, logs, run history, knowledge and module data. `repositories.roots` is a list of local clone folders. The first root holds short-lived agent checkouts at `<first-root>/railhand-checkouts/<sub-task-key>/`. With no roots, these checkouts are under `<workDir>/checkouts/`.
 
-`markdown.dir` is separate from `workDir`. It holds the human-readable story files, `BOARD.md`, `ATTENTION.md` and question rounds. See the [overview of the markdown module](../../../modules/markdown/docs/overview.md) and its [configuration](../../../modules/markdown/docs/configuration.md) for the file list.
+`markdown.dir` is separate from `workDir`. It holds the human-readable story files, `BOARD.md`, `ATTENTION.md` and question rounds. See [Files and data of the markdown module](../../../modules/markdown/docs/how-it-works.md#files-and-data) for the file list.
 
 The target repository is always cloned from its remote. `railhand` does not edit the user's existing checkout and does not take uncommitted changes from that checkout.
 
