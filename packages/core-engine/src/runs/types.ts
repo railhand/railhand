@@ -79,6 +79,11 @@ export interface UnitFailure {
   outcome: UnitFailureOutcome;
   costUsd: number;
   runs: number;
+  /**
+   * The newest result of the unit that passed the schema and that `UnitInput.checkResult` refused. The unit is still a failure.
+   * A caller can keep the good parts of it. Not set when the last run did not end with the status `completed`.
+   */
+  refusedResult?: unknown;
 }
 
 export type UnitResult = UnitSuccess | UnitFailure;

@@ -17,11 +17,22 @@ import { formatUnitId, runDirOf } from './unit-id.ts';
 import type { ResultExtraCheck, UnitFailure, UnitInput, UnitResult, UnitSuccess } from './types.ts';
 import { makeWrapperDir } from './wrapper-dir.ts';
 
+/** The check of `result.json`, and the result itself when only the extra check refused it. */
+interface Checked {
+  check?: ResultCheck;
+  refusedResult?: unknown;
+}
+
 /** What one agent run left behind: how it ended, and the check of its `result.json` when it completed. */
-interface Attempt {
+interface Attempt extends Checked {
   spec: RunSpec;
   executed: Executed;
-  check?: ResultCheck;
+}
+
+async function checkRun(spec: RunSpec, extra: ResultExtraCheck | undefined): Promise<Checked> {
+  const read = await readResult(spec.runDir, spec.schema);
+  const check = withExtraCheck(read, extra);
+  return read.ok && !check.ok ? { check, refusedResult: read.value } : { check };
 }
 
 /**
@@ -87,7 +98,7 @@ export class UnitRunner {
     const executed = await launchRun(services, spec, prepared);
     const durationMs = services.deps.clock.now().getTime() - launchedAt;
     const { outcome } = executed;
-    const check = judge(executed).kind === 'completed' ? withExtraCheck(await readResult(spec.runDir, spec.schema), extra) : undefined;
+    const checked = judge(executed).kind === 'completed' ? await checkRun(spec, extra) : {};
     await services.deps.runLog?.(spec.storyKey).append({
       kind: 'agent-run-end',
       storyKey: spec.storyKey,
@@ -98,10 +109,10 @@ export class UnitRunner {
       ...(outcome.turns === undefined ? {} : { turns: outcome.turns }),
       ...usageFields(outcome.usage),
       durationMs,
-      resultValid: check?.ok ?? false,
+      resultValid: checked.check?.ok ?? false,
       readOnlyViolations: executed.violations.length + (executed.gitChanges?.length ?? 0),
     });
-    return { spec, executed, ...(check === undefined ? {} : { check }) };
+    return { spec, executed, ...checked };
   }
 
   /** One `repair-result` run with the validation errors (AC-601.3). It has the role, schema and profile of the failed run. */
@@ -133,7 +144,12 @@ export class UnitRunner {
     const verdict = judge(last.executed);
     if (verdict.kind === 'failed') return failure(base, verdict.outcome, verdict.message, verdict.error);
     const check = last.check;
-    if (check?.ok !== true) return failure(base, check?.reason === 'missing' ? 'missing-result' : 'invalid-result', describe(check, repair !== undefined));
+    if (check?.ok !== true) {
+      const failed = failure(base, check?.reason === 'missing' ? 'missing-result' : 'invalid-result', describe(check, repair !== undefined));
+      // A repair run that broke the result must not lose the good parts of the first one.
+      const refusedResult = last.refusedResult ?? first.refusedResult;
+      return refusedResult === undefined ? failed : { ...failed, refusedResult };
+    }
     return success(this.#services, last, base, repair !== undefined);
   }
 }

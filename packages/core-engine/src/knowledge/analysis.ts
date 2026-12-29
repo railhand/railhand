@@ -25,6 +25,7 @@ function contentOf(result: RepoKnowledge, kind: CoreKind): string {
  * Runs `analyze-repository` (AC-503.1) and saves the files of the `missing` kinds. The files that exist stay.
  * The difference lines go to `## Differences` of `profile.md` (AC-503.2). A kind that fails the checks is not saved (AC-505.3).
  * The checks of a save also run before the unit ends, so a problem gets the one repair run with the problems as errors (AC-503.3).
+ * When the repair run ends and its result is still not valid, the save of each kind decides, so only a bad kind is lost (D-96).
  */
 export async function analyzeRepository(ctx: KnowledgeContext, store: KnowledgeStore, missing: readonly CoreKind[], existing: ReadonlyMap<CoreKind, KnowledgeFile>): Promise<AnalysisOutcome> {
   const outcome: AnalysisOutcome = { saved: [], failed: {} };
@@ -38,13 +39,16 @@ export async function analyzeRepository(ctx: KnowledgeContext, store: KnowledgeS
     checkResult: (result) => missing.flatMap((kind) => checkCoreContent(ctx, kind, contentOf(result, kind), existing.get(kind)).map((message) => `${kind}: ${message}`)),
     ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),
   });
-  if (!run.ok) {
+  let result: RepoKnowledge;
+  if (run.ok) result = run.result;
+  else if (run.refusedResult !== undefined) result = run.refusedResult;
+  else {
     for (const kind of missing) outcome.failed[kind] = run.message;
     if (run.error?.kind === 'transient') outcome.transientError = run.error;
     return outcome;
   }
   for (const kind of missing) {
-    const saved = await saveCoreFile(ctx, store, kind, contentOf(run.result, kind), existing.get(kind));
+    const saved = await saveCoreFile(ctx, store, kind, contentOf(result, kind), existing.get(kind));
     if (saved.ok) outcome.saved.push(kind);
     else outcome.failed[kind] = saved.message;
   }

@@ -36,7 +36,10 @@ export function createKnowledgeUnits(runner: UnitRunLike, options: KnowledgeUnit
         // The runner calls this only with a result that passed the schema of `schema`.
         ...(check === undefined ? {} : { checkResult: (value: unknown) => check(value as OutputOf<K>) }),
       });
-      if (!outcome.ok) return { ok: false, message: `${promptId} failed (${outcome.outcome}): ${outcome.error.message}`, error: outcome.error };
+      if (!outcome.ok) {
+        const refused = outcome.refusedResult === undefined ? {} : { refusedResult: outcome.refusedResult as OutputOf<K> };
+        return { ok: false, message: `${promptId} failed (${outcome.outcome}): ${outcome.error.message}`, error: outcome.error, ...refused };
+      }
       return { ok: true, result: resultAs(outcome, schema) };
     } catch (error) {
       return { ok: false, message: `${promptId} could not run: ${errorMessage(error)}` };
