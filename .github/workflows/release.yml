@@ -80,8 +80,10 @@ jobs:
         with:
           node-version: '26'
           registry-url: https://registry.npmjs.org
+      # This job may publish. A global install does not read `min-release-age` of `.npmrc` (NFR-13), so the version is exact.
+      # Change the two copies of this line together.
       - name: Update npm (the repository needs npm 11.10 or newer)
-        run: npm install --global npm@11
+        run: npm install --global --ignore-scripts npm@11.21.3
       - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Publish all public packages to the public registry
@@ -121,8 +123,10 @@ jobs:
         with:
           node-version: '26'
           cache: npm
+      # This job may publish. A global install does not read `min-release-age` of `.npmrc` (NFR-13), so the version is exact.
+      # Change the two copies of this line together.
       - name: Update npm (the repository needs npm 11.10 or newer)
-        run: npm install --global npm@11
+        run: npm install --global --ignore-scripts npm@11.21.3
       - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Build the image and check it (the same check as the CI job docker)
