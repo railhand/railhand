@@ -7,7 +7,7 @@ import { safeGit } from '../platform/safe-git.ts';
 export type Snapshot = Map<string, string>;
 
 /** A link is hashed by its target text, a special file (FIFO, socket, device) by a fixed word. Neither is opened (D-37). */
-async function hashOf(checkout: string, path: string): Promise<string> {
+export async function contentHash(checkout: string, path: string): Promise<string> {
   const full = join(checkout, path);
   const info = await lstat(full).catch(() => undefined);
   if (info === undefined) return 'deleted';
@@ -28,7 +28,7 @@ export async function snapshotChanges(checkout: string): Promise<Snapshot> {
     if (token.startsWith('R') || token.startsWith('C') || token.charAt(1) === 'R' || token.charAt(1) === 'C') index += 1;
   }
   const snapshot: Snapshot = new Map();
-  for (const path of paths) snapshot.set(path, await hashOf(checkout, path));
+  for (const path of paths) snapshot.set(path, await contentHash(checkout, path));
   return snapshot;
 }
 

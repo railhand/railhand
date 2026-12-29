@@ -55,6 +55,15 @@ export interface CodeGateRequest {
   gateResults?: string;
   /** More context files for the Gate 6 reviews: the knowledge files and the plan (AC-601.1). */
   contextFiles?: ContextFile[];
+  /** A stop, the kill switch and `cancel` abort it. It stops `commands.install`. */
+  signal?: AbortSignal;
+}
+
+/** The install of the dependencies in the checkout of a part, before an agent works there (AC-401.6). */
+export interface InstallRequest {
+  repository: string;
+  checkout: string;
+  signal?: AbortSignal;
 }
 
 /** The input of Gate 1, the checks of the story spec (FR-402). */
@@ -128,6 +137,8 @@ export interface GateService {
   run(input: GateRequest): Promise<GateReport[]>;
   /** The diff only checks of a review request. It builds and runs no code of the pull request (AC-320.4). */
   runPullRequest?(input: PullRequestGateRequest): Promise<PullRequestGateResult>;
+  /** Runs `commands.install` of the approved profile in a part checkout. It gives the reason when the command failed. */
+  install?(request: InstallRequest): Promise<string | undefined>;
 }
 
 /** The result of the knowledge step (FR-501, FR-512). */

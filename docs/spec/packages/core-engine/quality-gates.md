@@ -35,6 +35,8 @@ The orchestrator runs every gate itself and never trusts what an agent reports. 
 - AC-401.3 IF the tool itself fails (the command cannot start, exits by a signal, times out, or `gitleaks` exits with a code other than 0 or 3) THEN THE gate SHALL be `ERROR`, which goes to the Team Lead as kind `transient` and never to a fix agent.
 - AC-401.4 THE orchestrator SHALL NOT lower a threshold, turn off a check or add a tool to the target repository.
 - AC-401.5 IF the checkout folder of the part is missing WHEN the code gates start THEN THE orchestrator SHALL run no gate and SHALL report a `permanent` failure that names the folder, so the Team Lead does not retry it.
+- AC-401.6 WHEN the approved profile has `commands.install` THE orchestrator SHALL run it in the checkout of a part before an agent changes code there, and before Gates 2 to 4, once for each state of that checkout (D-120). The state is the command and the names and content of the build and lock files. THE command SHALL use the profile env, the time limit `timeouts.install` and the stop signal of the run. THE orchestrator SHALL NOT run it for the checkout of a review request (AC-320.4). A failure before an agent run is logged and does not stop the agent.
+- AC-401.7 WHEN `commands.install` fails before the gates THE first gate of 2 to 4 SHALL be `FAILED` on a non-zero exit code, or `ERROR` as in AC-401.3, with a reason that names `commands.install`. The other gates of 2 to 4 SHALL NOT run and SHALL be `NOT_VERIFIED`. Gate 5 still runs.
 
 #### FR-402 Gates 0 and 1
 - AC-402.1 Gate 0 SHALL pass only WHEN every `dorChecks[]` item has `passed: true` and `questions[]` is empty.
@@ -98,7 +100,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 
 ### 3.1 Profile commands
 
-`profile.md` front matter `commands`: `install`, `format`, `lint`, `build`, `fastTest` (with `{module}`), `fullCheck`, `architecture`, `complexity`, `licenses`. The optional `install` command installs the dependencies before the profile check of AC-504.5. Other keys: `coverageReport`, `coverageFormat`, `testResults[]`, `skipTests[]`, `protectedPaths[]`, `generatedPaths[]`, `commitFormat`, `autonomy`, `timeouts` (minutes per command, default 30, `fullCheck` 60).
+`profile.md` front matter `commands`: `install`, `format`, `lint`, `build`, `fastTest` (with `{module}`), `fullCheck`, `architecture`, `complexity`, `licenses`. The optional `install` command installs the dependencies before the profile check of AC-504.5 and in the checkout of a part (AC-401.6). Other keys: `coverageReport`, `coverageFormat`, `testResults[]`, `skipTests[]`, `protectedPaths[]`, `generatedPaths[]`, `commitFormat`, `autonomy`, `timeouts` (minutes per command, default 30, `fullCheck` 60).
 
 ### 3.2 File layout
 
@@ -159,12 +161,17 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | TC-429 | AC-408.7 | a new file `assets/data.bin` with NUL bytes and a made-up access key inside, a file over the limit, a link, two paths whose copy names would meet, an unreadable file | Gate 5 | `gitleaks dir` runs in a temp folder with the raw copy and the printable text, the leak is `FAILED` with the path and no line, the large file and the link are skipped and named, both colliding paths are scanned, the unreadable file gives `ERROR` |
 | TC-430 | AC-412.2 | `renderGateReport` and `composePrBody` with a usage of 12,345 input and 678 output tokens and a cache read number of 0, then without a usage. A pull request body made by `open-or-update-pr` for a story whose run log has no tokens, then with two `agent-run-end` events with tokens | report, pull request | one line `Agent tokens of the story: 12,345 input, 678 output.` after the warnings and no money sign, no line without a usage, and in the body of the pull request the sum of the two events (the second body replaces the first) |
 | TC-431 | AC-412.3 | `renderGateReport` and `composePrBody` with `runStats` of 12 runs, 2 repairs and 3 failed, then without `runStats`. A pull request body made by `open-or-update-pr` for a story whose run log has no agent runs, then with valid, repair and failed `agent-run-end` events | report, pull request | one line `Agent runs of the story: 12 runs, 2 repairs, 3 failed.` after the warnings (and after the tokens line when both are set), no line without `runStats`, and the counts from the run log in the pull request body |
+| TC-432 | AC-401.6 | a profile with `commands.install`, gate runs on one checkout with no change, a code change, a changed, new and deleted build or lock file, a new checkout and another command. Also a link where the state is saved | run gates | the command runs before the first gate command, again only for a new state, and the state is not written through the link |
+| TC-433 | AC-401.7 | `commands.install` exits 1, and one that times out | run gates | Gate 2 `FAILED` with the command and its output, Gates 3 and 4 do not run, Gate 5 runs. The timeout gives `ERROR` of kind `transient` with the limit of `timeouts.install` |
+| TC-434 | AC-401.6 | the checks of a review request, Gate 6, and a profile that is not approved | gate adapter | `commands.install` does not run |
+| TC-435 | AC-401.6 | `implement-part` of a part with a checkout, a failing install, then the gates on the same state | the executor, the gate adapter | the install runs before the agent, a failure does not stop the agent, the gates do not run it again |
+| TC-436 | AC-401.6 | a run that was stopped | the gate adapter, `run-code-gates` | `commands.install` gets the stop signal, and no outcome is saved, so the gates run again |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
-| FR-401 | TC-401, TC-402, TC-428 | T-08 |
+| FR-401 | TC-401, TC-402, TC-428, TC-432 to TC-436 | T-08 |
 | FR-402 | TC-403 to TC-407 | T-08 |
 | FR-403 | TC-408 | T-08 |
 | FR-404 | TC-409, TC-410 | T-08 |
