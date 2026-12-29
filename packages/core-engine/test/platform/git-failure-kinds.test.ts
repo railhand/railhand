@@ -2,11 +2,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
+import { existsSync } from 'node:fs';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
-import { tempDir } from '@railhand/core-testkit';
+import { NULL_DEVICE, tempDir } from '@railhand/core-testkit';
 import { OrchError } from '@railhand/core-api';
 import { classifyGitFailure, defaultGitTimeoutMs, gitEnv, runGit } from '../../src/platform/git.ts';
+
+/**
+ * `git` of these tests reads no system and no global config of this computer (RV-054, RV-055). A credential helper there,
+ * for example `osxkeychain`, is asked after a 401 answer and can wait for minutes. `gitEnv` keeps both configs for real users.
+ */
+const NO_COMPUTER_CONFIG = { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: NULL_DEVICE };
 
 /** A tiny HTTP answer on a plain TCP socket (node:http is only for web-ui). `undefined` never answers. */
 async function serve(t: TestContext, answer: string | undefined): Promise<string> {
@@ -28,7 +36,7 @@ async function serve(t: TestContext, answer: string | undefined): Promise<string
 
 async function failureOf(args: string[], options: Parameters<typeof runGit>[1]): Promise<OrchError> {
   try {
-    await runGit(args, options);
+    await runGit(args, { ...options, env: { ...options?.env, ...NO_COMPUTER_CONFIG } });
   } catch (error) {
     assert.ok(error instanceof OrchError);
     return error;
@@ -47,10 +55,33 @@ test('TC-702 a refused connection is transient', async (t) => {
   assert.equal(error.kind, 'transient');
 });
 
+const UNAUTHORIZED = 'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm="x"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n';
+
 test('TC-702 an authentication failure stays permanent', async (t) => {
-  const url = await serve(t, 'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm="x"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+  const url = await serve(t, UNAUTHORIZED);
   const error = await failureOf(['clone', url, join(await tempDir(t), 'x')], {});
   assert.equal(error.kind, 'permanent');
+});
+
+test('TC-702 an authentication failure asks no credential helper of the system or global git config', async (t) => {
+  const url = await serve(t, UNAUTHORIZED);
+  // A planted computer: each git config has a helper that leaves a file behind when git asks it.
+  const home = await tempDir(t);
+  const helper = (name: string): string => `\thelper = "!f() { : > \\"$HOME/${name}\\"; }; f"\n`;
+  // The empty `helper =` drops helpers of configs that are read earlier, for example the one of the git of Xcode.
+  await writeFile(join(home, 'system.gitconfig'), `[credential]\n\thelper =\n${helper('system-ran')}`);
+  await writeFile(join(home, '.gitconfig'), `[credential]\n${helper('global-ran')}`);
+  const env = { HOME: home, GIT_CONFIG_SYSTEM: join(home, 'system.gitconfig') };
+  const ran = (): boolean[] => ['system-ran', 'global-ran'].map((name) => existsSync(join(home, name)));
+
+  // Control: without the isolation git asks both helpers, so the check below cannot pass by accident.
+  await assert.rejects(runGit(['clone', url, join(home, 'control')], { env }));
+  assert.deepEqual(ran(), [true, true]);
+  for (const name of ['system-ran', 'global-ran']) await rm(join(home, name));
+
+  const error = await failureOf(['clone', url, join(home, 'x')], { env });
+  assert.equal(error.kind, 'permanent');
+  assert.deepEqual(ran(), [false, false]);
 });
 
 test('TC-702 a git call that hangs stops at the time limit and is transient', async (t) => {
