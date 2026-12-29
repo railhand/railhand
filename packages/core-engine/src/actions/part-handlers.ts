@@ -181,7 +181,7 @@ async function announceCheckout(ctx: ExecContext, env: PartEnv, branch: string, 
 /** Removes the checkout only when `git status` is clean and the branch is on the remote (AC-803.3). */
 export async function removeCheckout(ctx: ExecContext, action: RemoveCheckoutAction): Promise<void> {
   const env = await partFolder(ctx, action.storyKey, action.part);
-  const result = await releaseCheckoutOf(ctx, env.subTaskKey);
+  const result = await releaseCheckoutOf(ctx, env.subTaskKey, env.part.branch);
   await ctx.runLog(action.storyKey).append({ kind: 'checkout-release', storyKey: action.storyKey, part: action.part, removed: result.removed, ...(result.reason === undefined ? {} : { reason: result.reason }) });
 }
 

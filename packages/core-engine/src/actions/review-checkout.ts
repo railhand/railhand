@@ -32,6 +32,8 @@ export async function checkoutPullRequest(options: PullRequestCheckout): Promise
     subTaskKey: reviewCheckoutKey(options.storyKey),
     sourceUrl: options.cloneUrl,
     baseBranch: options.defaultBranch,
+    // A checkout of an earlier try has the head of the pull request without a branch.
+    detached: true,
     env: options.env,
   });
   const local = localGitEnv(options.env);

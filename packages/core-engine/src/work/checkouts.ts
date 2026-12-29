@@ -2,9 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModuleLogger } from '@railhand/core-api';
-import { errorMessage } from '@railhand/core-api';
+import { errorMessage, OrchError } from '@railhand/core-api';
 import { isDir, renameWithRetry } from '../platform/files.ts';
 import { localGitEnv, safeGit } from '../platform/safe-git.ts';
+import { originUrlOf, wrongBranch } from './checkout-state.ts';
 import { workPaths } from './layout.ts';
 
 /** Removes user and password from an `http` or `https` URL. Other forms (scp style, local paths) stay as they are. */
@@ -40,6 +41,8 @@ export interface CreateCheckoutOptions {
   baseBranch?: string;
   /** A new branch to make from the base branch. */
   branch?: string;
+  /** True for a checkout whose head is moved off its branch, as for a review request. An existing one is then not checked for its branch. */
+  detached?: boolean;
   /** Variables for `git`, for example from `CodeHost.gitAuthEnv`. */
   env?: Record<string, string>;
 }
@@ -52,15 +55,35 @@ export interface CheckoutResult {
 }
 
 /**
+ * An existing checkout is used again only when it is the one that was asked for. The root can hold the checkout of a story of another
+ * work folder with the same sub-task key. Such a folder is never deleted or changed: a person decides (AC-803.7).
+ */
+async function assertSameCheckout(dir: string, options: CreateCheckoutOptions): Promise<void> {
+  const expected = stripCredentials(options.remoteUrl ?? options.sourceUrl);
+  const origin = await originUrlOf(dir, options.env);
+  const branch = options.detached === true ? undefined : (options.branch ?? options.baseBranch);
+  const reason =
+    origin === expected
+      ? branch === undefined ? undefined : await wrongBranch(dir, branch, options.env)
+      : `The checkout is of another repository (origin ${stripCredentials(origin) || 'none'}, expected ${expected})`;
+  if (reason === undefined) return;
+  throw new OrchError('permanent', `The folder ${dir} cannot be used. ${reason}. Railhand does not delete it. Move or remove the folder, then resume.`, { system: 'work' });
+}
+
+/**
  * Makes a full clone (not a worktree) in `<checkouts folder>/<sub-task key>/` (AC-803.2, AC-803.7).
  * The clone is made in a temp folder and renamed, so a crash never leaves a half checkout under the final name.
- * An existing checkout with a `.git` folder is kept. A folder without it is removed and cloned again.
+ * An existing checkout with a `.git` folder is kept when it has the same `origin` and branch, else the call fails. A folder without
+ * `.git` is removed and cloned again.
  * `origin` is set to `remoteUrl` without credentials (AC-606.4).
  */
 export async function createCheckout(options: CreateCheckoutOptions): Promise<CheckoutResult> {
   const paths = workPaths(options.workDir, options.checkoutsDir);
   const dir = paths.checkoutDir(options.subTaskKey);
-  if (await isDir(join(dir, '.git'))) return { dir, created: false };
+  if (await isDir(join(dir, '.git'))) {
+    await assertSameCheckout(dir, options);
+    return { dir, created: false };
+  }
   await rm(dir, { recursive: true, force: true });
   await mkdir(paths.checkoutsDir, { recursive: true });
   const temp = join(paths.checkoutsDir, `.${options.subTaskKey}.${randomBytes(4).toString('hex')}.tmp`);
@@ -86,6 +109,8 @@ export interface ReleaseCheckoutOptions {
   /** The folder of all checkouts (AC-803.7). Default `<workDir>/checkouts`. */
   checkoutsDir?: string;
   subTaskKey: string;
+  /** The branch of the part. A checkout on another branch is kept. */
+  branch?: string;
   logger: ModuleLogger;
   env?: Record<string, string>;
 }
@@ -117,7 +142,7 @@ async function keepReason(dir: string, env?: Record<string, string>): Promise<st
 export async function releaseCheckout(options: ReleaseCheckoutOptions): Promise<ReleaseResult> {
   const dir = workPaths(options.workDir, options.checkoutsDir).checkoutDir(options.subTaskKey);
   if (!(await isDir(dir))) return { removed: false, reason: 'missing' };
-  const reason = await keepReason(dir, options.env);
+  const reason = (options.branch === undefined ? undefined : await wrongBranch(dir, options.branch, options.env).catch(() => undefined)) ?? (await keepReason(dir, options.env));
   if (reason !== undefined) {
     options.logger.warn('Checkout kept', { subTaskKey: options.subTaskKey, dir, reason });
     return { removed: false, reason };

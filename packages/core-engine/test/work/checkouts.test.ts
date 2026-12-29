@@ -122,3 +122,54 @@ test('TC-836 checkouts in a given folder are separate clones and one can go with
   assert.deepEqual(await releaseCheckout({ workDir, checkoutsDir, subTaskKey: 'TASK-0001-01', logger, env: GIT_ENV }), { removed: true });
   assert.equal(await stat(second.dir).then(() => true, () => false), true);
 });
+
+test('TC-867 an existing checkout of another repository or branch is refused and never deleted', async (t) => {
+  const { local, bare } = await makeRepos(t);
+  const workDir = await tempDir(t);
+  const options = { workDir, subTaskKey: 'TASK-0001-01', sourceUrl: bare, baseBranch: 'main', branch: 'ai/part', env: GIT_ENV };
+  const { dir } = await createCheckout(options);
+  await writeFile(join(dir, 'work.txt'), 'not committed\n');
+  const refused = (changed: Partial<typeof options>, message: RegExp) =>
+    assert.rejects(createCheckout({ ...options, ...changed }), (error: Error & { kind?: string }) => {
+      assert.equal(error.kind, 'permanent');
+      assert.ok(error.message.includes(dir), error.message);
+      assert.match(error.message, message);
+      return true;
+    });
+  await refused({ sourceUrl: local }, /another repository/);
+  await refused({ branch: 'ai/other' }, /branch ai\/part and not on ai\/other/);
+  await runGit(['checkout', '--detach'], { cwd: dir });
+  await refused({}, /detached HEAD and not on ai\/part/);
+  assert.equal(await readFile(join(dir, 'work.txt'), 'utf8'), 'not committed\n');
+});
+
+test('TC-867 a checkout in an open rebase of its branch, and a detached review checkout, are used again', async (t) => {
+  const { bare } = await makeRepos(t);
+  const workDir = await tempDir(t);
+  const options = { workDir, subTaskKey: 'TASK-0001-01', sourceUrl: bare, baseBranch: 'main', branch: 'ai/part', env: GIT_ENV };
+  const { dir } = await createCheckout(options);
+  for (const [branch, text] of [['ai/part', 'part\n'], ['moved', 'other\n']] as const) {
+    if (branch === 'moved') await runGit(['checkout', '-b', branch, 'main'], { cwd: dir });
+    await writeFile(join(dir, 'a.txt'), text);
+    await runGit(['commit', '-am', branch], { cwd: dir });
+  }
+  await runGit(['checkout', 'ai/part'], { cwd: dir });
+  await assert.rejects(runGit(['rebase', 'moved'], { cwd: dir }), 'the rebase stops at a conflict');
+  assert.equal((await createCheckout(options)).created, false);
+  await runGit(['rebase', '--abort'], { cwd: dir });
+  await runGit(['checkout', '--detach'], { cwd: dir });
+  assert.equal((await createCheckout({ ...options, detached: true })).created, false);
+});
+
+test('TC-867 releaseCheckout keeps a checkout that is on another branch than the one of the part', async (t) => {
+  const { bare } = await makeRepos(t);
+  const workDir = await tempDir(t);
+  const { dir } = await createCheckout({ workDir, subTaskKey: 'TASK-0001-01', sourceUrl: bare, baseBranch: 'main', env: GIT_ENV });
+  const lines: string[] = [];
+  const release = { workDir, subTaskKey: 'TASK-0001-01', logger: captureLogger(lines), env: GIT_ENV };
+  const kept = await releaseCheckout({ ...release, branch: 'ai/part' });
+  assert.equal(kept.removed, false);
+  assert.match(kept.reason ?? '', /branch main and not on ai\/part/);
+  assert.equal((await stat(dir)).isDirectory(), true);
+  assert.equal((await releaseCheckout({ ...release, branch: 'main' })).removed, true);
+});
