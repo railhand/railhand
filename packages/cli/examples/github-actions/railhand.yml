@@ -11,7 +11,7 @@
 #   - Add these repository secrets: ANTHROPIC_API_KEY, RAILHAND_ATLASSIAN_EMAIL, RAILHAND_ATLASSIAN_TOKEN,
 #     RAILHAND_GITHUB_APP_ID, RAILHAND_GITHUB_APP_KEY. Never write a value into this file.
 #   - Add the repository variable RAILHAND_GITLEAKS_SHA256 (SHA-256 of the gitleaks archive, see the install step).
-#   - The GitHub App needs the rights contents, pull requests, checks (read) and actions (read).
+#   - The GitHub App needs the rights contents and pull requests (read and write), checks, actions and commit statuses (read).
 #   - Pin every `uses:` line to a full commit SHA before you use this file in production.
 #   - Set RAILHAND_CLAUDE_CODE_VERSION below to the exact version of `@anthropic-ai/claude-code` that you tested.
 #     The value `X.Y.Z` is a placeholder on purpose, so the install fails until you pin a real version.

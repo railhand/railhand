@@ -332,7 +332,11 @@
         body.appendChild(el('p', {
           text: 'For Jira workflow settings, install and configure @railhand/atlassian, add this to your config, and restart railhand serve:',
         }));
-        body.appendChild(el('pre', { text: 'modules:\n  tracker: atlassian' }));
+        // The fragment must pass the start checks: the tracker `atlassian` also needs its own block (AC-1706.15).
+        body.appendChild(el('pre', { text: 'modules:\n  tracker: atlassian   # change this line in your modules block\natlassian:             # add this block\n  siteUrl: <https address of your Jira site>\n  auth:\n    method: api-token\n    emailEnv: RAILHAND_ATLASSIAN_EMAIL\n    tokenEnv: RAILHAND_ATLASSIAN_TOKEN' }));
+        body.appendChild(el('p', {
+          text: 'Do not add a second modules block. Set the two environment variables of the block. After this change the stories come from Jira and not from your Markdown files. All keys are in examples/config/local-atlassian.yaml of @railhand/cli.',
+        }));
       }
       return;
     }
