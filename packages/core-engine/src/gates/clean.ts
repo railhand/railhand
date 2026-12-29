@@ -1,5 +1,6 @@
 import { lstat, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import type { ErrorKind } from '@railhand/core-api';
 import { safeGit } from '../platform/safe-git.ts';
 import type { ToolContext } from './tools.ts';
 import type { CheckResult, GateProfile } from './types.ts';
@@ -34,15 +35,16 @@ export async function realInsideCheckout(checkout: string, path: string): Promis
 }
 
 /**
- * True when the path is a git folder, is inside one, or has tracked files. These are never deleted. `rel` is the real path below the
- * checkout. Tracked files are compared without case, because a disk can ignore the case of letters. A failed `ls-files` counts as
- * tracked (fail closed).
+ * `protected` when the path is a git folder, is inside one, or has tracked files. `rel` is the real path below the checkout.
+ * Tracked files are compared without case, because a disk can ignore the case of letters. `unknown` when `ls-files` failed.
+ * Only a `free` path is deleted (fail closed).
  */
-async function isProtected(ctx: ToolContext, rel: string): Promise<boolean> {
+async function protectionOf(ctx: ToolContext, rel: string): Promise<'free' | 'protected' | 'unknown'> {
   const names = rel.split(sep);
-  if (names.some((name) => name.toLowerCase() === '.git')) return true;
-  const tracked = await safeGit(['ls-files', '--', `:(literal,icase)${names.join('/')}`], { cwd: ctx.checkout }).catch(() => 'unknown');
-  return tracked.trim() !== '';
+  if (names.some((name) => name.toLowerCase() === '.git')) return 'protected';
+  const tracked = await safeGit(['ls-files', '--', `:(literal,icase)${names.join('/')}`], { cwd: ctx.checkout }).catch(() => undefined);
+  if (tracked === undefined) return 'unknown';
+  return tracked.trim() === '' ? 'free' : 'protected';
 }
 
 interface CleanPath {
@@ -64,17 +66,32 @@ async function isCheckoutRoot(checkout: string, path: string): Promise<boolean> 
   return root !== undefined && (await realpath(resolve(checkout, path)).catch(() => undefined)) === root;
 }
 
+/**
+ * Why a path was not deleted. A wrong path in the profile is `permanent`, because a new try gives the same answer.
+ * A failure of `git` is `transient` (AC-401.3).
+ */
+export interface CleanError {
+  check: CheckResult;
+  errorKind: ErrorKind;
+}
+
+function refused(reason: string, errorKind: ErrorKind = 'permanent'): CleanError {
+  return { check: { id: 'clean', status: 'ERROR', reason }, errorKind };
+}
+
 /** Deletes one profile path, or gives the reason why it is not deleted. What is checked is the real path, and that same path is deleted. */
-async function cleanOne(ctx: ToolContext, { field, path }: CleanPath): Promise<string | undefined> {
-  if (path.trim() === '') return `the profile field ${field} is blank. Set a path inside the checkout or remove the field`;
-  if (await isCheckoutRoot(ctx.checkout, path)) return `the profile ${field} path ${path} is the checkout root, so it is not deleted`;
-  const outside = `the profile ${field} path ${path} is outside the checkout`;
+async function cleanOne(ctx: ToolContext, { field, path }: CleanPath): Promise<CleanError | undefined> {
+  if (path.trim() === '') return refused(`the profile field ${field} is blank. Set a path inside the checkout or remove the field`);
+  if (await isCheckoutRoot(ctx.checkout, path)) return refused(`the profile ${field} path ${path} is the checkout root, so it is not deleted`);
+  const outside = refused(`the profile ${field} path ${path} is outside the checkout`);
   const full = insideCheckout(ctx.checkout, path);
   if (full === undefined) return outside;
   const target = await diskPath(full);
   const root = await realFolder(ctx.checkout);
   if (insideCheckout(root, target) === undefined) return outside;
-  if (await isProtected(ctx, relative(root, target))) return `the profile ${field} path ${path} is the git folder or has tracked files, so it is not deleted`;
+  const protection = await protectionOf(ctx, relative(root, target));
+  if (protection === 'unknown') return refused(`git could not list the tracked files, so the profile ${field} path ${path} is not deleted`, 'transient');
+  if (protection === 'protected') return refused(`the profile ${field} path ${path} is the git folder or has tracked files, so it is not deleted`);
   await rm(target, { recursive: true, force: true });
   return undefined;
 }
@@ -83,10 +100,10 @@ async function cleanOne(ctx: ToolContext, { field, path }: CleanPath): Promise<s
  * Deletes the coverage report file and the test result folders of the profile before the run (AC-404.1).
  * A blank path, the checkout root, a path outside the checkout, a git folder or a path with tracked files is an error.
  */
-export async function cleanBefore(ctx: ToolContext): Promise<CheckResult | undefined> {
+export async function cleanBefore(ctx: ToolContext): Promise<CleanError | undefined> {
   for (const entry of cleanPaths(ctx.profile)) {
-    const reason = await cleanOne(ctx, entry);
-    if (reason !== undefined) return { id: 'clean', status: 'ERROR', reason };
+    const error = await cleanOne(ctx, entry);
+    if (error !== undefined) return error;
   }
   return undefined;
 }

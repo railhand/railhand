@@ -22,6 +22,7 @@ export interface StoryOptions {
   config?: Record<string, unknown>;
   trackerUrls?: Record<string, string>;
   checkoutsDir?: string;
+  signalOf?: (unitId: string) => AbortSignal | undefined;
 }
 
 /** A harness with a code host and a story in the given state with the given parts. */

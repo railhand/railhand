@@ -6,6 +6,7 @@ import type { CollectedDiff } from './diff.ts';
 import { runGate3 } from './gate3.ts';
 import { changedModulesOf } from './modules.ts';
 import { runGate5 } from './gate5.ts';
+import { installDependencies, installFailedGates } from './install.ts';
 import { loadPatterns } from './patterns.ts';
 import { runGate6 } from './review.ts';
 import { simpleGate } from './result.ts';
@@ -29,12 +30,19 @@ function lazyDiff(input: GateInput): () => Promise<CollectedDiff> {
  * Gates 2 to 5 always run (when asked for), so one call gives the whole picture. Gate 6 runs only when no gate of 2 to 5 is `FAILED` or `ERROR`.
  * The runner runs only the commands of the profile, adds no flag and writes no file in the checkout (AC-401.4).
  * Gates 0 and 1 have their own functions: `checkGate0` and `runGate1`.
+ * Before Gates 2 to 4 it runs `commands.install` when the checkout needs it. When that fails, those gates do not run (AC-401.7).
  */
 export async function runGates(input: GateInput, deps: GateDeps): Promise<GateResult[]> {
   const wanted = new Set(input.gates ?? DEFAULT_GATES);
   const ctx: ToolContext = { exec: deps.exec, clock: deps.clock, checkout: input.checkout, env: input.env, profile: input.profile };
   const diff = lazyDiff(input);
   const results: GateResult[] = [];
+  const needDependencies = ([2, 3, 4] as const).filter((gate) => wanted.has(gate));
+  const broken = needDependencies.length === 0 ? undefined : await installDependencies(ctx, input.signal);
+  if (broken !== undefined) {
+    results.push(...installFailedGates(broken, needDependencies));
+    for (const gate of needDependencies) wanted.delete(gate);
+  }
   if (wanted.has(2)) results.push(await runGate2(ctx));
   // Read the diff once here, after the formatter and before the tests, so Gates 3, 5 and 6 see the same diff. The tests may write build output.
   if (DIFF_GATES.some((gate) => wanted.has(gate))) await diff().catch(() => undefined);

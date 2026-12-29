@@ -161,5 +161,5 @@ export async function createServices(input: ServiceInput): Promise<BuiltServices
   const given = input.options.services?.knowledge;
   if (given !== undefined) return { units, tracked, costs, gates, knowledge: given, profiles, ...roleExtra };
   const service = knowledgeService(input, tracked);
-  return { units, tracked, costs, gates, knowledge: new KnowledgeAdapter(service, input.sources), profiles, knowledgeService: service, ...roleExtra };
+  return { units, tracked, costs, gates, knowledge: new KnowledgeAdapter(service, input.sources, { git: createSourceGit(), mutex: input.mutex, cloneRoot: input.paths.checkoutsDir }), profiles, knowledgeService: service, ...roleExtra };
 }

@@ -46,12 +46,12 @@ async function writeFixRounds(dir: string, fixRounds: number): Promise<void> {
 }
 
 function blockedForProfile(ctx: KnowledgeContext, store: KnowledgeStore, why: string): ProfileGateOutcome {
-  const resume = `railhand resume ${ctx.story.key}`;
+  const next = ctx.nextStep ?? `resume the story in the web page or run: railhand resume ${ctx.story.key}`;
   return {
     status: 'blocked',
     reason:
       `The profile check for ${ctx.repo.name} is blocked: ${why}\n` +
-      `Fix the cause above, then resume the story in the web page or run: ${resume}\n` +
+      `Fix the cause above, then ${next}\n` +
       `The file ${store.path('overrides.md')} is optional. Railhand never creates or edits it. ` +
       'Create or update it yourself only when agents need extra facts or rules, for example "Use JDK 21 for builds" or "Do not change files under docs/spec". ' +
       'Write plain Markdown. This file cannot repair a failed command by itself.',
