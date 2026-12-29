@@ -70,13 +70,11 @@ Legend: purple is your action, blue is `railhand`, pink is a Claude run and gray
    - **Claude Code:** install `@anthropic-ai/claude-code` as Anthropic describes.
    - **`gitleaks` 8.19 or newer:** must be on `PATH` for `railhand doctor`. See [Install railhand](../../../cli/docs/install.md#what-you-need) for the pinned release and `PATH` commands.
 
-3. Check if `@railhand/cli` is published on npm:
+3. Choose how to install `railhand`. The package `@railhand/cli` is on the npm registry, so step 4 is the usual way. Follow step 5 only to run code that is not released. This command shows the newest release:
 
    ```bash
    npm view @railhand/cli version
    ```
-
-   If npm prints a version, follow step 4. If npm returns `E404`, follow step 5.
 
 4. **Option A: install from npm.**
 
@@ -143,7 +141,11 @@ On first start, the `markdown` module builds `README.md`, `templates/`, `inbox/`
 
 ## Provide the GitHub and Claude Code tokens
 
-1. Create a fine-grained GitHub token for your test repository. Grant Contents, Pull requests, Issues, Commit statuses, Actions and Metadata. See the [README of the `github` module](../../../modules/github/README.md) for exact access levels.
+1. Create a GitHub token for your test repository:
+   - Use a fine-grained token only for a public repository. Grant Contents, Pull requests, Issues, Commit statuses, Actions and Metadata.
+   - For a private repository, create a classic token with the `repo` scope. A fine-grained token has no `Checks` permission, so the story stops when it reads the checks. A GitHub App also works.
+
+   See the [README of the `github` module](../../../modules/github/README.md) for exact access levels.
 2. Export the variable named in `codeHosts[0].auth.tokenEnv`:
 
    macOS:
@@ -171,7 +173,7 @@ On first start, the `markdown` module builds `README.md`, `templates/`, `inbox/`
 
 ## Get a Claude Code OAuth token
 
-An OAuth token keeps agent runs separate from your interactive login. It is required for GitHub Actions and service mode, and needs a Claude Pro, Max, Team or Enterprise plan.
+An OAuth token keeps agent runs separate from your interactive login. It needs a Claude Pro, Max, Team or Enterprise plan. GitHub Actions and service mode need an API key or an OAuth token, so you can also use an Anthropic API key there.
 
 1. Generate a one-year token in a terminal. A browser window opens to approve access:
 
@@ -269,16 +271,27 @@ When requirements have open gaps, the story enters `NEEDS_REFINEMENT` and waits 
 
 1. Open `ATTENTION.md` in `markdown.dir` to see which file waits for you.
 2. Open `stories/TASK-0001/questions/round-01.md`.
-3. Fill in each `Answer:` line with a choice letter (or your own text for "other"), then set `status: answered` in the front matter:
+3. Fill in each `Answer:` line with a choice letter (or your own text for "other"), then set `status: answered` in the front matter. Change nothing else: `railhand` finds each answer by its heading, for example `## Q1.`. An answered file looks like this:
 
    ```markdown
    ---
+   key: TASK-0001
    round: 1
    status: answered
+   created: 2026-12-27T10:00:00.000Z
+   marker: railhand:TASK-0001:round-1
+   questions: [Q-1]
    ---
-   ### Q1: Should discounts return an integer or decimal percent?
-   - A: Integer percent (0 to 100)
+   # TASK-0001: questions, round 1
+
+   How to answer: after each "Answer:" write the letter of the option that you choose, for example "B". If you choose "other", write its letter and your own text, for example "D: my own answer". A short note after the letter is fine. Then set status: answered.
+
+   ## Q1. Which number format does the discount use?
+   Context: The story does not say how to round a percent.
+   - A (recommended): Integer percent from 0 to 100
    - B: Decimal with two places
+   - C: other, please describe
+
    Answer: A
    ```
 

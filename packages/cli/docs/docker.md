@@ -48,7 +48,7 @@ The Dockerfile has three stages. The stage `gitleaks` downloads the release and 
 
 ## Build the image
 
-The packages are not on the npm registry before release 1.0, so the image is built from tarballs. The script `scripts/docker-context.ts` makes the build context. Do not use the repository folder as the build context.
+This build makes an image with the code of your clone, so it installs the packages from tarballs. Release `0.1.0` also has the image `ghcr.io/railhand/railhand:0.1.0`. You may have to log in to the GitHub Container Registry before you can pull it. The script `scripts/docker-context.ts` makes the build context. Do not use the repository folder as the build context.
 
 1. Build the packages and make the context. Run these commands in the root of the clone.
 
@@ -144,7 +144,7 @@ FROM yourcompany/railhand:local
 RUN railhand plugin add @railhand/auth-oidc@0.1.0
 ```
 
-Both commands need a release of the plugin on npm. Before the release, use a tarball. The agent CLI and the toolchains of your team go into your own image in the same way. Switch to `USER root` for the install and back to `USER 10001:10001` at the end. See the example in the [README of the cli package](../README.md).
+Both commands take the plugin from the npm registry, where version `0.1.0` of `auth-oidc` is published. For code that is not released, use a tarball. The agent CLI and the toolchains of your team go into your own image in the same way. Switch to `USER root` for the install and back to `USER 10001:10001` at the end. See the example in the [README of the cli package](../README.md).
 
 ## Health check
 

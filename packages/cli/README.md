@@ -26,7 +26,7 @@ railhand --help
 railhand doctor
 ```
 
-The packages are not on the npm registry before release 1.0. Until then, install from tarballs. The command `npm run pack:smoke` in this repository shows how (it needs `npm run build` first). To add a login plugin later, run `railhand plugin add <tarball | name@version>`.
+The packages are on the npm registry, and the first release is `0.1.0`. To install code that is not released, use tarballs. The command `npm run pack:smoke` in this repository shows how (it needs `npm run build` first). To add a login plugin later, run `railhand plugin add <tarball | name@version>`.
 
 To work on this repository you need Node.js 24.12 or newer and npm 11.10 or newer:
 
@@ -211,7 +211,7 @@ The `Dockerfile` of this package builds a Linux image for the mode `service`: on
 
 ### Build
 
-The packages are not on the npm registry before release 1.0, so the image is built from tarballs. `scripts/docker-context.ts` makes the build context (tarballs, `package.json`, `package-lock.json`, `Dockerfile` and `.dockerignore`). Do not use the repository folder as the build context.
+A local build makes an image with the code of your clone, so it installs the packages from tarballs. `scripts/docker-context.ts` makes the build context (tarballs, `package.json`, `package-lock.json`, `Dockerfile` and `.dockerignore`). Do not use the repository folder as the build context.
 
 ```bash
 npm run build
