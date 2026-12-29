@@ -146,9 +146,17 @@ function commitAction(pc: PartContext, push: boolean, force = false): CommitPush
   return { kind: 'commit-push', storyKey: record.key, part: part.number, push, ...(force ? { force } : {}), commit, idempotencyKey: `${key}:${commit.unitId}` };
 }
 
+/**
+ * The part returns to `AI_REVIEW`. After a rebase its conflict rounds start again at 0 (AC-316.4), as after a rebase of a pull request,
+ * so the rounds of two rebases are never added up.
+ */
+function backToReview(pc: PartContext, reason: string): Action {
+  return setPart(pc, 'AI_REVIEW', reason, pc.part.state === 'REBASING' ? { patch: { counters: { rebaseRounds: 0 } } } : {});
+}
+
 /** Reviewed work that rebased goes to the last check of the default branch, or to the pull request when no check is left (AC-316.6). */
 function afterReviewedRebase(pc: PartContext): Action[] {
-  const back = pc.part.state === 'AI_REVIEW' ? [] : [setPart(pc, 'AI_REVIEW', 'rebased, gates passed, no new review')];
+  const back = pc.part.state === 'AI_REVIEW' ? [] : [backToReview(pc, 'rebased, gates passed, no new review')];
   if (checksLeft(pc)) return [commitAction(pc, false), ...back, checkBase(pc)];
   return [commitAction(pc, true), ...back, partUnit(pc, 'write-pr-description')];
 }
@@ -164,7 +172,7 @@ function afterPrePr(pc: PartContext): Action[] {
   if (!pc.policy.reviewsSpec || (rebasing && part.pr !== undefined)) return deliver(pc, commitAction(pc, true, rebasing));
   if (reviewedBeforeRebase(pc)) return afterReviewedRebase(pc);
   const early = inFirstDelivery(pc) || rebasingBeforePr(pc);
-  const state = early && part.state !== 'AI_REVIEW' ? [setPart(pc, 'AI_REVIEW', rebasingBeforePr(pc) ? 'rebased, gates passed, before the pull request' : 'gates passed')] : [];
+  const state = early && part.state !== 'AI_REVIEW' ? [backToReview(pc, rebasingBeforePr(pc) ? 'rebased, gates passed, before the pull request' : 'gates passed')] : [];
   const next = early && inFirstDelivery(pc) && needsBaseCheck(pc) ? checkBase(pc) : gatesRun(pc, 'review');
   return [commitAction(pc, false), ...state, next];
 }

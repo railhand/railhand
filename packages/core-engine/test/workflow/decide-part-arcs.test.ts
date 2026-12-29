@@ -192,3 +192,18 @@ test('the key of the dependency write of a Gate 5 conflict does not change when 
   const later = decide(storyWith('IMPLEMENTING', [part(1, 'CODING'), part(2, 'GATES')]), obsWith({}, { outcomes: [partGates(2, 'fix', [failed], 3)] }), buildCfg({ limits: { maxParallelParts: 2 } }), NOW);
   assert.notEqual(must(later, 'set-dependencies').idempotencyKey, must(make(3), 'set-dependencies').idempotencyKey);
 });
+
+test('TC-359 a part that returns from a rebase before its pull request starts the next rebase with no conflict round used', () => {
+  const rounds = { gateRounds: 1, ciRounds: 0, botRounds: 0, rebaseRounds: 2, replans: 0 };
+  const rebasing = () => storyWith('IMPLEMENTING', [part(1, 'REBASING', { stateBefore: 'AI_REVIEW', counters: rounds })]);
+  const outcomes = [partRebase(1, [], 2), partGates(1, 'pre-pr', pass)];
+  const beforeReview = decide(rebasing(), obsWith({}, { outcomes }), cfg, NOW);
+  assert.deepEqual(must(beforeReview, 'set-part-state').patch, { counters: { rebaseRounds: 0 } });
+  const reviewed = rebasing();
+  reviewed.handled.commentIds.push(REVIEWED);
+  for (const limit of [{}, { [`rebase@1`]: 3 * cfg.limits.maxFixRounds }]) {
+    const actions = decide(reviewed, obsWith({}, { outcomes, rounds: { ...implemented, ...limit } }), cfg, NOW);
+    assert.equal(must(actions, 'set-part-state').to, 'AI_REVIEW');
+    assert.deepEqual(must(actions, 'set-part-state').patch, { counters: { rebaseRounds: 0 } });
+  }
+});
