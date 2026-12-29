@@ -34,7 +34,7 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 
 #### FR-501 Knowledge at story start
 - AC-501.1 WHEN a story reaches the knowledge step THE orchestrator SHALL take the repository lock (FR-802), then create the knowledge when `profile.md` is missing, refresh each expired file, and merge best practices.
-- AC-501.3 THE knowledge step SHALL work in `<clone root>/.knowledge/<repository>/`, a full clone (not shallow) of the default branch, made at the first use (from the clone URL of the code host, AC-803.2) and updated with `git fetch` and `git reset --hard origin/<default>` before each knowledge step. `<clone root>` is the managed root of AC-803.7. The `tools[]` checks and the first `fullCheck` run there. The orchestrator never changes the user's own checkout.
+- AC-501.3 THE knowledge step SHALL work in `<clone root>/.knowledge/<cloneKey>/`, where `<cloneKey>` names the host, the owner and the repository (AC-808.3, D-115). It is a full clone (not shallow) of the default branch, made at the first use (from the clone URL of the code host, AC-803.2) and updated with `git fetch` and `git reset --hard origin/<default>` before each knowledge step. `<clone root>` is the managed root of AC-803.7. The `tools[]` checks and the first `fullCheck` run there. The orchestrator never changes the user's own checkout. A clone there whose `origin` is not the URL of the repository SHALL be deleted and cloned again.
 - AC-501.2 THE story record SHALL save the `updated` time of each knowledge file it uses (`knowledgeVersions`), and later steps of the story SHALL use these versions.
 
 #### FR-502 Inventory
@@ -185,7 +185,8 @@ verified: true
 | TC-537 | AC-507.4 | `knowledge.maxFileKb` is set to 32 and a knowledge file is expired | refresh unit | `refresh-knowledge` receives `maxFileKb: "31"` so its size rule leaves room under the configured limit. The extra check of the call lists a problem that would refuse the save, and none for content at the limit of the prompt or for a version that is a phrase |
 | TC-538 | AC-505.2 | the config does not set `knowledge.maxFileKb`, then it is set to 32, and a valid limitations file has 20,761 bytes | `CoreConfigSchema` and `checkKnowledgeFile` | the default limit is 40 KB and the file has no size finding, and the value 32 still wins |
 | TC-539 | AC-503.5, AC-507.4 | the `analyze-repository` and `refresh-knowledge` prompts | read the prompt text | both ask for compact files, and `refresh-knowledge` says to keep `## Change log` as it is and not add a line |
-| TC-526 | AC-501.3 | the source of the step is a repository on a feature branch with changes | knowledge step | `<clone root>/.knowledge/<repository>/` is a full clone on the default branch with `origin` = the real remote, the user's checkout unchanged |
+| TC-526 | AC-501.3 | the source of the step is a repository on a feature branch with changes | knowledge step | `<clone root>/.knowledge/<cloneKey>/` is a full clone on the default branch with `origin` = the real remote, the user's checkout unchanged |
+| TC-866 | AC-501.3, AC-803.7 | two repositories with the same name, and a clone folder with the `origin` of another repository | knowledge step and a plan unit | each repository has its own folder named by host, owner and name. The wrong clone is cloned again and its files are not read |
 | TC-502 | AC-501.2, AC-508.1 | story started with `profile.md` updated T1, refresh during the story sets T2 | a unit run and Gate 1 of the story | both read T1 (from `history/`) |
 | TC-503 | AC-502.1, AC-502.2 | file list with `pom.xml`, `README.md`, `src/A.kt`, `.editorconfig` | inventory | three inputs with hashes, `kt: 1` count |
 | TC-504 | AC-502.3 | extra file with pattern `*.bazel` | inventory | `BUILD.bazel` is an input |
@@ -223,7 +224,7 @@ verified: true
 
 | FR | TC | Task |
 |---|---|---|
-| FR-501 | TC-501, TC-502, TC-526 | T-09 |
+| FR-501 | TC-501, TC-502, TC-526, TC-866 | T-09 |
 | FR-502 | TC-503, TC-504 | T-09 |
 | FR-503 | TC-539 (T-80), TC-501, TC-505, TC-527, TC-529, TC-536 (T-77) | T-09, T-59, T-61, T-77, T-80 |
 | FR-504 | TC-506, TC-507, TC-533, TC-534, TC-535 | T-09, T-75, T-76 |

@@ -54,3 +54,10 @@ test('TC-865 a source clone that exists is not synced by a unit', async (t) => {
   await plan(2);
   assert.equal(await readFile(join(source, 'kept.txt'), 'utf8'), 'kept\n', 'a sync would remove the file with git clean');
 });
+
+test('TC-866 the source clone of a unit is named by host, owner and repository', async (t) => {
+  const h = await storyWithoutSource(t);
+  h.units.queue('write-plan', {});
+  await h.executor.execute([{ kind: 'run-unit', storyKey: KEY, promptId: 'write-plan', round: 1, partNumber: 1 }]);
+  assert.equal(h.units.inputs[0]?.checkout, join(h.paths.checkoutsDir, '.knowledge', 'github--yourcompany--sample'));
+});

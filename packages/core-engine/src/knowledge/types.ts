@@ -51,6 +51,8 @@ export interface Inventory {
 export interface RepoRef {
   /** The folder name in `<workDir>/repos/`. */
   name: string;
+  /** The folder name of the source clone, from `cloneKey`: host, owner and name. Default: `name`, which is unique only inside one work folder. */
+  sourceKey?: string;
   /** What to clone from. The engine gives the clone URL of the code host. */
   sourceUrl: string;
   /** The real remote URL. `origin` is set to it. Default: `sourceUrl`. */

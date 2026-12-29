@@ -37,7 +37,7 @@ export class KnowledgeAdapter implements KnowledgeStep {
     const clones = this.#clones;
     if (clones === undefined) return;
     const repo = await this.#sources.knowledgeRepo(repository);
-    const dir = sourceDirOf(clones.cloneRoot, repo.name);
+    const dir = sourceDirOf(clones.cloneRoot, repo.sourceKey ?? repo.name);
     await clones.mutex.run(repo.name, async () => {
       if (!(await isDir(dir))) await clones.git.sync(repo, dir, signal);
     });

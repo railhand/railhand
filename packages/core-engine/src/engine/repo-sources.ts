@@ -1,6 +1,7 @@
 import { OrchError, parseRepoRef } from '@railhand/core-api';
 import type { CodeHost } from '@railhand/core-api';
 import type { RepoRef as KnowledgeRepoRef } from '../knowledge/types.ts';
+import { cloneKey } from '../repos/clones.ts';
 import type { RepoNames } from '../repos/names.ts';
 
 /** What `RepoSources` needs. */
@@ -32,6 +33,7 @@ export class RepoSources {
     const gitEnv = await host.gitAuthEnv(ref);
     return {
       name: this.#options.names.folderOf(repository),
+      sourceKey: cloneKey(ref),
       sourceUrl: info.cloneUrl,
       remoteUrl: info.cloneUrl,
       defaultBranch: info.defaultBranch,

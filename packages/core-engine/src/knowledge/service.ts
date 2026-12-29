@@ -76,8 +76,8 @@ export class KnowledgeService {
     return this.known;
   }
 
-  private sourceDir(repository: string): string {
-    return sourceDirOf(this.options.cloneRoot ?? join(this.options.workDir, 'checkouts'), repository);
+  private sourceDir(repo: RepoRef): string {
+    return sourceDirOf(this.options.cloneRoot ?? join(this.options.workDir, 'checkouts'), repo.sourceKey ?? repo.name);
   }
 
   private makeContext(repo: RepoRef, story: StoryRef, parts: Pick<KnowledgeContext, 'files' | 'inventory' | 'previous' | 'commit' | 'force' | 'signal' | 'nextStep'>): KnowledgeContext {
@@ -91,7 +91,7 @@ export class KnowledgeService {
       repo,
       story,
       dir: knowledgeDirOf(this.options.workDir, repo.name),
-      sourceDir: this.sourceDir(repo.name),
+      sourceDir: this.sourceDir(repo),
       warnings: [],
       ...parts,
     };
@@ -99,7 +99,7 @@ export class KnowledgeService {
 
   private async openContext(repo: RepoRef, story: StoryRef, { force, signal, nextStep }: PrepareFlags): Promise<KnowledgeContext> {
     const dir = knowledgeDirOf(this.options.workDir, repo.name);
-    const sourceDir = this.sourceDir(repo.name);
+    const sourceDir = this.sourceDir(repo);
     const commit = await this.git.sync(repo, sourceDir, signal);
     const files = await this.git.listFiles(sourceDir, repo.defaultBranch);
     const inventory = await buildInventory(files, (path) => this.git.readFile(sourceDir, path), await this.knownFiles(), commit);

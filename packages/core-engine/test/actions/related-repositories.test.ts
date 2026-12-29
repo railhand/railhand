@@ -51,7 +51,7 @@ async function setup(t: TestContext, branch: 'main' | 'feature', related: string
   const workDir = await tempDir(t);
   const locator = new RepositoryLocator({ workDir, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { roots: [roots], pullDefaultBranch: true, catalog: {}, cacheMaxMb: 5000 } });
   const h = await makeHarness(t, { locator });
-  await mkdir(join(h.paths.checkoutsDir, '.knowledge', 'sample'), { recursive: true });
+  await mkdir(join(h.paths.checkoutsDir, '.knowledge', 'github--yourcompany--sample'), { recursive: true });
   await h.start(featureStart());
   await h.executor.execute([{ kind: 'write-requirements', storyKey: KEY, review: review({ relatedRepositories: related }) }]);
   h.units.queue('write-spec', {}, {});
@@ -180,7 +180,7 @@ test('TC-358 the target repository folder is the knowledge source clone and the 
   };
   const h = await makeHarness(t, { locator });
   await h.start(featureStart());
-  const source = join(h.paths.checkoutsDir, '.knowledge', 'sample');
+  const source = join(h.paths.checkoutsDir, '.knowledge', 'github--yourcompany--sample');
   await mkdir(source, { recursive: true });
   await writeFile(join(source, 'README.md'), 'source clone\n');
   h.units.queue('write-spec', {}, {});

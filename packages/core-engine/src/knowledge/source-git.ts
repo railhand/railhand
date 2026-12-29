@@ -37,6 +37,22 @@ function gitOptions(repo: RepoRef, signal: AbortSignal | undefined, cwd?: string
   };
 }
 
+/** The URL that `origin` of the clone gets. */
+function originOf(repo: RepoRef): string {
+  return stripCredentials(repo.remoteUrl ?? repo.sourceUrl);
+}
+
+/**
+ * True when `dir` is a clone of the repository. A clone of another one (for example after the URL of the code host changed) is cloned
+ * again, so its files are never read as files of this repository. The clone is only read, so nothing is lost.
+ * `git config` gives the URL as it is saved, without the rewrites of `url.<base>.insteadOf`.
+ */
+async function isCloneOf(repo: RepoRef, dir: string, signal: AbortSignal | undefined): Promise<boolean> {
+  if (!(await isDir(join(dir, '.git')))) return false;
+  const origin = await safeGit(['config', '--get', 'remote.origin.url'], gitOptions(repo, signal, dir)).catch(() => '');
+  return origin.trim() === originOf(repo);
+}
+
 async function clone(repo: RepoRef, dir: string, signal: AbortSignal | undefined): Promise<void> {
   await rm(dir, { recursive: true, force: true });
   await mkdir(dirname(dir), { recursive: true });
@@ -44,7 +60,7 @@ async function clone(repo: RepoRef, dir: string, signal: AbortSignal | undefined
   const git = (args: string[], cwd?: string, network = false): Promise<string> => safeGit(args, gitOptions(repo, signal, cwd, network));
   try {
     await git(['clone', ...CLONE_CONFIG, '--branch', repo.defaultBranch, '--', repo.sourceUrl, temp], undefined, true);
-    await git(['remote', 'set-url', 'origin', stripCredentials(repo.remoteUrl ?? repo.sourceUrl)], temp);
+    await git(['remote', 'set-url', 'origin', originOf(repo)], temp);
     await renameWithRetry(temp, dir);
   } catch (error) {
     await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -61,7 +77,7 @@ export function createSourceGit(): KnowledgeGit {
   return {
     async sync(repo, dir, signal) {
       const local = gitOptions(repo, signal, dir, false);
-      if (await isDir(join(dir, '.git'))) {
+      if (await isCloneOf(repo, dir, signal)) {
         await safeGit(['fetch', '--prune', 'origin'], gitOptions(repo, signal, dir, true));
       } else await clone(repo, dir, signal);
       await safeGit(['checkout', '-f', '-B', repo.defaultBranch, `origin/${repo.defaultBranch}`], local);
