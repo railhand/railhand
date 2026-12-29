@@ -91,7 +91,7 @@ The secrets are different. The config names the variables, and you choose the na
 | `OIDC_CLIENT_SECRET` | `oidc.clientSecretEnv` | The client secret from your identity provider. |
 | `RAILHAND_WEB_SECRET` | `web.sessionSecretEnv` | A random text of 32 or more characters. The page signs its cookies with it. |
 
-The module reads the client secret at each login, so a new value works without a restart. It sends the secret only to the token endpoint of your provider. It never writes the secret to a log or into an error message. The name must be an environment variable. A keychain entry is not possible, because the name pattern allows only capital letters, digits and `_`.
+A running process keeps the variables that it had at its start, so restart `railhand serve` after you change the client secret. It sends the secret only to the token endpoint of your provider. It never writes the secret to a log or into an error message. The name must be an environment variable. A keychain entry is not possible, because the name pattern allows only capital letters, digits and `_`.
 
 Warning: the client secret and the session secret protect an admin page. Keep them out of the config file and out of Git. Registering the client at your provider changes a real system, so use a test client first.
 
