@@ -25,6 +25,7 @@ Milestone: M1. Spec: `../../docs/spec/packages/distribution.md`. Read the spec n
 - `Dockerfile` and `.dockerignore`. The build context is made by `scripts/docker-context.ts`, the check is `scripts/docker-smoke.ts` (`npm run docker:smoke`, gate G-11)
 - `test/bin.test.ts` (TC-1001) and `test/examples.test.ts` (TC-1002)
 - `test/docker-files.test.ts` (TC-1004 and TC-1005: Dockerfile, `.dockerignore`, `release.yml`, `ci.yml` job `docker`, README sections)
+- `test/module-docs-examples.test.ts` (TC-2308): each `# example-config` block of a module `docs/configuration.md` that sets `mode` must pass the start checks
 
 ## Check commands
 
