@@ -91,6 +91,7 @@ The page "Settings" shows the sections that modules give through `ControlApi.set
 - AC-1706.12 THE files `static/js/settings-model.js` and `static/js/settings.js` SHALL be in the fixed file list (AC-1701.1) and SHALL be loaded by `index.html`. `settings-model.js` holds the logic without the DOM: the supported types, the draft from a view, the state of the Generate and Save buttons, and the labels of the effects.
 - AC-1706.13 WHEN `GET /api/status` gives `setupMode: true` (FR-815) THE top bar SHALL show "Setup mode: no story is handled", and the buttons Add issue, Check now, Cancel, Resume and the kill switch SHALL be off.
 - AC-1706.14 WHEN the page opens a section again (after a good Save, and for "Open again") THE values of the fields that have `refresh` (for example the scope and the reference project) SHALL stay as the person had them, and the other values SHALL come from the file. After `open` the page SHALL set back each such value that the new view shows differently and SHALL run the `refresh` action of the first of these fields with the new draft, without the discard question and without removing the note.
+- AC-1706.15 WHEN the view `#settings` has no section THE page SHALL say that sections come from selected modules, and SHALL show the config change for the Jira workflow settings: the value `atlassian` for `modules.tracker` and the block `atlassian` with `siteUrl` and `auth`. THE shown fragment SHALL pass the start checks of `railhand serve` after the person writes the address of the Jira site. THE page SHALL warn not to add a second `modules` block and that the stories then come from Jira.
 
 ## 3. Design
 
@@ -124,6 +125,7 @@ Settings (M5.1): `src/settings-api.ts` (new) has the handlers of AC-1706.1. `src
 | TC-1725 | AC-1706.6 to AC-1706.11, AC-1706.13 | manual check list in the module README with `npm run demo`, also with a demo status that has `setupMode: true` | a person checks | each item of AC-1706.6 to AC-1706.11 and AC-1706.13 seen (manual, M5.1 smoke) |
 | TC-1726 | AC-1706.14 | `settings-model.js` in `node:vm`, a view with the select `scope` (refresh `change-scope`) and the select `referenceProject` (refresh `load-from-jira`), the old draft and the new view after `open` | `restoreRefresh` | the draft with the old scope and the action `change-scope`, the draft with the old reference project and the action `load-from-jira`, and `null` when no value of a field with `refresh` differs or the old draft has none |
 | TC-1727 | AC-1703.7 | `problem-count.js` in `node:vm`, 2 open records (one of them of an open breaker), an open breaker, a recent crash and module checks | `problemCount`, `crashText`, and a read of `static.ts` and `index.html` | the count is the number of records plus the failed module checks, the banner text has the heartbeat and the time when the crash was found, and the script is in the file list before `app.js` |
+| TC-1728 | AC-1706.15 | the config fragment of the empty view in `settings.js` and `local-markdown.yaml` | change the example as the page says, then run the start checks (a test in the `cli` package) | no start error, and the page has both warnings |
 
 ## 5. Traceability
 
@@ -134,4 +136,4 @@ Settings (M5.1): `src/settings-api.ts` (new) has the handlers of AC-1706.1. `src
 | FR-1703 | TC-1707 to TC-1709 (T-22), TC-1727 (T-83) | T-22, T-83 |
 | FR-1704 | TC-1709, TC-1710 | T-22 |
 | FR-1705 | TC-1711, TC-1712, TC-1718 to TC-1720 | T-22 |
-| FR-1706 | TC-1721 to TC-1726 | T-49 |
+| FR-1706 | TC-1721 to TC-1726, TC-1728 | T-49 |
