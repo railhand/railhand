@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fixedClock, tempDir } from '@railhand/core-testkit';
 import { installCrashHandlers, recordProcessCrash, recordUncaught, runningUnitsOf, scanRunningUnits } from '../../src/lead/crash.ts';
-import { readFailureRecords, shortMessage } from '../../src/lead/records.ts';
+import { openFailureRecord, readFailureRecords, shortMessage } from '../../src/lead/records.ts';
 import { LeadFailureSink } from '../../src/lead/sink.ts';
 import { findingFingerprint, leadStoryOf, loopsOf } from '../../src/lead/snapshot.ts';
 import { leadToActions } from '../../src/lead/to-actions.ts';
@@ -137,4 +137,18 @@ test('a failure record that is open is found from the events', () => {
   const story = leadStoryOf(buildRecord('SPEC_DRAFTING'), { outcomes: [], pending: [], events });
   assert.deepEqual(story.openRecords, [{ id: 'F-1', family: 'TASK-0001:fix-spec', time: '2026-10-28T10:00:00.000Z', status: 'waiting' }]);
   assert.equal(workPaths('/w').processLog, join('/w', 'logs', 'process.jsonl'));
+});
+
+test('TC-724 a secret that the 500 character cut of a failure message divides is masked first', async (t) => {
+  const workDir = await tempDir(t);
+  const paths = await ensureWorkDir(workDir);
+  const token = 'tok-3f9a1c7e5b2d8a4f';
+  const masker = new Masker();
+  masker.register(token);
+  const log = new RunLog(paths.processLog, { clock: fixedClock('2026-10-28T10:00:00.000Z'), masker });
+  const message = `${'x '.repeat(245)}${token}`;
+  await openFailureRecord(log, failureOf({ message }), { status: 'retrying', attempt: 1 });
+  await recordUncaught(log, new Error(message), 'uncaughtException');
+  const messages = (await readRunLog(paths.processLog)).map((event) => event.message);
+  assert.deepEqual(messages, [`${'x '.repeat(245)}***`, `${'x '.repeat(245)}***`]);
 });

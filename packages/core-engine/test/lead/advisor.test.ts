@@ -97,3 +97,19 @@ test('leadHintFor gives the hint to the run after the failed run only', () => {
   assert.equal(leadHintFor(record, 'TASK-0001:fix-spec:3'), 'read the file first');
   assert.equal(leadHintFor(record, 'TASK-0001:fix-spec:4'), undefined);
 });
+
+test('TC-718 a secret of more lines that the line cut of the log divides is masked first', () => {
+  const secret = 'key-line-one-aaaa\nkey-line-two-bbbb\nkey-line-three-cccc';
+  const masker = new Masker();
+  masker.register(secret);
+  const mask = (text: string): string => masker.mask(text);
+  const cfg = cfgOf();
+  // One line more than the limit, so the cut removes the first line of the secret.
+  const log = [secret, ...Array.from({ length: cfg.maxLogLines - 2 }, (_, i) => `line ${String(i)}`)].join('\n');
+  const incident = buildIncident(failureOf({ logExcerpt: log }), { counters, story: storyOf(), cfg, mask });
+  const rendered = renderIncident({ ...incident, logExcerpt: log }, { maxLogLines: cfg.maxLogLines, mask });
+  for (const text of [incident.logExcerpt, rendered]) {
+    assert.ok(!text.includes('key-line-two'));
+    assert.match(text, /\*\*\*/);
+  }
+});

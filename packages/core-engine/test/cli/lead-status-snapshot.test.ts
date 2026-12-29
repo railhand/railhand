@@ -100,3 +100,13 @@ test('blocked parts show their own reason, not the reason of the story, and a wa
   const text = formatLeadStatus(status, h.clock.now(), cfgOf()).join('\n');
   assert.match(text, /Waiting:\n {2}TASK-0001:post-message:1 {2}until .* Transient error/);
 });
+
+test('TC-728 a secret that the 300 character cut of a block reason divides is masked first', async (t) => {
+  const h = await makeEngine(t);
+  const token = 'tok-3f9a1c7e5b2d8a4f';
+  h.orch.engine.masker.register(token);
+  const reason = `${'x '.repeat(145)}${token}`;
+  await h.addStory(buildRecord('BLOCKED', { history: [{ time: '2026-10-28T09:00:00.000Z', to: 'BLOCKED', reason }] }));
+  const status = await h.orch.leadStatus();
+  assert.deepEqual(status.blocked.map((entry) => entry.reason), [`${'x '.repeat(145)}***`]);
+});

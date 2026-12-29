@@ -234,7 +234,7 @@ async function writeSaved(deps: SettingsHostDeps, input: { fileHash: string; tex
   try {
     await deps.files.writeFileAtomic(file, input.text, { mode: input.mode });
   } catch (error) {
-    return saveFailure({ code: 'write-failed', message: `The file ${file} could not be written. It is unchanged: ${errorMessage(error).slice(0, 300)}` });
+    return saveFailure({ code: 'write-failed', message: `The file ${file} could not be written. It is unchanged: ${deps.masker.mask(errorMessage(error)).slice(0, 300)}` });
   }
   return { ok: true, file, note: savedNote(file) };
 }
