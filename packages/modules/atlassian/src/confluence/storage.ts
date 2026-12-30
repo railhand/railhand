@@ -76,6 +76,9 @@ function inline(tokens: Token[] | undefined): string {
       case 'br':
         out += '<br />';
         break;
+      case 'checkbox':
+        // The box of a task item in a list with empty lines. `listItem` writes it, so it would show twice.
+        break;
       case 'image':
         out += image(token as Tokens.Image);
         break;
@@ -100,7 +103,12 @@ function listItem(item: Tokens.ListItem, options: StorageOptions): string {
     if (token.type === 'text') parts.push(inline((token as Tokens.Text).tokens ?? [token]));
     else parts.push(...blocks([token], options));
   }
-  if (item.task) parts.unshift(item.checked === true ? '[x] ' : '[ ] ');
+  if (item.task) {
+    const box = item.checked === true ? '[x] ' : '[ ] ';
+    // A list with empty lines has paragraphs. The box goes into the first one, so it stays on the line of the text.
+    if (parts[0]?.startsWith('<p>') === true) parts[0] = `<p>${box}${parts[0].slice('<p>'.length)}`;
+    else parts.unshift(box);
+  }
   return `<li>${parts.join('')}</li>`;
 }
 

@@ -61,3 +61,7 @@ test('a link with an unsafe scheme is written as plain text and a safe link keep
 test('TC-1811 an entity inside a code span stays as written in the storage format', () => {
   assert.equal(markdownToStorage('Write `<` as `&lt;`, not &amp;'), '<p>Write <code>&lt;</code> as <code>&amp;lt;</code>, not &amp;</p>');
 });
+
+test('TC-1811 a task list with empty lines between the items shows each box once in the storage format', () => {
+  assert.equal(markdownToStorage('- [ ] a\n\n- [x] b'), '<ul><li><p>[ ] a</p></li><li><p>[x] b</p></li></ul>');
+});

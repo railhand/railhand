@@ -32,7 +32,9 @@ function linkNodes(link: Tokens.Link, marks: AdfMark[]): AdfNode[] {
 /** An image is a link to its address with the alt text. An unsafe or relative address gives the alt text only. */
 function imageNodes(image: Tokens.Image, marks: AdfMark[]): AdfNode[] {
   const label = image.text === '' ? image.href : image.text;
-  return leaf(label, isSafeAbsoluteHref(image.href) ? [...marks, { type: 'link', attrs: { href: image.href } }] : marks);
+  // A linked image keeps only the link around it, because ADF does not allow two link marks on one text.
+  const ownLink = isSafeAbsoluteHref(image.href) && !marks.some((mark) => mark.type === 'link');
+  return leaf(label, ownLink ? [...marks, { type: 'link', attrs: { href: image.href } }] : marks);
 }
 
 function rawInlineNodes(tokens: Token[] | undefined, marks: AdfMark[]): AdfNode[] {
@@ -57,6 +59,9 @@ function rawInlineNodes(tokens: Token[] | undefined, marks: AdfMark[]): AdfNode[
         break;
       case 'br':
         nodes.push({ type: 'hardBreak' });
+        break;
+      case 'checkbox':
+        // The box of a task item in a list with empty lines. `listItem` writes it, so it would show twice.
         break;
       case 'image':
         nodes.push(...imageNodes(token as Tokens.Image, marks));
@@ -92,13 +97,15 @@ function nestedBlocks(nodes: AdfNode[]): AdfNode[] {
     if (NESTED_BLOCKS.has(node.type)) return [node];
     if (node.type === 'blockquote') return nestedBlocks(node.content ?? []);
     if (node.type === 'heading') return [paragraph(node.content ?? [])];
-    if (node.type === 'table') return (node.content ?? []).map((row) => paragraph([text(plainText(row))]));
+    if (node.type === 'table') return (node.content ?? []).map((row) => paragraph(leaf(plainText(row), [])));
     return [];
   });
 }
 
 function listItem(item: Tokens.ListItem): AdfNode {
   const content = nestedBlocks(blockNodes(item.tokens));
+  // ADF does not allow a list item that starts with a list, for example from `- - item`.
+  if (content[0]?.type === 'bulletList' || content[0]?.type === 'orderedList') content.unshift(paragraph([]));
   if (item.task) {
     const prefix = text(item.checked === true ? '[x] ' : '[ ] ');
     const first = content[0];
