@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { isOrchError, type AuthUser } from '@railhand/core-api';
 import { describeAuthProviderContract } from '@railhand/core-testkit';
-import { TooManyEntriesError } from '../src/connection.ts';
+import { SearchRefusedError, TooManyEntriesError } from '../src/connection.ts';
 import { ALICE, BOB, SERVICE_DN, SERVICE_PASSWORD, sampleDirectory } from './fake-ldap.ts';
 import { form, formFrom, setup } from './helpers.ts';
 
@@ -159,6 +159,17 @@ describe('complete, problems of the directory', () => {
     ctx.secrets.get = () => Promise.resolve(undefined);
     const result = await failure(provider.complete(form('alice', ALICE.password), {}));
     assert.equal(result.message, 'The login service is not set up correctly');
+  });
+
+  test('a search that the directory refuses is a setup error and does not count as a failed login', async () => {
+    const directory = sampleDirectory();
+    const base = directory.connect;
+    directory.connect = () => ({ ...base(), search: () => Promise.reject(new SearchRefusedError()) });
+    const { provider, ctx } = await setup({}, directory);
+    for (let index = 0; index < 7; index++) {
+      assert.deepEqual(await failure(provider.complete(form('alice', ALICE.password), {})), { kind: 'permanent', message: 'The login service is not set up correctly' });
+    }
+    assert.ok(ctx.logs.some((entry) => entry.level === 'error' && String(entry.fields?.reason).includes('ldap.baseDn')));
   });
 
   test('connections are closed when a search fails', async () => {

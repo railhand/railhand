@@ -39,7 +39,11 @@ function shell(title: string, extraHead: string, body: string): string {
   ].join('\n');
 }
 
-/** The login form of a provider with kind `form`. All texts are escaped. */
+/**
+ * The login form of a provider with kind `form`. All texts are escaped.
+ * The server sends `Referrer-Policy: no-referrer`, and under this policy a browser sends `Origin: null` with a form POST,
+ * which `POST /login` refuses. So this page alone uses `same-origin`. Do not add it to a page whose URL has a login code.
+ */
 export function loginFormPage(fields: AuthFormField[], error?: string): string {
   const rows = fields
     .map((field) => {
@@ -50,7 +54,7 @@ export function loginFormPage(fields: AuthFormField[], error?: string): string {
     })
     .join('\n');
   const problem = error === undefined ? '' : `<p class="error" role="alert">${escapeHtml(error)}</p>`;
-  return shell('Sign in', '', `<h1>Sign in</h1>${problem}<form method="post" action="/login">${rows}<button class="primary" type="submit">Sign in</button></form>`);
+  return shell('Sign in', '<meta name="referrer" content="same-origin">', `<h1>Sign in</h1>${problem}<form method="post" action="/login">${rows}<button class="primary" type="submit">Sign in</button></form>`);
 }
 
 /** A page with a plain message and a link to start again. */

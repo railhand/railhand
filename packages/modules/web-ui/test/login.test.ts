@@ -146,3 +146,24 @@ test('a login error that is not an OrchError is not shown to the user, but it is
   assert.doesNotMatch(denied.text, /ECONNREFUSED/);
   assert.ok(redirect.ctx.logs.some((entry) => JSON.stringify(entry.fields).includes(LEAK_TEXT)), 'the real text is in the log');
 });
+
+test('the login form page lets the browser send its Origin with the form, and the callback page does not', async (t) => {
+  // With `Referrer-Policy: no-referrer` a browser sends `Origin: null` with a form POST. No Node client shows this.
+  const meta = /<meta name="referrer" content="same-origin">/;
+  const h = await startHarness(t, { mode: 'service', auth: new FormAuth() });
+  const form = await send(h.port, { path: '/login', headers: { Host: h.host } });
+  assert.match(form.text, meta);
+  assert.equal(form.headers['referrer-policy'], 'no-referrer', 'the header stays as AC-1701.3 says');
+  const bad = await formLogin(h, cookieValue(form, '__Host-aio_login'), 'username=anna&password=wrong');
+  assert.equal(bad.status, 401);
+  assert.match(bad.text, meta, 'also the form after a failed login');
+
+  const redirect = await startHarness(t, { mode: 'service', auth: new RedirectAuth(), web: { auth: 'oidc' } });
+  const start = await send(redirect.port, { path: '/login', headers: { Host: redirect.host } });
+  const done = await send(redirect.port, {
+    path: '/login/callback?code=good&state=s-1',
+    headers: { Host: redirect.host, Cookie: cookieValue(start, '__Host-aio_login') },
+  });
+  assert.equal(done.status, 200);
+  assert.doesNotMatch(done.text, /name="referrer"/, 'the callback URL has the code, so no page address is sent from here');
+});

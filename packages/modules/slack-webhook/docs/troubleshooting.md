@@ -21,6 +21,7 @@ These are the results. The lines come from a test run with a temporary home fold
 |---|---|
 | `slack-webhook: ok (slack-webhook: 2 webhook variable(s) are set)` | Every named variable has an `https` URL. The number is the count of different variables. |
 | `slack-webhook: ok (slack-webhook: no webhook is configured)` and the next line `warning: slackWebhook.webhooks is empty, so no Slack message is sent.` | The block has no entry. The check passes, but the module sends nothing. |
+| `slack-webhook: ok (slack-webhook: 1 webhook variable(s) are set)` and the next line `warning: slackWebhook.webhooks has no default entry, so notifications without a project, such as breaker and process-crash, are not sent to Slack.` | All entries are for projects. Add `default` to get the messages about the whole process. |
 | `slack-webhook: FAILED (slack-webhook: empty or not set: SLACK_WEBHOOK_URL, SLACK_WEBHOOK_PROJ)` | These variables are not set in this terminal, or they are empty. |
 | `slack-webhook: FAILED (slack-webhook: not an https URL (http only for a loopback host): SLACK_WEBHOOK_URL)` | The value is not an `https` URL. The check never prints the value. |
 
@@ -76,6 +77,7 @@ The module writes its `debug` line for a skipped notification at the level `debu
 | Message goes to another channel | The default channel gets the message of a project | The key of the entry does not match the project key. The match is case sensitive and exact. | Write the key as the story key before the last dash. The story `PROJ-12` needs the key `PROJ`. |
 | Webhook revoked | `Slack webhook: Slack answered HTTP 404`, error kind `permanent` | The webhook was deleted, or the URL is wrong. | Make a new webhook in Slack and set the variable again. |
 | Slack refuses the post | `Slack answered HTTP 400`, `401`, `403` or `422`, error kind `permanent` | Slack did not accept the request or the webhook. The module keeps the status only and not the text of Slack. | Make a new webhook and set the variable again. |
+| Redirect | `Slack answered HTTP 301`, `302`, `303`, `307` or `308`, error kind `unknown` | The URL is not the address of a webhook, or a proxy of your network redirects the call. The module does not follow a redirect, so the message is never sent to another address. | Set the variable to the webhook URL that Slack shows. Check the proxy. |
 | Archived channel | `Slack answered HTTP 410`, error kind `unknown` | The README says that this status means an archived channel. This repository does not verify it. | Make a webhook for another channel. |
 | Rate limit | `Slack answered HTTP 429`, error kind `transient` | You send faster than Slack accepts. | The module retries once after the `Retry-After` time. A wait of more than 60 seconds is not served, so the message is lost. Send fewer notifications. |
 | Slack is down | `Slack answered HTTP 500` or `Slack webhook: the call failed`, error kind `transient` | An error of Slack, a network problem or a timeout of 10 seconds. | The module retries once. The notification is lost when the retry fails. Check the network. |

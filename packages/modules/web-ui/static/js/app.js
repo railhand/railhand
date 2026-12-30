@@ -6,7 +6,7 @@
   const REFRESH_MS = 30000;
   const DAY_MS = 24 * 3600 * 1000;
   const WHATS = ['error', 'stall', 'agent crash', 'process crash', 'crash loop', 'breaker', 'limit'];
-  const state = { status: null, issues: [], failures: [], openFailures: 0, offlineSince: null, seen: null };
+  const state = { status: null, issues: [], note: '', failures: [], openFailures: 0, offlineSince: null, seen: null };
 
   function byId(id) {
     return document.getElementById(id);
@@ -98,12 +98,17 @@
     return params.toString();
   }
 
-  function draw() {
+  /** The top bar, the tabs and the banners of the status. They do not wait for the lists. */
+  function drawTop() {
     byId('user').textContent = state.status ? state.status.user.name : '';
     byId('signout').hidden = !state.status || state.status.authKind === 'none';
     showView();
     showTopBar();
-    AO.renderStories(state.issues, AO.refresh);
+  }
+
+  function draw() {
+    drawTop();
+    AO.renderStories(state.issues, AO.refresh, state.note);
     showSetupMode();
     if (state.status) {
       AO.renderProcess(state.status);
@@ -127,50 +132,88 @@
     state.seen = keys;
   }
 
+  /** An expired or missing session: reload once. A second 401 means the browser does not keep the cookie. */
+  function signInAgain() {
+    if (!window.sessionStorage.getItem('reloaded401')) {
+      window.sessionStorage.setItem('reloaded401', '1');
+      window.location.reload();
+      return;
+    }
+    const banner = byId('offline');
+    banner.textContent = 'Your login does not work. Check that cookies are allowed and reload the page.';
+    banner.hidden = false;
+  }
+
+  /**
+   * Says in the banner why a refresh failed, and hides it when nothing failed. A 4xx answer has a message of the server,
+   * for example for a bad story filter. Every other failure means that the server does not answer.
+   */
+  function showLoadErrors(errors) {
+    const silent = errors.some(function (error) {
+      return !(error.status >= 400 && error.status < 500);
+    });
+    state.offlineSince = silent ? state.offlineSince || new Date() : null;
+    document.querySelector('main').classList.toggle('old', errors.length > 0);
+    const banner = byId('offline');
+    banner.hidden = errors.length === 0;
+    if (silent) banner.textContent = 'The orchestrator does not answer since ' + state.offlineSince.toLocaleTimeString();
+    else if (errors.length > 0) banner.textContent = errors[0].message;
+  }
+
+  /**
+   * Reads the data of the page. Each answer is used on its own, so a failed or slow call does not stop the others,
+   * and the data of a failed call stays. The status has the CSRF token that the kill switch needs.
+   */
   function load() {
     const failuresQuery = view() === 'problems' ? failureQuery(filters()) : 'open=true';
-    return Promise.all([
-      AO.call('GET', '/api/status'),
-      AO.call('GET', '/api/issues?' + issueQuery()),
-      AO.call('GET', '/api/failures?' + failuresQuery),
-      AO.call('GET', '/api/failures?open=true'),
-      AO.call('GET', '/api/issues?mine=1&attention=1'),
+    function read(path, use) {
+      return AO.call('GET', path).then(use);
+    }
+    return Promise.allSettled([
+      read('/api/status', function (data) {
+        AO.csrfToken = data.csrfToken;
+        state.status = data;
+        drawTop();
+        showSetupMode();
+      }),
+      read('/api/issues?' + issueQuery(), function (data) {
+        state.issues = data.issues;
+        state.note = data.note;
+      }),
+      read('/api/failures?' + failuresQuery, function (data) {
+        state.failures = data.failures;
+      }),
+      read('/api/failures?open=true', function (data) {
+        state.openFailures = data.failures.length;
+      }),
+      read('/api/issues?mine=1&attention=1', function (data) {
+        notifyNew(data.issues);
+      }),
     ]).then(function (results) {
-      AO.csrfToken = results[0].csrfToken;
-      state.status = results[0];
-      state.issues = results[1].issues;
-      state.failures = results[2].failures;
-      state.openFailures = results[3].failures.length;
-      state.offlineSince = null;
+      const errors = results
+        .filter(function (result) {
+          return result.status === 'rejected';
+        })
+        .map(function (result) {
+          return result.reason;
+        });
+      const expired = errors.some(function (error) {
+        return error.status === 401;
+      });
+      if (expired) {
+        signInAgain();
+        return;
+      }
       window.sessionStorage.removeItem('reloaded401');
-      byId('offline').hidden = true;
-      document.querySelector('main').classList.remove('old');
-      notifyNew(results[4].issues);
+      showLoadErrors(errors);
     });
   }
 
   AO.refresh = function () {
-    return load()
-      .catch(function (error) {
-        if (error.status === 401) {
-          // Reload once. A second 401 means the browser does not keep the cookie.
-          if (!window.sessionStorage.getItem('reloaded401')) {
-            window.sessionStorage.setItem('reloaded401', '1');
-            window.location.reload();
-            return;
-          }
-          const banner = byId('offline');
-          banner.textContent = 'Your login does not work. Check that cookies are allowed and reload the page.';
-          banner.hidden = false;
-          return;
-        }
-        state.offlineSince = state.offlineSince || new Date();
-        const banner = byId('offline');
-        banner.textContent = 'The orchestrator does not answer since ' + state.offlineSince.toLocaleTimeString();
-        banner.hidden = false;
-        document.querySelector('main').classList.add('old');
-      })
-      .then(draw);
+    return load().then(function () {
+      draw();
+      if (view() === 'problems') AO.reloadDetails(draw);
+    });
   };
 
   function bind() {

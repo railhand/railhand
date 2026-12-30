@@ -98,7 +98,7 @@ A failed login shows a page with the title `Login failed` and one short message.
 | Problem | Message or sign | Cause | Fix |
 |---|---|---|---|
 | Viewer only | The person can log in but cannot change anything. | `web.roles` is set, and no group of the person is in `roles.admin` or `roles.operator`. | Fix `web.roles` or the groups of the person. |
-| Groups missing | `Access denied` for all, or the role is `viewer` for a person in many groups. | The claim has another name. The module reads only `groups`. Or the person has more than 20 groups. `web-ui` keeps 20 and drops all when the cookie is too big. | Map the claim to `groups` at the provider. Send fewer groups. |
+| Groups missing | `Access denied` for all, or the role is `viewer` for each person. | The claim has another name. The module reads only `groups`. Or the group names in the claim differ from the names in `web.roles`. The comparison is exact. | Map the claim to `groups` at the provider. Write the names in `web.roles` as the provider sends them. |
 | Old groups | A group change has no effect. | The groups come from the ID token of the last login. | Log out and log in again. |
 | Session ends at restart | The person must log in again after a restart in `local` mode. | Without `web.sessionSecretEnv`, the page makes a random key at each start. | Set `web.sessionSecretEnv`. |
 | Logout without sign-out | After the logout, the next login needs no password. | The module logs out only from `railhand`. It does not end the session at the provider. | End the session at the provider. |

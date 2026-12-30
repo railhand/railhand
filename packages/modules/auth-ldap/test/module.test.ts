@@ -40,6 +40,18 @@ describe('create', () => {
     await assert.rejects(defaultProvider.create(config, ctx), /ldaps/);
   });
 
+  test('create refuses a filter that cannot be read and names its key, and accepts the forms of the docs', async () => {
+    const ctx = await testModuleContext({ mode: 'service', moduleId: 'ldap', secrets });
+    const create = (patch: Record<string, string>) => defaultProvider.create(defaultProvider.configSchema.parse({ ldap: { ...BLOCK, ...patch } }), ctx);
+    // A YAML value that is folded over two lines has a space between the two filters.
+    await assert.rejects(create({ userFilter: '(&(objectClass=person) (uid={username}))' }), /ldap\.userFilter is not a valid LDAP filter/);
+    await assert.rejects(create({ groupFilter: '(&(objectClass=group) (member={dn}))' }), /ldap\.groupFilter is not a valid LDAP filter/);
+    await assert.rejects(create({ groupFilter: '(member={dn})(cn=x)' }), /ldap\.groupFilter is not a valid LDAP filter/);
+    await create({ userFilter: '(|(uid={username})(mail={username}))' });
+    await create({ groupFilter: '(memberOf:1.2.840.113556.1.4.1941:=CN=railhand-users,OU=Groups,DC=corp,DC=example,DC=com)' });
+    await create({ groupFilter: '(&(objectClass=posixGroup)(memberUid={username}))' });
+  });
+
   test('create fails when the service password variable is not set', async () => {
     const ctx = await testModuleContext({ mode: 'service', moduleId: 'ldap' });
     await assert.rejects(defaultProvider.create(defaultProvider.configSchema.parse({ ldap: BLOCK }), ctx), /RAILHAND_LDAP_PASSWORD/);

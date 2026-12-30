@@ -58,3 +58,20 @@ test('TC-1712 without web.roles every logged-in user can change, as before', asy
   assert.equal((await h.api('POST', '/api/kill-switch', { on: true })).status, 200);
   assert.equal((await h.api('GET', '/api/status')).json().role, 'admin');
 });
+
+test('TC-1712 the role is found when the role group is far down the list or has a long name', async (t) => {
+  const roles = { admin: [`orch-admins-${'x'.repeat(120)}`, 'orch-admins'], operator: ['orch-ops'] };
+  const others = Array.from({ length: 24 }, (_unused, index) => `group-${String(index)}`);
+  for (const [groups, role] of [
+    [[...others, 'orch-admins'], 'admin'],
+    [[roles.admin[0] ?? ''], 'admin'],
+    [[...others, 'orch-ops'], 'operator'],
+    [['orch-ops', ...others, 'orch-admins'], 'admin'],
+    [others, 'viewer'],
+  ] as const) {
+    const h = await startHarness(t, { auth: new GroupAuth([...groups]), web: { roles } });
+    await h.login();
+    assert.equal((await h.api('GET', '/api/status')).json().role, role, `${String(groups.length)} groups`);
+    assert.equal((await h.api('POST', '/api/kill-switch', { on: true })).status, role === 'admin' ? 200 : 403);
+  }
+});

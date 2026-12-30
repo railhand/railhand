@@ -89,6 +89,7 @@ When the call fails, the module throws an error with a short new message. The me
 | Answer | Kind |
 |---|---|
 | 400, 401, 403, 404, 422 | `permanent` |
+| 3xx, a redirect. The module does not follow it. | `unknown` |
 | 408, 429 and 5xx | `transient` |
 | 403 with `Retry-After` or a rate limit header | `transient` |
 | Another status, for example 410 for an archived channel | `unknown` |
@@ -104,7 +105,7 @@ A Slack post cannot be looked up. So a retry after a lost answer can show the sa
 
 ### Check
 
-`check()` is the function behind `railhand doctor`. It reads every variable that `slackWebhook.webhooks` names, each name once. It fails when a variable is empty or not set, or when its value is not an `https` URL. It sends no message and makes no network call. With no webhook in the config, it passes with a warning. See [Troubleshooting](troubleshooting.md#check-the-module).
+`check()` is the function behind `railhand doctor`. It reads every variable that `slackWebhook.webhooks` names, each name once. It fails when a variable is empty or not set, or when its value is not an `https` URL. It sends no message and makes no network call. With no webhook in the config, it passes with a warning. With entries but no `default`, it passes with a warning too, because `breaker` and `process-crash` have no project. See [Troubleshooting](troubleshooting.md#check-the-module).
 
 ## Files and data
 

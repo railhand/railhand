@@ -66,15 +66,14 @@ export class LoginLimiter {
     entry.lockedUntil = 0;
     const failure: Failure = { at: now };
     entry.failures.push(failure);
-    const lockedHere = entry.failures.length >= this.#max;
-    if (lockedHere) entry.lockedUntil = now + this.#lock;
+    if (entry.failures.length >= this.#max) entry.lockedUntil = now + this.#lock;
     this.#table.delete(key);
     this.#table.set(key, entry);
     this.#trim(now);
-    return { locked: false, attempt: this.#attempt(key, entry, failure, lockedHere) };
+    return { locked: false, attempt: this.#attempt(key, entry, failure) };
   }
 
-  #attempt(key: string, entry: Entry, failure: Failure, lockedHere: boolean): LoginAttempt {
+  #attempt(key: string, entry: Entry, failure: Failure): LoginAttempt {
     let done = false;
     const drop = (): void => {
       if (entry.failures.length === 0 && entry.lockedUntil === 0 && this.#table.get(key) === entry) this.#table.delete(key);
@@ -83,7 +82,8 @@ export class LoginLimiter {
       if (done) return;
       done = true;
       entry.failures = entry.failures.filter((other) => other !== failure);
-      if (lockedHere && entry.failures.length < this.#max) entry.lockedUntil = 0;
+      // The lock counted this try. Without it there may be too few failures, whichever try set the lock.
+      if (entry.failures.length < this.#max) entry.lockedUntil = 0;
       drop();
     };
     const succeed = (): void => {

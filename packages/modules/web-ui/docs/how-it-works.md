@@ -61,7 +61,7 @@ The login method `none` makes the same user for everybody: ID `local`, name `Loc
 
 With another method, `GET /` without a session sends the browser to `/login`. The method has the kind `form` or `redirect`:
 
-- A `form` method shows a form. `POST /login` checks the `Origin` header and gives the fields to the method. A good login sets the session cookie and goes to `/`. A bad login shows the form again.
+- A `form` method shows a form. `POST /login` checks the `Origin` header and gives the fields to the method. A good login sets the session cookie and goes to `/`. A bad login shows the form again. The form page has `<meta name="referrer" content="same-origin">`. Without it a browser would send `Origin: null` with the form, because of the header `Referrer-Policy: no-referrer`, and the login would be refused.
 - A `redirect` method sends the browser to the identity provider. The provider sends it back to `GET /login/callback`. The module answers with a page "Signed in" that moves on to `/`, because a `Strict` cookie is not sent after a redirect from another site.
 
 The state of a login in progress is in a second signed cookie, `aio_login`, for 10 minutes. A login without it shows "Login expired". A failed login shows "Login failed". The text of an error is shown only when it is an `OrchError`. Any other error shows "The login failed" and the real text goes to the log.
@@ -76,10 +76,10 @@ The top bar has the logo, the tabs, a health sign and the user name. The sign sa
 
 | Part | What you see and can do |
 |---|---|
-| Banners | A red banner when the kill switch is on. A banner for 24 hours after a crash was found, with the last heartbeat and the time when it was found. "Dismiss" hides it in this browser only. A red banner "The orchestrator does not answer since <time>" when a call fails. The old data stays and is marked. |
+| Banners | A red banner when the kill switch is on. A banner for 24 hours after a crash was found, with the last heartbeat and the time when it was found. "Dismiss" hides it in this browser only. A red banner "The orchestrator does not answer since <time>" when a call fails. When the server refuses a call with a 4xx answer, for example for a bad story filter, the banner shows the message of the server. Each call is used on its own, so the data of a failed call stays and is marked, and the other data is new. |
 | Stories view | Filters "My issues" and "Needs my attention", the button "Allow notifications" and the kill switch button. The form "Add issue". A table with key, summary, owner, state, who acts now, last update, links to the spec and pull requests, queue place, block reason and the count of open failures. |
-| A story row | "Details" shows the parts and the Team Lead report of a blocked story. The buttons "Check now", "Cancel" and "Resume" work for the row. |
-| Problems view | A card with start time, uptime, last crash, kill switch, breakers, module checks and last polls. Filters "Open only", story, what happened and time. The failure list, newest first. A row shows the full message, the decision, the masked log excerpt and the history. In `local` mode it also shows the log path with "Copy path". |
+| A story row | "Details" shows the parts and the Team Lead report of a blocked story. The buttons "Check now", "Cancel" and "Resume" work for the row. The keyboard focus stays on the same button or link when the table is drawn again. |
+| Problems view | A card with start time, uptime, last crash, kill switch, breakers, module checks and last polls. Filters "Open only", story, what happened and time. The failure list, newest first. A row shows the full message, the decision, the masked log excerpt and the history. An open row loads them again at each refresh. In `local` mode it also shows the log path with "Copy path". |
 | Recent notifications | The items of the notifier, at the end of the Problems view. |
 | Sign out and user | The user name, and "Sign out" when a login method is on. |
 
@@ -94,6 +94,7 @@ Other modules give sections through the control API. For example the module `atl
 - The page draws format 1 with ten element types: `group`, `text`, `number`, `toggle`, `select`, `multiselect`, `mapping`, `rows`, `info` and `action`. A section with another format shows only the card "This section uses format <n>. This web page shows only format 1".
 - An unknown type shows "This field type is not supported: <type>". Then Generate and Save are off for the section.
 - The draft of each section stays in memory while the page is open. The refresh every 30 seconds never redraws this view.
+- While a call of a section runs, the fields of the section are off. An answer of an older call of the section is ignored.
 - A field with `refresh` runs its action when it changes. An action that discards the draft asks "Discard your changes in this section?" when the draft has changes. A label such as "Reads Jira" marks an action that reads an outside system.
 - A message with a `fieldId` shows next to its field, with a colored bar on the left of the field. Other messages show at the top. A message names a field and never a row of it, because the contract has no row key for messages. The code has no `rowKey`.
 
@@ -193,7 +194,7 @@ Every answer comes from the control API, which masks secrets before the module s
 | Input of "Add issue" | 2000 characters, no control character |
 | Failure list | 200 records. `since` is 1 to 8760 hours |
 | Notifications | the last 100, each text at most 300 characters |
-| Session | `web.sessionHours`, up to 720. The user has at most 20 groups and 200 characters for each text |
+| Session | `web.sessionHours`, up to 720. The ID, name and e-mail of the user have at most 200 characters. With `web.roles` the session keeps only the groups that give the role. Without it, at most 20 groups |
 | Login in progress | 10 minutes |
 | Call of a settings provider | 25 seconds, set by the engine |
 

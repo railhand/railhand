@@ -58,3 +58,12 @@ test('TC-1720 the login method and the audit line get the client address from a 
   await send(service.port, { path: '/login', headers: { Host: service.host, 'X-Forwarded-For': '203.0.113.5' } });
   assert.deepEqual(auth.seen, ['203.0.113.5']);
 });
+
+test('TC-1718 a proxy written in another IPv6 form is the same proxy', () => {
+  for (const proxy of ['2001:db8::1', '2001:0db8::1', '2001:db8:0:0:0:0:0:1', '2001:DB8::0001']) {
+    assert.equal(clientAddress('2001:db8::1', '203.0.113.9', [proxy]), '203.0.113.9', proxy);
+    assert.equal(clientAddress(PROXY, '203.0.113.9, 2001:db8::1', [PROXY, proxy]), '203.0.113.9', `in a chain: ${proxy}`);
+  }
+  assert.equal(clientAddress('2001:db8::2', '203.0.113.9', ['2001:db8::1']), '2001:db8::2', 'another address is not the proxy');
+  assert.equal(clientAddress('fe80::1%en0', '203.0.113.9', ['2001:db8::1']), 'fe80::1%en0', 'a socket address with a zone');
+});

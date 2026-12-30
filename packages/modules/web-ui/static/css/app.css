@@ -198,6 +198,7 @@ tr.detail > td { background: var(--bg); }
 #settings-section h3 { margin: 0; font-size: 14px; }
 .group { margin: 0; padding: calc(var(--space) * 2); border: 1px solid var(--border); border-radius: var(--radius); display: grid; gap: calc(var(--space) * 1.5); min-width: 0; }
 .group legend { padding: 0 var(--space); font-weight: 600; }
+.settings-fields { margin: 0; padding: 0; border: 0; display: grid; gap: calc(var(--space) * 2); min-width: 0; }
 .field { display: grid; gap: 4px; }
 .field p { margin: 0; }
 .field-flagged { padding-left: calc(var(--space) * 1.5); border-left: 4px solid var(--info-text); }

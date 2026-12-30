@@ -1,7 +1,17 @@
-import { Client, InvalidCredentialsError, SizeLimitExceededError } from 'ldapts';
+import {
+  Client,
+  ConstraintViolationError,
+  FilterParser,
+  InappropriateAuthError,
+  InsufficientAccessError,
+  InvalidCredentialsError,
+  NoSuchObjectError,
+  SizeLimitExceededError,
+  UnwillingToPerformError,
+} from 'ldapts';
 import type { ClientOptions, Entry, SearchOptions, SearchResult } from 'ldapts';
 import { isLdapsUrl } from './config.ts';
-import { TooManyEntriesError, type ConnectSettings, type LdapConnect, type LdapConnection, type LdapEntry } from './connection.ts';
+import { SearchRefusedError, TooManyEntriesError, type ConnectSettings, type LdapConnect, type LdapConnection, type LdapEntry } from './connection.ts';
 
 /** The part of the `ldapts` `Client` that this plugin uses. A test can give a fake. */
 export interface LdaptsClient {
@@ -23,6 +33,46 @@ function toEntry(entry: Entry): LdapEntry {
   return { dn: entry.dn, attributes };
 }
 
+/**
+ * The answers that refuse a bind. Besides wrong credentials, a directory can refuse an account that is inactive or
+ * locked by its password policy with another result code. These tries are failed logins too.
+ */
+const BIND_REFUSALS = [InvalidCredentialsError, InappropriateAuthError, UnwillingToPerformError, ConstraintViolationError];
+
+/** The error of the seam for an error of a search. */
+function searchError(error: unknown): unknown {
+  if (error instanceof SizeLimitExceededError) return new TooManyEntriesError();
+  if (error instanceof NoSuchObjectError || error instanceof InsufficientAccessError) return new SearchRefusedError();
+  return error;
+}
+
+/**
+ * True when `ldapts` can read the filter. Do not pass on the error of the parser: its text holds the whole filter,
+ * and a filled filter has the typed user name, which is sometimes a password that was typed in the wrong field.
+ */
+export function isReadableFilter(filter: string): boolean {
+  try {
+    FilterParser.parseString(filter);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The largest limit that the server gets as `sizeLimit`. The user search asks for 2 entries only. */
+const MAX_SERVER_LIMIT = 2;
+/** The page size of a longer search. */
+const PAGE_SIZE = 500;
+
+/**
+ * How to limit a search. With a `sizeLimit`, `ldapts` gives a cut list without an error when the server stops at a
+ * limit. For the user search this is fine, because a cut list still shows that the filter is not unique. A group list
+ * must be complete, so it is read in pages without `sizeLimit`. Then a cut is an error.
+ */
+function sizeOptions(limit: number): SearchOptions {
+  return limit <= MAX_SERVER_LIMIT ? { sizeLimit: limit } : { paged: { pageSize: PAGE_SIZE } };
+}
+
 function connectionOf(client: LdaptsClient, timeoutMs: number): LdapConnection {
   return {
     async bind(dn, password) {
@@ -31,18 +81,21 @@ function connectionOf(client: LdaptsClient, timeoutMs: number): LdapConnection {
         await client.bind(dn, password);
         return true;
       } catch (error) {
-        if (error instanceof InvalidCredentialsError) return false;
+        if (BIND_REFUSALS.some((refusal) => error instanceof refusal)) return false;
         throw error;
       }
     },
     async search(baseDn, filter, attributes, limit) {
-      const options: SearchOptions = { scope: 'sub', filter, attributes, sizeLimit: limit, timeLimit: Math.ceil(timeoutMs / 1000), derefAliases: 'never' };
+      if (!isReadableFilter(filter)) throw new Error('The search filter cannot be read');
+      const options: SearchOptions = { scope: 'sub', filter, attributes, ...sizeOptions(limit), timeLimit: Math.ceil(timeoutMs / 1000), derefAliases: 'never' };
+      let found: Entry[];
       try {
-        return (await client.search(baseDn, options)).searchEntries.map(toEntry);
+        found = (await client.search(baseDn, options)).searchEntries;
       } catch (error) {
-        if (error instanceof SizeLimitExceededError) throw new TooManyEntriesError();
-        throw error;
+        throw searchError(error);
       }
+      if (found.length > limit) throw new TooManyEntriesError();
+      return found.map(toEntry);
     },
     async close() {
       try {

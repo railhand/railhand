@@ -53,11 +53,11 @@
     document.getElementById('notes-card').hidden = notes.length === 0;
   };
 
-  function copyButton(path) {
+  function copyButton(id, path) {
     return AO.el('button', {
       text: 'Copy path',
       className: 'small',
-      attrs: { type: 'button' },
+      attrs: { type: 'button', 'data-focus': 'copy ' + id },
       onClick: function () {
         const clipboard = window.navigator.clipboard;
         if (clipboard) clipboard.writeText(path);
@@ -80,33 +80,42 @@
       return AO.el('li', { text: AO.formatTime(event.time) + ' ' + event.status + (event.reason ? ': ' + event.reason : '') });
     })));
     if (local && info.logPath) {
-      box.appendChild(AO.el('div', { className: 'actions' }, [AO.el('code', { text: info.logPath }), copyButton(info.logPath)]));
+      box.appendChild(AO.el('div', { className: 'actions' }, [AO.el('code', { text: info.logPath }), copyButton(info.id, info.logPath)]));
     }
     return box;
   }
 
+  /** Loads the details of one record. A record changes over time, so they are loaded again and the old text stays until then. */
   function loadDetail(id, onChange) {
-    if (details[id]) return;
-    details[id] = { message: 'Loading...', history: [] };
+    if (!details[id]) details[id] = { message: 'Loading...', history: [] };
     AO.call('GET', '/api/failures/' + encodeURIComponent(id))
       .then(function (info) {
         details[id] = info;
         onChange();
       })
       .catch(function (error) {
-        details[id] = { message: error.message, history: [] };
+        // A failed reload keeps the details that the person reads. Only the record of the server has an `id`.
+        if (!details[id] || !details[id].id) details[id] = { message: error.message, history: [] };
         onChange();
       });
   }
+
+  /** Loads the details of all open rows again. The page calls it at each refresh. */
+  AO.reloadDetails = function (onChange) {
+    Object.keys(openIds).forEach(function (id) {
+      if (openIds[id]) loadDetail(id, onChange);
+    });
+  };
 
   function row(item, onChange, local) {
     const toggle = AO.el('button', {
       text: AO.formatTime(item.time),
       className: 'link-button',
-      attrs: { type: 'button', 'aria-expanded': openIds[item.id] ? 'true' : 'false' },
+      attrs: { type: 'button', 'aria-expanded': openIds[item.id] ? 'true' : 'false', 'data-focus': 'failure ' + item.id },
       onClick: function () {
         openIds[item.id] = !openIds[item.id];
         if (openIds[item.id]) loadDetail(item.id, onChange);
+        else details[item.id] = undefined;
         onChange();
       },
     });
@@ -132,7 +141,6 @@
   /** Shows the failure records, newest first. `filters.what` is applied here, the others by the server. */
   AO.renderProblems = function (failures, filters, local, onChange) {
     const body = document.getElementById('problems-body');
-    AO.clear(body);
     const shown = failures
       .filter(function (item) {
         return !filters.what || item.what === filters.what;
@@ -140,9 +148,12 @@
       .sort(function (a, b) {
         return a.time < b.time ? 1 : -1;
       });
-    shown.forEach(function (item) {
-      row(item, onChange, local).forEach(function (node) {
-        body.appendChild(node);
+    AO.redrawKeepingFocus(function () {
+      AO.clear(body);
+      shown.forEach(function (item) {
+        row(item, onChange, local).forEach(function (node) {
+          body.appendChild(node);
+        });
       });
     });
     document.getElementById('problems-empty').hidden = shown.length > 0;

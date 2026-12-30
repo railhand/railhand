@@ -92,10 +92,10 @@ The module never says which part of the login was wrong. An unknown user and a w
 | `Enter your user name and password` | permanent | The user name or the password is empty. |
 | `The user name is not valid` | permanent | The name is too long or has a control character. |
 | `The password is not valid` | permanent | The password is too long or has a NUL character. |
-| `Wrong user name or password` | permanent | No user, more than one user, a wrong password, a user outside the group of the AND form, or a refusal by the source limit. |
+| `Wrong user name or password` | permanent | No user, more than one user, a wrong password, a user outside the group of the AND form, or a refusal by the source limit. A directory can also refuse the bind of an inactive or locked account with the result code 19, 48 or 53. This is a failed login too. |
 | `Too many failed logins for this user. Try again in N minutes.` | permanent | The pair limit or the user name limit has a lock. |
 | `Access denied` | permanent | The password is right, but the user is in no group of `ldap.allowedGroups`. |
-| `The login service is not set up correctly` | permanent | The service account is refused, or its variable has no value. |
+| `The login service is not set up correctly` | permanent | The service account is refused, its variable has no value, or the directory refuses a search: `ldap.baseDn` does not exist or the account may not read it. |
 | `The directory is not reachable, try again later` | transient | Any other problem: network, TLS, time limit, or more than 1000 groups. |
 
 The module `web-ui` shows the text on the login page. For the same error it writes a line `login failed` with the reason to the log.
@@ -120,7 +120,7 @@ The module maps groups in three steps.
 
 1. In the group search form, each found group gets a name. The name is the first value of `ldap.groupNameAttribute`, or the DN of the group when the attribute is empty. A name appears once.
 2. With `ldap.allowedGroups`, the user must be in one of these groups. The module compares the name and the DN, and it ignores the letter case. Else the answer is `Access denied`.
-3. The names go to `web-ui` as the field `groups` of the user. The module `web-ui` keeps at most 20 groups in the session and cuts each name to 100 characters.
+3. The names go to `web-ui` as the field `groups` of the user. With `web.roles`, `web-ui` keeps in the session only the groups that give the role, with their full names. Without it, it keeps at most 20 groups and cuts each name to 100 characters.
 
 The module `auth-ldap` has no roles. The roles come from `web.roles` of `web-ui`. A user is `admin` when one group name equals an entry of `web.roles.admin`. Else the user is `operator` when a name equals an entry of `web.roles.operator`. Else the user is `viewer`. The comparison is exact, so the letter case counts. Without the key `web.roles`, every logged-in user is `admin`. A viewer reads the page, an operator changes stories and an admin also uses the kill switch and the settings. In the AND form of `ldap.groupFilter` the user has no groups, so with `web.roles` set every user is a `viewer`. Use the group search form when you need `admin` or `operator`.
 
@@ -169,7 +169,7 @@ The module has three limits. Each has its own table. A flood of one kind of key 
 - A refusal by the source limit shows `Wrong user name or password` and makes no directory call.
 - A good login clears only the failures of its pair. It cannot reset the source table.
 - Each table keeps at most 10000 keys. The oldest key without a lock goes first.
-- The key of a user name is the name after trim, NFKC and lower case. So `Alice` and `alice` are one user.
+- The key of a user name is the name after trim, NFKC and lower case, and a run of spaces counts as one space. So `Alice` and `alice` are one user, and `John  Smith` with two spaces is `John Smith`.
 - A request without an address is not counted in the source table.
 
 The address comes from `web-ui`. Behind a reverse proxy it is the address of the proxy, unless you list the proxy in `web.trustedProxies`. Then `web-ui` reads `X-Forwarded-For`. Without the list, all users share one source limit. A restart clears the tables.

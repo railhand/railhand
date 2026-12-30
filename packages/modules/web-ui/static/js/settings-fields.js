@@ -206,6 +206,10 @@
     return row;
   }
 
+  /**
+   * A table of rows. A cell edit puts a new list into the draft and does not draw the table again,
+   * so "Add row" and "Remove" read the draft at the click and never the list of the last drawing.
+   */
   function rowsField(ctx, element) {
     const rows = ctx.state.draft[element.id];
     const head = element.columns.map(function (column) {
@@ -215,7 +219,7 @@
       const remove = el('button', { text: 'Remove', className: 'small', attrs: { type: 'button', 'aria-label': 'Remove row ' + (index + 1) } });
       remove.disabled = !!element.readOnly;
       remove.addEventListener('click', function () {
-        ctx.changed(element, rows.filter(function (_, at) {
+        ctx.changed(element, ctx.state.draft[element.id].filter(function (_, at) {
           return at !== index;
         }));
         ctx.redraw();
@@ -228,7 +232,7 @@
     const add = el('button', { text: 'Add row', className: 'small', attrs: { type: 'button' } });
     add.disabled = !!element.readOnly || rows.length >= element.maxRows;
     add.addEventListener('click', function () {
-      ctx.changed(element, rows.concat([blankRow(element)]));
+      ctx.changed(element, ctx.state.draft[element.id].concat([blankRow(element)]));
       ctx.redraw();
     });
     const table = el('table', { className: 'inner-table' }, [

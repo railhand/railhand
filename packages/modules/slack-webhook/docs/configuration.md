@@ -45,6 +45,8 @@ For each notification the module takes the project key and looks for an entry wi
 
 The project key is the field `projectKey` of the notification. When that field is missing, the module takes the part of the story key before the last dash. The story key `PROJ-12` gives `PROJ`. A key without a dash gives no project, so only `default` can match.
 
+The notifications `breaker` and `process-crash` are about the whole process. They have no story and no project, so only `default` gets them. These are messages for the person who runs `railhand`. With entries for projects only, they are not sent to Slack, and `railhand doctor` warns about this.
+
 Two entries can name the same variable. The check reads each variable once.
 
 ## Environment variables and secrets

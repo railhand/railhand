@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { buildNotification, describeNotifierContract } from '@railhand/core-testkit';
-import { POWERSHELL_APP_ID, TOAST_SCRIPT } from '../src/commands.ts';
+import { POWERSHELL_APP_ID, probeCommand, TOAST_SCRIPT } from '../src/commands.ts';
 import { createDesktopNotifier } from '../src/notifier.ts';
 import { envOf, fakeExecContext, firstCall, OK, type ExecCall } from './helpers.ts';
 
 const BASE_ENV = { PATH: '/usr/bin', DISPLAY: ':0' };
 const EVIL = 'a"; rm -rf ~; "b';
+/** The nine variables of AC-1602.4. */
+const ALLOWED = ['PATH', 'HOME', 'DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR', 'WAYLAND_DISPLAY', 'SystemRoot', 'USERPROFILE', 'LANG'];
 
 async function notifyOn(platform: NodeJS.Platform, overrides = {}): Promise<ExecCall> {
   const { ctx, calls } = await fakeExecContext();
@@ -122,6 +124,32 @@ describe('desktop notifier environment', () => {
     const env = { PATH: '/usr/bin', HOME: '/home/u', LANG: 'C', GITHUB_TOKEN: 'ghp_secret', RAILHAND_TOKEN: 'x', DISPLAY: ':0' };
     await createDesktopNotifier({ ctx, platform: 'linux', env }).notify(buildNotification());
     assert.deepEqual(envOf(firstCall(calls)), { PATH: '/usr/bin', HOME: '/home/u', LANG: 'C', DISPLAY: ':0' });
+  });
+
+  test('TC-1604 all allowed variables reach the program', async () => {
+    const { ctx, calls } = await fakeExecContext();
+    const allowed = Object.fromEntries(ALLOWED.map((name) => [name, `v-${name}`]));
+    await createDesktopNotifier({ ctx, platform: 'linux', env: { ...allowed, GITHUB_TOKEN: 'fake' } }).notify(buildNotification());
+    assert.deepEqual(envOf(firstCall(calls)), allowed);
+  });
+
+  test('TC-1604 the default environment has no other variable of the process', async (t) => {
+    process.env.RAILHAND_TEST_TOKEN = 'fake';
+    t.after(() => {
+      delete process.env.RAILHAND_TEST_TOKEN;
+    });
+    const { ctx, calls } = await fakeExecContext();
+    await createDesktopNotifier({ ctx, platform: 'linux' }).notify(buildNotification());
+    const others = Object.keys(envOf(firstCall(calls))).filter((name) => !ALLOWED.includes(name));
+    assert.deepEqual(others, []);
+  });
+});
+
+describe('desktop notifier probe', () => {
+  test('TC-1605 the probe of each system shows nothing and waits for nothing', () => {
+    assert.deepEqual(probeCommand('linux'), { command: 'notify-send', args: ['--version'] });
+    assert.deepEqual(probeCommand('darwin'), { command: 'osascript', args: ['-e', 'return 1'] });
+    assert.deepEqual(probeCommand('win32'), { command: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', 'exit 0'] });
   });
 });
 

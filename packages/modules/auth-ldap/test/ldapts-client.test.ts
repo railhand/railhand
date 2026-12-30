@@ -1,8 +1,20 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { InvalidCredentialsError, SizeLimitExceededError, type ClientOptions, type SearchOptions } from 'ldapts';
-import { TooManyEntriesError } from '../src/connection.ts';
+import { test, type TestContext } from 'node:test';
+import {
+  Client,
+  ConstraintViolationError,
+  InappropriateAuthError,
+  InsufficientAccessError,
+  InvalidCredentialsError,
+  NoSuchObjectError,
+  SizeLimitExceededError,
+  UnwillingToPerformError,
+  type ClientOptions,
+  type SearchOptions,
+} from 'ldapts';
+import { SearchRefusedError, TooManyEntriesError, type LdapConnection } from '../src/connection.ts';
 import { createLdaptsConnect, type LdaptsClient } from '../src/ldapts-client.ts';
+import { startLdapServer, type Page } from './ldap-server.ts';
 
 interface Calls {
   options?: ClientOptions;
@@ -110,4 +122,57 @@ test('close unbinds and ignores an error of the unbind', async () => {
   await createLdaptsConnect(settings, fakeClient(calls))().close();
   assert.equal(calls.unbinds, 1);
   await createLdaptsConnect(settings, fakeClient(newCalls(), { unbind: () => Promise.reject(new Error('gone')) }))().close();
+});
+
+/** A connection with the real `ldapts` client to the small test server. It is closed when the test ends. */
+async function realConnection(t: TestContext, pages: Page[]): Promise<LdapConnection> {
+  const port = await startLdapServer(t, pages);
+  const connection = createLdaptsConnect(settings, () => new Client({ url: `ldap://127.0.0.1:${String(port)}`, timeout: 5000, connectTimeout: 5000 }))();
+  t.after(() => connection.close());
+  return connection;
+}
+
+const namesOf = async (connection: LdapConnection, limit: number): Promise<(string | undefined)[]> =>
+  (await connection.search('dc=x', '(member=uid=a)', ['cn'], limit)).map((entry) => entry.attributes.cn?.[0]);
+
+test('TC-1908 a group list that the server cuts at its size limit is an error and not a short list', async (t) => {
+  const connection = await realConnection(t, [{ names: ['a', 'b'], code: 4 }]);
+  await assert.rejects(namesOf(connection, 1000), TooManyEntriesError);
+});
+
+test('all pages of a long group list are read', async (t) => {
+  const connection = await realConnection(t, [{ names: ['a', 'b'], cookie: 'next' }, { names: ['c'] }]);
+  assert.deepEqual(await namesOf(connection, 1000), ['a', 'b', 'c']);
+});
+
+test('more entries than the limit are an error', async (t) => {
+  const connection = await realConnection(t, [{ names: ['a', 'b'], cookie: 'next' }, { names: ['c', 'd'] }]);
+  await assert.rejects(namesOf(connection, 3), TooManyEntriesError);
+});
+
+test('the user search with its limit of 2 still gets a cut answer, so the filter is seen as not unique', async (t) => {
+  const connection = await realConnection(t, [{ names: ['a', 'b'], code: 4 }]);
+  assert.deepEqual(await namesOf(connection, 2), ['a', 'b']);
+});
+
+test('a filter that the library cannot read fails with a text without the filter and the typed name', async (t) => {
+  const connection = await realConnection(t, []);
+  await assert.rejects(connection.search('dc=x', '(&(objectClass=person) (uid=MyTypedSecret-99))', [], 2), (error: Error) => {
+    assert.equal(error.message, 'The search filter cannot be read');
+    return true;
+  });
+});
+
+test('a bind that the directory refuses with another result code is false, so the try counts', async () => {
+  for (const refusal of [new InappropriateAuthError('48'), new UnwillingToPerformError('53'), new ConstraintViolationError('19')]) {
+    const connection = createLdaptsConnect(settings, fakeClient(newCalls(), { bind: () => Promise.reject(refusal) }))();
+    assert.equal(await connection.bind('uid=a', 'pw'), false, refusal.name);
+  }
+});
+
+test('a search with a wrong base DN or without read rights is a SearchRefusedError', async () => {
+  for (const refusal of [new NoSuchObjectError('32'), new InsufficientAccessError('50')]) {
+    const connection = createLdaptsConnect(settings, fakeClient(newCalls(), { search: () => Promise.reject(refusal) }))();
+    await assert.rejects(connection.search('dc=x', '(uid=a)', [], 2), SearchRefusedError, refusal.name);
+  }
 });

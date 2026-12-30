@@ -86,7 +86,7 @@ Code is in `src/` and `static/`:
 - `src/login.ts` and `src/login-page.ts` (login routes), `src/session.ts` (signed cookies and CSRF token), `src/csrf.ts` (Host and Origin checks).
 - `src/headers.ts`, `src/body.ts`, `src/static.ts` (the fixed list of page files), `src/config.ts`, `src/auth-none.ts`, `src/notifier.ts`.
 - `static/`: plain HTML, CSS, JavaScript and SVG with no library and no build step. The page "Settings" is `static/js/settings-model.js` (logic without the DOM), `settings-fields.js` (one function for each element type) and `settings.js` (the view and the calls).
-- `test/`: real `node:http` tests on random ports with a fake control API. `test/demo.ts` is for `npm run demo`.
+- `test/`: real `node:http` tests on random ports with a fake control API. The page scripts run with `node:vm` in a very small fake browser (`test/fake-page.ts`). `test/demo.ts` is for `npm run demo`.
 
 Write the test first, then the code. The full rules are in [AGENTS.md](AGENTS.md). A person must review every change of `csrf.ts`, `session.ts`, `server.ts`, `login.ts`, `api.ts` and `settings-api.ts`.
 
@@ -187,7 +187,7 @@ The config key list of the module is `web`. A config without the `web` block mak
 - A JSON body can have at most 64 KB (413 above). A request has 30 seconds to end (503 after that).
 - At most 200 failure records are sent.
 - The page keeps the last 100 notifications in memory. They are lost at a restart.
-- A session cookie holds the user (ID, name and email cut to 200 characters, at most 20 groups). The groups are dropped when the user data is over 2800 bytes, so the cookie stays under 4096 bytes.
+- A session cookie holds the user (ID, name and email cut to 200 characters). With `web.roles` it holds only the groups that give the role, at most one admin group and one operator group, with their full names. So the role does not depend on the number or the order of the groups. Without `web.roles` it holds at most 20 groups, each cut to 100 characters. The groups are dropped when the user data is over 2800 bytes, so the cookie stays under 4096 bytes.
 - The login of a session is not shared between processes. Use one process or the same `sessionSecretEnv` everywhere. A logout is remembered in memory only, so after a restart a copy of an old cookie works again until it expires.
 
 ## Troubleshooting
@@ -201,7 +201,7 @@ The config key list of the module is `web`. A config without the `web` block mak
 | A button gives 403 | The `Origin` or the CSRF token is wrong. Reload the page. A proxy that changes the `Origin` header breaks this. |
 | `EADDRINUSE` | Another program uses the port. Change `web.port`. |
 | No settings sections are available | Settings come from selected modules, not from `web-ui`. To see Jira workflow settings, replace `modules.tracker` with `atlassian`, add the block `atlassian` (`siteUrl`, `auth`) and restart `railhand serve`. Do not add a second `modules` block. The stories then come from Jira and not from your Markdown files. See [local-atlassian.yaml](../../cli/examples/config/local-atlassian.yaml). |
-| The page says "The orchestrator does not answer" | A call to the core failed. The last data stays visible and is marked as old. |
+| The page says "The orchestrator does not answer" | A call to the core failed. The last data of that call stays visible and is marked as old. The other calls still update the page, so the kill switch keeps working. |
 | After a restart the page asks for a login | In local mode the key is random for each process. Set `sessionSecretEnv` to keep sessions. |
 
 ## Examples
@@ -231,6 +231,9 @@ Rules: every `POST` needs the `Origin` of the server and the header `X-CSRF-Toke
 ## Manual check list (TC-1709)
 
 Run `npm run demo -w @railhand/web-ui`, open `http://127.0.0.1:8787` in a browser and check each item. A person marks the list in the manual smoke test (`e2e/SMOKE.md`).
+
+Form login in a real browser. The demo has no login, so this needs a service setup with `auth-ldap`:
+- [ ] A login with a good user name and password on the form opens the page. A wrong password shows the form again with the error.
 
 AC-1703.4, views and refresh:
 - [ ] `#stories` shows the table of stories and `#problems` shows the failure list. The browser back button switches the view.
@@ -300,6 +303,7 @@ The spec leaves these details open. Each one is the simplest solution that chang
 - **Config and adapters.** The config key is `web`. The `web` block is optional. Without it `create` makes no adapter. With it, `create` makes the `WebUi`, the `Notifier` `web-ui` and the `AuthProvider` `none`. `create` and `start` check the same rules.
 - **Extra service rules.** In service mode `publicUrl` must be `https`, `sessionSecretEnv` must name a variable with at least 32 characters, and the login method must be the one that `web.auth` names. The accepted `Host` header is the host of `publicUrl`. The module does not trust `X-Forwarded-*` headers.
 - **Session.** The cookie is `<base64url JSON>.<HMAC SHA-256>` with the user, a random session ID and the expiry. The cookie name is `aio_session`. In service mode it is `__Host-aio_session` and `Secure`. The CSRF token is the HMAC of the session ID, so no server state is needed. A logout puts the session ID in a memory list until the expiry.
+- **Referrer policy of the login form.** Every response has `Referrer-Policy: no-referrer`. A browser then sends `Origin: null` with an HTML form POST. So the page with the login form, and no other page, has `<meta name="referrer" content="same-origin">`. The `Origin` check of `POST /login` stays strict.
 - **Login state cookie.** A login in progress keeps its `saved` data in a second signed cookie (`aio_login`, 10 minutes). It is `SameSite=Lax` because the identity provider sends the browser back from another site. After a redirect login the server answers with a page with a meta refresh to `/`, because a `Strict` cookie is not sent when another site starts a redirect chain.
 - **Session for `none`.** `GET /` makes a session when the cookie is missing, wrong or expired. API calls without a valid session get 401. In local mode with `none`, any program on the same computer that can reach the port gets a session, so local mode is for one trusted user.
 - **CSP.** The header starts with `default-src 'self'` and adds `base-uri 'none'`, `form-action 'self'` and `frame-ancestors 'none'`. Other headers added: `Cross-Origin-Resource-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`, `Cache-Control: no-store`, and `Strict-Transport-Security` in service mode.
@@ -307,7 +311,7 @@ The spec leaves these details open. Each one is the simplest solution that chang
 - **Settings answers.** A settings route sends the JSON of the control API with the status of AC-1706.4. A refusal of the role is a 403 with an audit line for every settings route, also for `GET /api/settings` and `open` (`settings-list` and `settings-open`), but a good `open` and a good list write no line. The settings audit line has the fields `section` and `actionId`, and the `detail` is only the error code of a failed result. A control API that throws gives 502 "The settings call failed", and the detail is not sent and not logged. A `save` when the control API has no `save` gives 409 `save-unavailable`. The control API checks the draft (`invalid-draft`), so the module only checks that `draft` is an object. `fileHash` must be hex text.
 - **Settings page.** The page has three script files for the view, `settings-model.js`, `settings-fields.js` and `settings.js`, because the lint rule allows 400 lines per file and the spec names two files. The draft of each section stays in memory while the page is open, and a change of a field removes a Generate result that no longer fits. The page loads the list of sections once when the view is first shown. The 30 second refresh does not draw this view. The page calls the settings routes with its own `fetch` code, because the answer of an error (a result with a code) must stay readable. `DEMO_SETUP=1` makes the demo status say `setupMode: true`. A field that has messages gets a bar on its left side from its label to its last message (`field-flagged`), so a message below a table with row lines still shows which field it belongs to. The bar has the color of the most serious level. A message names only a field (`fieldId`), not a row of it.
 - **Answers.** `GET /api/issues` answers `{ "issues": [...] }` and fills `queue` from `ControlApi.queue()` when a story has none. `GET /api/failures` answers `{ "failures": [...] }`. `/api/status` answers the `ProcessStatus` plus `csrfToken`, `user`, `mode`, `local`, `authKind` and `notifications`.
-- **"My issues".** The query `mine=1` becomes `owner = currentTrackerUser(user).id`. The control API treats the `owner` filter of `listStories` as a tracker user ID. When no tracker user is found the list is empty.
+- **"My issues".** The query `mine=1` becomes `owner = currentTrackerUser(user).id`. The control API treats the `owner` filter of `listStories` as a tracker user ID. When no tracker user is found the list is empty and the page shows `No tracker user was found for you`.
 - **Errors.** Errors of `addIssue`, `act` and `setKillSwitch` are sent as 400 with the message of the error (control characters removed, at most 300 characters) only when the error is an `OrchError`, because the control API promises masked text for it. Any other error gives the fixed text "The action failed" and its detail goes to the `audit` log line. The login page works the same way: the text of a login plugin error is shown only for an `OrchError`, otherwise the page says "The login failed" and the real text goes to the log. Errors of read calls give 502 "The orchestrator does not answer" without details.
 - **Story file path.** In service mode `addIssue` refuses an input that looks like a file path (starts with `/`, `~`, `.`, `file:` or a drive letter, or has a backslash), so a remote user cannot point the server to its own files.
 - **Audit.** Every change and every refused `POST` is logged with the module logger as `audit` with the fields `action`, `target`, `userId`, `userName`, `ok`, `detail` and `remote`. The control API writes its own audit line too (AC-813.1).
