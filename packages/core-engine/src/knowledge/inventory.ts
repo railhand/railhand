@@ -2,21 +2,29 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import { z } from 'zod';
-import { globMatch } from '../gates/glob.ts';
+import { compileGlob } from '../gates/glob.ts';
 import { INPUT_CATEGORIES } from './known-files.ts';
 import type { KnownFiles } from './known-files.ts';
 import type { InputFile, Inventory } from './types.ts';
 
-/** The category of a path, or `undefined` for a file that is not an input (AC-502.1). */
+/**
+ * Gives the category of a path, or `undefined` for a file that is not an input (AC-502.1). Each pattern is prepared once,
+ * because a large repository has many thousands of files, and each file is tested against all patterns.
+ * A pattern with a slash is tested against the whole path, the others against the file name.
+ */
+function categorizer(patterns: KnownFiles): (path: string) => string | undefined {
+  const rules = INPUT_CATEGORIES.flatMap((category) =>
+    (patterns.categories[category] ?? []).map((pattern) => ({ category, wholePath: pattern.includes('/'), matches: compileGlob(pattern) })),
+  );
+  return (path) => {
+    const name = posix.basename(path);
+    return rules.find((rule) => rule.matches(rule.wholePath ? path : name))?.category;
+  };
+}
+
+/** The category of one path, or `undefined` for a file that is not an input (AC-502.1). */
 export function matchCategory(path: string, patterns: KnownFiles): string | undefined {
-  const name = posix.basename(path);
-  for (const category of INPUT_CATEGORIES) {
-    for (const pattern of patterns.categories[category] ?? []) {
-      const target = pattern.includes('/') ? path : name;
-      if (globMatch(pattern, target)) return category;
-    }
-  }
-  return undefined;
+  return categorizer(patterns)(path);
 }
 
 function extensionOf(path: string): string {
@@ -36,10 +44,11 @@ export async function buildInventory(
 ): Promise<Inventory> {
   const extensions: Record<string, number> = {};
   const inputs: InputFile[] = [];
+  const categoryOf = categorizer(patterns);
   for (const path of [...files].sort()) {
     const ext = extensionOf(path);
     extensions[ext] = (extensions[ext] ?? 0) + 1;
-    const category = matchCategory(path, patterns);
+    const category = categoryOf(path);
     if (category === undefined) continue;
     try {
       inputs.push({ path, category, sha256: createHash('sha256').update(await readFile(path)).digest('hex') });

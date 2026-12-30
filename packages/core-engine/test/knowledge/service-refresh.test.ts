@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CoreConfigSchema } from '../../src/config/core-schema.ts';
+import { KnowledgeStore } from '../../src/knowledge/files.ts';
 import { knowledgeDirOf } from '../../src/knowledge/kinds.ts';
-import { approveAndPrepare, knowledge, makeRig, profileText, REPO, rulesText, STORY } from './service-helpers.ts';
+import { atomicWrite } from '../../src/platform/files.ts';
+import { approveAndPrepare, knowledge, libraryFile, makeRig, profileText, REPO, rulesText, STORY } from './service-helpers.ts';
 import type { Rig } from './service-helpers.ts';
 import type { RefreshCall } from '../../src/knowledge/types.ts';
 
@@ -106,6 +108,7 @@ test('TC-808 two parallel prepares of one repository run one after the other', a
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
+  const started = Promise.withResolvers<undefined>();
   rig.git.sync = () => {
     order.push('sync');
     return Promise.resolve('c1');
@@ -113,6 +116,7 @@ test('TC-808 two parallel prepares of one repository run one after the other', a
   rig.units.analyzeQueue = [
     async () => {
       order.push('analyze-start');
+      started.resolve(undefined);
       await gate;
       order.push('analyze-end');
       return { ok: true, result: knowledge() };
@@ -120,10 +124,70 @@ test('TC-808 two parallel prepares of one repository run one after the other', a
   ];
   const first = rig.service.prepare(REPO, STORY);
   const second = rig.service.prepare(REPO, STORY);
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await started.promise;
   assert.deepEqual(order, ['sync', 'analyze-start']);
   release();
   await Promise.all([first, second]);
   assert.deepEqual(order.slice(0, 4), ['sync', 'analyze-start', 'analyze-end', 'sync']);
   assert.equal(rig.units.count('analyze'), 1);
+});
+
+/** A `profile.md` that the engine cannot read: broken YAML, and values of a wrong type. */
+const UNREADABLE_PROFILES: [string, string][] = [
+  ['invalid YAML in the front matter', profileText().replace('autonomy: full', 'note: Build: Maven')],
+  ['a boolean in env', profileText({}, { env: { CI: true } })],
+  ['a command with no value', profileText({ lint: null })],
+];
+
+for (const [name, content] of UNREADABLE_PROFILES) {
+  test(`a refreshed profile with ${name} is not saved and the old commands stay`, async (t) => {
+    const rig = await readyRig(t);
+    const file = join(dirOf(rig.root), 'profile.md');
+    const before = await readFile(file, 'utf8');
+    rig.clock.advance(8 * 86_400_000);
+    rig.units.refreshQueue = [(call) => ({ ok: true, result: call.variables.currentFile?.includes('# Profile') === true ? { changed: true, content, changeLogLine: 'changed' } : { changed: false } })];
+    const result = await rig.service.prepare(REPO, STORY);
+    assert.equal(result.status, 'ready');
+    assert.match(result.warnings.join('\n'), /profile\.md was not refreshed.*profile\.md has no valid front matter|profile\.md was not refreshed.*front matter is not valid/);
+    const after = await readFile(file, 'utf8');
+    assert.match(after, /fullCheck: mvn clean verify/);
+    assert.equal(after.replace(/^(validated|sourceCommit|inputsHash):.*$/gm, ''), before.replace(/^(validated|sourceCommit|inputsHash):.*$/gm, ''));
+  });
+}
+
+test('the refresh of an unreadable profile gets the reason for its repair run', async (t) => {
+  const problems = await refreshProblems(t, '# Profile', UNREADABLE_PROFILES.map(([, content]) => content));
+  assert.match(problems[0]?.join() ?? '', /profile\.md has no valid front matter/);
+  assert.match(problems[1]?.join() ?? '', /env\.CI/);
+  assert.match(problems[2]?.join() ?? '', /commands\.lint/);
+});
+
+/** Makes the write of one knowledge file fail, like a kill between the history step and the write of a save. */
+function failWriteOf(t: Parameters<typeof makeRig>[0], file: string): void {
+  t.mock.method(KnowledgeStore.prototype, 'write', async function (this: KnowledgeStore, name: string, text: string) {
+    if (name === file) throw new Error('killed before the write');
+    await atomicWrite(this.path(name), text);
+  });
+}
+
+test('a save that stops after the history step keeps the current file', async (t) => {
+  const rig = await readyRig(t);
+  rig.clock.advance(8 * 86_400_000);
+  rig.units.refreshQueue = standardsChange('The new rule text.');
+  failWriteOf(t, 'standards.md');
+  await assert.rejects(rig.service.prepare(REPO, STORY), /killed before the write/);
+  assert.match(await readFile(join(dirOf(rig.root), 'standards.md'), 'utf8'), /The rule text\./);
+  assert.ok((await readdir(join(dirOf(rig.root), 'history'))).includes('standards-2026-10-28T10-00-00Z.md'));
+});
+
+test('a best-practices save that stops after the history step keeps the current file', async (t) => {
+  const rig = await readyRig(t);
+  const file = join(dirOf(rig.root), 'best-practices', 'spring-boot.md');
+  const before = await readFile(file, 'utf8');
+  rig.provider.files.set('spring-boot/common.md', libraryFile('2026-10-05', '### BP-SPRING-001 A newer rule\nText.\n'));
+  failWriteOf(t, 'best-practices/spring-boot.md');
+  const result = await rig.service.prepare(REPO, STORY);
+  assert.equal(result.status, 'ready');
+  assert.match(result.warnings.join('\n'), /killed before the write/);
+  assert.equal(await readFile(file, 'utf8'), before);
 });

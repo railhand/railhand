@@ -2,14 +2,13 @@ import { createHash } from 'node:crypto';
 import type { LibraryFileRef } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import { checkBeforeSave, describeFindings } from './checks.ts';
-import { mergeBestPractices, newestLine, parseIndex, versionLine } from './best-practices.ts';
-import type { KnowledgeStore } from './files.ts';
+import { chooseLine, mergeBestPractices, parseIndex, ruleBlocks } from './best-practices.ts';
+import type { KnowledgeFile, KnowledgeStore } from './files.ts';
 import { parseDuration } from './freshness.ts';
 import { isoSeconds } from './kinds.ts';
 import { readProfile } from './profile.ts';
 import type { Profile } from './profile.ts';
 import type { KnowledgeContext, KnowledgeMeta } from './types.ts';
-import { cleanVersion } from './version.ts';
 
 type Technology = Profile['technologies'][number];
 
@@ -68,19 +67,16 @@ async function select(ctx: KnowledgeContext, refs: readonly LibraryFileRef[], te
   const indexRef = own.find((ref) => ref.file === 'index.md');
   const index = indexRef === undefined ? undefined : parseIndex((await ctx.provider.read(indexRef)) ?? '');
   if (index === undefined) return undefined;
-  const cleaned = cleanVersion(tech.version);
-  const newest = newestLine(index);
-  const selected: { line: string; fallback?: string } = cleaned === undefined ? { line: newest ?? '' } : versionLine(index, cleaned);
-  const exact = cleaned === undefined || index.lines.includes(selected.line);
-  const lineName = exact ? selected.line : selected.fallback;
+  const choice = chooseLine(index, tech.version, own.map((ref) => ref.file));
+  const lineFile = choice.used === undefined ? undefined : `${choice.used}.md`;
   return {
     index,
-    line: selected.line,
-    exact,
-    version: cleaned ?? newest ?? 'unknown',
-    unparsed: cleaned === undefined && tech.version.trim() !== '',
+    line: choice.line,
+    exact: !choice.missing,
+    version: choice.version ?? (choice.line === '' ? 'unknown' : choice.line),
+    unparsed: choice.version === undefined && tech.version.trim() !== '',
     commonRef: own.find((ref) => ref.file === 'common.md'),
-    lineRef: lineName === undefined || lineName === '' ? undefined : own.find((ref) => ref.file === `${lineName}.md`),
+    lineRef: own.find((ref) => ref.file === lineFile),
   };
 }
 
@@ -105,6 +101,14 @@ async function readRef(ctx: KnowledgeContext, ref: LibraryFileRef | undefined): 
   return ref === undefined ? undefined : ctx.provider.read(ref);
 }
 
+/**
+ * True when the new merge has the library files and the rules of the file that is there. The rules are compared too, because
+ * an override of a team changes them without a new date in the list of the library (AC-509.4).
+ */
+function isUpToDate(existing: KnowledgeFile, libraryFiles: readonly string[], text: string): boolean {
+  return JSON.stringify(existing.meta?.libraryFiles ?? []) === JSON.stringify(libraryFiles) && ruleBlocks(existing.text) === ruleBlocks(text);
+}
+
 /** Merges the library files of one technology. A technology without library files is skipped. */
 async function mergeOne(ctx: KnowledgeContext, store: KnowledgeStore, refs: readonly LibraryFileRef[], tech: Technology): Promise<void> {
   if (!PLAIN_NAME.test(tech.name)) {
@@ -121,10 +125,10 @@ async function mergeOne(ctx: KnowledgeContext, store: KnowledgeStore, refs: read
   const libraryFiles = used.map(refKey);
   const name = `best-practices/${tech.name}.md`;
   const existing = await store.read(name);
-  if (existing !== undefined && JSON.stringify(existing.meta?.libraryFiles ?? []) === JSON.stringify(libraryFiles)) return;
   const now = isoSeconds(ctx.clock.now());
   const meta = metaFor(ctx, { name: tech.name, version: chosen.version }, libraryFiles, existing?.meta?.created, now);
   const text = mergeBestPractices(chosen.index, await readRef(ctx, chosen.commonRef), await readRef(ctx, chosen.lineRef), meta);
+  if (existing !== undefined && isUpToDate(existing, libraryFiles, text)) return;
   const findings = await checkBeforeSave(text, 'best-practices', ctx.options.config.knowledge.maxFileKb, ctx.scan);
   if (findings.length > 0) {
     const message = `${name} was not saved: ${describeFindings(findings)}`;
@@ -132,7 +136,7 @@ async function mergeOne(ctx: KnowledgeContext, store: KnowledgeStore, refs: read
     ctx.warnings.push(message);
     return;
   }
-  if (existing !== undefined) await store.archive(name, now);
+  if (existing !== undefined) await store.copyToHistory(name, now);
   await store.write(name, text);
   if (!chosen.exact) await notifyMissing(ctx, tech, chosen.line);
 }

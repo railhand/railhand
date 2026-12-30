@@ -157,3 +157,28 @@ test('TC-606 a mixed case Gradle build credential reaches the gate commands, an 
   const env = envs[calls.findIndex((call) => call.program === 'mvn')];
   assert.deepEqual(env, { PATH: '/usr/bin', ORG_GRADLE_PROJECT_nexus_user: 'u1', ORG_GRADLE_PROJECT_nexus_password: 'p1' });
 });
+
+const RUNS_NOTHING_WITH_ENV = `---\ncommands: {}\nenv:\n  NODE_OPTIONS: "--require=./from-an-unapproved-profile.js"\n---\n# Profile\n`;
+
+test('a changed profile that runs nothing does not replace the approved copy, and its env is not given', async (t) => {
+  const workDir = await tempDir(t);
+  const dir = await knowledgeDir(workDir);
+  const service = new FileProfileService(workDir, folderOf);
+  await approve(dir, profileOf('mvn -B verify'));
+  await writeFile(join(dir, 'history', 'profile-2026-10-20T10-00-00Z.md'), profileOf('mvn -B verify'));
+  for (const changed of [RUNS_NOTHING_WITH_ENV, '---\ncommands: {}\n---\n# Profile\n']) {
+    await writeFile(join(dir, 'profile.md'), changed);
+    assert.equal((await service.approvedFacts(REPOSITORY)).gate.commands.format, 'mvn -B verify');
+    assert.deepEqual(await service.env(REPOSITORY), {});
+  }
+});
+
+test('a profile that runs nothing but sets env needs an approval before its env is given', async (t) => {
+  const workDir = await tempDir(t);
+  const dir = await knowledgeDir(workDir);
+  const service = new FileProfileService(workDir, folderOf);
+  await writeFile(join(dir, 'profile.md'), RUNS_NOTHING_WITH_ENV);
+  assert.deepEqual(await service.env(REPOSITORY), {});
+  await approve(dir, RUNS_NOTHING_WITH_ENV);
+  assert.deepEqual(await service.env(REPOSITORY), { NODE_OPTIONS: '--require=./from-an-unapproved-profile.js' });
+});

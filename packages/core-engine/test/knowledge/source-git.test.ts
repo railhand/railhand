@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { NULL_DEVICE, runGit, tempDir } from '@railhand/core-testkit';
 import { createSourceGit } from '../../src/knowledge/source-git.ts';
@@ -110,4 +110,55 @@ test('TC-866 a source clone of another repository is cloned again and never read
   await git.sync(second, dir);
   assert.equal(await readFile(join(dir, 'README.md'), 'utf8'), 'team-b\n');
   assert.equal((await runGit(['config', '--get', 'remote.origin.url'], { cwd: dir })).trim(), second.sourceUrl);
+});
+
+test('a git lock file that a kill left does not block the source clone', async (t) => {
+  const { local, root, first } = await setup(t);
+  const source = join(root, 'work', 'source');
+  const git = createSourceGit();
+  const repo: RepoRef = { name: 'demo', sourceUrl: local, defaultBranch: 'main', gitEnv: GIT_ENV };
+  await git.sync(repo, source);
+  await writeFile(join(source, '.git', 'index.lock'), '');
+  assert.equal(await git.sync(repo, source), first);
+  await assert.rejects(stat(join(source, '.git', 'index.lock')));
+  // A lock of a ref makes the fetch fail, when the branch of the remote moved.
+  await runGit(['checkout', 'main'], { cwd: local });
+  await writeFile(join(local, 'pom.xml'), '<project>2</project>\n');
+  const next = await commitAll(local, 'second');
+  await mkdir(join(source, '.git', 'refs', 'remotes', 'origin'), { recursive: true });
+  await writeFile(join(source, '.git', 'refs', 'remotes', 'origin', 'main.lock'), '');
+  assert.equal(await git.sync(repo, source), next);
+  assert.equal(await readFile(join(source, 'pom.xml'), 'utf8'), '<project>2</project>\n');
+});
+
+test('a clone removes the temporary folders that a killed clone of the same repository left', async (t) => {
+  const { local, root } = await setup(t);
+  const work = join(root, 'work');
+  for (const name of ['.source.0123abcd.tmp', '.other.0123abcd.tmp', '.source.old.0123abcd.tmp']) await mkdir(join(work, name), { recursive: true });
+  await createSourceGit().sync({ name: 'demo', sourceUrl: local, defaultBranch: 'main', gitEnv: GIT_ENV }, join(work, 'source'));
+  // A folder of another repository can belong to a clone that runs now.
+  assert.deepEqual((await readdir(work)).sort(), ['.other.0123abcd.tmp', '.source.old.0123abcd.tmp', 'source']);
+});
+
+test('the history of thousands of input files still has the log, the diff and the added and deleted files', async (t) => {
+  const { local, root, first } = await setup(t);
+  await runGit(['checkout', 'main'], { cwd: local });
+  // Together these names are longer than one `git` command line, so the diff is read in parts.
+  const many = Array.from({ length: 150 }, (_unused, index) => `${'n'.repeat(80)}-${String(index).padStart(3, '0')}.md`);
+  for (const name of many) await writeFile(join(local, name), `text of ${name}\n`);
+  await rm(join(local, 'README.md'));
+  await writeFile(join(local, 'not-an-input.txt'), 'x\n');
+  const second = await commitAll(local, 'many documents');
+  const source = join(root, 'work', 'source');
+  const git = createSourceGit();
+  await git.sync({ name: 'demo', sourceUrl: local, defaultBranch: 'main', gitEnv: GIT_ENV }, source);
+  // More paths than any system allows as arguments of one program.
+  const others = Array.from({ length: 40_000 }, (_unused, index) => `docs/${'o'.repeat(90)}-${String(index)}.md`);
+  const history = await git.history(source, first, second, ['README.md', ...many, ...others]);
+  assert.match(history.log, /^\S+ \d{4}-\d\d-\d\d many documents\n$/);
+  assert.equal(history.added.length, 150);
+  assert.deepEqual(history.deleted, ['README.md']);
+  assert.match(history.diff, /text of n+-000\.md/);
+  assert.match(history.diff, /text of n+-149\.md/);
+  assert.doesNotMatch(history.diff, /not-an-input/);
 });

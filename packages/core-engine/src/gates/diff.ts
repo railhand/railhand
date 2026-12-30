@@ -1,3 +1,4 @@
+import { createReadStream } from 'node:fs';
 import { lstat, readFile, readlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { safeGit } from '../platform/safe-git.ts';
@@ -115,23 +116,54 @@ function binaryEntry(path: string): string {
   return `diff --git ${quotePath(`a/${path}`)} ${quotePath(`b/${path}`)}\nnew file mode 100644\nBinary files /dev/null and ${quotePath(`b/${path}`)} differ\n`;
 }
 
-/** What an untracked file adds. A link is shown by its target and never followed. Anything that is not a regular file is never opened (a FIFO would block). */
-async function untrackedEntry(checkout: string, path: string): Promise<string> {
-  const full = join(checkout, path);
-  const info = await lstat(full).catch(() => undefined);
-  if (info?.isSymbolicLink() === true) return syntheticAdd(path, await readlink(full).catch(() => '')).replace('new file mode 100644', 'new file mode 120000');
-  if (info?.isFile() !== true || info.size > MAX_UNTRACKED_BYTES) return binaryEntry(path);
-  const content = await readFile(full, 'utf8').catch(() => undefined);
-  if (content === undefined || content.length > MAX_UNTRACKED_BYTES || content.includes('\0')) return binaryEntry(path);
-  if (content.length > 0) return syntheticAdd(path, content);
-  return `diff --git ${quotePath(`a/${path}`)} ${quotePath(`b/${path}`)}\nnew file mode 100644\n`;
+/** The number of lines of a large file, read in parts. A binary file (it has a NUL byte) and a file that cannot be read give 0. */
+async function countLines(file: string): Promise<number> {
+  let lines = 0;
+  let last: number | undefined;
+  try {
+    for await (const chunk of createReadStream(file)) {
+      const part = chunk as Buffer;
+      if (part.includes(0)) return 0;
+      for (let at = part.indexOf('\n'); at >= 0; at = part.indexOf('\n', at + 1)) lines += 1;
+      last = part.at(-1);
+    }
+  } catch {
+    return 0;
+  }
+  // A last line without a line end is a line too.
+  return last === undefined || last === 0x0a ? lines : lines + 1;
 }
 
-async function untrackedDiff(checkout: string): Promise<string> {
+/** What one untracked file adds to the diff. `largeLines` is set for a file that is too large to be in the text. */
+interface UntrackedEntry {
+  text: string;
+  largeLines?: number;
+}
+
+/** What an untracked file adds. A link is shown by its target and never followed. Anything that is not a regular file is never opened (a FIFO would block). */
+async function untrackedEntry(checkout: string, path: string): Promise<UntrackedEntry> {
+  const full = join(checkout, path);
+  const info = await lstat(full).catch(() => undefined);
+  if (info?.isSymbolicLink() === true) return { text: syntheticAdd(path, await readlink(full).catch(() => '')).replace('new file mode 100644', 'new file mode 120000') };
+  if (info?.isFile() !== true) return { text: binaryEntry(path) };
+  if (info.size > MAX_UNTRACKED_BYTES) return { text: binaryEntry(path), largeLines: await countLines(full) };
+  const content = await readFile(full, 'utf8').catch(() => undefined);
+  if (content === undefined || content.length > MAX_UNTRACKED_BYTES || content.includes('\0')) return { text: binaryEntry(path) };
+  if (content.length > 0) return { text: syntheticAdd(path, content) };
+  return { text: `diff --git ${quotePath(`a/${path}`)} ${quotePath(`b/${path}`)}\nnew file mode 100644\n` };
+}
+
+/** The diff of the untracked files. `largeLines` has the line count of each file that is too large to be in the text. */
+async function untrackedDiff(checkout: string): Promise<{ text: string; largeLines: Map<string, number> }> {
   const out = await safeGit(['ls-files', '--others', '--exclude-standard', '-z'], { cwd: checkout });
   const parts: string[] = [];
-  for (const path of out.split('\0').filter((entry) => entry !== '')) parts.push(await untrackedEntry(checkout, path));
-  return parts.join('');
+  const largeLines = new Map<string, number>();
+  for (const path of out.split('\0').filter((entry) => entry !== '')) {
+    const entry = await untrackedEntry(checkout, path);
+    parts.push(entry.text);
+    if (entry.largeLines !== undefined) largeLines.set(path, entry.largeLines);
+  }
+  return { text: parts.join(''), largeLines };
 }
 
 /** The diff of the part against the merge base, as text and as parsed files. */
@@ -148,8 +180,10 @@ export interface CollectedDiff {
 export async function collectDiff(checkout: string, baseRef: string): Promise<CollectedDiff> {
   const mergeBase = (await safeGit(['merge-base', 'HEAD', baseRef], { cwd: checkout })).trim();
   const tracked = await safeGit(['-c', 'core.quotepath=false', 'diff', '-U0', '--no-color', '--no-ext-diff', '--text', '--src-prefix=a/', '--dst-prefix=b/', '-M', mergeBase], { cwd: checkout });
-  const text = tracked + (await untrackedDiff(checkout));
-  return { mergeBase, text, files: parseDiff(text) };
+  const untracked = await untrackedDiff(checkout);
+  // A large untracked file is a "binary" entry without lines in the text, but its lines count for the size of the diff (AC-408.1).
+  const added = parseDiff(untracked.text).map((file) => ({ ...file, addedCount: untracked.largeLines.get(file.path) ?? file.addedCount }));
+  return { mergeBase, text: tracked + untracked.text, files: [...parseDiff(tracked), ...added] };
 }
 
 /** Where a line of the diff text (1-based, as a tool reports it for standard input) is in the repository. Gives `undefined` for a header line. */

@@ -3,15 +3,19 @@
 schemaVersion: 1
 
 # Test files per language. `cases` count the test cases in a line, `skips` find a marker that turns a test off.
+# A line that matches `comments` is not counted as a test case. It is only needed when a `cases` expression can match inside a comment.
 languages:
   - id: java-kotlin
     files: ['**/src/test/**', '**/*Test.java', '**/*Tests.java', '**/*Test.kt', '**/*Tests.kt', '**/*Spec.kt']
     cases: ['@Test\b', '@ParameterizedTest\b', '@RepeatedTest\b', '@TestFactory\b']
+    comments: &c-comments ['^\s*//', '^\s*\*(?!/)', '^\s*/\*(?:(?!\*/).)*(?:\*/\s*)?$']
     skips: ['@Disabled\b', '@Ignore\b']
   - id: javascript-typescript
     files: ['**/*.{test,spec}.{ts,tsx,js,jsx,mjs,cjs,mts,cts}', '**/__tests__/**']
-    cases: ['\b(?:it|test)\s*\(', '\b(?:it|test)\.each\b']
-    skips: ['\b(?:it|test|describe)\.(?:skip|todo|only)\b', '\bx(?:it|test|describe)\s*\(', '\bskip\s*:\s*true\b', '\btodo\s*:\s*true\b']
+    # `it(` and `test(`, and the subtest `t.test(` of node:test. A method such as `RegExp.test(` is no test case.
+    cases: ['(?<![.\w])(?:it|test)\s*\(', '\b(?:t|ctx|context)\.test\s*\(', '\b(?:it|test)\.each\b']
+    comments: *c-comments
+    skips: ['\b(?:it|test|describe)\.(?:skip|todo|only)\b', '\bx(?:it|test|describe)\s*\(', '\bskip\s*:\s*true\b', '\btodo\s*:\s*true\b', '\bskip\s*:\s*[''"`]', '\bt\.(?:skip|todo)\(', '\.skipIf\b']
   - id: python
     files: ['**/test_*.py', '**/*_test.py', '**/tests/**/*.py']
     cases: ['^\s*(?:async\s+)?def\s+test_']
@@ -23,10 +27,12 @@ languages:
   - id: rust
     files: ['**/tests/**/*.rs']
     cases: ['#\[(?:tokio::)?test\]']
+    comments: *c-comments
     skips: ['#\[ignore\b']
   - id: csharp
     files: ['**/*Tests.cs', '**/*Test.cs']
     cases: ['\[(?:Fact|Theory|Test|TestMethod)\b']
+    comments: *c-comments
     skips: ['Skip\s*=', '\[Ignore\b']
 
 # A file that adds a dependency when one of its added lines matches `added`.

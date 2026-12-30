@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import type { BestPracticesProvider, Clock, CommandIo, LibraryFileRef, RunMode } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
-import { parseIndex, versionLine } from '../knowledge/best-practices.ts';
+import { chooseLine, parseIndex, updateProblems } from '../knowledge/best-practices.ts';
 import { checkBeforeSave, describeFindings } from '../knowledge/checks.ts';
 import { KnowledgeStore } from '../knowledge/files.ts';
 import { parseDocument, renderDocument, appendChangeLog } from '../knowledge/frontmatter.ts';
@@ -67,15 +67,15 @@ async function statusOfTechnology(deps: BestPracticesCommandDeps, provider: NonN
     io.out(`  MISSING ${tech.name}: no library files`);
     return;
   }
-  const selected = versionLine(index, tech.version);
-  io.out(`  ${tech.name} ${tech.version}: line ${selected.line}, lines in the library ${index.lines.join(', ')}`);
+  const choice = chooseLine(index, tech.version, own.map((ref) => ref.file));
+  const version = choice.version === undefined ? '(unknown version)' : tech.version;
+  io.out(`  ${tech.name} ${version}: line ${choice.line === '' ? 'none' : choice.line}, lines in the library ${index.lines.join(', ')}`);
   const common = own.find((ref) => ref.file === 'common.md');
   if (common === undefined) io.out(`    MISSING ${tech.name}/common.md`);
   else describeRef(deps, common, io);
-  const exact = index.lines.includes(selected.line);
-  const lineName = exact ? selected.line : selected.fallback;
-  if (!exact) io.out(`    MISSING ${tech.name}/${selected.line}.md${lineName === undefined ? ' (only common.md is used)' : ` (${lineName}.md is used)`}`);
-  const lineRef = lineName === undefined ? undefined : own.find((ref) => ref.file === `${lineName}.md`);
+  if (choice.missing) io.out(`    MISSING ${tech.name}/${choice.line}.md${choice.used === undefined ? ' (only common.md is used)' : ` (${choice.used}.md is used)`}`);
+  const lineFile = choice.used === undefined ? undefined : `${choice.used}.md`;
+  const lineRef = own.find((ref) => ref.file === lineFile);
   if (lineRef !== undefined) describeRef(deps, lineRef, io);
 }
 
@@ -148,6 +148,17 @@ async function checkAll(deps: BestPracticesCommandDeps, technology: string, file
   return ok;
 }
 
+/** Checks that the lines of `index.md` and the line files of the technology still agree after the update. */
+async function checkLines(provider: Provider, technology: string, files: { path: string; content: string }[], io: CommandIo): Promise<boolean> {
+  const own = (await provider.list()).filter((ref) => ref.technology === technology);
+  const indexRef = own.find((ref) => ref.file === 'index.md');
+  const current = indexRef === undefined ? undefined : await provider.read(indexRef);
+  const written = files.map((file) => ({ file: file.path.slice(technology.length + 1), content: file.content }));
+  const problems = updateProblems(current, own.map((ref) => ref.file), written);
+  for (const problem of problems) io.err(`Nothing was saved for ${technology}: ${problem}`);
+  return problems.length === 0;
+}
+
 async function printDiff(deps: BestPracticesCommandDeps, written: string[], io: CommandIo): Promise<void> {
   for (const path of written) io.out(`Written: ${path}`);
   if (deps.libraryDir === undefined) return;
@@ -211,6 +222,7 @@ async function updateOne(deps: BestPracticesCommandDeps, provider: Provider, tec
   }
   const files = run.result.files.map((file) => ({ path: file.path, content: stamp(deps, file.content, run.result.changeLogLine) }));
   if (!(await checkAll(deps, technology, files, io))) return 1;
+  if (!(await checkLines(provider, technology, files, io))) return 1;
   const failed = await writeFiles(provider, files, io);
   if (failed !== undefined) return failed;
   await printDiff(deps, files.map((file) => file.path), io);

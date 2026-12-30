@@ -7,14 +7,14 @@ const FILE_URL = new URL('./test-patterns.yaml', import.meta.url);
 
 const PatternsFileSchema = z.strictObject({
   schemaVersion: z.literal(1),
-  languages: z.array(z.strictObject({ id: z.string(), files: z.array(z.string()), cases: z.array(z.string()), skips: z.array(z.string()) })),
+  languages: z.array(z.strictObject({ id: z.string(), files: z.array(z.string()), cases: z.array(z.string()), comments: z.array(z.string()).default([]), skips: z.array(z.string()) })),
   dependencies: z.array(z.strictObject({ files: z.array(z.string()), added: z.array(z.string()) })),
   lockFiles: z.record(z.string(), z.string()),
 });
 
 /** The compiled patterns of `test-patterns.yaml`. */
 export interface TestPatterns {
-  languages: { id: string; files: string[]; cases: RegExp[]; skips: RegExp[] }[];
+  languages: { id: string; files: string[]; cases: RegExp[]; comments: RegExp[]; skips: RegExp[] }[];
   dependencies: { files: string[]; added: RegExp[] }[];
   /** Lock file name to build file name. */
   lockFiles: Record<string, string>;
@@ -27,7 +27,7 @@ export function parsePatterns(text: string): TestPatterns {
   try {
     const compile = (list: string[]): RegExp[] => list.map((source) => new RegExp(source));
     return {
-      languages: parsed.data.languages.map((entry) => ({ id: entry.id, files: entry.files, cases: compile(entry.cases), skips: compile(entry.skips) })),
+      languages: parsed.data.languages.map((entry) => ({ id: entry.id, files: entry.files, cases: compile(entry.cases), comments: compile(entry.comments), skips: compile(entry.skips) })),
       dependencies: parsed.data.dependencies.map((entry) => ({ files: entry.files, added: compile(entry.added) })),
       lockFiles: parsed.data.lockFiles,
     };

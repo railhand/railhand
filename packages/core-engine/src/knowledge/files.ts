@@ -77,15 +77,29 @@ export class KnowledgeStore {
     await atomicWrite(this.path(name), text);
   }
 
+  /** The path in `history/` of the version of a file that was read, with its `updated` time or else `fallbackLabel`. */
+  private historyPath(file: KnowledgeFile, fallbackLabel: string): string {
+    return join(this.historyDir, historyName(file.name, file.meta?.updated ?? fallbackLabel));
+  }
+
   /**
-   * Moves a file to `history/` with the `updated` time in its name, for example `profile-2026-10-18T09-12-00Z.md`.
+   * Copies a file to `history/` before a new text replaces it. The current file stays, so a reader never finds it missing,
+   * also not after a kill between the copy and the write (AC-507.3). The name is as in `archive`.
+   */
+  async copyToHistory(name: string, fallbackLabel: string): Promise<void> {
+    const file = await this.read(name);
+    if (file !== undefined) await atomicWrite(this.historyPath(file, fallbackLabel), file.text);
+  }
+
+  /**
+   * Moves a file that is no longer used to `history/` with the `updated` time in its name, for example `profile-2026-10-18T09-12-00Z.md`.
    * The file `best-practices/kotlin.md` becomes `best-practices-kotlin-<time>.md`.
    * `fallbackLabel` is used when the file has no `updated` time.
    */
   async archive(name: string, fallbackLabel: string): Promise<void> {
     const file = await this.read(name);
     if (file === undefined) return;
-    const target = join(this.historyDir, historyName(name, file.meta?.updated ?? fallbackLabel));
+    const target = this.historyPath(file, fallbackLabel);
     await mkdir(dirname(target), { recursive: true });
     await renameWithRetry(this.path(name), target);
   }

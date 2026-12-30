@@ -100,3 +100,26 @@ test('TC-509 a merge that fails the checks keeps the old file and warns', async 
   await assert.rejects(stat(bpFile(rig.root)));
   assert.ok(rig.logLines.some((line) => line.includes('best-practices/spring-boot.md was not saved')));
 });
+
+for (const version of ['4.2.0', '4.x']) {
+  test(`TC-517 a listed line without a file uses the newest older line and notifies (version ${version})`, async (t) => {
+    // The index of springLibrary lists the line 4.2, and there is no 4.2.md.
+    const rig = await makeRig(t);
+    rig.units.analyzeQueue = [{ ok: true, result: knowledge({ profile: profileText({}, { technologies: [{ name: 'spring-boot', version }] }) }) }];
+    await rig.service.prepare(REPO, STORY);
+    assert.match(await readFile(bpFile(rig.root), 'utf8'), /libraryFiles:\n {2}- spring-boot\/common.md@2026-10-02\n {2}- spring-boot\/4.1.md@2026-10-02\n/);
+    assert.equal(rig.notifications[0]?.action, 'railhand best-practices update spring-boot --version 4.2');
+  });
+}
+
+test('TC-518 a changed rule text with the same updated date merges again', async (t) => {
+  const rig = await makeRig(t);
+  await rig.service.prepare(REPO, STORY);
+  // An override of a team changes what `read` gives, and the date in the list of files stays.
+  rig.provider.files.set('spring-boot/common.md', libraryFile('2026-10-02', '### BP-SPRING-001 Company rule\nThe text of the company.\n'));
+  rig.clock.advance(60_000);
+  await rig.service.prepare(REPO, STORY);
+  assert.match(await readFile(bpFile(rig.root), 'utf8'), /The text of the company\./);
+  const history = await readdir(join(dirOf(rig.root), 'history'));
+  assert.ok(history.some((name) => name.startsWith('best-practices-spring-boot-')));
+});

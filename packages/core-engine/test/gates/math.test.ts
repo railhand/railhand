@@ -139,3 +139,15 @@ test('TC-414 the gate report has the command, the log excerpt and the methods by
   assert.match(report.excerpt, /boom here/);
   assert.ok(report.excerpt.indexOf('high') < report.excerpt.indexOf('mid'));
 });
+
+test('TC-413 the complexity row of the first line wins over a row of another method with the same name', () => {
+  const method = (firstLine: number) => ({ name: 'run', firstLine, lastLine: firstLine + 9, lineCoverage: 0 });
+  const model: CoverageModel = { files: [{ path: 'Foo.kt', coveredLines: [], missedLines: [15, 55, 95], methods: [method(10), method(50), method(90)] }] };
+  const row = (firstLine: number, complexity: number) => ({ path: 'Foo.kt', method: 'run', firstLine, complexity });
+  const analysis = analyzeCrap(model, [fileDiff('Foo.kt', [55, 95])], [row(10, 1), row(50, 20)]);
+  // The method at line 90 has no row of its own, and the name does not say which of the two rows is meant.
+  assert.deepEqual(analysis.entries.map((entry) => [entry.firstLine, entry.complexity]), [[50, 20]]);
+  assert.equal(analysis.unmeasured, 1);
+  // A name that only one row of the file has is enough when the lines differ a little.
+  assert.deepEqual(analyzeCrap(model, [fileDiff('Foo.kt', [55])], [row(49, 7)]).entries.map((entry) => entry.complexity), [7]);
+});

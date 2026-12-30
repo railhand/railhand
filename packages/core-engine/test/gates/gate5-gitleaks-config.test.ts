@@ -63,3 +63,19 @@ test('TC-419 no .gitleaks.toml at the base commit gives no --config, even when t
   assert.ok(!call.args.includes('--config'));
   assert.ok(!(call.options.cwd ?? '').startsWith(repo));
 });
+
+test('a gitleaks:allow comment does not hide a token (real gitleaks)', { skip: !HAS_GITLEAKS }, async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, { 'src/Token.kt': `val token = "${TOKEN}" // gitleaks:allow\n` });
+  const gate = at(await runGates(await gateInput(t, repo, { gates: [5] }), gateDeps({ exec: realExec })), 0);
+  assert.equal(gate.checks.find((check) => check.id === 'secrets')?.status, 'FAILED', gate.reason);
+});
+
+test('both gitleaks calls of Gate 5 get --ignore-gitleaks-allow', async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, { 'src/B.kt': 'class B\n', 'src/data.bin': 'binary\u0000data' });
+  const exec = new FakeExec();
+  await runGates(await gateInput(t, repo, { gates: [5] }), gateDeps({ exec: exec.fn }));
+  assert.deepEqual(exec.calls.map((call) => call.args[0]), ['stdin', 'dir']);
+  for (const call of exec.calls) assert.ok(call.args.includes('--ignore-gitleaks-allow'), call.line);
+});

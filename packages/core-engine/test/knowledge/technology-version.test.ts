@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newestLine, parseIndex, versionLine } from '../../src/knowledge/best-practices.ts';
+import { withMeta } from '../../src/knowledge/frontmatter.ts';
+import { readProfile, setProfileCommands } from '../../src/knowledge/profile.ts';
 import { cleanVersion, isVersionLike, versionProblems } from '../../src/knowledge/version.ts';
+import { META } from './helpers.ts';
 
 const INDEX = '---\ntechnology: javascript\nversionModel: major\nlines: ["20", "24", "22"]\nupdated: 2026-10-01\n---\n';
 
@@ -72,4 +75,28 @@ test('TC-530 the newest line of the index is the highest number, not the last in
   const none = parseIndex('---\ntechnology: x\nversionModel: minor\nlines: []\nupdated: 2026-10-01\n---\n');
   assert.ok(none);
   assert.equal(newestLine(none), undefined);
+});
+
+/** The parts of a profile that hold numbers with a dot: versions, env values and timeouts. */
+function numbersOfProfile(text: string): unknown {
+  const read = readProfile(text);
+  assert.ok(read.ok, read.ok ? '' : read.reason);
+  return { versions: read.profile.technologies.map((tech) => tech.version), env: read.profile.env, timeouts: read.profile.timeouts };
+}
+
+test('a version such as 3.10 stays 3.10 after a read and after a save, and timeouts stay numbers', () => {
+  const text = '---\ntechnologies:\n  - { name: python, version: 3.10 }\n  - { name: go, version: 1.20 }\n  - { name: java, version: 21 }\n  - { name: spring-boot, version: 4.0 }\nenv:\n  PYTHON_VERSION: 3.10\ntimeouts:\n  fullCheck: 1.5\n  lint: 10\n---\n# Profile\n';
+  const expected = { versions: ['3.10', '1.20', '21', '4.0'], env: { PYTHON_VERSION: '3.10' }, timeouts: { fullCheck: 1.5, lint: 10 } };
+  assert.deepEqual(numbersOfProfile(text), expected);
+  const changed = setProfileCommands(text, { fullCheck: 'pytest' });
+  assert.ok(changed.ok);
+  assert.deepEqual(numbersOfProfile(changed.text), expected);
+  assert.deepEqual(numbersOfProfile(withMeta(text, { ...META, kind: 'profile' })), expected);
+});
+
+test('a version line of the library index such as 3.10 stays 3.10', () => {
+  const index = parseIndex('---\ntechnology: python\nversionModel: minor\nlines: [3.9, 3.10]\nlatest: 3.10\n---\n');
+  assert.deepEqual(index?.lines, ['3.9', '3.10']);
+  assert.equal(index.latest, '3.10');
+  assert.equal(newestLine(index), '3.10');
 });

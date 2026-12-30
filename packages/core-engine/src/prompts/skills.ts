@@ -44,12 +44,13 @@ async function readSkillsJson(workDir: string): Promise<SkillsJson> {
 /**
  * The secret scan with `gitleaks dir` (D-14). Exit 0 is clean, exit 3 means findings,
  * any other code or a missing program is a failed scan. `env` is the env of the `gitleaks` process.
+ * A `gitleaks:allow` comment does not hide a secret, because a model can write such a comment.
  */
 export function gitleaksScan(env: Record<string, string>, command = 'gitleaks'): SkillScan {
   return async (dir) => {
     const report = join(tmpdir(), `railhand-gitleaks-${randomBytes(6).toString('hex')}.json`);
     try {
-      const args = ['dir', dir, '--exit-code', '3', '--report-format', 'json', '--report-path', report, '--no-banner'];
+      const args = ['dir', dir, '--exit-code', '3', '--report-format', 'json', '--report-path', report, '--no-banner', '--ignore-gitleaks-allow'];
       const result = await exec(command, args, { env, timeoutMs: 60_000 });
       if (result.exitCode === 0) return { clean: true };
       if (result.exitCode === 3) return { clean: false, message: 'gitleaks found a secret' };

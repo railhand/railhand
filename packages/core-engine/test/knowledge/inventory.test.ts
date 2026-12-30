@@ -76,3 +76,13 @@ test('TC-504 an extra pattern with ** and a folder follows the folder boundary o
   assert.equal(matchCategory('.claude/agents/x.md', patterns), 'build');
   assert.equal(matchCategory('.claude/x.md', patterns), 'build');
 });
+
+test('TC-503 the inventory of 20,000 files that match no pattern is fast, so it does not block the process', async () => {
+  const files = Array.from({ length: 20_000 }, (_unused, index) => `src/main/kotlin/com/yourcompany/service${String(index % 100)}/PricingService${String(index)}.kt`);
+  const patterns = await loadKnownFiles();
+  const started = performance.now();
+  const inventory = await buildInventory(files, memory({}), patterns);
+  const took = performance.now() - started;
+  assert.deepEqual(inventory.inputs, []);
+  assert.ok(took < 3000, `took ${String(Math.round(took))} ms`);
+});

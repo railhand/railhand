@@ -64,3 +64,14 @@ test('TC-516 an index without a technology or with a bad version model is refuse
   assert.equal(parseIndex('---\ntechnology: x\nversionModel: weird\nlines: []\n---\n'), undefined);
   assert.equal(parseIndex('---\nversionModel: minor\nlines: []\n---\n'), undefined);
 });
+
+test('TC-530 a version with only the major number takes the newest line of that major', () => {
+  const index = parseIndex('---\ntechnology: spring-boot\nversionModel: minor\nlines: ["3.5", "4.0", "4.1"]\nupdated: 2026-10-01\n---\n');
+  assert.ok(index);
+  for (const version of ['4', '4.x', 'v4']) assert.deepEqual(versionLine(index, version), { line: '4.1' }, version);
+  assert.deepEqual(versionLine(index, '3'), { line: '3.5' });
+  assert.deepEqual(versionLine(index, '4.0'), { line: '4.0' }, 'a version with a minor number keeps its line');
+  // A major without a line keeps the rule of an unknown line.
+  assert.deepEqual(versionLine(index, '5'), { line: '5', fallback: '4.1' });
+  assert.deepEqual(versionLine(index, '2'), { line: '2' });
+});

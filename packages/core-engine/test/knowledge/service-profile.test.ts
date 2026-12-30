@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { OrchError } from '@railhand/core-api';
 import { knowledgeDirOf } from '../../src/knowledge/kinds.ts';
 import { Masker } from '../../src/log/mask.ts';
+import { defaultCommandRunner } from '../../src/knowledge/profile-run.ts';
+import type { CommandRunner } from '../../src/knowledge/types.ts';
 import { askedQuestionId, knowledge, makeRig, profileText, REPO, STORY } from './service-helpers.ts';
 import type { Rig } from './service-helpers.ts';
 
@@ -142,4 +145,55 @@ test('TC-507 a secret that a cut of the log divides does not reach fix-profile',
     assert.ok(!excerpt.includes(leaked), `a part of the secret is in the excerpt: ${leaked}`);
     assert.match(excerpt, /\*\*\*/);
   }
+});
+
+test('an analysis whose profile cannot be read saves no profile and blocks', async (t) => {
+  const rig = await makeRig(t);
+  rig.units.analyzeQueue = [{ ok: true, result: knowledge({ profile: profileText({}, { env: { CI: true } }) }) }];
+  const result = await rig.service.prepare(REPO, STORY);
+  assert.equal(result.status, 'blocked');
+  assert.match(result.reason, /profile\.md could not be made.*env\.CI/);
+  await assert.rejects(stat(join(dirOf(rig.root), 'profile.md')));
+});
+
+test('a fix-profile result that cannot be read does not replace the profile', async (t) => {
+  const rig = await makeRig(t);
+  rig.commandResults.mvn = { exitCode: 1, output: 'fail', timedOut: false };
+  rig.units.fixQueue = [{ ok: true, result: { changed: true, content: 'mvn -B verify\n\n## Change log\n\n- fix\n', changeLogLine: 'fix 1' } }];
+  await rig.service.prepare(REPO, STORY);
+  await approve(rig);
+  const result = await rig.service.prepare(REPO, STORY);
+  assert.equal(result.status, 'blocked');
+  assert.match(result.reason, /profile\.md was not saved.*no valid front matter/);
+  assert.match(await readFile(join(dirOf(rig.root), 'profile.md'), 'utf8'), /fullCheck: mvn clean verify/);
+});
+
+/** The real runner for one program that does not exist, and a fake answer for the others. */
+function withMissingProgram(missing: string): CommandRunner {
+  return (argv, options) => {
+    if (argv[0] !== missing) return Promise.resolve({ exitCode: 0, output: argv[0] === 'java' ? 'openjdk version "21.0.4"' : '', timedOut: false });
+    return defaultCommandRunner(['./not-there', ...argv.slice(1)], options);
+  };
+}
+
+for (const key of ['fullCheck', 'install']) {
+  test(`a program of ${key} that does not exist gets a fix-profile round with the reason`, async (t) => {
+    const rig = await makeRig(t, { runCommand: withMissingProgram('mvnw') });
+    rig.units.analyzeQueue = [{ ok: true, result: knowledge({ profile: profileText({ [key]: 'mvnw verify' }) }) }];
+    rig.units.fixQueue = [{ ok: true, result: { changed: true, content: profileText({ fullCheck: 'mvn -B verify' }), changeLogLine: 'no wrapper' } }];
+    await rig.service.prepare(REPO, STORY);
+    await approve(rig);
+    const result = await rig.service.prepare(REPO, STORY);
+    assert.equal(result.status, 'needs-approval');
+    assert.equal(rig.units.count('fix'), 1);
+    assert.match(rig.units.calls.find((entry) => entry.unit === 'fix')?.call.variables.logExcerpt ?? '', /Cannot start .*not-there/);
+  });
+}
+
+test('an error of the command runner that is not a start failure is not taken for a failed command', async (t) => {
+  const rig = await makeRig(t, { runCommand: (argv) => (argv[0] === 'mvn' ? Promise.reject(new OrchError('permanent', 'the runner is broken', { system: 'engine' })) : Promise.resolve({ exitCode: 0, output: 'openjdk version "21.0.4"', timedOut: false })) });
+  await rig.service.prepare(REPO, STORY);
+  await approve(rig);
+  await assert.rejects(rig.service.prepare(REPO, STORY), /the runner is broken/);
+  assert.equal(rig.units.count('fix'), 0);
 });

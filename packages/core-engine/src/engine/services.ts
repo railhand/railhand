@@ -86,6 +86,8 @@ export interface SpecGateRequest {
   sections: string[];
   /** The words that need a number in the same sentence (`gates.spec.vagueWords`). */
   vagueWords: string[];
+  /** A stop, the kill switch and `cancel` abort it. It stops the run of `review-spec`. */
+  signal?: AbortSignal;
 }
 
 /** The result of one gate (AC-401.1). `findings` holds the problems that a fix agent must repair. */

@@ -76,7 +76,8 @@ async function baseConfig(ctx: ToolContext, mergeBase: string): Promise<string |
 
 async function scanText(ctx: ToolContext, diff: CollectedDiff, program: string, folder: string, configFile: string | undefined): Promise<SecretScan> {
   const report = join(folder, 'report.json');
-  const args = ['stdin', '--exit-code', String(GITLEAKS_LEAK_EXIT), '--report-format', 'json', '--report-path', report, '--no-banner', '--redact'];
+  // Without `--ignore-gitleaks-allow` a `gitleaks:allow` comment on a line hides its secret, and an agent can write such a comment.
+  const args = ['stdin', '--exit-code', String(GITLEAKS_LEAK_EXIT), '--report-format', 'json', '--report-path', report, '--no-banner', '--redact', '--ignore-gitleaks-allow'];
   if (configFile !== undefined) args.push('--config', configFile);
   const command = `${program} ${args.slice(0, 1).join(' ')}`;
   try {
@@ -107,6 +108,7 @@ function merge(text: SecretScan, binary: BinaryScan): SecretScan {
  * Scans the diff with `gitleaks stdin` (D-14, AC-408.4) and the added or changed binary files with `gitleaks dir` (AC-408.7).
  * Exit 0 is clean, exit 3 means leaks, any other code or a program that cannot start is `ERROR`.
  * The rules come from the `.gitleaks.toml` of the base commit, never from the checkout. The program runs in a temp folder, so it reads no file of the checkout.
+ * A `gitleaks:allow` comment in a file has no effect. The allowlist of that base config still works.
  * The config, the copies of the binary files and the report are in that folder, and it is deleted. The secret value is redacted and never copied to the result.
  */
 export async function scanDiff(ctx: ToolContext, diff: CollectedDiff, program: string): Promise<SecretScan> {

@@ -96,3 +96,14 @@ test('diff parser reads files, status, added and removed lines with numbers', ()
 test('diff parser gives an empty list for an empty text', () => {
   assert.deepEqual(parseDiff(''), []);
 });
+
+test('glob: a pattern with one star compares its start and its end and stays in one folder', () => {
+  assert.equal(globMatch('detekt*.yml', 'detekt-base.yml'), true);
+  assert.equal(globMatch('detekt*.yml', 'detekt.yml'), true);
+  assert.equal(globMatch('detekt*.yml', 'detekt/base.yml'), false);
+  assert.equal(globMatch('.ktlint*', '.ktlint'), true);
+  assert.equal(globMatch('ab*ab', 'ab'), false);
+  assert.equal(globMatch('src/*/b.kt', 'src/x/b.kt'), true);
+  assert.equal(globMatch('src/*/b.kt', 'src/x/y/b.kt'), false);
+  assert.equal(globMatch('a?*.kt', 'ab-long.kt'), true);
+});

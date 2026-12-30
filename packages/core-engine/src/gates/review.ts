@@ -61,6 +61,7 @@ function unitFor(input: GateInput, promptId: string, diff: CollectedDiff, gateRe
     contextFiles: [...(input.contextFiles ?? []).filter((file) => file.name !== GATE_RESULTS_FILE), { name: GATE_RESULTS_FILE, content: gateResults }],
     baseDir: input.baseDir,
     checkout: input.checkout,
+    ...(input.signal === undefined ? {} : { signal: input.signal }),
   };
 }
 
@@ -68,6 +69,14 @@ function unitFor(input: GateInput, promptId: string, diff: CollectedDiff, gateRe
 function notRunOutcome(id: string, reason: string): ReviewOutcome {
   const finding: Finding = { id: `${id}-not-run`, severity: 'MEDIUM', ruleId: 'REVIEW-CHECK-NOT-RUN', quote: id, text: `The review check ${id} did not run: ${reason}`, fix: 'Check the plugin review check and run the review again.' };
   return { id, origin: 'plugin', findings: [finding], dropped: 0, costUsd: 0 };
+}
+
+/** The check of a review that gave its findings. Only a core review can fail the gate (AC-607.2). */
+function checkOfReview(review: ReviewOutcome): CheckResult {
+  const blocking = review.origin === 'core' ? review.findings.filter(isBlocking) : [];
+  return blocking.length > 0
+    ? { id: review.id, status: 'FAILED', reason: `${String(blocking.length)} CRITICAL or HIGH findings` }
+    : { id: review.id, status: 'PASSED', reason: `${String(review.findings.length)} findings, none blocking` };
 }
 
 /** What Gate 6 needs besides the gate input. */
@@ -93,6 +102,11 @@ export async function runGate6(input: GateInput, options: Gate6Options): Promise
   const checks: CheckResult[] = [];
   const reviews: ReviewOutcome[] = [];
   for (const planned of plannedReviews(input.reviewChecks ?? [], diff.files.map((file) => file.path))) {
+    // After a stop no review starts. The gate is then `ERROR`, so a gate without all its reviews never passes.
+    if (input.signal?.aborted === true) {
+      checks.push({ id: planned.id, status: 'ERROR', reason: 'the review did not start, because the run was stopped' });
+      break;
+    }
     const outcome = await runFindingsUnit(agents, unitFor(input, planned.promptId, diff, gateResults), planned.id, planned.origin, logger);
     if (isFailure(outcome)) {
       if (planned.origin === 'core') checks.push({ id: planned.id, status: 'ERROR', reason: outcome.reason });
@@ -103,12 +117,7 @@ export async function runGate6(input: GateInput, options: Gate6Options): Promise
       continue;
     }
     reviews.push(outcome);
-    const blocking = planned.origin === 'core' ? outcome.findings.filter(isBlocking) : [];
-    checks.push(
-      blocking.length > 0
-        ? { id: planned.id, status: 'FAILED', reason: `${String(blocking.length)} CRITICAL or HIGH findings` }
-        : { id: planned.id, status: 'PASSED', reason: `${String(outcome.findings.length)} findings, none blocking` },
-    );
+    checks.push(checkOfReview(outcome));
   }
   const result = gateFromChecks(6, checks, clock.now().getTime() - started, [], { reviews });
   return result.status === 'ERROR' ? { ...result, errorKind: 'agent' } : result;

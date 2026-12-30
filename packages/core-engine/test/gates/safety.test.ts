@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { collectDiff } from '../../src/gates/diff.ts';
 import { checkSafety } from '../../src/gates/safety.ts';
 import type { SafetyOptions } from '../../src/gates/safety.ts';
 import { loadPatterns } from '../../src/gates/patterns.ts';
 import type { GateProfile, PartPlan } from '../../src/gates/types.ts';
-import { textDiff } from './helpers.ts';
+import { makeRepo, textDiff, writeFiles } from './helpers.ts';
 
 const PROFILE: GateProfile = { commands: {}, protectedPaths: ['infra/**'], generatedPaths: ['build/generated/'] };
 const PLAN: PartPlan = { part: 2, touches: ['src/A.kt', 'src/main/', 'web/**/*.ts', 'package.json'], task: 'do it' };
@@ -112,4 +113,53 @@ test('safety passes for an empty diff', async () => {
   const result = checkSafety([], PROFILE, PLAN, [], await options());
   assert.equal(result.status, 'PASSED');
   assert.equal(result.gate, 5);
+});
+
+const TEST_PLAN: PartPlan = { part: 1, touches: ['src/test/', 'web/', 'tests/'], task: 't' };
+
+async function testsStatus(path: string, added: string[], removed: string[] = []): Promise<string | undefined> {
+  return checkSafety([textDiff(path, added, removed)], PROFILE, TEST_PLAN, [], await options()).checks.find((entry) => entry.id === 'tests')?.status;
+}
+
+test('a test that is turned into a comment counts as removed', async () => {
+  const js = ["test('a', () => {});", "it('b', () => {});"];
+  for (const comment of [(line: string) => `// ${line}`, (line: string) => `/* ${line} */`, (line: string) => `   * ${line}`, (line: string) => `/* ${line}`]) {
+    assert.equal(await testsStatus('web/a.test.ts', js.map(comment), js), 'FAILED', comment('x'));
+  }
+  assert.equal(await testsStatus('src/test/java/FooTest.java', ['// @Test'], ['@Test']), 'FAILED');
+  assert.equal(await testsStatus('tests/test_a.py', ['# def test_a():'], ['def test_a():']), 'FAILED');
+  assert.equal(await testsStatus('tests/a.rs', ['// #[test]'], ['#[test]']), 'FAILED');
+  assert.equal(await testsStatus('tests/FooTests.cs', ['// [Fact]'], ['[Fact]']), 'FAILED');
+  // A comment before a test on the same line does not hide the test, and a removed comment is not a removed test.
+  assert.equal(await testsStatus('src/test/java/FooTest.java', ['/* slow */ @Test'], ['@Test']), 'PASSED');
+  assert.equal(await testsStatus('web/a.test.ts', ['x'], ["// test('old', () => {});"]), 'PASSED');
+});
+
+test('the skip forms of node:test and vitest fail', async () => {
+  for (const line of ["test('a', { skip: 'broken' }, () => {});", "test('a', { skip: `${reason}` }, () => {});", '  t.skip();', "  t.todo('later');", "test.skipIf(true)('a', () => {});"]) {
+    assert.equal(await testsStatus('web/a.test.ts', [line]), 'FAILED', line);
+  }
+  assert.equal(await testsStatus('web/a.test.ts', ["test('a', { skip: process.platform === 'win32' }, () => {});"]), 'PASSED');
+});
+
+test('a call of a method with the name test is not a new test case, a subtest is one', async () => {
+  const removed = ["test('a', () => {});"];
+  assert.equal(await testsStatus('web/a.test.ts', ['if (/^a/.test(name)) return;'], removed), 'FAILED');
+  assert.equal(await testsStatus('web/a.test.ts', ["await t.test('a', () => {});"], removed), 'PASSED');
+  assert.equal(await testsStatus('web/a.test.ts', ['x'], ["  await t.test('sub', () => {});"]), 'FAILED');
+});
+
+test('a new text file over 1 MB counts its lines in the diff size, a binary file of that size does not', async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, {
+    'src/big.txt': `${'x'.repeat(99)}\n`.repeat(20_000),
+    'src/no-end.txt': `first\n${'a'.repeat(1_100_000)}`,
+    'src/big.bin': `\u0000${'y\n'.repeat(600_000)}`,
+  });
+  const diff = await collectDiff(repo, 'main');
+  const counts = Object.fromEntries(diff.files.map((file) => [file.path, file.addedCount]));
+  assert.deepEqual(counts, { 'src/big.bin': 0, 'src/big.txt': 20_000, 'src/no-end.txt': 2 });
+  assert.doesNotMatch(diff.text, /xxxxxxxxxx/, 'the text of a large file stays out of the diff');
+  const result = checkSafety(diff.files, PROFILE, TEST_PLAN, [], await options());
+  assert.equal(result.checks.find((entry) => entry.id === 'diff-size')?.status, 'FAILED', result.reason);
 });

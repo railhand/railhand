@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { isOrchError } from '@railhand/core-api';
@@ -32,7 +32,7 @@ async function put(dir: string, path: string, content: string): Promise<void> {
   await writeFile(join(dir, path), content);
 }
 
-async function rig(t: TestContext, knowledge: Record<string, string>, changed: Record<string, string>, options: { failing?: string } = {}): Promise<Rig> {
+async function rig(t: TestContext, knowledge: Record<string, string>, changed: Record<string, string>, options: { failing?: string; onCommand?: (checkout: string, program: string) => Promise<void> } = {}): Promise<Rig> {
   const workDir = await tempDir(t);
   const dir = join(workPaths(workDir).repoDir('sample'), 'knowledge');
   for (const [name, text] of Object.entries(knowledge)) await put(dir, name, text);
@@ -48,9 +48,10 @@ async function rig(t: TestContext, knowledge: Record<string, string>, changed: R
   await runGit(['commit', '-m', 'second'], { cwd: checkout });
   const commands: string[] = [];
   const reviews: UnitInput[] = [];
-  const exec: GateExec = (program, args) => {
+  const exec: GateExec = async (program, args) => {
     commands.push([program, ...args].join(' '));
-    return Promise.resolve({ exitCode: 0, stdout: '', stderr: '', timedOut: false });
+    await options.onCommand?.(checkout, program);
+    return { exitCode: 0, stdout: '', stderr: '', timedOut: false };
   };
   const agents = {
     run(input: UnitInput): Promise<UnitResult> {
@@ -133,4 +134,20 @@ test('TC-402 a missing checkout runs no gate and is a permanent error that names
     return true;
   });
   assert.deepEqual(r.commands, []);
+});
+
+test('a file that the format command changed in an earlier round does not fail the touches check later', async (t) => {
+  // The formatter changes a file outside of touches. In the second round it finds nothing to change there.
+  const format = async (checkout: string, program: string): Promise<void> => {
+    if (program === 'fmt') await put(checkout, 'README.md', 'formatted\n');
+  };
+  const r = await rig(t, { 'profile.md': PROFILE('  format: fmt --write\n') }, { 'api/A.kt': 'class A\n' }, { onCommand: format });
+  const touches = async (stage: CodeGateRequest['stage']): Promise<string | undefined> => {
+    const gate5 = (await r.adapter.run(request(r, { stage }))).find((report) => report.gate === 5);
+    return gate5?.checks?.find((check) => check.id === 'touches')?.status;
+  };
+  assert.equal(await touches('fix'), 'PASSED');
+  assert.equal(await touches('pre-pr'), 'PASSED');
+  // The record is kept for the part, so a new adapter after a restart reads it too.
+  assert.deepEqual(JSON.parse(await readFile(join(r.workDir, 'format-changed.json'), 'utf8')), { schemaVersion: 1, files: ['README.md'] });
 });

@@ -39,6 +39,16 @@ function sameFile(rowPath: string, diffPath: string): boolean {
   return rowPath === diffPath || diffPath.endsWith(`/${rowPath}`) || rowPath.endsWith(`/${diffPath}`);
 }
 
+/**
+ * The row of `commands.complexity` for a method: the row of its first line. Without one, the row with its name, but only when
+ * one row of the file has this name. Else a simple method with the same name could hide a complex one.
+ */
+function rowOf(rows: readonly ComplexityRow[], path: string, method: MethodCoverage): ComplexityRow | undefined {
+  const ofFile = rows.filter((row) => sameFile(row.path, path));
+  const named = ofFile.filter((row) => row.method === method.name);
+  return ofFile.find((row) => row.firstLine === method.firstLine) ?? (named.length === 1 ? named[0] : undefined);
+}
+
 /** The methods that overlap an added line: the ones with a CRAP score (highest first), and the number of methods without complexity data. */
 export interface CrapAnalysis {
   entries: CrapEntry[];
@@ -65,8 +75,7 @@ export function analyzeCrap(model: CoverageModel, diff: readonly FileDiff[], row
     for (const method of covered.methods) {
       const last = lastCodeLine(covered, method);
       if (!lines.some((line) => line >= method.firstLine && line <= last)) continue;
-      const row = rows.find((entry) => sameFile(entry.path, file.path) && (entry.firstLine === method.firstLine || entry.method === method.name));
-      const complexity = method.complexity ?? row?.complexity;
+      const complexity = method.complexity ?? rowOf(rows, file.path, method)?.complexity;
       if (complexity === undefined) {
         unmeasured += 1;
         continue;

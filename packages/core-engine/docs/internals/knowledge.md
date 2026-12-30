@@ -20,6 +20,8 @@ For each repository the step keeps a folder `<workDir>/repos/<repository>/knowle
 
 The engine always sets the front matter keys `type`, `kind`, `repository`, `created`, `updated`, `validated`, `sourceCommit` and `inputsHash`, whatever the agent wrote. A new or changed profile has `verified: false` until `fullCheck` passes.
 
+In the front matter of a knowledge file a number with a dot is read as text, so `version: 3.10` stays `3.10`. Only `timeouts` are numbers.
+
 ## The steps of `prepare`
 
 `KnowledgeService.prepare(repo, story)` is the one entry point of the workflow. It takes a lock for the repository, so two refreshes of one repository run one after the other.
@@ -66,7 +68,9 @@ An agent writes the text of a knowledge file, so the engine checks it before it 
 1. `checkKnowledgeFile` checks the front matter, the required sections, the rule IDs, the size against `knowledge.maxFileKb` and links. It has no I/O.
 2. `checkBeforeSave` adds a scan for secrets with `gitleaks dir` on a temp folder.
 3. A file that fails the checks is not saved. The old file stays, and the log tells the reason.
-4. The old version moves to `history/` so that a running story can read the version it started with.
+
+A `profile.md` of an agent is also checked as the engine reads it. Its front matter must be valid YAML with values of the right type, for example a text in `env` and in each command. Else it is not saved.
+4. A copy of the old version goes to `history/` so that a running story can read the version it started with. The new text then replaces the file in one step, so the file is never missing. A best-practices file of a technology that left the profile moves to `history/`.
 
 ## The profile gate and the approval
 
@@ -77,9 +81,9 @@ The profile has the commands that the gates run. The commands come from an agent
 1. It checks the grammar of each command. The parser is `parseCommand` in `profile.ts`, and it is the only parser.
 2. It asks for approval when the hash of the commands, the `env` and the `tools` is new. This returns `needs-approval`.
 3. It runs the tool checks. For a profile that is not verified yet, it then runs `commands.install` (when the profile has it) and `fullCheck` once. Then the profile gets `verified: true`.
-4. A grammar problem, or a failed `install` or `fullCheck`, starts the agent run `fix-profile`, at most two rounds. A new profile needs a new approval. A timeout or a stop of a command blocks without a fix round.
+4. A grammar problem, or a failed `install` or `fullCheck`, starts the agent run `fix-profile`, at most two rounds. A program that cannot start, for example a wrong name, counts as a failed command. A new profile needs a new approval. A timeout or a stop of a command blocks without a fix round.
 
-The question ID of the approval holds the first 16 characters of the hash. `answer` accepts "approve" only when the ID names the hash of the profile now. The answer "change" with lines like `fullCheck: mvn -B verify` writes the commands into `profile.md`, and asks again.
+The question ID of the approval holds the first 16 characters of the hash. `answer` accepts "approve" only when the ID names the hash of the profile now. The word `approve` must be the whole line, or be followed by one of `.,!:`. A text such as "approve?" or "approve the lint only" is not an approval. The answer "change" with lines like `fullCheck: mvn -B verify` writes the commands into `profile.md`, and asks again.
 
 `readApprovedProfile` in `approved-profile.ts` is the one way to read the commands for a run. It gives the profile whose hash equals the approved hash. When the file changed after the approval, it uses the newest copy in `history/` with the approved hash. So a running story keeps its approved commands.
 
@@ -90,6 +94,8 @@ The knowledge step saves `knowledgeVersions` in the story record once. Later uni
 ## The source clone
 
 `createSourceGit` in `source-git.ts` clones the default branch once. Later it runs `git fetch --prune`, `git checkout -f -B`, `git reset --hard` and `git clean -fd`. All calls use `safeGit`. It lists only regular files. A symlink or a submodule is never an input, and a file is read only after an `lstat` check.
+
+The clone is only a cache. When a `git` call fails because of a lock file that a killed process left, the clone is deleted and made again. A new clone also removes the temporary folders of this clone that a killed process left.
 
 The source clone is separate from the part checkouts. The plan prompts read it, and `repositories.md` names it as the target repository folder. The engine never calls the locator for the target repository, so no second shallow clone of it is made.
 

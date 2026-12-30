@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type { Clock } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import { expandModule, formatCommand, parseCommand } from '../knowledge/profile.ts';
@@ -47,6 +47,14 @@ function wordsOf(line: string, module: string | undefined): { words: string[]; s
   return { words, shown: formatCommand(words) ?? words.join(' ') };
 }
 
+/**
+ * The program of a command. A relative path with a folder, such as `./mvnw`, `scripts/test.sh` or `vendor\bin\tool`,
+ * is a file of the repository, so it is looked for in the checkout. A plain name such as `mvn` is found on `PATH`.
+ */
+export function programPath(program: string, checkout: string): string {
+  return /[\\/]/.test(program) && !isAbsolute(program) ? join(checkout, program) : program;
+}
+
 /** The time limit of a command in milliseconds: `timeouts` of the profile in minutes, default 30 and 60 for `fullCheck` (section 3.1). */
 export function timeoutMs(profile: { timeouts?: Record<string, number> | undefined }, key: string): number {
   const minutes = profile.timeouts?.[key] ?? (key === 'fullCheck' ? 60 : 30);
@@ -69,9 +77,8 @@ export async function runTool(ctx: ToolContext, key: string, line: string, optio
   const started = ctx.clock.now().getTime();
   const elapsed = (): number => Math.max(0, ctx.clock.now().getTime() - started);
   if (words.length === 0) return fail(line, 0, 'the command does not follow the grammar of profile commands');
-  const file = program.startsWith('./') || program.startsWith('.\\') ? join(ctx.checkout, program) : program;
   try {
-    const result = await ctx.exec(file, args, {
+    const result = await ctx.exec(programPath(program, ctx.checkout), args, {
       cwd: ctx.checkout,
       env: ctx.env,
       timeoutMs: timeoutMs(ctx.profile, key),
