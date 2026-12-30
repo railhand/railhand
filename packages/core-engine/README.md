@@ -691,7 +691,7 @@ stateDiagram-v2
 5. `create-review` (instant action, `src/actions/review-actions.ts`). `mapFindings` (`src/actions/review-mapping.ts`) keeps findings with a severity of at least `review.minSeverity`, skips a fingerprint that a thread or `review/posted.json` already has, puts findings on a line of the patch into inline comments (worst first, at most `review.maxComments`), and puts all other findings into the review body. The review has the event `COMMENT` only (`createReview`), the head SHA as `commitSha`, and the marker `<!-- railhand:review:<fingerprint> -->` for each finding. With no finding left nothing is posted. The body stays under 65000 characters (`fitToBody`): the least severe findings are left out, are not saved as posted, and a later review posts them.
 6. The rule posts the tracker message (counts per severity and the link, or "No problems found") and a `story-ready` notification, then sets `REVIEWED`.
 
-`resume` of a `REVIEWED` story sets `ANALYZING`. The analysis runs again, then `REVIEWING` reads the pull request again (a new head is fetched) and posts only findings that are new.
+`resume` of a `REVIEWED` story sets `ANALYZING`. The analysis runs again, then `REVIEWING` reads the pull request again (a new head is fetched) and posts only findings that are new. The request of the tracker is cleared after the status write, so one `resume` gives one new review.
 
 **Plugin review checks (FR-607).** `src/runs/review-checks.ts` has `selectReviewChecks` and `plannedReviews`. Gate 6 (`src/gates/review.ts`) and the review request use them. A review check only adds findings. It never changes a gate result or the next state (AC-607.2).
 
