@@ -94,6 +94,7 @@ Other modules give sections through the control API. For example the module `atl
 - The page draws format 1 with ten element types: `group`, `text`, `number`, `toggle`, `select`, `multiselect`, `mapping`, `rows`, `info` and `action`. A section with another format shows only the card "This section uses format <n>. This web page shows only format 1".
 - An unknown type shows "This field type is not supported: <type>". Then Generate and Save are off for the section.
 - The draft of each section stays in memory while the page is open. The refresh every 30 seconds never redraws this view.
+- While a call of a section runs, the fields of the section are off. An answer of an older call of the section is ignored.
 - A field with `refresh` runs its action when it changes. An action that discards the draft asks "Discard your changes in this section?" when the draft has changes. A label such as "Reads Jira" marks an action that reads an outside system.
 - A message with a `fieldId` shows next to its field, with a colored bar on the left of the field. Other messages show at the top. A message names a field and never a row of it, because the contract has no row key for messages. The code has no `rowKey`.
 

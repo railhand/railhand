@@ -77,13 +77,19 @@
     state.result = null;
   }
 
-  /** Runs one call of a section. `done` gets the answer when it is good. Any other answer shows its text in the section. */
+  /**
+   * Runs one call of a section. `done` gets the answer when it is good. Any other answer shows its text in the section.
+   * The answer of a call is ignored when a newer call of the section started, so it cannot replace a newer choice.
+   */
   function work(id, call, done) {
     const state = view.states[id];
+    const turn = (state.turn || 0) + 1;
+    state.turn = turn;
     state.busy = true;
     state.problem = '';
     draw();
     return call().then(function (answer) {
+      if (state.turn !== turn) return;
       state.busy = false;
       if (answer.ok) done(state, answer.data);
       else fail(state, answer);
@@ -256,10 +262,12 @@
     }).forEach(function (message) {
       parts.push(el('p', { text: message.text, className: 'note note-' + message.level }));
     });
-    state.view.elements.forEach(function (element) {
-      parts.push(F.render(ctx, element));
-    });
-    return parts.concat(buttons(ctx, info));
+    // The fields are off while a call runs, because its answer draws them new and a value typed now would be lost.
+    const fields = el('fieldset', { className: 'settings-fields' }, state.view.elements.map(function (element) {
+      return F.render(ctx, element);
+    }));
+    fields.disabled = state.busy === true;
+    return parts.concat([fields], buttons(ctx, info));
   }
 
   /** The row of Save: a button of the normal size and the full path of the file to its right. Without Save it gives the reason. */
