@@ -89,6 +89,7 @@ When the call fails, the module throws an error with a short new message. The me
 | Answer | Kind |
 |---|---|
 | 400, 401, 403, 404, 422 | `permanent` |
+| 3xx, a redirect. The module does not follow it. | `unknown` |
 | 408, 429 and 5xx | `transient` |
 | 403 with `Retry-After` or a rate limit header | `transient` |
 | Another status, for example 410 for an archived channel | `unknown` |

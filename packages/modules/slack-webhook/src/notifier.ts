@@ -93,6 +93,8 @@ export class SlackWebhookNotifier implements Notifier {
         body: JSON.stringify({ text }),
         timeoutMs: POST_TIMEOUT_MS,
         retries: POST_RETRIES,
+        // A followed redirect can turn the POST into a GET that answers 200, and then a lost message counts as sent.
+        redirect: 'manual',
       });
     } catch (error) {
       // Only the message changes: the URL is a secret. The kind, the status and the Retry-After time stay.

@@ -80,6 +80,26 @@ describe('slack-webhook answers', () => {
     assert.equal(error.httpStatus, 410);
     assert.equal(server.requests.length, 1);
   });
+
+  for (const status of [302, 307]) {
+    test(`AC-1603.4 a redirect answer ${String(status)} is not followed and rejects with the kind unknown`, async (t) => {
+      const server = await startFakeHttp(
+        [
+          { method: 'POST', path: HOOK_PATH, status, headers: { location: '/elsewhere' } },
+          { method: 'GET', path: '/elsewhere', body: 'a sign-in page' },
+          { method: 'POST', path: '/elsewhere', body: 'ok' },
+        ],
+        t,
+      );
+      const { ctx } = withCoreRetries(await slackContext({ SLACK_DEFAULT: hookUrl(server) }));
+      const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
+      const error = await failureOf(notifier.notify(buildNotification()));
+      assert.ok(isOrchError(error));
+      assert.equal(error.kind, 'unknown');
+      assert.equal(error.httpStatus, status);
+      assert.equal(server.requests.length, 1, 'the message goes to the configured address only');
+    });
+  }
 });
 
 describe('slack-webhook project lookup', () => {
