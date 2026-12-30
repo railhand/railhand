@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { expectOrchError } from '@railhand/core-testkit';
 import { CLIENT_ID, FakeOidc, NOW_SEC } from './fake-oidc.ts';
 import { makeKey, rawJwt, signJwt } from './keys.ts';
-import { login, setup } from './helpers.ts';
+import { login, request, setup } from './helpers.ts';
 
 interface Case {
   name: string;
@@ -149,4 +149,24 @@ test('the audience may be a list when azp is the client', async (t) => {
   oidc.claims = { aud: [CLIENT_ID, 'other'], azp: CLIENT_ID };
   const s = await setup(oidc);
   assert.equal((await login(s)).id, 'user-1');
+});
+
+test('TC-1902 a good token with a changed compact form is refused', async (t) => {
+  const oidc = await FakeOidc.start(t);
+  const s = await setup(oidc);
+  // Each variant has the nonce of its own login, so only a check of the form can refuse it.
+  const loginWith = async (change: (good: string) => string) => {
+    const step = await s.provider.begin();
+    assert.ok(step.kind === 'redirect');
+    const { code, state } = oidc.authorize(step.url);
+    oidc.rawToken = change(signJwt(oidc.signer, oidc.buildClaims(step.saved.nonce ?? '')));
+    return s.provider.complete(request({ code, state }), step.saved);
+  };
+  assert.equal((await loginWith((good) => good)).id, 'user-1', 'the unchanged token logs in');
+  await assert.rejects(loginWith((good) => `${good}.extra`), /compact/);
+  await assert.rejects(loginWith((good) => `${good}=`), /characters/);
+  await assert.rejects(loginWith((good) => `${good} `), /characters/);
+  await assert.rejects(loginWith((good) => `!${good}`), /characters/);
+  oidc.claims = { padding: 'x'.repeat(33_000) };
+  await assert.rejects(loginWith((good) => good), /wrong size/, 'a signed token over 32768 characters');
 });
