@@ -44,6 +44,8 @@ export interface LeadHarnessOptions {
   advisor?: LeadAdvisor;
   /** The mode of the run. It changes the options of the block report. Default `local`. */
   mode?: RunMode;
+  /** Registers an advisor run. Default: a signal that is never aborted. */
+  beginAdvice?: LeadRuntime['beginAdvice'];
 }
 
 /** Makes the harness with one story record in the state `IMPLEMENTING` unless `record` is given. */
@@ -63,7 +65,7 @@ export async function makeLeadHarness(t: TestContext, record: StoryRecord = buil
   const stopped: string[] = [];
   const cfg = cfgOf(options.config ?? {});
   const processLog = new RunLog(paths.processLog, { clock, masker });
-  const lead: LeadRuntime = { cfg, advisor, processLog, mask: (text) => masker.mask(text), beginAdvice: () => ({ signal: new AbortController().signal, end: () => undefined }), stopRun: (id) => stopped.push(id), breakers, recipients: [{ id: 'jdoe', name: 'jdoe' }], place: { mode: options.mode ?? 'local', tracker: 'atlassian' } };
+  const lead: LeadRuntime = { cfg, advisor, processLog, mask: (text) => masker.mask(text), beginAdvice: options.beginAdvice ?? (() => ({ signal: new AbortController().signal, end: () => undefined })), stopRun: (id) => stopped.push(id), breakers, recipients: [{ id: 'jdoe', name: 'jdoe' }], place: { mode: options.mode ?? 'local', tracker: 'atlassian' } };
   const runLog = (key: string): RunLog => new RunLog(paths.runLog(key), { clock, masker });
   const executor = new ActionExecutor({ tracker, docs: new FakeDocsStore(), notifier }, { units: new FakeUnits(), gates: new FakeGates(), knowledge: new FakeKnowledge(), failures: new FakeFailures() }, state, runLog, clock, { workDir, lead });
   return {

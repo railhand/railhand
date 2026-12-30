@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OrchError } from '@railhand/core-api';
-import type { LeadDecision } from '@railhand/core-api';
+import type { LeadAdvisor, LeadDecision } from '@railhand/core-api';
 import { buildIncident, checkAdvice, reviewAdvice, AgentAdvisor, NoneAdvisor, renderIncident } from '../../src/lead/advisor.ts';
 import { leadHintFor } from '../../src/lead/apply-decision.ts';
 import { Masker } from '../../src/log/mask.ts';
 import type { UnitService } from '../../src/engine/services.ts';
 import type { UnitInput, UnitResult } from '../../src/runs/types.ts';
+import type { LeadAction } from '../../src/lead/types.ts';
+import { buildRecord } from '../builders.ts';
 import { NOW, cfgOf, failureOf, storyOf } from './helpers.ts';
+import { makeLeadHarness } from './harness.ts';
 
 const counters = { fixRounds: 0, adviceCalls: 1, transientRetries: 0, restarts: 0, replans: 0 };
 const decision = (patch: Partial<LeadDecision>): LeadDecision => ({ action: 'retry', reason: 'r', report: 'rep', ...patch });
@@ -112,4 +115,37 @@ test('TC-718 a secret of more lines that the line cut of the log divides is mask
     assert.ok(!text.includes('key-line-two'));
     assert.match(text, /\*\*\*/);
   }
+});
+
+test('an aborted advisor run saves no decision and does not count as a call', async (t) => {
+  const controller = new AbortController();
+  const advisor: LeadAdvisor = {
+    id: 'stopped',
+    advise: (_incident, signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => { reject(new Error('The unit was stopped')); }, { once: true });
+        controller.abort();
+      }),
+  };
+  const h = await makeLeadHarness(t, undefined, { advisor, beginAdvice: () => ({ signal: controller.signal, end: () => undefined }) });
+  const failure = failureOf({ state: 'IMPLEMENTING' });
+  await h.run([{ type: 'ask', storyKey: 'TASK-0001', failure, rule: 'LEAD-ASK', counters, inputs: {} }]);
+  const after = await h.record();
+  assert.equal(after.state, 'IMPLEMENTING');
+  assert.deepEqual(after.decisions, []);
+  assert.equal(after.counters.adviceCalls, 0);
+  assert.equal(h.notifier.ofKind('blocked').length, 0);
+});
+
+test('two failures of one tick with one advisor call left make one call, and the second blocks', async (t) => {
+  const record = buildRecord('IMPLEMENTING');
+  record.counters.adviceCalls = 4;
+  const h = await makeLeadHarness(t, record);
+  h.fake.queue({ action: 'retry', reason: 'again', report: 'r' });
+  const ask = (unitId: string): LeadAction => ({ type: 'ask', storyKey: 'TASK-0001', failure: failureOf({ unitId, state: 'IMPLEMENTING' }), rule: 'LEAD-ASK', counters: { ...counters, adviceCalls: 4 }, inputs: {} });
+  await h.run([ask('TASK-0001-01:fix-gate:1'), ask('TASK-0001-02:fix-gate:1')]);
+  const after = await h.record();
+  assert.equal(h.fake.calls.of('advise').length, 1);
+  assert.equal(after.counters.adviceCalls, 5);
+  assert.deepEqual(after.decisions.map((decision) => decision.rule), ['ai', 'LEAD-ADVICE-LIMIT']);
 });
