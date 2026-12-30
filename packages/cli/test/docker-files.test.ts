@@ -134,9 +134,11 @@ test('TC-1005 the guard checks that the tag is on main and that it matches the p
 
 test('TC-1005 npm publish uses provenance and trusted publishing, and only that job may write the id token', () => {
   const jobs = workflow('release.yml').jobs;
-  const publish = (jobs['publish-npm']?.steps ?? []).map((step) => step.run ?? '').join('\n');
+  const steps = jobs['publish-npm']?.steps ?? [];
+  const publish = steps.map((step) => step.run ?? '').join('\n');
   assert.match(publish, /npm publish --workspaces --provenance --access public/);
-  assert.match(publish, /_authToken=\/d/);
+  // With `registry-url`, setup-node writes an auth token line to `.npmrc`. Trusted publishing needs no such line.
+  assert.ok(!steps.some((step) => step.with?.['registry-url'] !== undefined), 'setup-node writes no token line');
   assert.equal(jobs['publish-npm']?.permissions?.['id-token'], 'write');
   assert.equal(jobs['publish-image']?.permissions?.['id-token'], undefined);
   assert.equal(jobs['publish-image']?.permissions?.packages, 'write');
@@ -145,7 +147,8 @@ test('TC-1005 npm publish uses provenance and trusted publishing, and only that 
 test('TC-1005 the image push targets GHCR with secrets by name only and guards against placeholders', () => {
   const text = readFileSync(join(repoDir, '.github', 'workflows', 'release.yml'), 'utf8');
   const secrets = [...text.matchAll(/\$\{\{\s*secrets\.(\w+)\s*\}\}/g)].map((match) => match[1]).sort();
-  assert.deepEqual(secrets, ['GITHUB_TOKEN', 'NPM_TOKEN']);
+  assert.deepEqual(secrets, ['GITHUB_TOKEN']);
+  assert.doesNotMatch(text, /NPM_TOKEN|NODE_AUTH_TOKEN/);
   const job = workflow('release.yml').jobs['publish-image'] as Job & { env?: Record<string, string> };
   assert.deepEqual(job.env, { DOCKER_REGISTRY: 'ghcr.io', IMAGE_NAME: 'railhand/railhand' });
   const runs = (job.steps ?? []).map((step) => step.run ?? '').join('\n');
