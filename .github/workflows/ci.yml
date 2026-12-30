@@ -21,8 +21,8 @@ jobs:
   checks:
     name: checks (node ${{ matrix.node }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # The e2e step of Windows takes about 45 minutes (TC-2203 alone about 40), because a process starts slowly there.
-    # The leg of Node.js 24.12 needs about 30 minutes, so the other legs get 45.
+    # A process starts slowly on Windows. Before TC-2203 ran the calls before a kill only once, the e2e step of Windows took
+    # about 45 minutes (TC-2203 alone about 40). The leg of Node.js 24.12 needed about 30 minutes, so the other legs get 45.
     timeout-minutes: ${{ matrix.os == 'windows-latest' && 100 || 45 }}
     strategy:
       fail-fast: false
