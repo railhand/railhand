@@ -55,11 +55,15 @@ function protectedPaths(diff: readonly FileDiff[], profile: GateProfile, overrid
   return found;
 }
 
-function countMatches(lines: readonly { text: string }[], patterns: readonly RegExp[]): number {
-  return lines.filter((line) => patterns.some((pattern) => pattern.test(line.text))).length;
+type Language = TestPatterns['languages'][number];
+
+/** The lines that hold a test case. A test that is turned into a comment does not count, so it is a removed test. */
+function countCases(lines: readonly { text: string }[], language: Language): number {
+  const matches = (patterns: readonly RegExp[], text: string): boolean => patterns.some((pattern) => pattern.test(text));
+  return lines.filter((line) => matches(language.cases, line.text) && !matches(language.comments, line.text)).length;
 }
 
-function languageOf(patterns: TestPatterns, path: string): TestPatterns['languages'][number] | undefined {
+function languageOf(patterns: TestPatterns, path: string): Language | undefined {
   return patterns.languages.find((entry) => matchesAny(entry.files, path));
 }
 
@@ -76,8 +80,8 @@ function testRules(diff: readonly FileDiff[], patterns: TestPatterns): Violation
     if (file.status === 'deleted') found.push({ rule: 'test-deleted', path: file.path, detail: `the diff deletes the test file ${file.path}` });
     const skip = file.added.find((line) => language.skips.some((pattern) => pattern.test(line.text)));
     if (skip !== undefined) found.push({ rule: 'test-skip', path: file.path, line: skip.line, detail: `${file.path} line ${String(skip.line)} adds the skip marker "${skip.text.trim()}" (${language.id})` });
-    const removed = countMatches(file.removed, language.cases);
-    const added = countMatches(file.added, language.cases);
+    const removed = countCases(file.removed, language);
+    const added = countCases(file.added, language);
     if (file.status !== 'deleted' && removed > added) found.push({ rule: 'test-fewer', path: file.path, detail: `${file.path} has fewer test cases (${String(removed)} removed, ${String(added)} added)` });
   }
   return found;

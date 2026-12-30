@@ -85,7 +85,7 @@ A path in a diff header can be quoted. `diff-paths.ts` is the only reader of the
 
 1. The diff size against `gates.maxDiffLines`.
 2. A change under `.github/`, in `protectedPaths`, in a path of `overrides.md` or in a generated folder.
-3. A deleted test file, fewer test cases in a file, or a new skip marker. The patterns per language are in `test-patterns.yaml`.
+3. A deleted test file, fewer test cases in a file, or a new skip marker. The patterns per language are in `test-patterns.yaml`. A test that is turned into a comment counts as removed.
 4. A new dependency in a build or lock file. Then `commands.licenses` runs.
 5. A changed file that is not in the `touches` list of the plan. A file that belongs to another running part adds a dependency.
 6. A secret in the diff. `gitleaks stdin` scans the text, and `gitleaks dir` scans binary files in a temp folder.

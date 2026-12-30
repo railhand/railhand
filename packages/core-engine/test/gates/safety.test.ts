@@ -113,3 +113,37 @@ test('safety passes for an empty diff', async () => {
   assert.equal(result.status, 'PASSED');
   assert.equal(result.gate, 5);
 });
+
+const TEST_PLAN: PartPlan = { part: 1, touches: ['src/test/', 'web/', 'tests/'], task: 't' };
+
+async function testsStatus(path: string, added: string[], removed: string[] = []): Promise<string | undefined> {
+  return checkSafety([textDiff(path, added, removed)], PROFILE, TEST_PLAN, [], await options()).checks.find((entry) => entry.id === 'tests')?.status;
+}
+
+test('a test that is turned into a comment counts as removed', async () => {
+  const js = ["test('a', () => {});", "it('b', () => {});"];
+  for (const comment of [(line: string) => `// ${line}`, (line: string) => `/* ${line} */`, (line: string) => `   * ${line}`, (line: string) => `/* ${line}`]) {
+    assert.equal(await testsStatus('web/a.test.ts', js.map(comment), js), 'FAILED', comment('x'));
+  }
+  assert.equal(await testsStatus('src/test/java/FooTest.java', ['// @Test'], ['@Test']), 'FAILED');
+  assert.equal(await testsStatus('tests/test_a.py', ['# def test_a():'], ['def test_a():']), 'FAILED');
+  assert.equal(await testsStatus('tests/a.rs', ['// #[test]'], ['#[test]']), 'FAILED');
+  assert.equal(await testsStatus('tests/FooTests.cs', ['// [Fact]'], ['[Fact]']), 'FAILED');
+  // A comment before a test on the same line does not hide the test, and a removed comment is not a removed test.
+  assert.equal(await testsStatus('src/test/java/FooTest.java', ['/* slow */ @Test'], ['@Test']), 'PASSED');
+  assert.equal(await testsStatus('web/a.test.ts', ['x'], ["// test('old', () => {});"]), 'PASSED');
+});
+
+test('the skip forms of node:test and vitest fail', async () => {
+  for (const line of ["test('a', { skip: 'broken' }, () => {});", "test('a', { skip: `${reason}` }, () => {});", '  t.skip();', "  t.todo('later');", "test.skipIf(true)('a', () => {});"]) {
+    assert.equal(await testsStatus('web/a.test.ts', [line]), 'FAILED', line);
+  }
+  assert.equal(await testsStatus('web/a.test.ts', ["test('a', { skip: process.platform === 'win32' }, () => {});"]), 'PASSED');
+});
+
+test('a call of a method with the name test is not a new test case, a subtest is one', async () => {
+  const removed = ["test('a', () => {});"];
+  assert.equal(await testsStatus('web/a.test.ts', ['if (/^a/.test(name)) return;'], removed), 'FAILED');
+  assert.equal(await testsStatus('web/a.test.ts', ["await t.test('a', () => {});"], removed), 'PASSED');
+  assert.equal(await testsStatus('web/a.test.ts', ['x'], ["  await t.test('sub', () => {});"]), 'FAILED');
+});
