@@ -131,11 +131,12 @@ test('a second agent unit of a story waits when both caps do not fit, without a 
   assert.deepEqual(started(one), [ready[0]?.id]);
   assert.deepEqual(ofType(one, 'block'), []);
   // One unit runs already: its cap counts, so no unit starts and the story is not blocked.
-  const running = [{ id: 'TASK-0001-01:implement-part:1', storyKey: KEY, partNumber: 1, agent: true, needs: [] }];
+  const first = { id: 'TASK-0001-01:implement-part:1', storyKey: KEY, partNumber: 1, agent: true, needs: [] };
+  const running = [first];
   const busy = decideLead(snapOf({ stories: [story], ready: ready.slice(1), running }), cfg, NOW);
   assert.deepEqual([started(busy), ofType(busy, 'block')], [[], []]);
   // A unit that costs nothing (no agent, or a local model) takes no part of the budget and is not held.
   const free = [unitOf({ id: 'TASK-0001-02:gates-fix:1', partNumber: 2, agent: false }), unitOf({ id: 'TASK-0001-03:implement-part:1', partNumber: 3, local: true })];
   assert.equal(started(decideLead(snapOf({ stories: [story], ready: free, running }), cfg, NOW)).length, 2);
-  assert.equal(started(decideLead(snapOf({ stories: [story], ready: ready.slice(1), running: [{ ...running[0], local: true }] }), cfg, NOW)).length, 1);
+  assert.equal(started(decideLead(snapOf({ stories: [story], ready: ready.slice(1), running: [{ ...first, local: true }] }), cfg, NOW)).length, 1);
 });
