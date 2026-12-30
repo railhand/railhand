@@ -232,6 +232,9 @@ Rules: every `POST` needs the `Origin` of the server and the header `X-CSRF-Toke
 
 Run `npm run demo -w @railhand/web-ui`, open `http://127.0.0.1:8787` in a browser and check each item. A person marks the list in the manual smoke test (`e2e/SMOKE.md`).
 
+Form login in a real browser. The demo has no login, so this needs a service setup with `auth-ldap`:
+- [ ] A login with a good user name and password on the form opens the page. A wrong password shows the form again with the error.
+
 AC-1703.4, views and refresh:
 - [ ] `#stories` shows the table of stories and `#problems` shows the failure list. The browser back button switches the view.
 - [ ] The data refreshes every 30 seconds (change the data of the demo and wait).
@@ -300,6 +303,7 @@ The spec leaves these details open. Each one is the simplest solution that chang
 - **Config and adapters.** The config key is `web`. The `web` block is optional. Without it `create` makes no adapter. With it, `create` makes the `WebUi`, the `Notifier` `web-ui` and the `AuthProvider` `none`. `create` and `start` check the same rules.
 - **Extra service rules.** In service mode `publicUrl` must be `https`, `sessionSecretEnv` must name a variable with at least 32 characters, and the login method must be the one that `web.auth` names. The accepted `Host` header is the host of `publicUrl`. The module does not trust `X-Forwarded-*` headers.
 - **Session.** The cookie is `<base64url JSON>.<HMAC SHA-256>` with the user, a random session ID and the expiry. The cookie name is `aio_session`. In service mode it is `__Host-aio_session` and `Secure`. The CSRF token is the HMAC of the session ID, so no server state is needed. A logout puts the session ID in a memory list until the expiry.
+- **Referrer policy of the login form.** Every response has `Referrer-Policy: no-referrer`. A browser then sends `Origin: null` with an HTML form POST. So the page with the login form, and no other page, has `<meta name="referrer" content="same-origin">`. The `Origin` check of `POST /login` stays strict.
 - **Login state cookie.** A login in progress keeps its `saved` data in a second signed cookie (`aio_login`, 10 minutes). It is `SameSite=Lax` because the identity provider sends the browser back from another site. After a redirect login the server answers with a page with a meta refresh to `/`, because a `Strict` cookie is not sent when another site starts a redirect chain.
 - **Session for `none`.** `GET /` makes a session when the cookie is missing, wrong or expired. API calls without a valid session get 401. In local mode with `none`, any program on the same computer that can reach the port gets a session, so local mode is for one trusted user.
 - **CSP.** The header starts with `default-src 'self'` and adds `base-uri 'none'`, `form-action 'self'` and `frame-ancestors 'none'`. Other headers added: `Cross-Origin-Resource-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`, `Cache-Control: no-store`, and `Strict-Transport-Security` in service mode.

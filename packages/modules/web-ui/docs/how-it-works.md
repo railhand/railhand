@@ -61,7 +61,7 @@ The login method `none` makes the same user for everybody: ID `local`, name `Loc
 
 With another method, `GET /` without a session sends the browser to `/login`. The method has the kind `form` or `redirect`:
 
-- A `form` method shows a form. `POST /login` checks the `Origin` header and gives the fields to the method. A good login sets the session cookie and goes to `/`. A bad login shows the form again.
+- A `form` method shows a form. `POST /login` checks the `Origin` header and gives the fields to the method. A good login sets the session cookie and goes to `/`. A bad login shows the form again. The form page has `<meta name="referrer" content="same-origin">`. Without it a browser would send `Origin: null` with the form, because of the header `Referrer-Policy: no-referrer`, and the login would be refused.
 - A `redirect` method sends the browser to the identity provider. The provider sends it back to `GET /login/callback`. The module answers with a page "Signed in" that moves on to `/`, because a `Strict` cookie is not sent after a redirect from another site.
 
 The state of a login in progress is in a second signed cookie, `aio_login`, for 10 minutes. A login without it shows "Login expired". A failed login shows "Login failed". The text of an error is shown only when it is an `OrchError`. Any other error shows "The login failed" and the real text goes to the log.
