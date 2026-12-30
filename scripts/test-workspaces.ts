@@ -79,8 +79,10 @@ async function testedDirs(root: string): Promise<string[]> {
   return dirs;
 }
 
+/** Runs the `test` script of one workspace. npm gets the package name, so it compares no paths (Windows has two forms of a temp path). */
 async function npmTest(root: string, dir: string): Promise<PackageResult> {
-  const result = await runCapture('npm', ['test', `--workspace=${dir}`], root, { timeoutMs: TIMEOUT_MS });
+  const { name } = await readJsonObject(join(root, dir, 'package.json'));
+  const result = await runCapture('npm', ['test', `--workspace=${String(name)}`], root, { timeoutMs: TIMEOUT_MS });
   return { code: result.code, output: `${result.stdout.toString('utf8')}${result.stderr}` };
 }
 
