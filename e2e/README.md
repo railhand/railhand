@@ -17,7 +17,7 @@ export PATH=/opt/homebrew/bin:$PATH   # only when your default Node.js is older 
 npm run e2e:fast
 ```
 
-It takes some minutes, because TC-2203 and TC-2204 are long.
+It takes some minutes, because TC-2203 and TC-2204 are long. Two test files run at the same time. TC-2216 measures time, so it is in `fast/alone/` and runs alone after the other files. A failure of another file stops the command before TC-2216.
 
 Node.js can keep the compiled code of the sources, so that each start of `railhand` needs less CPU time. To use this, set `NODE_COMPILE_CACHE` to a folder of your own. The harness gives it to `railhand`. CI sets it for the e2e step only.
 
@@ -46,6 +46,7 @@ The test runs the scenario `jvm-feature` on [`fixtures/repos/kotlin-maven`](../f
 | Folder or file | Content |
 |---|---|
 | `fast/` | The `e2e-fast` tests: TC-2201 to TC-2205, TC-2216, TC-2222 and TC-2223 (a local model with a fake Splash server), one test of the poll and recovery of `run-once`, and small tests of the harness |
+| `fast/alone/` | TC-2216. It is a part of `e2e-fast`, but no other test file may run at the same time |
 | `jvm/` | The `e2e-jvm` test: TC-2206 on `kotlin-maven` and `java-gradle` with real Maven and Gradle builds |
 | `harness/` | Helpers: the environment of one test, the start of `railhand`, the person, the fake code host, the snapshot |
 | `plugins/fake-agent/` | Test-only agent module. It wraps `FakeAgentRunner` of `core-testkit` |

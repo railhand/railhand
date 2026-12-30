@@ -92,6 +92,15 @@ test('ci.yml sets the compile cache of Node.js for the e2e step only, not for th
   assert.deepEqual(cached.map((step) => step.run), ['npm run e2e:fast']);
 });
 
+test('e2e:fast runs two test files at the same time, and the test with a time limit (TC-2216) alone after them', async () => {
+  const { scripts } = (await readJsonObject(join(REPO_ROOT, 'package.json'))) as { scripts: Record<string, string> };
+  assert.deepEqual(scripts['e2e:fast']?.split(' && '), [
+    'node --test --conditions=source --test-concurrency=2 "e2e/fast/*.test.ts"',
+    'node --test --conditions=source "e2e/fast/alone/*.test.ts"',
+  ]);
+  assert.ok(await exists(join(REPO_ROOT, 'e2e', 'fast', 'alone', 'idle.test.ts')));
+});
+
 test('e2e-jvm.yml runs on pull requests to main and release.yml runs only for v tags', async () => {
   const jvm = await workflow('e2e-jvm.yml');
   assert.deepEqual(jvm.on.pull_request, { branches: ['main'] });
