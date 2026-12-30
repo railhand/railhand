@@ -65,7 +65,7 @@ The log lines of the module are in `<workDir>/logs/railhand.log`. They have the 
 | Access denied | `Access denied` | The password is right, but no group of the user is in `ldap.allowedGroups`. | Check the group names in the log line `ldap login` and in the config. |
 | Bad input | `Enter your user name and password`, `The user name is not valid` or `The password is not valid` | A field is empty, too long or has a control character. | Fix the input. |
 | Only a viewer | The user can log in but cannot change anything. | `web.roles` has no group of the user, or the AND form gives no groups. | See [Groups and roles](how-it-works.md#groups-and-roles). |
-| Role lost | A user with many groups loses the role. | `web-ui` keeps 20 groups only. | Use a narrower `ldap.groupFilter`. |
+| Too many groups | The page shows `The directory is not reachable, try again later`. The log has `ldap directory problem` with `TooManyEntriesError`. | The group search found more than 1000 groups, or the server stopped it at its size limit. A short list is never used, because it could miss a group. | Use a narrower `ldap.groupFilter`, or raise the size limit of the server for the service account. |
 | Login expired | The page `Login expired` shows after the submit. | The login cookie of `web-ui` is missing or old. | Open `/login` again. |
 | CA change | A new file of `ldap.caFile` has no effect. | The module reads the file once at the start. | Restart `railhand serve`. |
 

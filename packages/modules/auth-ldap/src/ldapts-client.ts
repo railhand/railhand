@@ -23,6 +23,20 @@ function toEntry(entry: Entry): LdapEntry {
   return { dn: entry.dn, attributes };
 }
 
+/** The largest limit that the server gets as `sizeLimit`. The user search asks for 2 entries only. */
+const MAX_SERVER_LIMIT = 2;
+/** The page size of a longer search. */
+const PAGE_SIZE = 500;
+
+/**
+ * How to limit a search. With a `sizeLimit`, `ldapts` gives a cut list without an error when the server stops at a
+ * limit. For the user search this is fine, because a cut list still shows that the filter is not unique. A group list
+ * must be complete, so it is read in pages without `sizeLimit`. Then a cut is an error.
+ */
+function sizeOptions(limit: number): SearchOptions {
+  return limit <= MAX_SERVER_LIMIT ? { sizeLimit: limit } : { paged: { pageSize: PAGE_SIZE } };
+}
+
 function connectionOf(client: LdaptsClient, timeoutMs: number): LdapConnection {
   return {
     async bind(dn, password) {
@@ -36,13 +50,16 @@ function connectionOf(client: LdaptsClient, timeoutMs: number): LdapConnection {
       }
     },
     async search(baseDn, filter, attributes, limit) {
-      const options: SearchOptions = { scope: 'sub', filter, attributes, sizeLimit: limit, timeLimit: Math.ceil(timeoutMs / 1000), derefAliases: 'never' };
+      const options: SearchOptions = { scope: 'sub', filter, attributes, ...sizeOptions(limit), timeLimit: Math.ceil(timeoutMs / 1000), derefAliases: 'never' };
+      let found: Entry[];
       try {
-        return (await client.search(baseDn, options)).searchEntries.map(toEntry);
+        found = (await client.search(baseDn, options)).searchEntries;
       } catch (error) {
         if (error instanceof SizeLimitExceededError) throw new TooManyEntriesError();
         throw error;
       }
+      if (found.length > limit) throw new TooManyEntriesError();
+      return found.map(toEntry);
     },
     async close() {
       try {

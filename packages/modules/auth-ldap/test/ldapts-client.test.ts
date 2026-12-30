@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { InvalidCredentialsError, SizeLimitExceededError, type ClientOptions, type SearchOptions } from 'ldapts';
-import { TooManyEntriesError } from '../src/connection.ts';
+import { test, type TestContext } from 'node:test';
+import { Client, InvalidCredentialsError, SizeLimitExceededError, type ClientOptions, type SearchOptions } from 'ldapts';
+import { TooManyEntriesError, type LdapConnection } from '../src/connection.ts';
 import { createLdaptsConnect, type LdaptsClient } from '../src/ldapts-client.ts';
+import { startLdapServer, type Page } from './ldap-server.ts';
 
 interface Calls {
   options?: ClientOptions;
@@ -110,4 +111,35 @@ test('close unbinds and ignores an error of the unbind', async () => {
   await createLdaptsConnect(settings, fakeClient(calls))().close();
   assert.equal(calls.unbinds, 1);
   await createLdaptsConnect(settings, fakeClient(newCalls(), { unbind: () => Promise.reject(new Error('gone')) }))().close();
+});
+
+/** A connection with the real `ldapts` client to the small test server. It is closed when the test ends. */
+async function realConnection(t: TestContext, pages: Page[]): Promise<LdapConnection> {
+  const port = await startLdapServer(t, pages);
+  const connection = createLdaptsConnect(settings, () => new Client({ url: `ldap://127.0.0.1:${String(port)}`, timeout: 5000, connectTimeout: 5000 }))();
+  t.after(() => connection.close());
+  return connection;
+}
+
+const namesOf = async (connection: LdapConnection, limit: number): Promise<(string | undefined)[]> =>
+  (await connection.search('dc=x', '(member=uid=a)', ['cn'], limit)).map((entry) => entry.attributes.cn?.[0]);
+
+test('TC-1908 a group list that the server cuts at its size limit is an error and not a short list', async (t) => {
+  const connection = await realConnection(t, [{ names: ['a', 'b'], code: 4 }]);
+  await assert.rejects(namesOf(connection, 1000), TooManyEntriesError);
+});
+
+test('all pages of a long group list are read', async (t) => {
+  const connection = await realConnection(t, [{ names: ['a', 'b'], cookie: 'next' }, { names: ['c'] }]);
+  assert.deepEqual(await namesOf(connection, 1000), ['a', 'b', 'c']);
+});
+
+test('more entries than the limit are an error', async (t) => {
+  const connection = await realConnection(t, [{ names: ['a', 'b'], cookie: 'next' }, { names: ['c', 'd'] }]);
+  await assert.rejects(namesOf(connection, 3), TooManyEntriesError);
+});
+
+test('the user search with its limit of 2 still gets a cut answer, so the filter is seen as not unique', async (t) => {
+  const connection = await realConnection(t, [{ names: ['a', 'b'], code: 4 }]);
+  assert.deepEqual(await namesOf(connection, 2), ['a', 'b']);
 });
