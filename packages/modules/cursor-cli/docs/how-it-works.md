@@ -11,6 +11,7 @@ Figure: the path of one agent run through the module `cursor-cli`.
 ```mermaid
 flowchart TB
   A[engine calls run]:::core --> B[read prompt.md]:::module
+  A -->|review request, the checkout has hooks| X
   B --> C[find the program with --version]:::module
   C -->|not found or exit code not 0| X[error of kind permanent]:::blocked
   C --> D[start agent -p in the checkout]:::agent
@@ -31,10 +32,11 @@ flowchart TB
 Legend: blue is the engine, green is the module, pink is the Cursor CLI run, yellow is a file, red is an error or a stop and teal is success.
 
 1. The engine gives the module the run directory, the prompt file, the checkout folder, the model, the time limits and a short environment.
-2. The module reads `prompt.md` and finds the program. See [Functions](#functions).
-3. The module starts the CLI in the checkout. It sends the prompt on standard input.
-4. Each line of output goes to `agent.log`, to the engine and to the parser.
-5. When the process ends, the module maps the facts to a result. The engine then reads `result.json` that the agent wrote, and runs its own checks.
+2. For a review request, the module first checks the checkout for hooks. With hooks, it stops here with an error of kind `permanent`. See [Limits and safety](#limits-and-safety).
+3. The module reads `prompt.md` and finds the program. See [Functions](#functions).
+4. The module starts the CLI in the checkout. It sends the prompt on standard input.
+5. Each line of output goes to `agent.log`, to the engine and to the parser.
+6. When the process ends, the module maps the facts to a result. The engine then reads `result.json` that the agent wrote, and runs its own checks.
 
 ## Functions
 
@@ -108,13 +110,14 @@ The check of `railhand doctor` runs `--version` with the same rules as above. It
 
 ## Files and data
 
-The module writes one file. It reads one file. It keeps no data of its own and writes nothing to `dataDir`.
+The module writes one file. It reads the prompt and, for a review request, the settings files of the checkout. It keeps no data of its own and writes nothing to `dataDir`.
 
 | Path | Written by | What it is |
 |---|---|---|
 | `<run directory>/prompt.md` | Engine | The prompt, with the list of skills. The module reads it and sends it unchanged. |
 | `<run directory>/agent.log` | Module | Each line that the CLI wrote to standard output and standard error. |
 | `<run directory>/result.json` | The agent | The answer of the agent. The engine reads and checks it. The module does not touch it. |
+| `<checkout>/.claude/settings.json`, `settings.local.json` | The repository | Read only for a review request, to find hooks. |
 
 The run directory of a story is below `<workDir>/stories/<KEY>/logs/agents/`. The default `workDir` is `~/.railhand/work`. See the [troubleshooting page of the guide](../../../core-engine/docs/guide/troubleshooting.md#where-are-the-logs).
 
@@ -131,7 +134,7 @@ The module creates `agent.log` empty at the start of a run. It appends each line
 - **No secret.** The module reads no `process.env` and stores no login. The CLI gets only the environment of the engine, without names that look like secrets.
 - **No shell.** The module starts the program with an argument list and never builds a command text.
 - **Skills.** The CLI has no skills folder. The engine lists the skills in `prompt.md`.
-- **Review requests.** For a review request, the engine sets `untrustedCheckout`. This module does not use that field, because no option of the Cursor CLI is known that ignores the rules of the workspace. The CLI can still load rules from the checkout of the pull request. This is a residual risk (D-56). The module `claude-code` does better here. See the [README of claude-code](../../claude-code/README.md).
+- **Review requests.** For a review request, the engine sets `untrustedCheckout`. The CLI runs the hooks of the checkout as shell commands, so the module refuses a checkout with hooks before any process starts. The [README](../README.md#review-requests-and-hooks) has the exact rule and the way out. No option of the Cursor CLI is known that ignores the rules of the workspace, so the CLI can still load rules from the checkout of the pull request. This is a residual risk (D-56). The module `claude-code` does better here. See the [README of claude-code](../../claude-code/README.md).
 - **Real `git`.** An agent can call the real `git`. The engine guards this with its own rules (D-29, D-37).
 
 ### What was checked

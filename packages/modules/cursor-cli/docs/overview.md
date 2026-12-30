@@ -4,7 +4,7 @@ The module `cursor-cli` lets `railhand` run its coding tasks with the Cursor com
 
 ## What it does
 
-The module `cursor-cli` is an agent module. It starts the Cursor CLI (the program `agent`, or the older name `cursor-agent`) as a subprocess for each task and reads its output. It tells the engine if the run completed, failed, crashed, stalled or ran out of time. It works in `local` mode only and uses your own Cursor login. It cannot limit the tools of the agent, because it starts the CLI with `--force`, so the engine guards read-only runs.
+The module `cursor-cli` is an agent module. It starts the Cursor CLI (the program `agent`, or the older name `cursor-agent`) as a subprocess for each task and reads its output. It tells the engine if the run completed, failed, crashed, stalled or ran out of time. It works in `local` mode only and uses your own Cursor login. It cannot limit the tools of the agent, because it starts the CLI with `--force`, so the engine guards read-only runs. It does not start a review request whose checkout has hooks, because the CLI would run them. See [Review requests and hooks](../README.md#review-requests-and-hooks).
 
 ## Ports and modes
 

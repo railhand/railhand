@@ -7,6 +7,7 @@ import { parseVersion, resolveCommand } from './command.ts';
 import { DEFAULT_COMMAND } from './config.ts';
 import { decideOutcome, maskFinished } from './outcome.ts';
 import { StreamParser } from './stream.ts';
+import { refuseHooks } from './untrusted.ts';
 
 /** What the runner uses of the module context. */
 export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask'>;
@@ -96,6 +97,8 @@ export function createCursorCliRunner(options: CursorCliRunnerOptions): AgentRun
       return parseVersion((await find()).stdout);
     },
     async run(input, signal): Promise<AgentRunOutcome> {
+      // This check comes before the first program, also before the `--version` probe.
+      if (input.untrustedCheckout === true) await refuseHooks(ctx, input.cwd);
       const command = resolved ?? (await find({ ...input.env, ...options.extraEnv })).command;
       return runOnce(options, command, input, signal);
     },
