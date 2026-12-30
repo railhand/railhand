@@ -16,7 +16,7 @@ test('TC-824 two parallel uses of the same clone run one after the other and bot
   assert.equal(second, third);
 });
 
-test('TC-824 a lock file that a stopped process left does not break a clone for ever', async (t) => {
+test('a lock file that a stopped process left does not break a clone for ever', async (t) => {
   const root = await tempDir(t);
   const repo = { hostId: 'public', owner: 'team-a', name: 'lib' };
   const host = await FakeCodeHost.create({ dir: join(root, 'host'), hostId: 'public', repos: [repo] });
