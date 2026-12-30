@@ -6,8 +6,10 @@ import { timeoutMs } from './tools.ts';
 import type { ToolContext } from './tools.ts';
 import type { Violation } from './types.ts';
 
-/** A binary file over this size is not scanned (AC-408.7). */
-export const MAX_BINARY_BYTES = 50 * 1024 * 1024;
+/** The largest file that gitleaks scans, in its megabytes of 1,000,000 bytes. */
+const MAX_TARGET_MEGABYTES = 50;
+/** A binary file over this size is not scanned (AC-408.7). It is the limit of gitleaks, which skips a larger file without a message. */
+export const MAX_BINARY_BYTES = MAX_TARGET_MEGABYTES * 1_000_000;
 const MIN_RUN = 8;
 const NUL_CHECK_BYTES = 8000;
 
@@ -170,7 +172,7 @@ export async function scanBinaries(ctx: ToolContext, files: readonly FileDiff[],
   }
   if (staged.length === 0) return { status: 'OK', violations: [], skipped };
   const report = join(folder, 'binary-report.json');
-  const args = ['dir', root, '--exit-code', String(LEAK_EXIT), '--report-format', 'json', '--report-path', report, '--no-banner', '--redact', '--ignore-gitleaks-allow', '--max-archive-depth', ARCHIVE_DEPTH, '--max-target-megabytes', '50'];
+  const args = ['dir', root, '--exit-code', String(LEAK_EXIT), '--report-format', 'json', '--report-path', report, '--no-banner', '--redact', '--ignore-gitleaks-allow', '--max-archive-depth', ARCHIVE_DEPTH, '--max-target-megabytes', String(MAX_TARGET_MEGABYTES)];
   if (configFile !== undefined) args.push('--config', configFile);
   try {
     const result = await ctx.exec(program, args, { cwd: folder, env: ctx.env, timeoutMs: timeoutMs(ctx.profile, 'gitleaks') });

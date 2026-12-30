@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, rm, symlink, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
@@ -158,4 +158,15 @@ test('TC-429 a key inside a binary file and a key inside a zip file are found (r
   const paths = (gate.violations ?? []).filter((entry) => entry.rule === 'secret').map((entry) => entry.path).sort();
   assert.deepEqual(paths, ['assets/bundle.zip', 'assets/data.bin']);
   assert.ok(!JSON.stringify(gate).includes(KEY));
+});
+
+test('TC-429 a file over the limit that gitleaks gets is named as not scanned', async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, { 'big.bin': '' });
+  // gitleaks skips a file over `--max-target-megabytes 50` without a message, and its megabyte is 1,000,000 bytes.
+  await truncate(join(repo, 'big.bin'), 50_000_001);
+  const target = await mkdtemp(join(tmpdir(), 'railhand-staged-'));
+  t.after(() => rm(target, { recursive: true, force: true }));
+  const staged = await stageBinaries(repo, [{ path: 'big.bin', status: 'added', binary: true }], target);
+  assert.deepEqual(staged, { staged: [], skipped: ['big.bin'], failed: [] });
 });
