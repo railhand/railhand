@@ -35,9 +35,12 @@ export function readCredentials(form: Record<string, string>): Credentials | str
   return { username, password };
 }
 
-/** The key of the lockout table: the same user name in other letter case or form is the same key. */
+/**
+ * The key of the lockout table: the same user name in other letter case or form is the same key.
+ * A directory ignores extra spaces inside a name, so a run of spaces counts as one space.
+ */
 export function limiterKey(username: string): string {
-  return username.normalize('NFKC').toLowerCase();
+  return username.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
 }
 
 const DOTTED_TAIL = /^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;

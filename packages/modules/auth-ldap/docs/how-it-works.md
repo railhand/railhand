@@ -169,7 +169,7 @@ The module has three limits. Each has its own table. A flood of one kind of key 
 - A refusal by the source limit shows `Wrong user name or password` and makes no directory call.
 - A good login clears only the failures of its pair. It cannot reset the source table.
 - Each table keeps at most 10000 keys. The oldest key without a lock goes first.
-- The key of a user name is the name after trim, NFKC and lower case. So `Alice` and `alice` are one user.
+- The key of a user name is the name after trim, NFKC and lower case, and a run of spaces counts as one space. So `Alice` and `alice` are one user, and `John  Smith` with two spaces is `John Smith`.
 - A request without an address is not counted in the source table.
 
 The address comes from `web-ui`. Behind a reverse proxy it is the address of the proxy, unless you list the proxy in `web.trustedProxies`. Then `web-ui` reads `X-Forwarded-For`. Without the list, all users share one source limit. A restart clears the tables.
