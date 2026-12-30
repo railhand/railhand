@@ -95,6 +95,8 @@ Find the text that you see in the first column. The messages come from the modul
 | `The file X has N bytes. The site accepts at most M bytes per attachment.` or `Attachments are turned off on this Jira site.` | The Jira site limits or forbids attachments | Ask the site administrator, or make the file smaller |
 | `The Jira search has more than 2000 issues. Reading stopped at the page limit ...` | More than 2000 issues carry the label | Remove the label from old issues. The error is `transient`, so the engine tries again. |
 | `The answer of the server is not a list: the field "issues" is missing.` | Atlassian sent an answer in another shape, for example a proxy page | Check the network and the proxy. Report it when it repeats. |
+| `The answer of the server to /rest/api/3/... is not valid JSON.` | The answer is not from Jira or Confluence, for example a login page of a proxy | Check `atlassian.siteUrl`, the network and the proxy |
+| `The answer of the server to /rest/api/3/... did not arrive in full` | The connection dropped while the answer arrived | Nothing. The error is `transient`, so the engine tries again. |
 
 Some problems give no message. Use this table for them.
 
