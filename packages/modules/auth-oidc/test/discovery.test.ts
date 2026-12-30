@@ -65,6 +65,18 @@ test('service mode needs an https issuer', async (t) => {
   assert.equal(oidc.server.requests.length, 0, 'no request goes to a plain http issuer in service mode');
 });
 
+test('service mode refuses a plain http endpoint of the discovery document, also on a loopback host', async () => {
+  const ctx = await testModuleContext({ moduleId: 'oidc', mode: 'service', secrets: { [SECRET_ENV]: 'x' } });
+  const issuer = 'https://idp.yourcompany.example';
+  const good = { issuer, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`, jwks_uri: `${issuer}/jwks` };
+  const block = OidcBlockSchema.parse({ issuer, clientId: CLIENT_ID, clientSecretEnv: SECRET_ENV, redirectUrl: 'https://orch.yourcompany.example/login/callback' });
+  for (const field of ['authorization_endpoint', 'token_endpoint', 'jwks_uri']) {
+    ctx.http.json = <T>() => Promise.resolve({ ...good, [field]: 'http://127.0.0.1:9/endpoint' } as T);
+    const error = await expectOrchError(() => new OidcAuthProvider(ctx, block).begin());
+    assert.match(error.message, /https/, field);
+  }
+});
+
 test('redirects of the provider are not followed', async (t) => {
   const oidc = await FakeOidc.start(t);
   oidc.server.addRoute({ method: 'GET', path: '/moved', status: 302, headers: { location: `${oidc.issuer}/jwks` } });
