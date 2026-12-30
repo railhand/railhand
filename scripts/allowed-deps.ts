@@ -24,14 +24,23 @@ function entriesOf(manifest: Record<string, unknown>, key: Section): [string, st
   return Object.entries(value as Record<string, unknown>).map(([name, range]) => [name, String(range)]);
 }
 
-function checkManifest(label: string, manifest: Record<string, unknown>): string[] {
+/**
+ * A dependency on a package of this repository needs an exact version. It must be the current version of that package
+ * (`current`), else a release can ask the registry for the old one. Returns one finding or nothing.
+ */
+function checkOwnDependency(where: string, range: string, current: string | undefined): string[] {
+  if (!EXACT_VERSION.test(range)) return [`${where} must have an exact version, found "${range}"`];
+  if (current === undefined || current === range) return [];
+  return [`${where} must have the current version "${current}" of that package, found "${range}"`];
+}
+
+/** The findings of one `package.json`. `versions` has the version of each workspace package by name. */
+function checkManifest(label: string, manifest: Record<string, unknown>, versions: ReadonlyMap<string, string>): string[] {
   const findings: string[] = [];
   for (const { key, label: kind, exact } of SECTIONS) {
     for (const [name, range] of entriesOf(manifest, key)) {
       if (name.startsWith('@railhand/')) {
-        if (exact && !EXACT_VERSION.test(range)) {
-          findings.push(`${label}: ${kind} "${name}" must have an exact version, found "${range}"`);
-        }
+        if (exact) findings.push(...checkOwnDependency(`${label}: ${kind} "${name}"`, range, versions.get(name)));
         continue;
       }
       const allowed = key === 'devDependencies' ? DEV_ALLOWED : RUNTIME_ALLOWED;
@@ -52,17 +61,16 @@ function checkManifest(label: string, manifest: Record<string, unknown>): string
  * Runtime libraries: `zod`, `yaml`, `marked`, and `ldapts` only in `auth-ldap`. Other `@railhand/*` packages are free.
  * Dev tools: `typescript`, `@types/node`, `eslint`, `@eslint/js`, `typescript-eslint`.
  * Versions in `dependencies`, `devDependencies` and `optionalDependencies` must be exact.
+ * For a package of this repository the exact version must also be the current version of that package.
  */
 export const checkAllowedDeps: Check = async (root) => {
-  const findings: string[] = [];
-  const rootManifest = await readJsonObject(join(root, 'package.json'));
-  findings.push(...checkManifest('root', rootManifest));
+  const manifests: [string, Record<string, unknown>][] = [['root', await readJsonObject(join(root, 'package.json'))]];
   for (const dir of await readWorkspaceDirs(root)) {
     const manifest = await readJsonObject(join(root, dir, 'package.json'));
-    const name = typeof manifest.name === 'string' ? manifest.name : dir;
-    findings.push(...checkManifest(name, manifest));
+    manifests.push([typeof manifest.name === 'string' ? manifest.name : dir, manifest]);
   }
-  return { name: 'allowed-deps', findings };
+  const versions = new Map(manifests.slice(1).map(([name, manifest]) => [name, String(manifest.version)]));
+  return { name: 'allowed-deps', findings: manifests.flatMap(([label, manifest]) => checkManifest(label, manifest, versions)) };
 };
 
 if (import.meta.main) {
