@@ -51,3 +51,19 @@ test('a test of a module may import core-testkit and core-api values', () => {
   const code = "import { tempDir } from '@railhand/core-testkit';\nimport { isOrchError } from '@railhand/core-api';\nexport const all = [tempDir, isOrchError];\n";
   assert.deepEqual(lintAs('packages/modules/markdown/test/tracker.test.ts', code), []);
 });
+
+test('spawn and execFile may not get a shell', () => {
+  const code = [
+    "import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';",
+    "spawn('git log', { shell: true });",
+    "execFile('git', ['log'], { shell: '/bin/sh' }, () => undefined);",
+    "const shell = process.platform === 'win32';",
+    "spawnSync('git', ['log'], { shell });",
+    "execFileSync('git', ['log'], { 'shell': true });",
+    "spawn('git', ['log'], { shell: false });",
+    "spawn('git', ['log'], { env: { shell: 'x' } });",
+    '',
+  ].join('\n');
+  const lines = lintAs('packages/core-engine/src/index.ts', code).map((entry) => entry.line);
+  assert.deepEqual(lines, [2, 3, 5, 6]);
+});

@@ -47,6 +47,15 @@ const CHILD_PROCESS_SYNTAX = ['ImportNamespaceSpecifier', 'ImportDefaultSpecifie
   message: 'Import only `spawn` (or another named function) from child_process, never the whole module. Never exec or a shell.',
 }));
 
+// A `shell` option starts a shell, unless it is `false`. It is looked for in the options of the functions of child_process.
+const SHELL_SYNTAX = [
+  {
+    selector:
+      "CallExpression[callee.name=/^(spawn|spawnSync|execFile|execFileSync)$/] > ObjectExpression > Property:matches([key.name='shell'], [key.value='shell']):not([value.value=false])",
+    message: 'Never use a shell. Give the program and an argument list to spawn or execFile, without the `shell` option.',
+  },
+];
+
 /**
  * Options of `no-restricted-imports`.
  * `maxUp` is the number of `../` that stay inside the package for the file depth.
@@ -142,7 +151,7 @@ export default defineConfig(
       'max-lines-per-function': ['error', { max: 80 }],
       complexity: ['error', 15],
       'no-restricted-imports': restrictedImports(NOT_ALLOWED_PACKAGES, undefined),
-      'no-restricted-syntax': ['error', ...CHILD_PROCESS_SYNTAX],
+      'no-restricted-syntax': ['error', ...CHILD_PROCESS_SYNTAX, ...SHELL_SYNTAX],
     },
   },
   ...packageOverrides,
