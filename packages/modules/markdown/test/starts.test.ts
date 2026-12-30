@@ -99,6 +99,17 @@ test('TC-1104 start copies a file to the inbox with status ready', async (t) => 
   await expectOrchError(() => runtime.tracker.startFromFile(join(source, 'bad.md')));
 });
 
+test('TC-1104 start of a file without the ending .md makes a .md inbox file that findStarts returns', async (t) => {
+  const { runtime, dir } = await makeFixture(t);
+  const source = await tempDir(t);
+  for (const [name, title] of [['story.txt', 'From text'], ['notes.markdown', 'From markdown'], ['plain', 'From plain']] as const) {
+    await writeFile(join(source, name), storyText({ title }));
+    await runtime.tracker.startFromFile(join(source, name));
+  }
+  assert.deepEqual((await readdir(join(dir, 'inbox'))).sort(), ['notes.md', 'plain.md', 'story.md']);
+  assert.deepEqual((await runtime.tracker.findStarts()).map((start) => start.title).sort(), ['From markdown', 'From plain', 'From text']);
+});
+
 test('TC-1104 review makes an inbox file with type review and the pull request URL', async (t) => {
   const { runtime, dir } = await makeFixture(t);
   const path = await runtime.tracker.startReview('https://github.com/o/r/pull/42');
@@ -113,6 +124,18 @@ test('TC-1104 review makes an inbox file with type review and the pull request U
   assert.equal(await runtime.tracker.startReview('https://github.com/o/r/pull/42'), path);
   await expectOrchError(() => runtime.tracker.startReview('not a url'));
   await expectOrchError(() => runtime.tracker.startReview('ftp://x/y'));
+});
+
+test('TC-1104 review of two pull requests with the same file name makes two inbox files', async (t) => {
+  const { runtime, dir } = await makeFixture(t);
+  const urls = ['https://github.com/a-b/c/pull/1', 'https://github.com/a/b-c/pull/1', 'https://github.yourcompany.example/a-b/c/pull/1'];
+  const paths = [];
+  for (const url of urls) paths.push(await runtime.tracker.startReview(url));
+  assert.deepEqual(paths, ['', '-2', '-3'].map((suffix) => join(dir, `inbox/review-a-b-c-pull-1${suffix}.md`)));
+  assert.deepEqual((await runtime.tracker.findStarts()).map((start) => start.pullRequestUrl).sort(), [...urls].sort());
+  // The same pull request gives its own file again, also with a last "/" or another letter case.
+  assert.equal(await runtime.tracker.startReview('https://github.com/A/B-c/pull/1/'), paths[1]);
+  assert.equal((await readdir(join(dir, 'inbox'))).length, 3);
 });
 
 test('TC-1114 a CRLF story is read and every written file uses LF', async (t) => {

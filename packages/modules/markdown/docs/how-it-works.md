@@ -54,9 +54,9 @@ For a story of the type `pr-fix`, the pull request URL is the value of `pullRequ
 
 ### Commands
 
-The command `start <file>` copies a story file to `inbox/` with `status: ready`. A file without front matter gets one, with the title from the first `#` heading or from the file name. The new file gets a free name, so an older inbox file is never replaced. The module checks the result first. When it is not valid, nothing is written.
+The command `start <file>` copies a story file to `inbox/` with `status: ready`. A file without front matter gets one, with the title from the first `#` heading or from the file name. The new file gets a free name, so an older inbox file is never replaced. Its name always ends with `.md`, for example `story.md` for the file `story.txt`. The module checks the result first. When it is not valid, nothing is written.
 
-The command `review <pull-request-url>` writes `inbox/review-<slug>.md` for the URL. It starts from your `templates/review.md` when it exists. It sets `type: review`, `status: ready` and the `pullRequest`. A second call for the same URL returns the same file. Both commands print `Written: <path>` and exit with 0. A wrong argument or a failure gives a message and the exit code 2. The core commands `railhand start` and `railhand review` call the same code.
+The command `review <pull-request-url>` writes `inbox/review-<slug>.md` for the URL. It starts from your `templates/review.md` when it exists. It sets `type: review`, `status: ready` and the `pullRequest`. A second call for the same URL returns the same file. Another pull request with the same file name gets a new file, for example `review-<slug>-2.md`. Both commands print `Written: <path>` and exit with 0. A wrong argument or a failure gives a message and the exit code 2. The core commands `railhand start` and `railhand review` call the same code.
 
 ### Read and poll
 

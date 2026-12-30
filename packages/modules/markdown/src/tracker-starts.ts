@@ -1,5 +1,5 @@
 import { mkdir, rename, rmdir } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, parse as parsePath, resolve } from 'node:path';
 import type { StartRequest } from '@railhand/core-api';
 import { permanent, type Env } from './env.ts';
 import { isMissing, listNames, readRaw, statOrUndefined, writeText } from './files.ts';
@@ -108,6 +108,12 @@ async function freeName(dir: string, name: string): Promise<string> {
   }
 }
 
+/** The name of the inbox copy. `findStarts` reads only `*.md`, so another ending is replaced by `.md`. */
+function inboxName(file: string): string {
+  const name = basename(file);
+  return name.toLowerCase().endsWith('.md') ? name : `${parsePath(name).name}.md`;
+}
+
 /** `railhand start <file>`: copies the file into `inbox/` with `status: ready` (AC-1102.4). Returns the new path. */
 export async function addStartFile(env: Env, file: string): Promise<string> {
   // A leading `~` is the home folder. The shells of Windows do not replace it (AC-806.5).
@@ -123,9 +129,29 @@ export async function addStartFile(env: Env, file: string): Promise<string> {
   }
   const checked = checkStoryFile(parseDocument(text));
   if (!checked.ok) throw permanent(env, `The story file is not valid: ${checked.reason}`, { file });
-  const path = join(env.layout.inbox, await freeName(env.layout.inbox, basename(file)));
+  const path = join(env.layout.inbox, await freeName(env.layout.inbox, inboxName(file)));
   await writeText(env.ctx, path, text);
   return path;
+}
+
+/** The host and the path of a pull request URL. A last `/`, a query or another letter case give the same text. */
+function pullRequestId(url: URL): string {
+  return [url.host, ...url.pathname.split('/').filter((part) => part !== '')].join('/').toLowerCase();
+}
+
+/**
+ * The inbox file for a review request: the file that already asks for this pull request, else a free name.
+ * Two pull requests can give the same name, for example `a-b/c` and `a/b-c`.
+ */
+async function reviewFile(env: Env, slug: string, url: URL): Promise<{ path: string; exists: boolean }> {
+  for (let number = 1; ; number += 1) {
+    const suffix = number === 1 ? '' : `-${String(number)}`;
+    const path = join(env.layout.inbox, `review-${slug}${suffix}.md`);
+    const loaded = await env.cache.load(path);
+    if (loaded.kind === 'missing') return { path, exists: false };
+    const other = loaded.kind === 'ok' ? loaded.doc.data.pullRequest : undefined;
+    if (typeof other === 'string' && URL.canParse(other) && pullRequestId(new URL(other)) === pullRequestId(url)) return { path, exists: true };
+  }
 }
 
 /** `railhand review <pr-url>`: makes an inbox file from `templates/review.md` (AC-1102.4). Returns the new path. */
@@ -139,8 +165,8 @@ export async function addReviewRequest(env: Env, url: string): Promise<string> {
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw permanent(env, `"${url}" is not a pull request URL`, { url });
   const parts = parsed.pathname.split('/').filter((part) => part !== '');
   const slug = parts.join('-').replace(/[^A-Za-z0-9._-]/g, '-').toLowerCase() || 'pull-request';
-  const path = join(env.layout.inbox, `review-${slug}.md`);
-  if ((await statOrUndefined(path)) !== undefined) return path;
+  const { path, exists } = await reviewFile(env, slug, parsed);
+  if (exists) return path;
   const custom = await readRaw(join(env.layout.templates, 'review.md'));
   let text = toLf(custom ?? (await readTemplate('review.md')));
   text = setFrontMatterValue(text, 'pullRequest', url);
