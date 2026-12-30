@@ -87,7 +87,7 @@ When `NEEDS_REFINEMENT` maps to a status that the project does not have, the mod
 The `StateStore` keeps the record of a story in the Jira issue property `railhand`, so no database is needed.
 
 - Save. The method `save` writes the record with the last 20 history entries. It adds 1 to `revision`. With more than 20 entries it first uploads the full history as the attachment `state-history.json`.
-- Load. The method `load` reads the property. When the history is longer than the entries in the property, it reads the attachment with the highest ID. A missing attachment gives a warning and the last entries only.
+- Load. The method `load` reads the property. When the history is longer than the entries in the property, it reads the attachment with the highest ID. A copy with content that does not fit the record is skipped, and the next older copy is read. A missing attachment gives a warning and the last entries only. A failed download, for example HTTP 503, fails the load, and the engine tries again later.
 - List. The method `listActive` searches for the label and reads the property of each issue. It skips stories in `DONE` or `CANCELLED`.
 
 ### Question rounds as comments

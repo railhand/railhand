@@ -79,6 +79,43 @@ test('TC-1804 a history file with more entries than the saved property is cut to
   assert.equal(loaded.history[29]?.reason, 'entry 29');
 });
 
+test('TC-1804 a failed download of the history file fails the load and keeps the file', async (t) => {
+  const fake = storyFake();
+  await (await makeOnFake(t, fake)).store.save(buildStoryRecord({ key: 'TASK-1', history: history(50) }));
+  const unavailable = { method: 'GET', path: '/rest/api/3/attachment/content/:id', status: 503, json: {} };
+  const reader = await makeModule(t, [unavailable, ...fake.routes()]);
+  await assert.rejects(reader.store.load('TASK-1'), (error: Error & { kind?: string }) => error.kind === 'transient');
+  assert.equal(reader.server.requests.filter((request) => request.method !== 'GET').length, 0);
+  const file = fake.issues.get('TASK-1')?.attachments[0];
+  assert.equal((JSON.parse(file?.content ?? '[]') as unknown[]).length, 50);
+});
+
+test('TC-1804 a history file with bad content is skipped and an older copy is read, so save and load still work', async (t) => {
+  const bad = ['not JSON', '{}', '[]', JSON.stringify(Array.from({ length: 30 }, () => null))];
+  for (const content of bad) {
+    const fake = storyFake();
+    const { store, ctx } = await makeOnFake(t, fake);
+    await store.save(buildStoryRecord({ key: 'TASK-1', history: history(30) }));
+    fake.issues.get('TASK-1')?.attachments.push({ id: '9999', filename: 'state-history.json', content });
+    const loaded = await store.load('TASK-1');
+    assert.ok(loaded);
+    assert.equal(loaded.history.length, 30, content);
+    assert.equal(loaded.history[0]?.reason, 'entry 0', content);
+    assert.ok(ctx.logs.some((entry) => entry.level === 'warn'), content);
+    await store.save(loaded);
+    assert.equal((await store.load('TASK-1'))?.history.length, 30, content);
+  }
+});
+
+test('TC-1804 a history file that is gone (404) gives a warning and the last entries', async (t) => {
+  const fake = storyFake();
+  await (await makeOnFake(t, fake)).store.save(buildStoryRecord({ key: 'TASK-1', history: history(30) }));
+  const gone = { method: 'GET', path: '/rest/api/3/attachment/content/:id', status: 404, json: {} };
+  const reader = await makeModule(t, [gone, ...fake.routes()]);
+  assert.equal((await reader.store.load('TASK-1'))?.history.length, 20);
+  assert.ok(reader.ctx.logs.some((entry) => entry.level === 'warn'));
+});
+
 test('TC-1804 load fails for a record of a newer schema and gives undefined for a story without a record', async (t) => {
   const fake = storyFake();
   const { store, tracker } = await makeOnFake(t, fake);
