@@ -87,3 +87,12 @@ test('TC-1908 the table has a size limit and forgets the oldest quiet names firs
   fail(limiter, 'e');
   assert.equal(limiter.size(), 1);
 });
+
+test('TC-1908 a lock goes away when tries that ran at the same time turn out not to be failures', () => {
+  const clock = fixedClock('2026-10-28T10:00:00Z');
+  const limiter = new LoginLimiter(clock);
+  // The fifth try sets the lock. The other four end well, so only one failure is left.
+  const open = Array.from({ length: 5 }, () => attemptOf(limiter, 'alice'));
+  for (const attempt of open.slice(0, 4)) attempt.release();
+  assert.equal(limiter.begin('alice').locked, false);
+});
