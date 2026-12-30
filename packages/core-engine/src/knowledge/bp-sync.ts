@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import type { LibraryFileRef } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import { checkBeforeSave, describeFindings } from './checks.ts';
-import { chooseLine, mergeBestPractices, parseIndex } from './best-practices.ts';
-import type { KnowledgeStore } from './files.ts';
+import { chooseLine, mergeBestPractices, parseIndex, ruleBlocks } from './best-practices.ts';
+import type { KnowledgeFile, KnowledgeStore } from './files.ts';
 import { parseDuration } from './freshness.ts';
 import { isoSeconds } from './kinds.ts';
 import { readProfile } from './profile.ts';
@@ -101,6 +101,14 @@ async function readRef(ctx: KnowledgeContext, ref: LibraryFileRef | undefined): 
   return ref === undefined ? undefined : ctx.provider.read(ref);
 }
 
+/**
+ * True when the new merge has the library files and the rules of the file that is there. The rules are compared too, because
+ * an override of a team changes them without a new date in the list of the library (AC-509.4).
+ */
+function isUpToDate(existing: KnowledgeFile, libraryFiles: readonly string[], text: string): boolean {
+  return JSON.stringify(existing.meta?.libraryFiles ?? []) === JSON.stringify(libraryFiles) && ruleBlocks(existing.text) === ruleBlocks(text);
+}
+
 /** Merges the library files of one technology. A technology without library files is skipped. */
 async function mergeOne(ctx: KnowledgeContext, store: KnowledgeStore, refs: readonly LibraryFileRef[], tech: Technology): Promise<void> {
   if (!PLAIN_NAME.test(tech.name)) {
@@ -117,10 +125,10 @@ async function mergeOne(ctx: KnowledgeContext, store: KnowledgeStore, refs: read
   const libraryFiles = used.map(refKey);
   const name = `best-practices/${tech.name}.md`;
   const existing = await store.read(name);
-  if (existing !== undefined && JSON.stringify(existing.meta?.libraryFiles ?? []) === JSON.stringify(libraryFiles)) return;
   const now = isoSeconds(ctx.clock.now());
   const meta = metaFor(ctx, { name: tech.name, version: chosen.version }, libraryFiles, existing?.meta?.created, now);
   const text = mergeBestPractices(chosen.index, await readRef(ctx, chosen.commonRef), await readRef(ctx, chosen.lineRef), meta);
+  if (existing !== undefined && isUpToDate(existing, libraryFiles, text)) return;
   const findings = await checkBeforeSave(text, 'best-practices', ctx.options.config.knowledge.maxFileKb, ctx.scan);
   if (findings.length > 0) {
     const message = `${name} was not saved: ${describeFindings(findings)}`;

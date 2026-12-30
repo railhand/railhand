@@ -59,7 +59,7 @@ These facts come from the code of the module and of the engine:
 4. The knowledge step reads the technologies and versions from `profile.md` of the repository. It uses at most `bestPractices.maxTechnologies` of them. The default is 6.
 5. For each technology, it picks the line from `index.md`. A line counts only when it is in `lines` and has its file. It joins the rules of `common.md` and the rules of that line into `best-practices/<technology>.md` of the repository.
 6. When the line has no file, the step uses the newest older line. When no older line exists, it uses only `common.md`. In both cases it sends a notice with the command `railhand best-practices update <technology> --version <line>`.
-7. The step merges again only when the list of source files or their `updated` dates change. So a change of a rule needs a new `updated` date.
+7. The step merges again when the list of source files, their `updated` dates or the merged rules change. So a changed rule in `overrideDir` reaches a repository also without a new date. In the pack, give a changed file a new `updated` date, because `bestPractices.maxAge` reads it.
 8. A source file that is older than `bestPractices.maxAge` (default 90 days) gives a warning in the report of the pull request.
 
 The config key `modules.bestPractices` has the default `library`. The value `none` gives no files, and the agent uses only the knowledge of its model.

@@ -111,3 +111,15 @@ for (const version of ['4.2.0', '4.x']) {
     assert.equal(rig.notifications[0]?.action, 'railhand best-practices update spring-boot --version 4.2');
   });
 }
+
+test('TC-518 a changed rule text with the same updated date merges again', async (t) => {
+  const rig = await makeRig(t);
+  await rig.service.prepare(REPO, STORY);
+  // An override of a team changes what `read` gives, and the date in the list of files stays.
+  rig.provider.files.set('spring-boot/common.md', libraryFile('2026-10-02', '### BP-SPRING-001 Company rule\nThe text of the company.\n'));
+  rig.clock.advance(60_000);
+  await rig.service.prepare(REPO, STORY);
+  assert.match(await readFile(bpFile(rig.root), 'utf8'), /The text of the company\./);
+  const history = await readdir(join(dirOf(rig.root), 'history'));
+  assert.ok(history.some((name) => name.startsWith('best-practices-spring-boot-')));
+});

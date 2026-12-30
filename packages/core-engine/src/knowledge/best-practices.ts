@@ -118,8 +118,8 @@ export function updateProblems(current: string | undefined, existing: readonly s
   ];
 }
 
-/** The rule blocks (`### <ID> <title>` with their text) of a library file, without its front matter and change log. */
-function ruleBlocks(text: string | undefined): string {
+/** The rule blocks (`### <ID> <title>` with their text) of a library file or a merged file, without front matter and change log. */
+export function ruleBlocks(text: string | undefined): string {
   if (text === undefined) return '';
   const lines = (parseDocument(text)?.body ?? text).split('\n');
   const start = lines.findIndex((line) => /^###\s/.test(line));
