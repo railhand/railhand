@@ -16,8 +16,11 @@ export interface StepInfo {
 
 const MAX_STACK_LINES = 20;
 
-/** Makes the failure record of the Team Lead from a thrown error. An error that is not an `OrchError` has kind `unknown`. */
-export function failureFromError(info: StepInfo, error: unknown): StepFailure {
+/**
+ * Makes the failure record of the Team Lead from a thrown error. An error that is not an `OrchError` has kind `unknown`.
+ * `mask` hides the secrets of the stack before the stack is cut to its first lines (AC-804.5).
+ */
+export function failureFromError(info: StepInfo, error: unknown, mask: (text: string) => string): StepFailure {
   const kind: ErrorKind = isOrchError(error) ? error.kind : 'unknown';
   const base: StepFailure = {
     storyKey: info.storyKey,
@@ -29,8 +32,8 @@ export function failureFromError(info: StepInfo, error: unknown): StepFailure {
     time: info.time.toISOString(),
   };
   if (info.partNumber !== undefined) base.partNumber = info.partNumber;
-  // An error that is not an `OrchError` is usually a bug. Its stack goes to the failure record (the run log masks it).
-  if (kind === 'unknown' && error instanceof Error && error.stack !== undefined) base.logExcerpt = error.stack.split('\n').slice(0, MAX_STACK_LINES).join('\n');
+  // An error that is not an `OrchError` is usually a bug. Its stack goes to the failure record.
+  if (kind === 'unknown' && error instanceof Error && error.stack !== undefined) base.logExcerpt = mask(error.stack).split('\n').slice(0, MAX_STACK_LINES).join('\n');
   if (isOrchError(error)) {
     base.system = info.system ?? error.system;
     if (error.httpStatus !== undefined) base.httpStatus = error.httpStatus;

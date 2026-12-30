@@ -4,6 +4,7 @@ import type { Action, ActionKind } from '../workflow/actions.ts';
 import { settleCosts } from './costs.ts';
 import { createContext } from './context.ts';
 import type { ExecContext, ExecutorOptions, ExecutorPorts, RunLogSource } from './context.ts';
+import { mask } from '../log/mask.ts';
 import { failureFromError } from './failures.ts';
 import { takeSlot } from './heavy-actions.ts';
 import { checkHold, familyOf, isTrackedAction, nextTryId, partOf, releaseTries, settleSuccess, systemOf } from './instant-failures.ts';
@@ -182,7 +183,7 @@ export class ActionExecutor {
     const part = step.partNumber === undefined ? undefined : record?.parts.find((entry) => entry.number === step.partNumber);
     const role = isTrackedAction(action) ? systemOf(action.kind) : undefined;
     const info = { ...step, storyKey: key, state: part?.state ?? record?.state ?? 'UNKNOWN', time: ctx.clock.now(), ...(role === undefined ? {} : { system: role }) };
-    const failure = failureFromError(info, error);
+    const failure = failureFromError(info, error, ctx.options.mask ?? ((text) => mask(text, [])));
     ctx.services.failures.report(failure);
     ctx.options.logger?.error('Action failed', { storyKey: key, action: action.kind, kind: failure.kind, message: failure.message, ...(failure.kind === 'unknown' && failure.logExcerpt !== undefined ? { stack: failure.logExcerpt } : {}) });
     const event = { kind: 'action-failed', storyKey: key, action: action.kind, errorKind: failure.kind, message: failure.message };

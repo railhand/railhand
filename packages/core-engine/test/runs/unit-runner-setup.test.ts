@@ -242,6 +242,24 @@ test('TC-610 secrets that were read are hidden in agent.log', async (t) => {
   assert.equal(await readFile(join(result.runDir, 'agent.log'), 'utf8'), 'the key is *** and *** for j***@example.com\n');
 });
 
+test('TC-610 secrets are hidden in an agent.log of more than 20 MB', async (t) => {
+  const behavior: Behavior = async (input) => {
+    const filler = `{"type":"message","text":"${'a'.repeat(1000)}"}\n`.repeat(21_000);
+    await writeFile(join(input.runDir, 'agent.log'), `first supersecretvalue\n${filler}last supersecretvalue\n`);
+    await writeFile(join(input.runDir, 'result.json'), VALID_AGENT_RESULT);
+    return undefined;
+  };
+  const kit = await makeRunner(t, { behaviors: [behavior] });
+  kit.masker.register('supersecretvalue');
+  const result = await kit.runner.run(kit.input());
+  assert.ok(result.ok);
+  const log = await readFile(join(result.runDir, 'agent.log'), 'utf8');
+  assert.ok(log.length > 20_000_000, 'the log keeps its size');
+  // `assert.ok` and not `doesNotMatch`: a failure must not print 20 MB.
+  assert.ok(!log.includes('supersecretvalue'), 'the secret is still in the log');
+  assert.ok(log.startsWith('first ***\n') && log.endsWith('last ***\n'));
+});
+
 test('TC-609 the extraContext of the config and the leadHint reach prompt.md, and a body that uses leadHint gets no second copy', async (t) => {
   const kit = await makeRunner(t, { config: { extraContext: 'Company rules.' } });
   const result = await kit.runner.run(kit.input({ promptId: 'implement-part', variables: { specPart: 'P', leadHint: 'Try the other test.' } }));
