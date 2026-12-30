@@ -42,6 +42,8 @@ const SAFE_ENV: Record<string, string> = {
   GIT_EDITOR: 'true',
   GIT_SEQUENCE_EDITOR: 'true',
   GIT_PAGER: 'cat',
+  // A `git replace` ref of the checkout would show the gates other content than `git push` sends.
+  GIT_NO_REPLACE_OBJECTS: '1',
 };
 
 const DIFF_FLAGS = ['--no-ext-diff', '--no-textconv'];
