@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import type { Dirent, Stats } from 'node:fs';
 import { join } from 'node:path';
-import { parse } from 'yaml';
+import { splitFrontMatter } from '../prompts/front-matter.ts';
 
 /** The kinds of items that a pack or a plugin gives. */
 export type ItemKind = 'prompt' | 'role' | 'skill';
@@ -92,9 +92,12 @@ export function listItems(root: string, kind: ItemKind, followLinks = false): { 
   return folders.flatMap((dir) => namesIn(dir, followLinks, (name, entry) => entry.isFile() && name.endsWith('.md')).map((name) => ({ id: name.slice(0, -3), file: join(dir, name) })));
 }
 
-/** Reads a field of the YAML front matter of a Markdown file. Returns `undefined` when there is none. Throws for bad YAML. */
+/**
+ * Reads a field of the YAML front matter of a Markdown file, with the same rules as the prompt store (also a BOM and spaces after
+ * `---`). Returns `undefined` when there is none. Throws for bad YAML.
+ */
 export function frontMatterField(file: string, field: string): unknown {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, 'utf8'));
-  if (match?.[1] === undefined) return undefined;
-  return (parse(match[1]) as Record<string, unknown> | null)?.[field];
+  const { data, error } = splitFrontMatter(readFileSync(file, 'utf8'));
+  if (error !== undefined) throw new Error(error);
+  return (data as Record<string, unknown> | null | undefined)?.[field];
 }
