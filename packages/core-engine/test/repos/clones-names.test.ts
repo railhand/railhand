@@ -56,3 +56,21 @@ test('TC-812 two repositories with the same name get the folders common-lib and 
   assert.equal(restarted.folderOf('github:team-d/other'), 'other');
   assert.equal(await restarted.assign('not a repository'), 'not a repository');
 });
+
+test('TC-812 repositories never share a folder, also with other letter case or the same owner and name on another host', async (t) => {
+  const workDir = await tempDir(t);
+  const names = new RepoNames(workDir, join(workDir, 'checkouts'));
+  await names.load();
+  assert.equal(await names.assign('github:team-a/common-lib'), 'common-lib');
+  // Without a saved name, another repository must not get the folder of the first one.
+  assert.equal(names.folderOf('github:team-b/Common-Lib'), 'team-b--Common-Lib');
+  assert.equal(names.folderOf('github:team-b/common-lib'), 'team-b--common-lib');
+  assert.equal(await names.assign('github:team-b/Common-Lib'), 'team-b--Common-Lib');
+  assert.equal(await names.assign('ghe:team-b/common-lib'), 'ghe--team-b--common-lib');
+  assert.equal(await names.assign('ghe:Team-B/common-lib'), 'ghe--Team-B--common-lib--2');
+  const restarted = new RepoNames(workDir, join(workDir, 'checkouts'));
+  await restarted.load();
+  assert.equal(restarted.folderOf('github:team-b/Common-Lib'), 'team-b--Common-Lib');
+  assert.equal(restarted.folderOf('ghe:team-b/common-lib'), 'ghe--team-b--common-lib');
+  assert.equal(await restarted.assign('github:team-c/COMMON-LIB'), 'team-c--COMMON-LIB');
+});
