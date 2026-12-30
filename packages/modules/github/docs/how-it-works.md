@@ -94,6 +94,7 @@ The engine writes the log lines of the module into its own log files. The engine
 - Each call goes through `ctx.http` of the engine. It has a time limit of 30 seconds.
 - A transient error is retried up to 3 times, after 1, 2 and 4 seconds or after the time that GitHub names. Network errors, HTTP 408, 429 and 5xx are transient. A 403 with a `Retry-After` header or with `x-ratelimit-remaining: 0` is a rate limit and also transient.
 - A connection that breaks while the module reads an answer is also a transient error. The module does not send the request again. The engine repeats the step later.
+- GraphQL reports an error in an answer with HTTP 200. A rate limit there is transient and has the wait time of the headers. The text `Something went wrong` without an error type is a failure of the GitHub server, so it is transient too.
 - A wait of more than 60 seconds is not served inside the call. The error comes at once, and the Team Lead waits.
 - The errors 400, 401, 403, 404 and 422 are permanent.
 - A call that is not safe to repeat is sent only once. These are a new pull request, a review and a reply to a thread. When the call fails, the engine repeats the whole action and looks for its hidden marker first.
