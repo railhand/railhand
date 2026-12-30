@@ -123,6 +123,19 @@ const NEVER_ENTERS: ReadonlySet<string> = new Set([
 /** A proxy or a CA file of the repository config could let a local proxy read the token header. */
 const NETWORK_KEY = /^(http\.(.+\.)?(proxy|sslcainfo|sslcapath)|remote\..+\.proxy)$/i;
 
+/** A key that marks a partial clone. Git then gets a missing object from a remote, also during `status` or `diff`. */
+const PARTIAL_CLONE_KEY = /^(extensions\.partialclone|remote\..+\.(promisor|partialclonefilter))$/i;
+
+/**
+ * In a partial clone git runs `remote.<name>.uploadpack` to get a missing object. For this key the first value wins,
+ * so a `-c` value cannot switch it off. A partial clone with such a key stops the call (fail closed, D-37).
+ */
+function assertNoLazyUploadPack(entries: readonly ConfigEntry[]): void {
+  const program = entries.find((entry) => /^remote\..+\.uploadpack$/i.test(entry.key) && entry.value !== 'git-upload-pack');
+  if (program === undefined || !entries.some((entry) => PARTIAL_CLONE_KEY.test(entry.key))) return;
+  throw new OrchError('permanent', `The git config key ${JSON.stringify(program.key)} would run a program in this partial clone. Remove it from the git config.`, { system: 'git' });
+}
+
 /**
  * The `-c` arguments that switch off the keys that match a rule. Without `rules` these are the keys of the
  * repository config that can run a program. Git splits a `-c` value at the first `=`, so a dangerous key that
@@ -248,6 +261,7 @@ function checkNested(statics: string[], options: RunGitOptions): Promise<void> {
 export async function safeGit(args: string[], options: RunGitOptions = {}): Promise<string> {
   const statics = STATIC_CONFIG.flatMap(([key, value]) => ['-c', `${key}=${value}`]);
   const entries = await configEntries(options.cwd, localGitEnv(options.env));
+  assertNoLazyUploadPack(entries);
   const dynamic = [
     ...neutralizeKeys(localKeys(entries), [...RULES, ...networkRules(entries)]),
     ...neutralizeKeys(entries.map((entry) => entry.key), ANY_SCOPE_RULES),

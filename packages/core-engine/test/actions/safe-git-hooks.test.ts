@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { isOrchError } from '@railhand/core-api';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { runGit } from '../../src/platform/git.ts';
@@ -164,4 +165,27 @@ test('the auto maintenance of git does not run the recentObjectsHook of the chec
   await writeFile(join(repo.checkout, 'a.txt'), 'two\n');
   await commitAll(context(repo.checkout), 'agent work', 'unit-6');
   assert.deepEqual(await ran(repo), []);
+});
+
+test('a partial clone does not run the upload-pack program of its config to get a missing object', async (t) => {
+  const repo = await makeRepo(t);
+  const marker = join(repo.markers, 'lazy').replaceAll('\\', '/');
+  const config: [string, string][] = [
+    ['core.repositoryformatversion', '1'],
+    ['extensions.partialclone', 'p'],
+    ['remote.p.url', join(repo.markers, '..', 'nowhere').replaceAll('\\', '/')],
+    ['remote.p.promisor', 'true'],
+    ['remote.p.uploadpack', `touch '${marker}'; false`],
+  ];
+  for (const [key, value] of config) await runGit(['config', key, value], { cwd: repo.checkout });
+  const tree = (await runGit(['rev-parse', 'HEAD^{tree}'], { cwd: repo.checkout })).trim();
+  await rm(join(repo.checkout, '.git', 'objects', tree.slice(0, 2), tree.slice(2)), { force: true });
+
+  const call = safeGit(['status', '--porcelain'], { cwd: repo.checkout, env: CLEAN_GIT_ENV });
+  await assert.rejects(call, (error: unknown) => isOrchError(error) && error.kind === 'permanent' && error.message.includes('remote.p.uploadpack'));
+  assert.deepEqual(await ran(repo), []);
+
+  // Control: plain git gets the missing object with the program of the config, also when a `-c` value names another one.
+  await assert.rejects(runGit(['-c', 'remote.p.uploadpack=git-upload-pack', 'status', '--porcelain'], { cwd: repo.checkout, env: CLEAN_GIT_ENV }));
+  assert.deepEqual(await ran(repo), ['lazy']);
 });
