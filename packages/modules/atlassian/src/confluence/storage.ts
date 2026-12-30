@@ -70,7 +70,8 @@ function inline(tokens: Token[] | undefined): string {
         out += link(token as Tokens.Link);
         break;
       case 'codespan':
-        out += `<code>${plain((token as Tokens.Codespan).text)}</code>`;
+        // Code is shown as written, so an entity such as `&lt;` is not decoded.
+        out += `<code>${escapeXml((token as Tokens.Codespan).text)}</code>`;
         break;
       case 'br':
         out += '<br />';

@@ -55,3 +55,9 @@ test('TC-1811 ADF is read back to Markdown with lists, tables, code, quotes and 
   const rich = adfToMarkdown({ type: 'doc', version: 1, content: [{ type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'q', marks: [{ type: 'strike' }] }, { type: 'hardBreak' }, { type: 'inlineCard', attrs: { url: 'https://x.example' } }, { type: 'emoji', attrs: { text: ':)' } }] }] }, { type: 'rule' }, { type: 'panel', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'in panel' }] }] }, { type: 'table', content: [] }] });
   assert.equal(rich, '> ~~q~~\n> https://x.example:)\n\n---\n\nin panel');
 });
+
+test('TC-1811 an entity inside a code span stays as written in ADF', () => {
+  const inline = markdownToAdf('Write `<` as `&lt;` and `&` as `&amp;`, not &amp;').content[0]?.content ?? [];
+  assert.deepEqual(inline.filter((node) => node.marks?.[0]?.type === 'code').map((node) => node.text), ['<', '&lt;', '&', '&amp;']);
+  assert.equal(inline[inline.length - 1]?.text, ', not &');
+});

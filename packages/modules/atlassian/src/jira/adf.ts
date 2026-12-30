@@ -52,7 +52,8 @@ function rawInlineNodes(tokens: Token[] | undefined, marks: AdfMark[]): AdfNode[
         nodes.push(...linkNodes(token as Tokens.Link, marks));
         break;
       case 'codespan':
-        nodes.push(...leaf(unescapeMarkdown((token as Tokens.Codespan).text), [...marks.filter((mark) => mark.type === 'link'), { type: 'code' }]));
+        // Code is shown as written, so an entity such as `&lt;` is not decoded.
+        nodes.push(...leaf((token as Tokens.Codespan).text, [...marks.filter((mark) => mark.type === 'link'), { type: 'code' }]));
         break;
       case 'br':
         nodes.push({ type: 'hardBreak' });
