@@ -1,7 +1,6 @@
 import { errorMessage } from '@railhand/core-api';
 import type { StoryRecord, TrackerUser } from '@railhand/core-api';
 import type { ExecContext } from '../actions/context.ts';
-import { pendingOutcomes, readOutcomes } from '../actions/outcomes.ts';
 import { setPartState } from '../actions/part-handlers.ts';
 import { notifyPeople, postMessage } from '../actions/tracker-actions.ts';
 import { setState } from '../actions/record-actions.ts';
@@ -9,7 +8,7 @@ import { marker, partMarker } from '../workflow/ids.ts';
 import { returnMarkerOf } from '../workflow/part-helpers.ts';
 import { advisorBudgetReason } from './advisor-budget.ts';
 import { buildIncident, reviewAdvice } from './advisor.ts';
-import { markApplied, saveDecision } from './apply-decision.ts';
+import { markApplied, pendingIdsOf, saveDecision } from './apply-decision.ts';
 import { countersFor } from './failures.ts';
 import { failureId, updateFailureRecord } from './records.ts';
 import { buildBlockReport } from './report.ts';
@@ -57,12 +56,6 @@ async function advisorReport(ctx: ExecContext, record: StoryRecord, failure: Fai
     ctx.options.logger?.warn('Advisor failed to write the report', { storyKey: record.key, error: errorMessage(error) });
     return undefined;
   }
-}
-
-async function pendingIdsOf(ctx: ExecContext, record: StoryRecord, partNumber: number | undefined, unitId: string | undefined): Promise<string[]> {
-  const all = await readOutcomes(ctx.paths.storyDir(record.key));
-  const pending = pendingOutcomes(all, record).filter((outcome) => partNumber === undefined || outcome.partNumber === partNumber);
-  return [...new Set([...pending.map((outcome) => outcome.id), ...(unitId === undefined ? [] : [unitId])])];
 }
 
 async function blockPart(ctx: ExecContext, record: StoryRecord, partNumber: number, ids: string[], reason: string): Promise<void> {

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Finding, LastFailure, StoryRecord } from '@railhand/core-api';
 import type { RunLogEvent } from '../log/run-log.ts';
+import { planProblemFailure, planProblemMarker } from '../workflow/plan-problem.ts';
 import { blocking } from '../workflow/step-helpers.ts';
 import type { GatesDone, Outcome } from '../workflow/types.ts';
 import { unitFamily } from './failures.ts';
@@ -75,10 +76,20 @@ export function lastResume(record: StoryRecord): string | undefined {
   return record.history.filter((entry) => entry.from === 'BLOCKED').at(-1)?.time;
 }
 
-function failuresOf(pending: readonly Outcome[], extra: readonly Failure[]): Failure[] {
+/** The plan problem of a pending outcome that the workflow reported already (AC-310.3). The `FailureSink` has it only for one tick. */
+function planProblemOf(record: StoryRecord, outcome: Outcome): Failure | undefined {
+  if (outcome.step !== 'unit' || !outcome.ok || outcome.partNumber === undefined) return undefined;
+  const { partNumber } = outcome;
+  if (!record.handled.commentIds.includes(planProblemMarker(record.key, partNumber, outcome.id))) return undefined;
+  const state = record.parts.find((part) => part.number === partNumber)?.state ?? record.state;
+  return planProblemFailure(outcome, { storyKey: record.key, partNumber, state, time: outcome.finishedAt });
+}
+
+function failuresOf(record: StoryRecord, pending: readonly Outcome[], extra: readonly Failure[]): Failure[] {
   const failures: Failure[] = [];
   for (const outcome of pending) {
-    if (!outcome.ok) failures.push(outcome.failure);
+    const failure = outcome.ok ? planProblemOf(record, outcome) : outcome.failure;
+    if (failure !== undefined) failures.push(failure);
   }
   for (const failure of extra) {
     if (!failures.some((known) => known.unitId === failure.unitId)) failures.push(failure);
@@ -122,7 +133,7 @@ export function leadStoryOf(record: StoryRecord, input: LeadStoryInput): LeadSto
     blockedParts,
     fixRounds,
     replans,
-    failures: failuresOf(input.pending, input.extraFailures ?? []),
+    failures: failuresOf(record, input.pending, input.extraFailures ?? []),
     loops: loopsOf(input.outcomes, lastResume(record), partResumes(input.events ?? [])),
     openRecords: openRecordRefs(input.events ?? []),
     succeeded: input.outcomes.filter((outcome) => outcome.ok).map((outcome) => ({ family: unitFamily(outcome.id), time: outcome.finishedAt })),

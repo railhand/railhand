@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decideLead } from '../../src/lead/decide.ts';
 import { messageFingerprint } from '../../src/lead/failures.ts';
+import { leadStoryOf } from '../../src/lead/snapshot.ts';
 import type { LeadAction } from '../../src/lead/types.ts';
+import { buildPartRecord, buildRecord } from '../builders.ts';
 import { NOW, after, cfgOf, failureOf, ofType, snapOf, storyOf, unitOf } from './helpers.ts';
 
 function transient(round: number, patch = {}) {
@@ -139,3 +141,14 @@ test('a saved decision that is not applied is applied again, and a finished wait
 function started(actions: readonly LeadAction[]): string[] {
   return ofType(actions, 'start').map((a) => a.unit.id);
 }
+
+test('leadStoryOf gives the plan problem of a pending outcome as a failure when the sink is empty', () => {
+  const planProblem = { reason: 'class Foo does not exist', missing: ['Foo'] };
+  const outcome = { id: 'TASK-0001-01:fix-gate:1', seq: 1, step: 'unit' as const, ok: true as const, promptId: 'fix-gate', partNumber: 1, round: 1, finishedAt: NOW.toISOString(), runDir: 'run', costUsd: 0, result: { summary: 's', changedFiles: [], notes: [], planProblem } };
+  const record = buildRecord('IMPLEMENTING', { parts: [buildPartRecord({ number: 1, state: 'FIXING' })] });
+  const failuresOf = (): unknown[] => leadStoryOf(record, { outcomes: [outcome], pending: [outcome] }).failures;
+  // Before the workflow reported the problem, the outcome is not a failure yet.
+  assert.deepEqual(failuresOf(), []);
+  record.handled.commentIds.push('railhand:TASK-0001:plan-problem-01:TASK-0001-01:fix-gate:1');
+  assert.deepEqual(failuresOf(), [{ storyKey: 'TASK-0001', partNumber: 1, unitId: outcome.id, step: 'fix-gate', state: 'FIXING', kind: 'agent', message: planProblem.reason, planProblem, time: NOW.toISOString() }]);
+});

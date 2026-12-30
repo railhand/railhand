@@ -6,22 +6,26 @@ import { partMarker } from '../workflow/ids.ts';
 import { advisorBudgetReason } from './advisor-budget.ts';
 import { buildIncident, reviewAdvice } from './advisor.ts';
 import { applyBlock } from './apply-block.ts';
-import { consumeFailure, markApplied, saveDecision } from './apply-decision.ts';
+import { consumeFailure, markApplied, pendingIdsOf, saveDecision } from './apply-decision.ts';
 import { countersFor } from './failures.ts';
 import { failureId, updateFailureRecord } from './records.ts';
 import { adviseTracked, leadOf } from './runtime.ts';
 import { leadStoryOf } from './snapshot.ts';
 import type { AskLeadAction, Failure, LeadChoice, ReleaseLeadAction, ResolveLeadAction } from './types.ts';
 
-/** Sends the part back to `PLANNING` after a `replan` (AC-704.3). Only a part in `CODING` can be replanned. */
+/**
+ * Sends the part back to `PLANNING` after a `replan` (AC-704.3). All pending outcomes of the part are used, because they belong to the
+ * old plan. The same save uses the failed unit, so a second run after a kill does not count one more replan.
+ */
 async function replan(ctx: ExecContext, storyKey: string, failure: Failure): Promise<void> {
   const number = failure.partNumber;
   if (number === undefined) return;
   const record = await ctx.load(storyKey);
   const part = record.parts.find((candidate) => candidate.number === number);
-  if (part !== undefined) {
+  if (part !== undefined && !record.handled.commentIds.includes(failure.unitId)) {
     const patch = { counters: { replans: part.counters.replans + 1 } };
-    await setPartState(ctx, { kind: 'set-part-state', storyKey, part: number, to: 'PLANNING', reason: 'The Team Lead chose to replan', patch, idempotencyKey: partMarker(storyKey, 'state-replan', number, part.counters.replans + 1) });
+    const handle = await pendingIdsOf(ctx, record, number, failure.unitId);
+    await setPartState(ctx, { kind: 'set-part-state', storyKey, part: number, to: 'PLANNING', reason: 'The Team Lead chose to replan', patch, handle, idempotencyKey: partMarker(storyKey, 'state-replan', number, part.counters.replans + 1) });
   }
   await consumeFailure(ctx, storyKey, failure);
 }

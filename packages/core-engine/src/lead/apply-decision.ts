@@ -1,5 +1,6 @@
 import type { FailureWhat, StoryRecord } from '@railhand/core-api';
 import type { ExecContext } from '../actions/context.ts';
+import { pendingOutcomes, readOutcomes } from '../actions/outcomes.ts';
 import { addHandled } from '../actions/record-actions.ts';
 import { lastFailureOf, unitFamily } from './failures.ts';
 import { openFailureRecord } from './records.ts';
@@ -94,4 +95,11 @@ export async function consumeFailure(ctx: ExecContext, storyKey: string, failure
     addHandled(record, [failure.unitId]);
     record.due = record.due.filter((entry) => entry.unit !== failure.unitId);
   });
+}
+
+/** The IDs of the pending outcomes of a story, or of one part of it, with the unit of the failure. A block and a replan use them. */
+export async function pendingIdsOf(ctx: ExecContext, record: StoryRecord, partNumber: number | undefined, unitId: string | undefined): Promise<string[]> {
+  const all = await readOutcomes(ctx.paths.storyDir(record.key));
+  const pending = pendingOutcomes(all, record).filter((outcome) => partNumber === undefined || outcome.partNumber === partNumber);
+  return [...new Set([...pending.map((outcome) => outcome.id), ...(unitId === undefined ? [] : [unitId])])];
 }
