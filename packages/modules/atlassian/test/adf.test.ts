@@ -61,3 +61,32 @@ test('TC-1811 an entity inside a code span stays as written in ADF', () => {
   assert.deepEqual(inline.filter((node) => node.marks?.[0]?.type === 'code').map((node) => node.text), ['<', '&lt;', '&', '&amp;']);
   assert.equal(inline[inline.length - 1]?.text, ', not &');
 });
+
+test('TC-1811 cards, dates, status labels and task lists are read back and not lost', () => {
+  const t = (value: string, marks?: { type: string }[]) => ({ type: 'text', text: value, ...(marks === undefined ? {} : { marks }) });
+  const p = (...content: unknown[]) => ({ type: 'paragraph', content });
+  const item = (state: string, ...content: unknown[]) => ({ type: 'taskItem', attrs: { state }, content });
+  const value = {
+    type: 'doc',
+    version: 1,
+    content: [
+      { type: 'blockCard', attrs: { url: 'https://github.yourcompany.example/acme/shop' } },
+      { type: 'embedCard', attrs: { url: 'https://docs.yourcompany.example/page' } },
+      p(t('Deadline: '), { type: 'date', attrs: { timestamp: '1798761600000' } }, t(' state: '), { type: 'status', attrs: { text: 'MUST NOT SHIP', color: 'red' } }),
+      p({ type: 'date', attrs: {} }, { type: 'date', attrs: { timestamp: 'soon' } }, t('end')),
+      { type: 'taskList', content: [item('DONE', t('Keep '), t('v1', [{ type: 'code' }]), t(' working')), { type: 'taskList', content: [item('TODO', t('nested'))] }, item('TODO', t('Delete old rows'))] },
+      { type: 'bulletList', content: [{ type: 'listItem', content: [p(t('outer')), { type: 'taskList', content: [item('TODO', t('inner'))] }] }] },
+    ],
+  };
+  assert.equal(
+    adfToMarkdown(value),
+    [
+      'https://github.yourcompany.example/acme/shop',
+      'https://docs.yourcompany.example/page',
+      'Deadline: 2027-01-01 state: MUST NOT SHIP',
+      'end',
+      '- [x] Keep `v1` working\n  - [ ] nested\n- [ ] Delete old rows',
+      '- outer\n  - [ ] inner',
+    ].join('\n\n'),
+  );
+});
