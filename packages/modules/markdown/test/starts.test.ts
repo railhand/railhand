@@ -25,6 +25,15 @@ test('TC-1102 the next key is one more than the highest key in stories and archi
   assert.match(story, /## Goal/);
 });
 
+test('TC-1102 a folder with another letter case of the prefix counts for the next key', async (t) => {
+  const { runtime, dir } = await makeFixture(t);
+  await mkdir(join(dir, 'stories/task-0001'), { recursive: true });
+  // Checked first, because a wrong number makes acceptStart loop for ever on a disk that ignores the letter case.
+  assert.equal(await runtime.env.layout.nextNumber('TASK'), 2);
+  await put(dir, 'inbox/a.md', storyText());
+  assert.equal(await runtime.tracker.acceptStart(at(await runtime.tracker.findStarts())), 'TASK-0002');
+});
+
 test('TC-1102 two starts get two different keys', async (t) => {
   const { runtime, dir } = await makeFixture(t);
   await put(dir, 'inbox/a.md', storyText({ title: 'A' }));
