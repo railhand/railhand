@@ -5,8 +5,9 @@ import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { assertAllStepsUsed } from '../harness/agent-steps.ts';
 import { E2eEnv } from '../harness/env.ts';
-import { drive } from '../harness/flow.ts';
+import { drive, driveUpTo, finishDrive } from '../harness/flow.ts';
 import type { DriveResult } from '../harness/flow.ts';
+import { keepCopy } from '../harness/keep-copy.ts';
 import { pickKeys, readExpected, snapshotOf } from '../harness/snapshot.ts';
 import type { Snapshot } from '../harness/snapshot.ts';
 import { readRunLog, storyDirOf } from '../harness/story.ts';
@@ -23,13 +24,17 @@ interface Finished {
   killed: boolean;
 }
 
-async function runFeature(t: TestContext, kill?: { run: number; after: number; probe?: boolean }): Promise<Finished> {
-  const env = await E2eEnv.create(t, { scenario: SCENARIO });
-  const result = await drive(env, { policy: FEATURE_POLICY(), ...(kill === undefined ? {} : { kill }) });
+/** Checks and reads what a drive left. */
+async function outcomeOf(env: E2eEnv, result: DriveResult): Promise<Finished> {
   const ended = result.record !== undefined;
   // Each scripted step must be used, also after a kill and a restart (a rerun may use the extra steps that the scenario marks as optional).
   if (ended && !result.stuck) await assertAllStepsUsed(env, { killed: result.killed });
   return { env, result, snapshot: ended ? await snapshotOf(env, result.key) : undefined, killed: result.killed };
+}
+
+async function runFeature(t: TestContext): Promise<Finished> {
+  const env = await E2eEnv.create(t, { scenario: SCENARIO });
+  return outcomeOf(env, await drive(env, { policy: FEATURE_POLICY() }));
 }
 
 /** The baseline of TC-2201, shared with TC-2203 (the test cases run one after the other in this file). */
@@ -77,7 +82,49 @@ async function pool<T>(jobs: (() => Promise<T>)[], limit: number): Promise<T[]> 
   return results;
 }
 
-// A process starts slowly on Windows, so the same 59 kill points take about four times as long there (a GitHub-hosted runner needs about 40 minutes).
+/** How a kill point ended other than the baseline, or `undefined` when it ended like it. */
+async function differenceOf(run: Finished, base: Finished): Promise<string | undefined> {
+  if (run.result.stuck) return `the story did not end\n${await describeStuck(run.env, run.result)}`;
+  try {
+    assert.deepEqual(run.snapshot, base.snapshot);
+    return undefined;
+  } catch (error) {
+    return `the result differs from TC-2201: ${(error as Error).message.slice(0, 1500)}`;
+  }
+}
+
+/**
+ * Kills call `call` after its write 1, 2, 3 and so on, until the call ends without a kill. The calls before it are the same
+ * for each kill point, so they run only once: each kill point starts from a copy of the environment before call `call`.
+ * Returns the number of kill points and adds a line to `failures` for each one that did not end like the baseline.
+ */
+async function killPointsOf(t: TestContext, base: Finished, call: number, failures: string[]): Promise<number> {
+  const env = await E2eEnv.create(t, { scenario: SCENARIO });
+  const policy = FEATURE_POLICY();
+  const before = await driveUpTo(env, { policy }, call);
+  const restore = await keepCopy(t, env.root);
+  let kills = 0;
+  for (let n = 1; ; n += 1) {
+    const where = `call ${String(call)}, kill after write ${String(n)}`;
+    if (n > 1) await restore();
+    try {
+      // Each kill point gets its own copy of what the drive and the person keep in memory.
+      const options = { policy: { ...policy, answers: [...policy.answers] }, kill: { run: call, after: n, probe: true } };
+      const run = await outcomeOf(env, await finishDrive(env, options, structuredClone(before)));
+      if (!run.killed) break;
+      kills += 1;
+      const difference = await differenceOf(run, base);
+      if (difference !== undefined) failures.push(`${where}: ${difference}`);
+    } catch (error) {
+      failures.push(`${where}: ${error instanceof Error ? error.message.slice(0, 1500) : String(error)}`);
+      break;
+    }
+  }
+  await env.dispose();
+  return kills;
+}
+
+// A process starts slowly on Windows, so the same work takes about four times as long there.
 const TC_2203_TIMEOUT_MS = process.platform === 'win32' ? 3_600_000 : 1_800_000;
 
 test('TC-2203 a kill after each external write and a restart give the same result as TC-2201', { timeout: TC_2203_TIMEOUT_MS }, async (t) => {
@@ -87,37 +134,19 @@ test('TC-2203 a kill after each external write and a restart give the same resul
   // For each call of TC-2201 the kill count n goes up from 1 until a call ends without a kill: that is each external write of the call.
   const failures: string[] = [];
   const jobs = calls.map(({ call, writes }) => async (): Promise<{ call: number; kills: number; writes: number }> => {
-    let kills = 0;
-    for (let n = 1; ; n += 1) {
-      const where = `call ${String(call)}, kill after write ${String(n)}`;
-      const run = await runFeature(t, { run: call, after: n, probe: true }).catch((error: unknown) => {
-        failures.push(`${where}: ${error instanceof Error ? error.message.slice(0, 1500) : String(error)}`);
-        return undefined;
-      });
-      if (run === undefined) break;
-      try {
-        if (!run.killed) break;
-        kills += 1;
-        if (run.result.stuck) failures.push(`${where}: the story did not end\n${await describeStuck(run.env, run.result)}`);
-        else {
-          try {
-            assert.deepEqual(run.snapshot, base.snapshot);
-          } catch (error) {
-            failures.push(`${where}: the result differs from TC-2201: ${(error as Error).message.slice(0, 1500)}`);
-          }
-        }
-      } finally {
-        await run.env.dispose();
-      }
-    }
+    const kills = await killPointsOf(t, base, call, failures).catch((error: unknown) => {
+      failures.push(`call ${String(call)}, before the first kill: ${String(error).slice(0, 1500)}`);
+      return 0;
+    });
     return { call, kills, writes };
   });
   const results = await pool(jobs, LANES);
-  assert.deepEqual(failures, []);
+  assert.deepEqual(failures, [], failures.join('\n\n'));
   // Each call that wrote something has at least one kill point. The hook counts actions with an `idempotencyKey`. One such action can
   // make several writes in the run log (for example a sub-task for each part), so a call has fewer kill points than writes.
   for (const { call, kills, writes } of results) assert.ok(writes === 0 || kills >= 1, `call ${String(call)} has ${String(writes)} external writes but no kill point`);
   const total = results.reduce((sum, entry) => sum + entry.kills, 0);
   assert.ok(total >= 20, `the story has only ${String(total)} kill points`);
-  console.log(`TC-2203: ${String(total)} kill points in ${String(results.length)} calls`);
+  const perCall = results.map((entry) => `${String(entry.call)}:${String(entry.kills)}`).join(' ');
+  console.log(`TC-2203: ${String(total)} kill points in ${String(results.length)} calls (call:kill points ${perCall})`);
 });

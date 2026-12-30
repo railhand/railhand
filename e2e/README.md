@@ -76,7 +76,9 @@ The plugins are loaded through `plugins.dir` of the test config. They are not pa
 
 The executor of core-engine calls `killAfterWrite` (`packages/core-engine/src/actions/test-hook.ts`) after each action. WHEN the environment variable `RAILHAND_TEST_KILL_AFTER_WRITE=<n>` is set, the process exits with code 137 right after the n-th action with an `idempotencyKey` (an external write). Without the variable the hook does nothing.
 
-TC-2203 first plays the story of TC-2201 and counts the external writes of each call from the run log. Then, for each call, it sets the variable to 1, 2, 3 and so on until a call ends without a kill, so each action with an `idempotencyKey` is killed once. After each kill the harness starts the call again and plays the story to the end. The end state must be equal to the end state of TC-2201. Four such stories run at the same time.
+TC-2203 first plays the story of TC-2201 and counts the external writes of each call from the run log. Then, for each call, it sets the variable to 1, 2, 3 and so on until a call ends without a kill, so each action with an `idempotencyKey` is killed once. After each kill the harness starts the call again and plays the story to the end. The end state must be equal to the end state of TC-2201. Four calls are tested at the same time.
+
+The calls before the kill call do the same work for each kill point, so TC-2203 runs them only once for each call (`driveUpTo`). It then keeps a copy of the temp folder (`keepCopy` in `harness/keep-copy.ts`) and starts each kill point from this copy (`finishDrive`). The copy goes back into the same path, because the state files and git hold absolute paths. At the end the test prints the number of kill points of each call.
 
 ## Chosen details
 
