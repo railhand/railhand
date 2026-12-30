@@ -18,6 +18,13 @@ test('TC-1201 the site of github.com and of an Enterprise Server entry', () => {
   assert.equal(deriveSite('not a url'), undefined);
 });
 
+test('TC-1201 the api. host form is only for data residency hosts under ghe.com', () => {
+  for (const url of ['https://api.github.co', 'https://api.yourcompany.example', 'https://api.ghe.com', 'https://api.a.b.ghe.com', 'https://api.yourcompany.ghe.com.example']) {
+    assert.equal(deriveSite(url), undefined, url);
+  }
+  assert.equal(deriveSite('https://API.Acme.GHE.com/')?.webOrigin, 'https://acme.ghe.com');
+});
+
 test('TC-1201 each host parses only the pull request URLs of its own web host', async (t) => {
   const { host, server } = await makeHost(t, []);
   assert.deepEqual(host.parsePullRequestUrl(`${server.url}/yourcompany-oss/demo-service/pull/7`), { repo: REPO, number: 7 });

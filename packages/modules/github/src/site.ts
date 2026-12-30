@@ -10,6 +10,8 @@ export interface Site {
 }
 
 const API_V3 = '/api/v3';
+/** The API host of Enterprise Cloud with data residency. Another `api.` host is refused, so a typing error never gets the token. */
+const RESIDENCY_HOST = /^api\.[^.]+\.ghe\.com$/;
 
 function build(apiUrl: string, graphqlUrl: string, webOrigin: string): Site {
   return { apiUrl, graphqlUrl, webOrigin, webHost: new URL(webOrigin).host };
@@ -36,7 +38,7 @@ export function deriveSite(apiUrl: string): Site | undefined {
     const prefix = path.slice(0, -API_V3.length);
     return build(`${base}${path}`, `${base}${prefix}/api/graphql`, `${base}${prefix}`);
   }
-  if (url.hostname.startsWith('api.') && path === '') {
+  if (RESIDENCY_HOST.test(url.hostname) && path === '') {
     return build(base, `${base}/graphql`, `${url.protocol}//${url.host.slice('api.'.length)}`);
   }
   return undefined;
