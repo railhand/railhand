@@ -16,6 +16,12 @@ import { errorCode, errorMessage, OrchError } from '@railhand/core-api';
 /** The parts of the git folder that the guard watches. */
 const WATCHED = ['config', 'config.worktree', 'commondir', 'hooks', 'info', 'modules', 'worktrees', 'rebase-merge', 'rebase-apply', 'sequencer'];
 
+/** Under `modules/` and `worktrees/` only these files can make git run a program. The index changes in normal work. */
+const NESTED_SETTING = /\/(?:config|config\.worktree|commondir)$|\/(?:hooks|info)\//;
+
+/** The refs, logs and objects below a git folder of `modules/` or `worktrees/`, which also change in normal work. */
+const NESTED_DATA = /^[^/]+\/.+\/(?:refs|logs|objects)\//;
+
 /** These files are put back first, because git reads them before all other settings. */
 const RESTORE_FIRST = ['config', 'commondir', 'config.worktree'];
 
@@ -84,14 +90,20 @@ async function entryOf(path: string, info: Stats): Promise<Entry> {
   return { signature, kind: 'file', mode, ...(content.length <= MAX_SAVED_BYTES ? { content } : {}) };
 }
 
-/** Reads one watched path and everything below it. It never follows a link. */
+/** False for a file below `modules/` or `worktrees/` that is not a setting of its git folder. */
+function isSetting(relative: string): boolean {
+  if (!relative.startsWith('modules/') && !relative.startsWith('worktrees/')) return true;
+  return NESTED_SETTING.test(relative) && !NESTED_DATA.test(relative);
+}
+
+/** Reads one watched path and everything below it. It never follows a link, and a link is always watched. */
 async function walk(root: string, relative: string, scan: Scan): Promise<void> {
   const path = join(root, relative);
   try {
     const info = await lstat(path);
     if (info.isDirectory()) {
       for (const name of await readdir(path)) await walk(root, `${relative}/${name}`, scan);
-    } else scan.entries.set(relative, await entryOf(path, info));
+    } else if (info.isSymbolicLink() || isSetting(relative)) scan.entries.set(relative, await entryOf(path, info));
   } catch (error) {
     // A missing file is found by the compare. Any other error means that the state is not known.
     if (errorCode(error) !== 'ENOENT') scan.unreadable.push(relative);

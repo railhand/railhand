@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, mkdir, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rename, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runGit } from '@railhand/core-testkit';
 import { checkGitState, snapshotGitState } from '../../src/runs/git-state.ts';
@@ -177,4 +177,24 @@ test('a folder that cannot be read after a run gives a permanent error, and the 
   } finally {
     await chmod(join(git, 'hooks'), 0o755);
   }
+});
+
+test('git status in a checkout with a submodule is fine, and a change of the submodule config is not', async (t) => {
+  const kit = await makeRunner(t);
+  await gitCheckout(kit.checkout);
+  const lib = join(kit.checkout, '..', 'lib');
+  await runGit(['init', '-b', 'main', lib]);
+  await writeFile(join(lib, 'a.txt'), 'a\n');
+  await runGit(['add', '.'], { cwd: lib });
+  await runGit(['commit', '-m', 'a'], { cwd: lib });
+  await runGit(['-c', 'protocol.file.allow=always', 'submodule', 'add', lib, 'lib'], { cwd: kit.checkout });
+  await runGit(['commit', '-m', 'sub'], { cwd: kit.checkout });
+  const state = await snapshotGitState(kit.checkout);
+  assert.ok(state !== undefined);
+  // The same content with a new time makes `git status` write the index of the submodule again.
+  await utimes(join(kit.checkout, 'lib', 'a.txt'), new Date(0), new Date(0));
+  await runGit(['status', '--porcelain'], { cwd: kit.checkout });
+  assert.deepEqual(await checkGitState(state), []);
+  await runGit(['config', 'core.fsmonitor', 'run-me'], { cwd: join(kit.checkout, 'lib') });
+  assert.deepEqual(await checkGitState(state), ['.git/modules/lib/config was changed and restored']);
 });
