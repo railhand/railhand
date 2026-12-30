@@ -59,3 +59,12 @@ test('TC-525 the option letters of the question are an answer: A approves, B cha
   assert.deepEqual(parseAnswer('build: ./gradlew build'), { kind: 'change', commands: { build: './gradlew build' } });
   assert.deepEqual(parseAnswer('C: other'), { kind: 'unknown' });
 });
+
+test('a text that only starts with the word "approve" is not an approval', () => {
+  for (const text of ['approve? I am not sure about the second command', 'Approve nothing, the lint command is wrong', 'approve the profile only after the team agrees', 'approve - but not the lint command']) {
+    assert.deepEqual(parseAnswer(text), { kind: 'unknown' }, text);
+  }
+  for (const text of ['approve', 'Approve  ', ' approve\nthe build is the same', 'approve \r\nthanks', 'approve.', 'APPROVE!', 'approve, thanks', 'approve: looks good']) {
+    assert.deepEqual(parseAnswer(text), { kind: 'approve' }, text);
+  }
+});

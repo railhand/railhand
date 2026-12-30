@@ -81,7 +81,7 @@ The profile has the commands that the gates run. The commands come from an agent
 3. It runs the tool checks. For a profile that is not verified yet, it then runs `commands.install` (when the profile has it) and `fullCheck` once. Then the profile gets `verified: true`.
 4. A grammar problem, or a failed `install` or `fullCheck`, starts the agent run `fix-profile`, at most two rounds. A new profile needs a new approval. A timeout or a stop of a command blocks without a fix round.
 
-The question ID of the approval holds the first 16 characters of the hash. `answer` accepts "approve" only when the ID names the hash of the profile now. The answer "change" with lines like `fullCheck: mvn -B verify` writes the commands into `profile.md`, and asks again.
+The question ID of the approval holds the first 16 characters of the hash. `answer` accepts "approve" only when the ID names the hash of the profile now. The word `approve` must be the whole line, or be followed by one of `.,!:`. A text such as "approve?" or "approve the lint only" is not an approval. The answer "change" with lines like `fullCheck: mvn -B verify` writes the commands into `profile.md`, and asks again.
 
 `readApprovedProfile` in `approved-profile.ts` is the one way to read the commands for a run. It gives the profile whose hash equals the approved hash. When the file changed after the approval, it uses the newest copy in `history/` with the approved hash. So a running story keeps its approved commands.
 

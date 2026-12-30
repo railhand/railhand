@@ -98,6 +98,12 @@ export type ParsedAnswer = { kind: 'approve' } | { kind: 'change'; commands: Rec
 
 const LETTER = /^\s*([A-Ca-c])(?:\s*[:.,)-]\s*|\s+|$)([\s\S]*)$/;
 
+/**
+ * The word "approve", followed by the end, a line break or one of `.,!:`.
+ * So a question such as "approve?" or a text such as "Approve nothing" is no approval: the commands run on the host.
+ */
+const APPROVE_WORD = /^\s*approve(?:[.,!:]|[^\S\r\n]*(?:[\r\n]|$))/i;
+
 /** The question shows the options as letters (AC-304.5): A is "approve", B is "change", C is "other" and gives no answer (AC-512.5). */
 function withoutLetter(text: string): string | undefined {
   const match = LETTER.exec(text);
@@ -117,7 +123,7 @@ export function parseAnswer(raw: string): ParsedAnswer {
     if (match?.[1] !== undefined && match[2] !== undefined) commands[match[1]] = match[2];
   }
   const names = Object.keys(commands);
-  const approves = /^\s*approve\b/i.test(text);
+  const approves = APPROVE_WORD.test(text);
   // A line such as "Note: ok" after "approve" is a comment, not a command (only a known command name changes an approval).
   if (names.length > 0 && (!approves || names.some((name) => (COMMAND_NAMES as readonly string[]).includes(name)))) return { kind: 'change', commands };
   if (approves) return { kind: 'approve' };
