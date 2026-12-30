@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fixedClock, tempDir } from '@railhand/core-testkit';
 import { acquireLock, EXIT_LOCK_HELD, inspectLock, lockHeldMessage } from '../../src/work/lock.ts';
@@ -78,4 +78,45 @@ test('TC-803 many parallel starts: exactly one gets the lock', async (t) => {
     assert.equal(results.filter((entry) => 'release' in entry).length, 1, `round ${String(round)}`);
     assert.equal(results.filter((entry) => 'heldBy' in entry).length, 5, `round ${String(round)}`);
   }
+});
+
+test('a lock with the own PID that an earlier process left is taken over and reported as stale', async (t) => {
+  // After a crash in a container the new process often has the PID of the old one, for example 1.
+  const workDir = await tempDir(t);
+  const old = { schemaVersion: 1, pid: process.pid, startedAt: '2026-10-28T08:00:00.000Z', heartbeatAt: '2026-10-28T09:30:00.000Z' };
+  await writeFile(join(workDir, '.lock'), JSON.stringify(old));
+  assert.equal((await inspectLock(workDir)).state, 'stale');
+  const lock = await acquireLock(workDir, process.pid, CLOCK);
+  assert.ok('release' in lock);
+  assert.deepEqual(lock.staleFrom, old);
+  assert.equal((await inspectLock(workDir)).state, 'held');
+  assert.deepEqual(await acquireLock(workDir, process.pid, CLOCK), { heldBy: process.pid });
+  await lock.release();
+  assert.ok('release' in (await acquireLock(workDir, process.pid, CLOCK)));
+});
+
+test('two starts that find the same stale lock never both get the lock', async (t) => {
+  const workDir = await tempDir(t);
+  await writeFile(join(workDir, '.lock'), JSON.stringify({ schemaVersion: 1, pid: 4_000_001, startedAt: 'x', heartbeatAt: 'x' }));
+  const alive = (pid: number): boolean => pid !== 4_000_001;
+  let second: Awaited<ReturnType<typeof acquireLock>> | undefined;
+  // The second start runs while the first one is between its last read of the stale lock and the removal of it.
+  const beforeRemove = async (): Promise<void> => {
+    second = await acquireLock(workDir, 6, CLOCK, alive);
+  };
+  const first = await acquireLock(workDir, 5, CLOCK, alive, { beforeRemove });
+  assert.ok(second !== undefined);
+  assert.equal([first, second].filter((entry) => 'release' in entry).length, 1);
+  assert.deepEqual(second, { heldBy: 5 });
+  assert.deepEqual((await readdir(workDir)).sort(), ['.lock']);
+});
+
+test('a takeover file that a killed start left does not stop later starts', async (t) => {
+  const workDir = await tempDir(t);
+  const dead = JSON.stringify({ schemaVersion: 1, pid: 4_000_001, startedAt: 'x', heartbeatAt: 'x' });
+  await writeFile(join(workDir, '.lock'), dead);
+  await writeFile(join(workDir, '.lock.takeover'), dead);
+  const lock = await acquireLock(workDir, 5, CLOCK, (pid) => pid !== 4_000_001);
+  assert.ok('release' in lock);
+  assert.deepEqual((await readdir(workDir)).sort(), ['.lock']);
 });

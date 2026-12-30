@@ -38,7 +38,7 @@ Logic never calls the system clock. It gets a `Clock`, and tests use a fixed clo
 
 ## Lock and requests
 
-Only one process may run `serve` or `run-once` for a work folder. The file `<workDir>/.lock` holds the process ID, the start time and the heartbeat time. The engine creates it complete with a hard link, so only one start wins and no reader sees an empty file. A lock of a process that no longer runs is replaced, and the engine records a process crash.
+Only one process may run `serve` or `run-once` for a work folder. The file `<workDir>/.lock` holds the process ID, the start time and the heartbeat time. The engine creates it complete with a hard link, so only one start wins and no reader sees an empty file. A lock of a process that no longer runs is replaced, and the engine records a process crash. This is also true for a lock with the PID of the new process that an earlier process left, as after a crash in a container.
 
 While a process holds the lock, other commands cannot change files. A command that changes state writes a request file instead.
 
