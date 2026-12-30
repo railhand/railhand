@@ -56,3 +56,40 @@ test('TC-814 mask stays fast on a very long line without an address, such as the
   // A pattern with quadratic time needs more than 30 s here, a linear one far under 1 s.
   assert.ok(performance.now() - started < 10_000, 'the mask took too long');
 });
+
+/** The patterns of the mask before it was made linear. The new code must hide the same texts. */
+const OLD_JWT = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*)?/g;
+const OLD_EMAIL = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{0,252}@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})/g;
+
+/** Texts of random pieces. The same seed gives the same texts in every run. */
+function randomTexts(pieces: readonly string[], count: number): string[] {
+  let seed = 7;
+  const next = (limit: number): number => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed % limit;
+  };
+  return Array.from({ length: count }, () => Array.from({ length: 1 + next(24) }, () => pieces[next(pieces.length)] ?? '').join(''));
+}
+
+test('TC-814 mask hides the same JWT tokens as the pattern before', () => {
+  for (const text of ['v1.eyJa.b.c', 'eyJa.b.', 'eyJ.eyJa.b', 'x_eyJa.b-eyJc.d', 'a-eyJa..eyJb.c.d.eyJe.f', ...randomTexts(['eyJ', 'eyJ', '.', '.', 'a', '-', '_', ' ', 'é'], 20_000)]) {
+    assert.equal(mask(text, []), text.replace(OLD_JWT, '***'), JSON.stringify(text));
+  }
+});
+
+test('TC-814 mask hides the same email addresses as the pattern before', () => {
+  const glued = ['x@y.io_jdoe@example.com', 'a@b.com.c@d.org', '@ab.cd@ef.gh', `${'a'.repeat(300)}@example.com`];
+  for (const text of [...glued, ...randomTexts(['a', 'b', '.', '.', '@', '@', '_', '%', ' ', 'co', '1', '-', 'x'.repeat(130)], 20_000)]) {
+    assert.equal(mask(text, []), text.replace(OLD_EMAIL, '$1***@$2'), JSON.stringify(text));
+  }
+});
+
+test('TC-814 mask stays fast on a long line that looks like many starts of a token or an address', () => {
+  for (const [piece, hidden] of [['eyJ-', 'eyJ-'], ['.', '.'], ['a@', 'a@']] as const) {
+    const text = piece.repeat(1_000_000 / piece.length);
+    const started = performance.now();
+    assert.equal(mask(`${text} v1.eyJa.b.c`, []), `${hidden.repeat(1_000_000 / piece.length)} v1.***`);
+    // A pattern with quadratic time needs minutes here, a linear one far under 1 s.
+    assert.ok(performance.now() - started < 10_000, `the mask took too long for ${piece}`);
+  }
+});
