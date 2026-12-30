@@ -42,12 +42,18 @@ export function newestLine(index: BpIndex): string | undefined {
 
 /**
  * The version line of a version (AC-509.2): `4.1` for `4.1.3` with `versionModel: minor`, `21` for `21.0.4` with `major`.
+ * With `minor`, a version with only the major number (`4`, `4.x`) is the newest line of that major.
  * When the line is not in the index and an older line exists, `fallback` is the newest older line (AC-509.3).
  * A line that is not in the index and has no older line has no `fallback`: only `common.md` is used.
  */
 export function versionLine(index: BpIndex, version: string): { line: string; fallback?: string } {
   const match = /^v?(\d+)(?:\.(\d+))?/.exec(version.trim());
   if (match?.[1] === undefined) return { line: version.trim() };
+  if (index.versionModel === 'minor' && match[2] === undefined) {
+    // Without this, `4` counts as `4.0`, and a repository without the line `4` gets the rules of the major before.
+    const sameMajor = index.lines.filter((candidate) => numbers(candidate)[0] === Number(match[1])).sort(compareLines).at(-1);
+    if (sameMajor !== undefined) return { line: sameMajor };
+  }
   const line = index.versionModel === 'major' || match[2] === undefined ? match[1] : `${match[1]}.${match[2]}`;
   if (index.lines.includes(line)) return { line };
   const older = index.lines.filter((candidate) => compareLines(candidate, line) < 0).sort(compareLines).at(-1);
