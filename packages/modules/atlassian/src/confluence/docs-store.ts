@@ -1,4 +1,5 @@
 import type { DocsStore, SpecComment, SpecFiles, SpecLinks, SpecReview } from '@railhand/core-api';
+import { marked, type Tokens } from 'marked';
 import type { JiraSession } from '../jira/session.ts';
 import { readPageComments } from './comments.ts';
 import { baseSpace, basePageIdOf, listChildren, pageLink, upsertPage, type PageRef } from './pages.ts';
@@ -19,9 +20,13 @@ function twoDigits(number: number): string {
   return String(number).padStart(2, '0');
 }
 
-/** The first Markdown heading, for the title of the root page. */
+/**
+ * The text of the first Markdown heading, for the title of the root page. The lexer reads it, so a `#` line in a code
+ * block is not a heading and a long text from an agent takes no extra time.
+ */
 function headingOf(markdown: string): string | undefined {
-  return /^#{1,6}\s+(.+?)\s*#*\s*$/m.exec(markdown)?.[1];
+  const heading = marked.lexer(markdown).find((token) => token.type === 'heading' && (token as Tokens.Heading).text !== '');
+  return (heading as Tokens.Heading | undefined)?.text;
 }
 
 /** The title of the root page: `<key>: <heading>`. The key is not repeated when the heading starts with it as a whole word (AC-1808.1). */
