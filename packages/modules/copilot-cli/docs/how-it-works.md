@@ -137,7 +137,7 @@ The module has no `dataDir`. In the run folder it writes `agent.log`, and it rem
 
 The module creates `agent.log` empty at the start and adds each line at once. So you can read it while the run goes on, and it stays after a stop. A write error is logged as a warning, and the run goes on. The module masks secrets in each line before it writes the line. So a killed orchestrator leaves no plain token in the file. After the run, the engine masks the whole file again, also a secret of more than one line.
 
-The module keeps nothing in memory between runs. It reads no environment variable of its own. The only file that it reads is `copilot-usage.json`.
+The module keeps nothing in memory between runs. It reads no environment variable of its own. The only file that it reads is `copilot-usage.json`, and only when it is a regular file.
 
 ## Limits and safety
 

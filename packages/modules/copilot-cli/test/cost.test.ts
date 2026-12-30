@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expectOrchError } from '@railhand/core-testkit';
+import { expectOrchError, tempDir } from '@railhand/core-testkit';
+import { readUsage } from '../src/usage.ts';
 import { NEVER, setupRun } from './helpers/setup.ts';
 
 // The files of `1.0.125` were recorded with the real CLI 1.0.125 on 2026-12-13 (one `Reply OK` run and one run with an unknown model).
@@ -64,4 +65,14 @@ test('TC-1318 a usage file of an earlier try is not counted', async (t) => {
   const outcome = await setup.runner.run(setup.input, NEVER);
   assert.equal(outcome.costUsd, undefined);
   assert.equal((await readFile(outcome.logFile, 'utf8')).split('\n').filter((line) => line.includes(WARNING)).length, 1);
+});
+
+test('TC-1318 a link at the usage path is not read', { skip: process.platform === 'win32' && 'a link to a file needs extra rights on Windows' }, async (t) => {
+  const dir = await tempDir(t);
+  const target = join(dir, 'other.json');
+  await writeFile(target, JSON.stringify({ totalNanoAiu: 500_000_000, aiCreditsStatus: 'complete' }));
+  await symlink(target, join(dir, 'copilot-usage.json'));
+  const usage = await readUsage(dir);
+  assert.equal(usage.costUsd, undefined);
+  assert.match(usage.warning ?? '', /not a regular file/);
 });
