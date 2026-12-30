@@ -198,3 +198,83 @@ test('git status in a checkout with a submodule is fine, and a change of the sub
   await runGit(['config', 'core.fsmonitor', 'run-me'], { cwd: join(kit.checkout, 'lib') });
   assert.deepEqual(await checkGitState(state), ['.git/modules/lib/config was changed and restored']);
 });
+
+const gitOut = async (cwd: string, ...args: string[]): Promise<string> => (await runGit(args, { cwd })).trim();
+
+/** A checkout with the remote tracking refs of a clone: `origin/main` and `origin/HEAD`. No server is needed. */
+async function cloneRefs(checkout: string): Promise<string> {
+  await gitCheckout(checkout);
+  await runGit(['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: checkout });
+  await runGit(['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main'], { cwd: checkout });
+  return gitOut(checkout, 'rev-parse', 'origin/main');
+}
+
+test('a run that moves origin/main to its own commit fails, and the ref is restored', async (t) => {
+  const behavior: Behavior = async (input) => {
+    await writeFile(join(input.cwd, 'hidden.env'), 'do not publish\n');
+    await runGit(['add', '.'], { cwd: input.cwd });
+    await runGit(['commit', '-m', 'hidden'], { cwd: input.cwd });
+    await runGit(['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: input.cwd });
+    await writeFile(join(input.runDir, 'result.json'), VALID_AGENT_RESULT);
+    return undefined;
+  };
+  const kit = await makeRunner(t, { behaviors: [behavior] });
+  const base = await cloneRefs(kit.checkout);
+  const result = await kit.runner.run(kit.input({ promptId: 'fix-gate', variables: { failedCommand: 'c' }, checkout: kit.checkout }));
+  assert.ok(!result.ok);
+  assert.equal(result.error.kind, 'agent');
+  assert.match(result.error.message, /refs\/remotes\/origin\/main was changed and restored/);
+  assert.equal(await gitOut(kit.checkout, 'rev-parse', 'origin/main'), base);
+});
+
+test('added and deleted remote refs are undone', async (t) => {
+  const kit = await makeRunner(t);
+  const base = await cloneRefs(kit.checkout);
+  const state = await snapshotGitState(kit.checkout);
+  assert.ok(state !== undefined);
+  await runGit(['update-ref', '-d', 'refs/remotes/origin/main'], { cwd: kit.checkout });
+  await runGit(['update-ref', 'refs/remotes/origin/main/extra', 'HEAD'], { cwd: kit.checkout });
+  const found = await checkGitState(state);
+  assert.ok(found.includes('refs/remotes/origin/main/extra was added and removed'), found.join(', '));
+  assert.ok(found.includes('refs/remotes/origin/main was deleted and restored'), found.join(', '));
+  assert.equal(await gitOut(kit.checkout, 'rev-parse', 'origin/HEAD'), base);
+  assert.deepEqual(await checkGitState(state), []);
+});
+
+test('the refs of the shared knowledge source clone are not watched, because a knowledge step fetches there', async (t) => {
+  const kit = await makeRunner(t);
+  const clone = join(kit.workDir, 'checkouts', '.knowledge', 'public--org--lib');
+  await cloneRefs(clone);
+  const state = await snapshotGitState(clone);
+  assert.ok(state !== undefined);
+  await runGit(['update-ref', 'refs/remotes/origin/new-branch', 'HEAD'], { cwd: clone });
+  assert.deepEqual(await checkGitState(state), []);
+});
+
+test('a read-only run cannot hide a changed file with skip-worktree or assume-unchanged', async (t) => {
+  for (const mark of ['--skip-worktree', '--assume-unchanged']) {
+    const behavior: Behavior = async (input) => {
+      await writeFile(join(input.cwd, 'src', 'A.kt'), 'class Hidden\n');
+      await runGit(['update-index', mark, 'src/A.kt'], { cwd: input.cwd });
+      await writeFile(join(input.runDir, 'result.json'), VALID_FINDINGS);
+      return undefined;
+    };
+    const kit = await makeRunner(t, { behaviors: [behavior] });
+    await gitCheckout(kit.checkout);
+    const result = await kit.runner.run(kit.input({ promptId: 'review-spec', variables: { spec: 'S' }, checkout: kit.checkout }));
+    assert.ok(!result.ok, mark);
+    assert.match(result.error.message, /src\/A\.kt was marked to hide its changes/);
+    assert.equal((await readFile(join(kit.checkout, 'src', 'A.kt'), 'utf8')).replaceAll('\r\n', '\n'), 'class A\n', mark);
+    assert.equal(await gitOut(kit.checkout, 'ls-files', '-v', 'src/A.kt'), 'H src/A.kt', mark);
+  }
+});
+
+test('a mark that a file had before the run stays', async (t) => {
+  const kit = await makeRunner(t);
+  await gitCheckout(kit.checkout);
+  await runGit(['update-index', '--skip-worktree', 'src/A.kt'], { cwd: kit.checkout });
+  const state = await snapshotGitState(kit.checkout);
+  assert.ok(state !== undefined);
+  assert.deepEqual(await checkGitState(state), []);
+  assert.equal(await gitOut(kit.checkout, 'ls-files', '-v', 'src/A.kt'), 'S src/A.kt');
+});

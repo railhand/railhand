@@ -3,6 +3,9 @@ import type { Stats } from 'node:fs';
 import { chmod, lstat, mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { errorCode, errorMessage, OrchError } from '@railhand/core-api';
+import { clearNewMarks, readMarkedFiles } from './index-marks.ts';
+import { isSharedClone, readRemoteRefs, restoreRemoteRefs } from './remote-refs.ts';
+import type { RemoteRefs } from './remote-refs.ts';
 
 /**
  * A guard for the git settings of a checkout that an agent can write (D-29, D-37).
@@ -10,6 +13,7 @@ import { errorCode, errorMessage, OrchError } from '@railhand/core-api';
  * `.git/commondir` and `.git/config.worktree` give git other settings.
  * The state of a rebase (`rebase-merge`, `rebase-apply`, `sequencer`) can do it too: an `exec` line in the todo list runs when the rebase goes on.
  * The state is taken before a run and compared after it. A change is restored from the saved copy.
+ * The remote refs and the marks of the index that hide a change are saved and restored too.
  * The guard fails closed: a state that it cannot read or restore gives a `permanent` error.
  */
 
@@ -57,6 +61,10 @@ interface Change {
 export interface GitState {
   gitDir: string;
   entries: Map<string, Entry>;
+  /** The files that are marked to hide their changes. */
+  marked: ReadonlySet<string>;
+  /** Not set for a shared clone. */
+  refs?: RemoteRefs;
 }
 
 /** The error for a checkout that must not be used. `changes` has one text for each problem. */
@@ -122,7 +130,8 @@ export async function snapshotGitState(checkout: string): Promise<GitState | und
   if (gitDir === undefined) return undefined;
   const { entries, unreadable } = await readEntries(gitDir);
   if (unreadable.length > 0) throw unsafe(`The git settings of ${checkout} cannot be read: ${unreadable.join(', ')}`);
-  return { gitDir, entries };
+  const marked = await readMarkedFiles(checkout);
+  return { gitDir, entries, marked, ...(isSharedClone(checkout) ? {} : { refs: await readRemoteRefs(checkout) }) };
 }
 
 async function restore(gitDir: string, path: string, saved: Entry): Promise<boolean> {
@@ -171,10 +180,21 @@ async function undo(gitDir: string, { path, before, exists }: Change): Promise<{
   }
 }
 
+/** Restores the remote refs and the index marks. It runs `git`, so the git settings must be restored before. */
+async function restoreRecords(state: GitState, problems: string[]): Promise<string[]> {
+  const checkout = dirname(state.gitDir);
+  try {
+    const refs = state.refs === undefined ? [] : await restoreRemoteRefs(checkout, state.refs);
+    return [...refs, ...(await clearNewMarks(checkout, state.marked))];
+  } catch (error) {
+    throw unsafe(`The refs or the index of ${checkout} cannot be restored: ${errorMessage(error)}`, problems);
+  }
+}
+
 /**
- * Compares the watched git files with the saved state and restores them. Gives one text for each change.
- * It throws a `permanent` error when `.git` is not a folder anymore, a file cannot be read, or a change cannot be
- * undone (a file that was too big to save). `details.changes` of the error has the texts.
+ * Compares the watched git files with the saved state and restores them, then the remote refs and the index marks.
+ * Gives one text for each change. It throws a `permanent` error when `.git` is not a folder anymore, a file cannot be
+ * read, or a change cannot be undone (a file that was too big to save). `details.changes` of the error has the texts.
  */
 export async function checkGitState(state: GitState): Promise<string[]> {
   const info = await lstat(state.gitDir).catch(() => undefined);
@@ -189,5 +209,5 @@ export async function checkGitState(state: GitState): Promise<string[]> {
   }
   problems.sort();
   if (!safe) throw unsafe(`The git settings of the checkout are not safe, do not use it again: ${dirname(state.gitDir)}`, problems);
-  return problems;
+  return [...problems, ...(await restoreRecords(state, problems))];
 }
