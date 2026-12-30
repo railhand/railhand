@@ -394,3 +394,11 @@ test('TC-1003 the upload takes log files only, never a run folder with the promp
   const paths = (upload?.with?.path ?? '').split('\n').filter((line) => line !== '');
   assert.deepEqual(paths, ['${{ runner.temp }}/railhand/logs/', '${{ runner.temp }}/railhand/stories/*/logs/run-log.jsonl']);
 });
+
+test('TC-1003 the tools are installed before the build caches are restored, so a cache of an earlier story cannot reach the install', () => {
+  const steps = stepsOf('run');
+  const install = steps.findIndex((step) => (step.run ?? '').includes('npm install --global'));
+  const restore = steps.findIndex((step) => step.with?.path?.includes('~/.npm') === true);
+  assert.ok(install >= 0 && restore >= 0);
+  assert.ok(install < restore, 'the build caches hold ~/.npm, which the builds of earlier stories wrote');
+});

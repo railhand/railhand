@@ -171,6 +171,13 @@ jobs:
           key: railhand-story-${{ github.repository }}-${{ matrix.key }}-${{ github.run_id }}
           restore-keys: |
             railhand-story-${{ github.repository }}-${{ matrix.key }}-
+      - name: Install railhand and the agent
+        run: |
+          npm install --global --ignore-scripts "@railhand/cli@${RAILHAND_VERSION}" "@anthropic-ai/claude-code@${RAILHAND_CLAUDE_CODE_VERSION}"
+          # --ignore-scripts also skips the postinstall that installs the native binary of the agent. Run only that script.
+          node "$(npm root --global)/@anthropic-ai/claude-code/install.cjs"
+          claude --version
+      # After the install on purpose: ~/.npm was written by builds of earlier stories, so the install must not read it.
       - name: Restore the build caches
         uses: actions/cache@v6
         with:
@@ -181,12 +188,6 @@ jobs:
           key: railhand-build-${{ github.repository }}-${{ steps.week.outputs.iso }}
           restore-keys: |
             railhand-build-${{ github.repository }}-
-      - name: Install railhand and the agent
-        run: |
-          npm install --global --ignore-scripts "@railhand/cli@${RAILHAND_VERSION}" "@anthropic-ai/claude-code@${RAILHAND_CLAUDE_CODE_VERSION}"
-          # --ignore-scripts also skips the postinstall that installs the native binary of the agent. Run only that script.
-          node "$(npm root --global)/@anthropic-ai/claude-code/install.cjs"
-          claude --version
       - name: Install gitleaks
         env:
           GITLEAKS_VERSION: "8.28.0"
