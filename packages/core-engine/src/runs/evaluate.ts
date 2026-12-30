@@ -8,6 +8,9 @@ export type Verdict = { kind: 'failed'; outcome: UnitFailureOutcome; message: st
 
 /** Decides if a run failed before its `result.json` is read: a change of the git settings, a guard violation or a status other than `completed`. */
 export function judge(executed: Executed): Verdict {
+  const { gitError } = executed;
+  // A checkout that is not safe keeps its own error, so the Team Lead does not start a new run in it.
+  if (gitError !== undefined) return { kind: 'failed', outcome: 'failed', message: gitError.message, error: gitError };
   const gitChanges = executed.gitChanges ?? [];
   if (gitChanges.length > 0) {
     return { kind: 'failed', outcome: 'failed', message: `The agent changed the git settings of the checkout. The orchestrator restored the saved copy. ${gitChanges.join('. ')}` };

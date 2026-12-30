@@ -6,6 +6,7 @@ import { maskFile } from '../log/mask-file.ts';
 import type { Masker } from '../log/mask.ts';
 import { isRegularFileInside } from '../platform/regular-file.ts';
 import { checkGitState, snapshotGitState } from './git-state.ts';
+import type { GitState } from './git-state.ts';
 import { checkReadOnly, snapshotRun } from './guard.ts';
 import type { RunSnapshot } from './guard.ts';
 import { isLocalRun } from './prepare.ts';
@@ -191,8 +192,22 @@ export interface Executed {
   error?: OrchError;
   /** The problems that the read-only guard found and fixed (D-31). */
   violations: string[];
-  /** The changes of `.git/config`, `.git/hooks`, `.git/info`, `.git/modules` or `.git/worktrees` that the agent made. They were restored (D-37). */
+  /** The changes of the git settings of the checkout that the agent made. They were restored (D-37). */
   gitChanges?: string[];
+  /** Set when the git settings could not be checked or restored. It has the kind `permanent`. */
+  gitError?: OrchError;
+}
+
+/** What the git guard found. With `gitError` the checkout is not safe, so no `git` command must run in it. */
+async function checkGit(state: GitState | undefined): Promise<{ gitChanges: string[]; gitError?: OrchError }> {
+  if (state === undefined) return { gitChanges: [] };
+  try {
+    return { gitChanges: await checkGitState(state) };
+  } catch (error) {
+    if (!isOrchError(error)) throw error;
+    const changes = error.details?.changes;
+    return { gitChanges: Array.isArray(changes) ? changes.map(String) : [], gitError: error };
+  }
 }
 
 /**
@@ -211,8 +226,9 @@ export async function launchRun(services: RunServices, spec: RunSpec, prepared: 
     return started;
   });
   // The git settings are checked and restored first, so no later `git` call of the orchestrator can run code of the agent.
-  const gitChanges = gitState === undefined ? [] : await checkGitState(gitState);
-  const report = snapshot === undefined ? undefined : await checkReadOnly(snapshot, spec.runDir, spec.checkout);
+  const git = await checkGit(gitState);
+  const checkout = git.gitError === undefined ? spec.checkout : undefined;
+  const report = snapshot === undefined ? undefined : await checkReadOnly(snapshot, spec.runDir, checkout);
   if (saveError !== undefined) throw saveError;
-  return { outcome, violations: report?.violations ?? [], gitChanges, ...(error === undefined ? {} : { error }) };
+  return { outcome, violations: report?.violations ?? [], ...git, ...(error === undefined ? {} : { error }) };
 }

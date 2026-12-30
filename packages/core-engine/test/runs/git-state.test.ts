@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runGit } from '@railhand/core-testkit';
 import { checkGitState, snapshotGitState } from '../../src/runs/git-state.ts';
@@ -114,4 +114,67 @@ test('a checkout without a .git folder has no state', async (t) => {
   const kit = await makeRunner(t);
   await mkdir(kit.checkout, { recursive: true });
   assert.equal(await snapshotGitState(kit.checkout), undefined);
+});
+
+const isPermanent = (error: Error & { kind?: string }): boolean => error.kind === 'permanent';
+/** File modes stop neither Windows nor root from reading a folder. */
+const noModes = windows || process.getuid?.() === 0;
+
+test('commondir and config.worktree that a run adds are removed', async (t) => {
+  const kit = await makeRunner(t);
+  await gitCheckout(kit.checkout);
+  const git = join(kit.checkout, '.git');
+  const state = await snapshotGitState(kit.checkout);
+  assert.ok(state !== undefined);
+  await writeFile(join(git, 'commondir'), '../elsewhere\n');
+  await writeFile(join(git, 'config.worktree'), '[core]\n');
+  assert.deepEqual(await checkGitState(state), ['.git/commondir was added and removed', '.git/config.worktree was added and removed']);
+  assert.equal(await exists(join(git, 'commondir')), false);
+  assert.equal(await exists(join(git, 'config.worktree')), false);
+});
+
+test('a run that replaces .git with a file fails with a permanent error, and the next run does not start', async (t) => {
+  const behavior: Behavior = async (input) => {
+    await rename(join(input.cwd, '.git'), join(input.cwd, '..', 'moved.git'));
+    await writeFile(join(input.cwd, '.git'), 'gitdir: ../moved.git\n');
+    await writeFile(join(input.runDir, 'result.json'), VALID_AGENT_RESULT);
+    return undefined;
+  };
+  const kit = await makeRunner(t, { behaviors: [behavior] });
+  await gitCheckout(kit.checkout);
+  const input = kit.input({ promptId: 'fix-gate', variables: { failedCommand: 'c' }, checkout: kit.checkout });
+  const result = await kit.runner.run(input);
+  assert.ok(!result.ok);
+  assert.equal(result.error.kind, 'permanent');
+  assert.match(result.error.message, /\.git is not a folder/);
+  await assert.rejects(kit.runner.run({ ...input, round: 2 }), isPermanent);
+  assert.equal(kit.agent.inputs.length, 1);
+});
+
+test('a symlink or a gitdir file in place of .git stops the snapshot', { skip: windows }, async (t) => {
+  const kit = await makeRunner(t);
+  await gitCheckout(kit.checkout);
+  const moved = join(kit.checkout, '..', 'moved.git');
+  await rename(join(kit.checkout, '.git'), moved);
+  await symlink(moved, join(kit.checkout, '.git'));
+  await assert.rejects(snapshotGitState(kit.checkout), isPermanent);
+});
+
+test('a folder that cannot be read after a run gives a permanent error, and the config is restored', { skip: noModes }, async (t) => {
+  const kit = await makeRunner(t);
+  await gitCheckout(kit.checkout);
+  const git = join(kit.checkout, '.git');
+  const config = await readFile(join(git, 'config'), 'utf8');
+  const state = await snapshotGitState(kit.checkout);
+  assert.ok(state !== undefined);
+  await writeFile(join(git, 'config'), `${config}[core]\n\tfsmonitor = run-me\n`);
+  await chmod(join(git, 'hooks'), 0o000);
+  // The mode is set back here and not in `t.after`, because the temp folder is removed first and could not be removed.
+  try {
+    await assert.rejects(checkGitState(state), (error: Error & { kind?: string }) => isPermanent(error) && error.message.includes('.git/hooks cannot be read') && error.message.includes('.git/config was changed and restored'));
+    assert.equal(await readFile(join(git, 'config'), 'utf8'), config);
+    await assert.rejects(snapshotGitState(kit.checkout), isPermanent);
+  } finally {
+    await chmod(join(git, 'hooks'), 0o755);
+  }
 });
