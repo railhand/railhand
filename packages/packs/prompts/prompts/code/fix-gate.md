@@ -1,6 +1,6 @@
 ---
 id: fix-gate
-version: 2
+version: 3
 description: Fixes the code after a quality gate command failed
 role: developer
 skills: []
@@ -63,6 +63,7 @@ The context files of this run have the spec part (`spec/NN-<slug>.md`), the plan
 - Use only features and libraries that the repository already uses and that `limitations.md` allows. Never add a dependency.
 - Never lower a threshold or turn off a check. Never delete, skip, disable or weaken a test.
 - Never write a secret into any file. Change only files in the `touches` of the tasks.
+- When the list of tasks is empty, there is no plan and no spec part (a pull request fix). Then the `touches` rule does not apply: change only the files that the failure needs, and do not return `planProblem` only because the plan is missing.
 - When the failure is not caused by the code (a tool is missing, the network is down), do not work around it. Say so in `notes`.
 - When the plan can not work, undo your edits and return `planProblem` with `reason` and `missing`.
 

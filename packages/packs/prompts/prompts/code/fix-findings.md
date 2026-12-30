@@ -1,6 +1,6 @@
 ---
 id: fix-findings
-version: 2
+version: 3
 description: Fixes the code after a review, a CI check or a bot comment gave findings
 role: developer
 skills: []
@@ -52,6 +52,7 @@ The context files of this run have the plan and the tasks of the part (`plan.md`
 - Never lower a threshold or turn off a check. Never delete, skip, disable or weaken a test. Never change an expected value only to make a test pass.
 - Never write a secret into any file. When a finding names a secret, remove it from the code and say in `notes` that the secret must be changed by a person.
 - Change only what the findings need. Do not refactor other code.
+- When the list of tasks is empty or `tasks.json` is missing, there is no plan and no spec part (a pull request fix). Then change only the files that the findings need, and do not return `planProblem` only because the plan is missing.
 - When a finding can not be fixed inside the plan, undo your edits for it and return `planProblem` with `reason` and `missing`.
 
 ## Output
