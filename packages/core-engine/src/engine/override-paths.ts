@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { readTextOr } from '../actions/json-file.ts';
 import { parseDocument } from '../knowledge/frontmatter.ts';
 import { knowledgeDirOf } from '../knowledge/kinds.ts';
 
@@ -41,8 +41,10 @@ export function parseOverridePaths(text: string): string[] {
   return [...new Set(entries.map(clean).filter((entry) => entry !== ''))];
 }
 
-/** Reads `overrides.md` of a repository folder. A missing file gives no paths. */
+/**
+ * Reads `overrides.md` of a repository folder. A missing file gives no paths. Any other read error is thrown, because without the
+ * paths the gates would let a change of a protected path through.
+ */
 export async function readOverridePaths(workDir: string, folder: string): Promise<string[]> {
-  const text = await readFile(join(knowledgeDirOf(workDir, folder), 'overrides.md'), 'utf8').catch(() => '');
-  return parseOverridePaths(text);
+  return parseOverridePaths(await readTextOr(join(knowledgeDirOf(workDir, folder), 'overrides.md'), ''));
 }
