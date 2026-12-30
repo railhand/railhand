@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { Client, InvalidCredentialsError, SizeLimitExceededError, type ClientOptions, type SearchOptions } from 'ldapts';
-import { TooManyEntriesError, type LdapConnection } from '../src/connection.ts';
+import {
+  Client,
+  ConstraintViolationError,
+  InappropriateAuthError,
+  InsufficientAccessError,
+  InvalidCredentialsError,
+  NoSuchObjectError,
+  SizeLimitExceededError,
+  UnwillingToPerformError,
+  type ClientOptions,
+  type SearchOptions,
+} from 'ldapts';
+import { SearchRefusedError, TooManyEntriesError, type LdapConnection } from '../src/connection.ts';
 import { createLdaptsConnect, type LdaptsClient } from '../src/ldapts-client.ts';
 import { startLdapServer, type Page } from './ldap-server.ts';
 
@@ -150,4 +161,18 @@ test('a filter that the library cannot read fails with a text without the filter
     assert.equal(error.message, 'The search filter cannot be read');
     return true;
   });
+});
+
+test('a bind that the directory refuses with another result code is false, so the try counts', async () => {
+  for (const refusal of [new InappropriateAuthError('48'), new UnwillingToPerformError('53'), new ConstraintViolationError('19')]) {
+    const connection = createLdaptsConnect(settings, fakeClient(newCalls(), { bind: () => Promise.reject(refusal) }))();
+    assert.equal(await connection.bind('uid=a', 'pw'), false, refusal.name);
+  }
+});
+
+test('a search with a wrong base DN or without read rights is a SearchRefusedError', async () => {
+  for (const refusal of [new NoSuchObjectError('32'), new InsufficientAccessError('50')]) {
+    const connection = createLdaptsConnect(settings, fakeClient(newCalls(), { search: () => Promise.reject(refusal) }))();
+    await assert.rejects(connection.search('dc=x', '(uid=a)', [], 2), SearchRefusedError, refusal.name);
+  }
 });

@@ -92,10 +92,10 @@ The module never says which part of the login was wrong. An unknown user and a w
 | `Enter your user name and password` | permanent | The user name or the password is empty. |
 | `The user name is not valid` | permanent | The name is too long or has a control character. |
 | `The password is not valid` | permanent | The password is too long or has a NUL character. |
-| `Wrong user name or password` | permanent | No user, more than one user, a wrong password, a user outside the group of the AND form, or a refusal by the source limit. |
+| `Wrong user name or password` | permanent | No user, more than one user, a wrong password, a user outside the group of the AND form, or a refusal by the source limit. A directory can also refuse the bind of an inactive or locked account with the result code 19, 48 or 53. This is a failed login too. |
 | `Too many failed logins for this user. Try again in N minutes.` | permanent | The pair limit or the user name limit has a lock. |
 | `Access denied` | permanent | The password is right, but the user is in no group of `ldap.allowedGroups`. |
-| `The login service is not set up correctly` | permanent | The service account is refused, or its variable has no value. |
+| `The login service is not set up correctly` | permanent | The service account is refused, its variable has no value, or the directory refuses a search: `ldap.baseDn` does not exist or the account may not read it. |
 | `The directory is not reachable, try again later` | transient | Any other problem: network, TLS, time limit, or more than 1000 groups. |
 
 The module `web-ui` shows the text on the login page. For the same error it writes a line `login failed` with the reason to the log.

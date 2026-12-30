@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { AuthProvider, AuthRequest, AuthStep, AuthUser, CheckResult, ModuleContext, OrchError } from '@railhand/core-api';
 import type { LdapBlock } from './config.ts';
-import { TooManyEntriesError, type LdapConnect, type LdapConnection, type LdapEntry } from './connection.ts';
+import { SearchRefusedError, TooManyEntriesError, type LdapConnect, type LdapConnection, type LdapEntry } from './connection.ts';
 import { groupNames, isAllowed, toUser, userAttributes } from './directory.ts';
 import { failureText } from './error-text.ts';
 import { andFilters, fillFilter, hasPlaceholder } from './escape.ts';
@@ -124,6 +124,7 @@ export class LdapAuthProvider implements AuthProvider {
   #serviceError(error: unknown): OrchError {
     const { ctx } = this.#deps;
     if (ctx.isOrchError(error)) return error;
+    if (error instanceof SearchRefusedError) return this.#setupError(error.message);
     ctx.logger.warn('ldap directory problem', { error: error instanceof Error ? error.name : 'unknown', message: failureText(error) });
     return ctx.error('transient', 'The directory is not reachable, try again later');
   }

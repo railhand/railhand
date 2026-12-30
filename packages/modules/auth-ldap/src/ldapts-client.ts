@@ -1,7 +1,17 @@
-import { Client, FilterParser, InvalidCredentialsError, SizeLimitExceededError } from 'ldapts';
+import {
+  Client,
+  ConstraintViolationError,
+  FilterParser,
+  InappropriateAuthError,
+  InsufficientAccessError,
+  InvalidCredentialsError,
+  NoSuchObjectError,
+  SizeLimitExceededError,
+  UnwillingToPerformError,
+} from 'ldapts';
 import type { ClientOptions, Entry, SearchOptions, SearchResult } from 'ldapts';
 import { isLdapsUrl } from './config.ts';
-import { TooManyEntriesError, type ConnectSettings, type LdapConnect, type LdapConnection, type LdapEntry } from './connection.ts';
+import { SearchRefusedError, TooManyEntriesError, type ConnectSettings, type LdapConnect, type LdapConnection, type LdapEntry } from './connection.ts';
 
 /** The part of the `ldapts` `Client` that this plugin uses. A test can give a fake. */
 export interface LdaptsClient {
@@ -21,6 +31,19 @@ function toEntry(entry: Entry): LdapEntry {
     if (name !== 'dn') attributes[name] = texts(value);
   }
   return { dn: entry.dn, attributes };
+}
+
+/**
+ * The answers that refuse a bind. Besides wrong credentials, a directory can refuse an account that is inactive or
+ * locked by its password policy with another result code. These tries are failed logins too.
+ */
+const BIND_REFUSALS = [InvalidCredentialsError, InappropriateAuthError, UnwillingToPerformError, ConstraintViolationError];
+
+/** The error of the seam for an error of a search. */
+function searchError(error: unknown): unknown {
+  if (error instanceof SizeLimitExceededError) return new TooManyEntriesError();
+  if (error instanceof NoSuchObjectError || error instanceof InsufficientAccessError) return new SearchRefusedError();
+  return error;
 }
 
 /**
@@ -58,7 +81,7 @@ function connectionOf(client: LdaptsClient, timeoutMs: number): LdapConnection {
         await client.bind(dn, password);
         return true;
       } catch (error) {
-        if (error instanceof InvalidCredentialsError) return false;
+        if (BIND_REFUSALS.some((refusal) => error instanceof refusal)) return false;
         throw error;
       }
     },
@@ -69,8 +92,7 @@ function connectionOf(client: LdaptsClient, timeoutMs: number): LdapConnection {
       try {
         found = (await client.search(baseDn, options)).searchEntries;
       } catch (error) {
-        if (error instanceof SizeLimitExceededError) throw new TooManyEntriesError();
-        throw error;
+        throw searchError(error);
       }
       if (found.length > limit) throw new TooManyEntriesError();
       return found.map(toEntry);

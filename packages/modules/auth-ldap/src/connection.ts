@@ -9,9 +9,9 @@ export interface LdapEntry {
  * so tests can use a fake directory.
  */
 export interface LdapConnection {
-  /** True when the directory accepts the bind, false for invalid credentials. Other problems throw. */
+  /** True when the directory accepts the bind, false when it refuses the account or the password. Other problems throw. */
   bind(dn: string, password: string): Promise<boolean>;
-  /** A subtree search. At most `limit` entries. Throws `TooManyEntriesError` when there are more. */
+  /** A subtree search. At most `limit` entries. Throws `TooManyEntriesError` when there are more, and `SearchRefusedError`. */
   search(baseDn: string, filter: string, attributes: string[], limit: number): Promise<LdapEntry[]>;
   /** Ends the connection. It never throws. */
   close(): Promise<void>;
@@ -27,6 +27,14 @@ export interface ConnectSettings {
   timeoutMs: number;
   /** Extra trusted certificates in PEM text. */
   ca?: string[];
+}
+
+/** The directory refused the search itself. The setup is wrong: a try again does not help. */
+export class SearchRefusedError extends Error {
+  constructor() {
+    super('The directory refused the search. Check ldap.baseDn and the read rights of the service account');
+    this.name = 'SearchRefusedError';
+  }
 }
 
 /** The search has more entries than the limit. */
