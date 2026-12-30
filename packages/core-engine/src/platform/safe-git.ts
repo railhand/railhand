@@ -6,7 +6,8 @@ import type { RunGitOptions } from './git.ts';
  * `git` calls of the orchestrator in a checkout that an agent could write (D-29, D-37).
  * An agent with a shell can write `.git/hooks/*` and `.git/config`. Plain `git add`, `commit`, `push`,
  * `status` or `reset` would then run that code with the push token in the environment.
- * `safeGit` turns off every known way to run a program from repository config, and ignores `.git/hooks`.
+ * `safeGit` turns off every known way to run a program from repository config, ignores `.git/hooks`
+ * and turns off the hooks that are set in any config (git 2.54 and newer).
  */
 
 const NULL_DEVICE = process.platform === 'win32' ? 'NUL' : '/dev/null';
@@ -28,6 +29,9 @@ const STATIC_CONFIG: [string, string][] = [
   ['core.longpaths', 'true'],
   // A proxy or a changed global config must not read the token header of a fetch or a push (AC-606.7).
   ['http.sslVerify', 'true'],
+  // The auto maintenance after a commit or a fetch can run `gc.recentObjectsHook` of the repository config.
+  ['maintenance.auto', 'false'],
+  ['gc.auto', '0'],
 ];
 
 /** Env that the caller cannot weaken. */
@@ -63,8 +67,15 @@ function neutralFilter(key: string): [string, string][] {
   return [[key, ''], [`${base}.required`, 'false']];
 }
 
+/** `hook.<name>.command` or `.event` to `hook.<name>.enabled=false`. */
+function disabledHook(key: string): [string, string][] {
+  return [[`${key.slice(0, key.lastIndexOf('.'))}.enabled`, 'false']];
+}
+
+type Rules = [RegExp, (key: string) => [string, string][]][];
+
 /** Rules for keys of the repository config whose names are chosen by the writer, so they cannot be listed up front. */
-const RULES: [RegExp, (key: string) => [string, string][]][] = [
+const RULES: Rules = [
   [/^filter\..+\.(clean|smudge|process)$/i, neutralFilter],
   [/^diff\..+\.textconv$/i, (key) => [[key, 'cat']]],
   [/^diff\..+\.command$/i, (key) => [[key, '']]],
@@ -78,20 +89,26 @@ const RULES: [RegExp, (key: string) => [string, string][]][] = [
 ];
 
 /**
- * The `-c` arguments for the keys of the local and worktree config that can run a program.
- * Git splits a `-c` value at the first `=`, so a dangerous key that has an `=` cannot be switched off.
- * Such a key stops the call (fail closed, D-37).
+ * Rules for keys of every config scope. The global config is included, because an agent keeps the real `HOME`
+ * and `core.hooksPath` turns off the hooks folder of the global config too.
  */
-export function neutralizeKeys(keys: string[]): string[] {
-  const out: string[] = [];
+const ANY_SCOPE_RULES: Rules = [[/^hook\..+\.(command|event)$/i, disabledHook]];
+
+/**
+ * The `-c` arguments that switch off the keys that match a rule. Without `rules` these are the keys of the
+ * repository config that can run a program. Git splits a `-c` value at the first `=`, so a dangerous key that
+ * has an `=` cannot be switched off. Such a key stops the call (fail closed, D-37).
+ */
+export function neutralizeKeys(keys: string[], rules: Rules = RULES): string[] {
+  const out = new Map<string, string>();
   for (const key of keys) {
-    for (const [pattern, make] of RULES) {
+    for (const [pattern, make] of rules) {
       if (!pattern.test(key)) continue;
-      if (key.includes('=')) throw new OrchError('permanent', `The git config key ${JSON.stringify(key)} can run a program and cannot be neutralized. Remove it from .git/config.`, { system: 'git' });
-      for (const [name, value] of make(key)) out.push('-c', `${name}=${value}`);
+      if (key.includes('=')) throw new OrchError('permanent', `The git config key ${JSON.stringify(key)} can run a program or weaken a check and cannot be neutralized. Remove it from the git config.`, { system: 'git' });
+      for (const [name, value] of make(key)) out.set(name, value);
     }
   }
-  return out;
+  return [...out].flatMap(([name, value]) => ['-c', `${name}=${value}`]);
 }
 
 /**
@@ -183,7 +200,7 @@ export function localGitEnv(env: Record<string, string> | undefined): Record<str
 export async function safeGit(args: string[], options: RunGitOptions = {}): Promise<string> {
   const statics = STATIC_CONFIG.flatMap(([key, value]) => ['-c', `${key}=${value}`]);
   const entries = await configEntries(options.cwd, localGitEnv(options.env));
-  const dynamic = neutralizeKeys(localKeys(entries));
+  const dynamic = [...neutralizeKeys(localKeys(entries)), ...neutralizeKeys(entries.map((entry) => entry.key), ANY_SCOPE_RULES)];
   try {
     return await runGit([...keptSystemConfig(entries), ...statics, ...dynamic, ...withFlags(args)], { ...options, env: { ...options.env, ...SAFE_ENV } });
   } catch (error) {
