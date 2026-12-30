@@ -39,6 +39,7 @@ describe('config', () => {
     assert.equal(OidcBlockSchema.safeParse({ ...VALID.oidc, issuer: 'not a url' }).success, false);
     assert.equal(OidcBlockSchema.safeParse({ ...VALID.oidc, issuer: 'http://127.0.0.1:9000' }).success, true);
     assert.equal(OidcBlockSchema.safeParse({ ...VALID.oidc, issuer: 'https://idp.yourcompany.example/tenant?x=1' }).success, false);
+    assert.equal(OidcBlockSchema.safeParse({ ...VALID.oidc, redirectUrl: 'https://orch.yourcompany.example/login/callback?x=1' }).success, false);
   });
 
   test('the module schema needs no block (an unused plugin) and rejects unknown keys', () => {
