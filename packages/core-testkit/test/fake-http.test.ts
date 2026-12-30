@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { startFakeHttp, tempDir } from '../src/index.ts';
 
 test('TC-906 a route with 429 then 200 answers in order and an unknown call fails the test', async () => {
@@ -153,4 +154,33 @@ test('TC-906 a bad path or a reply function that throws gives a 500 answer and t
   assert.equal((await fetch(`${server.url}/items/%zz`)).status, 500);
   assert.equal((await fetch(`${server.url}/boom`)).status, 500);
   assert.equal((await fetch(`${server.url}/items/7`)).status, 200);
+});
+
+test('TC-906 a path with a doubled slash is recorded as it is and does not match the short path', async (t) => {
+  const server = await startFakeHttp([{ method: 'GET', path: '/x', json: {} }]);
+  // The server is closed also when an assert fails. `close` throws here, because two requests had no route.
+  t.after(() => server.close().catch(() => undefined));
+  assert.equal((await fetch(`${server.url}//repos/x`)).status, 404);
+  assert.equal((await fetch(`${server.url}//`)).status, 404);
+  assert.deepEqual(server.unmatched.map((request) => request.path), ['//repos/x', '//']);
+  await assert.rejects(server.close(), /GET \/\/repos\/x, GET \/\//);
+});
+
+test('TC-906 close ends the wait of a delayed answer, so no timer stays behind', async (t) => {
+  let answered = false;
+  const reply = {
+    delayMs: 300,
+    // The server reads the status when it writes the answer.
+    get status() {
+      answered = true;
+      return 200;
+    },
+  };
+  const server = await startFakeHttp([{ method: 'GET', path: '/slow', reply: () => reply }], t);
+  const call = assert.rejects(fetch(`${server.url}/slow`));
+  while (server.requests.length === 0) await sleep(5);
+  await server.close();
+  await call;
+  await sleep(600);
+  assert.equal(answered, false);
 });
