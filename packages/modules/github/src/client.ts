@@ -25,6 +25,11 @@ export function repoPath(repo: RepoRef): string {
   return `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
 }
 
+/** The URL without query and fragment, for an error message. */
+function withoutQuery(url: string): string {
+  return url.split(/[?#]/)[0] ?? url;
+}
+
 /** REST and GraphQL calls to one GitHub site. All calls use `ctx.http`, which maps HTTP errors (AC-1209.2). */
 export class GithubClient {
   readonly ctx: ModuleContext;
@@ -71,7 +76,19 @@ export class GithubClient {
     try {
       return JSON.parse(text);
     } catch (error) {
-      throw this.ctx.error('permanent', `The answer of ${url.split(/[?#]/)[0] ?? url} is not valid JSON`, { cause: error });
+      throw this.ctx.error('permanent', `The answer of ${withoutQuery(url)} is not valid JSON`, { cause: error });
+    }
+  }
+
+  /**
+   * Reads the body of an answer. `ctx.http.request` has returned at this point, so it does not see a failure here.
+   * A broken connection or a time limit at this point gives a `transient` error.
+   */
+  private async bodyOf(response: Response, url: string): Promise<string> {
+    try {
+      return await response.text();
+    } catch (error) {
+      throw this.ctx.error('transient', `The answer of ${withoutQuery(url)} was not received completely`, { cause: error });
     }
   }
 
@@ -82,7 +99,7 @@ export class GithubClient {
     const asked = kept === undefined ? init : { ...init, headers: { ...(init.headers as Record<string, string>), 'if-none-match': kept.etag } };
     try {
       const response = await this.ctx.http.request(url, asked);
-      const answer = { etag: response.headers.get('etag') ?? '', text: await response.text(), link: response.headers.get('link') };
+      const answer = { etag: response.headers.get('etag') ?? '', text: await this.bodyOf(response, url), link: response.headers.get('link') };
       this.keep(url, answer);
       return answer;
     } catch (error) {
@@ -106,7 +123,8 @@ export class GithubClient {
 
   /** One REST call with a text answer, for example a job log. */
   async text(path: string): Promise<string> {
-    return this.ctx.http.text(`${this.site.apiUrl}${path}`, await this.init('GET'));
+    const url = `${this.site.apiUrl}${path}`;
+    return this.bodyOf(await this.ctx.http.request(url, await this.init('GET')), url);
   }
 
   /** Reads all pages of a list answer (an array). */

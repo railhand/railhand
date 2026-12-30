@@ -75,3 +75,17 @@ test('TC-1215 repoInfo is read once in 5 minutes, and again after that', async (
   await host.repoInfo(REPO);
   assert.equal(server.requestsTo('GET', REPO_PATH).length, 2);
 });
+
+/** An answer with a body that cannot be read completely, as after a network failure. */
+function brokenAnswer(): Response {
+  return new Response(new ReadableStream({ start: (controller) => { controller.error(new TypeError('terminated')); } }));
+}
+
+test('a broken answer body is a transient OrchError', async (t) => {
+  const { host, ctx } = await makeHost(t, []);
+  ctx.http = { ...ctx.http, request: () => Promise.resolve(brokenAnswer()), text: () => brokenAnswer().text() };
+  const transient = (error: Error & { kind?: string }): boolean => error.name === 'OrchError' && error.kind === 'transient' && !error.message.includes('per_page');
+  await assert.rejects(host.listReviews(REPO, 7), transient);
+  const check = { id: '4', name: 'build', status: 'completed' as const, url: 'https://github.com/o/r/actions/runs/9001/job/4', source: 'check-run' as const };
+  await assert.rejects(host.readCheckLog(REPO, check, 10), transient);
+});
