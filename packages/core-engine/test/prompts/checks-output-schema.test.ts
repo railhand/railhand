@@ -21,3 +21,24 @@ test('a review check with the output schema findings is fine', async (t) => {
   const check = { id: 'kt', prompt: 'review-kotlin', role: 'quality-engineer' };
   assert.deepEqual(checkPrompts(store, { promptIds: [], coreApi: 1, reviewChecks: [check] }, outputSchemas), []);
 });
+
+test('a review check that names a prompt that does not exist is a start error', async (t) => {
+  const { store } = await makeStore(t);
+  const check = { id: 'kt', prompt: 'review-kotlin-typo', role: 'quality-engineer' };
+  const errors = checkPrompts(store, { promptIds: [], coreApi: 1, reviewChecks: [check] }, outputSchemas);
+  assert.deepEqual(errors.map((entry) => entry.code), ['review-check-prompt']);
+  assert.match(errors[0]?.message ?? '', /review check kt uses the prompt review-kotlin-typo, which no pack or plugin gives/);
+});
+
+test('a review check prompt may use only the variables that Gate 6 gives', async (t) => {
+  const prompt = (variables: string[]): string => promptFile('review-kotlin', { role: 'quality-engineer', schema: 'findings', variables, body: 'Review.' });
+  const check = { id: 'kt', prompt: 'review-kotlin', role: 'quality-engineer' };
+  const needs = { promptIds: [], coreApi: 1, reviewChecks: [check] };
+  const bad = await makeStore(t, { ...basePackFiles(), 'prompts/review/review-kotlin.md': prompt(['diff', 'issueKey']) });
+  const errors = checkPrompts(bad.store, needs, outputSchemas);
+  assert.deepEqual(errors.map((entry) => entry.code), ['review-check-variable']);
+  assert.match(errors[0]?.message ?? '', /review check kt .*issueKey/);
+  const all = ['specPart', 'diff', 'gateResults', 'reviewTarget', 'repoKnowledge', 'leadHint', 'extraContext'];
+  const good = await makeStore(t, { ...basePackFiles(), 'prompts/review/review-kotlin.md': prompt(all) });
+  assert.deepEqual(checkPrompts(good.store, needs, outputSchemas), []);
+});
