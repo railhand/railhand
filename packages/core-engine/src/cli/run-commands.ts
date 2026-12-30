@@ -120,6 +120,32 @@ async function setupHandler(ctx: CliContext): Promise<number> {
   }
 }
 
+/** Builds the web page hook and runs the loop of `serve`. `onStopCut` tells that the stop took too long. */
+function serveLoop(ctx: CliContext, stage: Staged, runtime: Runtime, lock: Lock, onStopCut: () => void): Promise<number> {
+  if (runtime.orch.killSwitch) runtime.logger.warn('The kill switch is on. No unit starts and running units are stopped.');
+  const web = webHookOf({
+    config: stage.config,
+    adapters: ctx.orchestrator?.adapters ?? runtime.started.live.flatMap((module) => module.instance.adapters),
+    orch: runtime.orch,
+    logger: runtime.logger,
+    moduleChecks: runtime.started.checks.map((check) => ({ module: check.moduleId, ok: check.ok, message: check.message })),
+    settings: { live: runtime.started.live, loaded: stage.prepared.loaded, recheck: stage.prepared.recheck },
+  });
+  return runServe({
+    orch: runtime.orch,
+    lock,
+    clock: ctx.clock,
+    workDir: stage.config.workDir,
+    pollSeconds: pollSecondsOf(stage.config),
+    signals: ctx.proc,
+    logger: runtime.logger,
+    retention: retentionOf(stage.config, runtime.orch, ctx, runtime.logger),
+    cleanup: () => runtime.orch.cleanup(),
+    ...(web === undefined ? {} : { web }),
+    onStopCut,
+  });
+}
+
 /**
  * `railhand serve` (FR-807). Order: config, start checks, lock, modules with their `check()` (a failure is exit code 2), the
  * crash record of a stale lock, then the loop. The lock is released at the end, also after an error.
@@ -131,38 +157,24 @@ export const serveHandler: Handler = async (ctx) => {
   if (typeof stage === 'number') return stage;
   const { lock } = stage;
   if (lock === undefined) return 2;
+  const stop = { cut: false };
+  let code: number;
   try {
     const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'serve', logToOutput: true, localModel: true });
     if ('code' in runtime) return runtime.code;
     try {
       await startRecorded(runtime, ctx, lock);
-      if (runtime.orch.killSwitch) runtime.logger.warn('The kill switch is on. No unit starts and running units are stopped.');
-      const web = webHookOf({
-        config: stage.config,
-        adapters: ctx.orchestrator?.adapters ?? runtime.started.live.flatMap((module) => module.instance.adapters),
-        orch: runtime.orch,
-        logger: runtime.logger,
-        moduleChecks: runtime.started.checks.map((check) => ({ module: check.moduleId, ok: check.ok, message: check.message })),
-        settings: { live: runtime.started.live, loaded: stage.prepared.loaded, recheck: stage.prepared.recheck },
-      });
-      return await runServe({
-        orch: runtime.orch,
-        lock,
-        clock: ctx.clock,
-        workDir: stage.config.workDir,
-        pollSeconds: pollSecondsOf(stage.config),
-        signals: ctx.proc,
-        logger: runtime.logger,
-        retention: retentionOf(stage.config, runtime.orch, ctx, runtime.logger),
-        cleanup: () => runtime.orch.cleanup(),
-        ...(web === undefined ? {} : { web }),
-      });
+      code = await serveLoop(ctx, stage, runtime, lock, () => { stop.cut = true; });
     } finally {
-      await runtime.orch.stop();
+      // After a cut, `stop()` would wait for the same work again, and it has no time limit.
+      if (!stop.cut) await runtime.orch.stop();
     }
   } finally {
     await lock.release();
   }
+  // The work that did not stop keeps Node.js alive, so the process must be ended here (AC-807.3).
+  if (stop.cut) ctx.proc.exit(code);
+  return code;
 };
 
 /**

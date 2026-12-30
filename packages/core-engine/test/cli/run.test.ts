@@ -150,6 +150,25 @@ test('TC-821 SIGINT ends serve with exit code 130', async (t) => {
   assert.equal((await done).code, 130);
 });
 
+test('TC-821 serve calls exit after the 20 s limit when a unit ignores the stop', async (t) => {
+  const cli = await makeCli(t);
+  await addStory(cli, readyRecord('ANALYZING', { key: 'TASK-0001' }));
+  cli.knowledge.queuePrepare({ status: 'ready', versions: {} });
+  let running = false;
+  cli.services.units = { run: () => new Promise<never>(() => { running = true; }) };
+  let code: number | undefined;
+  void cli.run(['serve']).then((result) => { code = result.code; });
+  // The unit runs and the first tick is over: `serve` sleeps until the next poll.
+  await until(() => Promise.resolve(running && cli.clock.pendingSleeps() === 1));
+  cli.proc.emit('SIGTERM');
+  await until(() => Promise.resolve(cli.clock.pendingSleeps() === 1));
+  cli.clock.advance(20_000);
+  await until(() => Promise.resolve(code !== undefined));
+  assert.equal(code, 0);
+  assert.deepEqual(cli.proc.exitCodes, [0], 'the process ends, because the unit keeps Node.js alive');
+  assert.equal(await exists(cli.paths.lockFile), false);
+});
+
 test('TC-221 a failed module check stops serve with exit code 2 and run-once still runs', async (t) => {
   const cli = await makeCli(t, { withBadCheck: true });
   const serve = await cli.run(['serve']);

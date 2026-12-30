@@ -58,8 +58,10 @@ export interface ServeDeps {
   web?: WebHook;
   /** The process ID in the status snapshot. Default `process.pid`. It must be the PID of the lock. */
   pid?: number;
-  /** The time that the stop of units may take. Default `STOP_TIMEOUT_MS`. */
+  /** The time that the whole stop may take: the running tick, the units and the web page. Default `STOP_TIMEOUT_MS`. */
   stopTimeoutMs?: number;
+  /** Called when the stop took too long. The lock is released but work still runs, so the caller must end the process. */
+  onStopCut?: () => void;
 }
 
 /** Runs one step of the loop. A failure is logged and never ends `serve`. */
@@ -71,21 +73,24 @@ async function guarded(deps: ServeDeps, what: string, step: () => Promise<unknow
   }
 }
 
-/** Waits for the stop of the units, but not longer than the limit. The timer of the limit is cancelled. */
-async function stopWithin(deps: ServeDeps, stopping: Promise<void>): Promise<void> {
-  const cancel = new AbortController();
-  const limit = deps.clock.sleep(deps.stopTimeoutMs ?? STOP_TIMEOUT_MS, cancel.signal).then(
-    () => { deps.logger.warn('The units did not stop in time, the lock is released anyway'); },
-    () => undefined,
-  );
-  await Promise.race([stopping.catch((error: unknown) => { deps.logger.error('The stop failed', { error: errorMessage(error) }); }), limit]);
-  cancel.abort();
-}
-
 interface StopState {
   controller: AbortController;
   reason?: StopSignal;
   stopping?: Promise<void>;
+  /** True when the time limit of the stop passed. */
+  cut?: boolean;
+}
+
+/**
+ * The time limit of the stop (AC-807.3). It starts at the stop signal and then gives `false`. Without a signal it never ends.
+ * `done` cancels the timer.
+ */
+function stopDeadline(deps: ServeDeps, stop: AbortSignal, done: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    stop.addEventListener('abort', () => {
+      deps.clock.sleep(deps.stopTimeoutMs ?? STOP_TIMEOUT_MS, done).then(() => { resolve(false); }, () => undefined);
+    }, { once: true });
+  });
 }
 
 function listen(deps: ServeDeps, state: StopState): Map<StopSignal, () => void> {
@@ -106,11 +111,13 @@ function unlisten(deps: ServeDeps, handlers: Map<StopSignal, () => void>): void 
   for (const [name, handler] of handlers) deps.signals.off(name, handler);
 }
 
-async function iterate(deps: ServeDeps, lastRetention: number | undefined): Promise<number | undefined> {
+async function iterate(deps: ServeDeps, state: StopState, lastRetention: number | undefined): Promise<number | undefined> {
   await guarded(deps, 'A tick failed', async () => {
     await deps.orch.tick({ poll: true });
     await deps.orch.followUp?.();
   });
+  // The time limit of the stop passed during the tick, so the lock is released. A heartbeat would write it again.
+  if (state.cut === true) return lastRetention;
   await guarded(deps, 'The heartbeat could not be written', () => deps.lock.heartbeat());
   // The running units and the breakers live in this process only. `railhand lead status` reads this file while the lock is held (AC-707.3).
   await guarded(deps, 'The status snapshot could not be written', () => writeStatusSnapshot(deps.workDir, deps.orch, deps.pid ?? process.pid, deps.clock));
@@ -121,15 +128,30 @@ async function iterate(deps: ServeDeps, lastRetention: number | undefined): Prom
   return now;
 }
 
+/** The ticks until a stop signal, then the stop of the running units. */
+async function tickUntilStopped(deps: ServeDeps, state: StopState): Promise<void> {
+  let lastRetention: number | undefined;
+  const stopped = (): boolean => state.controller.signal.aborted;
+  while (!stopped()) {
+    lastRetention = await iterate(deps, state, lastRetention);
+    if (!stopped()) await deps.clock.sleep(deps.pollSeconds * 1000, state.controller.signal).catch(() => undefined);
+  }
+  await (state.stopping ?? deps.orch.stop()).catch((error: unknown) => { deps.logger.error('The stop failed', { error: errorMessage(error) }); });
+}
+
 /**
  * The loop of `serve` (FR-807). It ticks with a poll at each interval of the tracker, writes the heartbeat and cleans finished
  * stories after each tick, runs the retention once a day and wakes a tick when a file appears in `requests/`. On SIGTERM or
- * SIGINT it stops the units (`killTree`), stops the web hook and the watch, and releases the lock. It returns 130 after SIGINT
- * and 0 after SIGTERM.
+ * SIGINT it ends the running tick, stops the units (`killTree`), stops the web hook and the watch, and releases the lock. All of
+ * this has one time limit from the signal. After the limit it releases the lock anyway and calls `onStopCut`. It returns 130
+ * after SIGINT and 0 after SIGTERM.
  */
 export async function runServe(deps: ServeDeps): Promise<number> {
   const state: StopState = { controller: new AbortController() };
   const handlers = listen(deps, state);
+  const done = new AbortController();
+  const deadline = stopDeadline(deps, state.controller.signal, done.signal);
+  const inTime = (work: Promise<unknown>): Promise<boolean> => Promise.race([work.then(() => true), deadline]);
   const unwatch = await (deps.watch ?? watchRequests)(deps.workDir, () => {
     deps.orch.wake();
   }).catch((error: unknown) => {
@@ -137,16 +159,15 @@ export async function runServe(deps: ServeDeps): Promise<number> {
     throw error;
   });
   await guarded(deps, 'The web page did not start', () => deps.web?.start() ?? Promise.resolve());
-  let lastRetention: number | undefined;
-  const stopped = (): boolean => state.controller.signal.aborted;
-  while (!stopped()) {
-    lastRetention = await iterate(deps, lastRetention);
-    if (!stopped()) await deps.clock.sleep(deps.pollSeconds * 1000, state.controller.signal).catch(() => undefined);
+  if (!(await inTime(tickUntilStopped(deps, state)))) {
+    state.cut = true;
+    deps.logger.warn('The units did not stop in time, the lock is released anyway');
   }
-  await stopWithin(deps, state.stopping ?? deps.orch.stop());
-  await guarded(deps, 'The web page did not stop', () => deps.web?.stop() ?? Promise.resolve());
+  if (!(await inTime(guarded(deps, 'The web page did not stop', () => deps.web?.stop() ?? Promise.resolve())))) state.cut = true;
+  done.abort();
   unwatch();
   unlisten(deps, handlers);
   await guarded(deps, 'The lock could not be released', () => deps.lock.release());
+  if (state.cut === true) deps.onStopCut?.();
   return state.reason === 'SIGINT' ? EXIT_SIGINT : 0;
 }
