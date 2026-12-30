@@ -126,6 +126,11 @@ export class ActionExecutor {
     this.ctx = createContext({ ports, services, state, runLog, clock, options });
   }
 
+  /** The stories with a status that is not in the tracker yet. The tick reads them also when they are finished. */
+  openStatusStories(): string[] {
+    return [...this.ctx.openStatus];
+  }
+
   /** Runs the actions in order. */
   async execute(actions: readonly Action[]): Promise<ExecutionReport> {
     const report: ExecutionReport = { executed: 0, skipped: 0, failedStories: [] };

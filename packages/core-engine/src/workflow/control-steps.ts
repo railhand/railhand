@@ -1,8 +1,9 @@
 import type { Question } from '@railhand/core-api';
 import type { Action } from './actions.ts';
-import { partMarker } from './ids.ts';
+import { partMarker, subTaskKeyOf } from './ids.ts';
 import { partContext, pendingPartIds, setPart } from './part-helpers.ts';
 import { resumePart } from './resume.ts';
+import { mayResume } from './status-sync.ts';
 import { askRound, pendingIds, setState } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 
@@ -51,8 +52,10 @@ function cancel(ctx: StepContext): Action[] {
  */
 function resume(ctx: StepContext): Action[] {
   const { record, cfg } = ctx;
-  const actions: Action[] = record.parts.filter((part) => part.state === 'BLOCKED').flatMap((part) => resumePart(partContext(ctx, part)));
-  if (record.state === 'BLOCKED') {
+  const allowed = (issueKey: string): boolean => mayResume(record, issueKey, ctx.obs.signals);
+  const blocked = record.parts.filter((part) => part.state === 'BLOCKED' && allowed(subTaskKeyOf(record.key, part)));
+  const actions: Action[] = blocked.flatMap((part) => resumePart(partContext(ctx, part)));
+  if (record.state === 'BLOCKED' && allowed(record.key)) {
     const counters = {
       ...(record.counters.refinementRounds >= cfg.limits.maxRefinementRounds ? { refinementRounds: 0 } : {}),
       ...(record.counters.specFixRounds > 0 ? { specFixRounds: 0 } : {}),

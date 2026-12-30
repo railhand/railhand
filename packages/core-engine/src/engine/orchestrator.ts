@@ -359,7 +359,9 @@ export class Orchestrator {
     this.#pollRequested = false;
     const items: Prepared[] = [];
     this.#shared.endedInTick.clear();
-    const active = (await engine.adapters.state.listActive()).filter((key) => only === undefined || key === only);
+    // A finished story with a status that is not in the tracker yet is read too, so the write is sent again.
+    const tracked = new Set([...(await engine.adapters.state.listActive()), ...engine.executor.openStatusStories()]);
+    const active = [...tracked].filter((key) => only === undefined || key === only);
     for (const key of active.sort()) {
       const item = await this.#runner.prepare(key, dry);
       if (item !== undefined) items.push(item);

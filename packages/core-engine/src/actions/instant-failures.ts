@@ -59,14 +59,17 @@ function leadHoldKey(storyKey: string, lead: ExecutableLeadAction): string {
   return `${storyKey}:lead:${lead.type}:${subject}`;
 }
 
-/**
- * The name of an action for the waits in memory, or `undefined` for an action that never waits there. The key of a write stays the
- * same when the action runs again. The stop of a run never waits.
- */
+/** What tells one write of a family from the next one. A status write is the same write for the same state, also as a `sync`. */
+function targetOf(action: Action): string {
+  if (action.kind === 'set-state' || action.kind === 'set-part-state') return action.to;
+  return 'idempotencyKey' in action ? action.idempotencyKey : '';
+}
+
+/** The name of an action for the waits in memory, or `undefined` for an action that never waits there. The stop of a run never waits. */
 function holdKey(storyKey: string, action: Action): string | undefined {
   if (action.kind === 'lead') return action.action.type === 'stop-run' ? undefined : leadHoldKey(storyKey, action.action);
   if (!isTrackedAction(action)) return undefined;
-  return `${familyOf(storyKey, action)}|${'idempotencyKey' in action ? action.idempotencyKey : ''}`;
+  return `${familyOf(storyKey, action)}|${targetOf(action)}`;
 }
 
 /** States of a story whose failures the Team Lead does not decide on. */

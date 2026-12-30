@@ -304,3 +304,28 @@ test('a Team Lead block whose tracker message fails does not run again in a loop
   await h.orch.settled();
   assert.equal((await h.state.load(KEY))?.state, 'BLOCKED');
 });
+
+test('a failed status write of a cancelled story is not repeated in a loop, and it is done when the tracker is back', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(buildRecord('BLOCKED', { stateBefore: 'ANALYZING' }));
+  const write = h.tracker.setStatus.bind(h.tracker);
+  let writes = 0;
+  let down = true;
+  h.tracker.setStatus = (key, target) => {
+    writes += 1;
+    return down ? Promise.reject(new OrchError('permanent', 'No transition to this status', { system: 'atlassian' })) : write(key, target);
+  };
+  h.tracker.calls.calls.length = 0;
+  await writeRequest(h.workDir, { schemaVersion: 1, command: 'cancel', args: [KEY], user: 'jdoe', time: h.clock.now().toISOString() });
+  await h.orch.tick();
+  await h.orch.settled();
+  assert.equal(writes, 1);
+  assert.equal(h.tracker.calls.of('clearRequest').length, 0);
+  down = false;
+  h.clock.advance(600_000);
+  await h.orch.tick();
+  await h.orch.settled();
+  assert.equal(writes, 2);
+  assert.equal((await h.state.load(KEY))?.expected.status, 'CANCELLED');
+  assert.equal(h.tracker.calls.of('clearRequest').length, 1);
+});

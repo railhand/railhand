@@ -79,6 +79,11 @@ export interface ExecContext {
   runLog: RunLogSource;
   /** The waits of failed actions that no Team Lead decision holds. */
   holds: UndecidedHolds;
+  /**
+   * The stories with a status that is not in the tracker yet. The tick reads them also when they are `DONE` or `CANCELLED`, which
+   * `listActive` leaves out.
+   */
+  openStatus: Set<string>;
   /** Loads the record of a story. It throws a `permanent` error when there is none. */
   load(storyKey: string): Promise<StoryRecord>;
   /** Loads the record, lets `change` edit it and saves it. Saves of one story run one after the other. */
@@ -111,6 +116,7 @@ export function createContext(parts: Pick<ExecContext, 'ports' | 'services' | 's
     ...parts,
     paths,
     holds: new UndecidedHolds(),
+    openStatus: new Set(),
     load,
     update: (storyKey, change) =>
       mutex.run(storyKey, async () => {

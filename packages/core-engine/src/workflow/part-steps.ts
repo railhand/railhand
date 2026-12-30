@@ -3,13 +3,14 @@ import type { Action } from './actions.ts';
 import { decideCode, startCoding } from './code-steps.ts';
 import { deriveStoryState } from './derive.ts';
 import { marker } from './ids.ts';
-import { firstPlanPassed, partContext } from './part-helpers.ts';
+import { firstPlanPassed, partContext, subTaskOf } from './part-helpers.ts';
 import { effectiveState, isActivePart, RUNNING_PART_STATES } from './part-state.ts';
 import type { PartContext } from './part-helpers.ts';
 import { decidePlanning } from './plan-steps.ts';
 import { decideHumanReview, decidePrReview } from './pr-steps.ts';
 import { decideRebasing } from './rebase-steps.ts';
 import { resumePart } from './resume.ts';
+import { mayResume } from './status-sync.ts';
 import { notify, setState } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 
@@ -41,7 +42,7 @@ const RULE_OF_STATE: Record<PartState, (pc: PartContext, mayStart: boolean) => A
   REBASING: decideDelivery,
   PR_REVIEW: decideDelivery,
   HUMAN_REVIEW: decideDelivery,
-  BLOCKED: (pc) => (pc.po.signals?.some((signal) => signal.kind === 'resume') === true ? resumePart(pc) : []),
+  BLOCKED: (pc) => (mayResume(pc.record, subTaskOf(pc), pc.po.signals ?? []) ? resumePart(pc) : []),
   DONE: () => [],
   CANCELLED: () => [],
 };

@@ -5,6 +5,7 @@ import { closeRecordsOfEnd } from '../lead/records.ts';
 import { readRunLog } from '../log/run-log.ts';
 import { atomicWrite } from '../platform/files.ts';
 import type { AcceptStartAction, DecisionEntry, LogAction, RecordDecisionsAction, RecordPatch, ScheduleAction, SetStateAction, UpdateRecordAction } from '../workflow/actions.ts';
+import { hasOpenStatus, markRequestCleared, markStatusChange, markStatusWritten, statusMark, usedRequestMark } from '../workflow/status-sync.ts';
 import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
 import { readTextOr } from './json-file.ts';
@@ -81,11 +82,14 @@ export async function acceptStart(ctx: ExecContext, action: AcceptStartAction): 
   await ctx.logWrite({ ...write, result: 'ok' });
   const repository = startRepository(ctx, request);
   const resolved = repository === undefined ? request : { ...request, repository };
-  await ctx.state.save(newStoryRecord(key, resolved, action.owner, ctx.clock.now()));
+  const record = newStoryRecord(key, resolved, action.owner, ctx.clock.now());
+  markStatusChange(record, key, { usesRequest: false, blocks: false, time: ctx.clock.now().toISOString() });
+  ctx.openStatus.add(key);
+  await ctx.state.save(record);
   await ctx.runLog(key).append({ kind: 'start', storyKey: key, owner: action.owner, title: request.title, storyKind: request.kind });
   const expected = await externalWrite(ctx, { ...write, action: 'set-status ANALYZING' }, () => ctx.ports.tracker.setStatus(key, 'ANALYZING'));
-  await ctx.update(key, (record) => {
-    record.expected = expected;
+  await statusWritten(ctx, key, key, (saved) => {
+    saved.expected = expected;
   });
 }
 
@@ -104,12 +108,31 @@ export async function clearTrackerRequest(ctx: ExecContext, storyKey: string): P
 }
 
 /**
- * Changes the state. The new state is saved first, then the tracker status is set, then the status is saved (principle 4).
- * A restart after the first save finds the new state and only sets the status again.
+ * Records that a status is in the tracker now. `save` puts the new expected status into the record, in the same save that removes
+ * the mark of the open write.
  */
-export async function setState(ctx: ExecContext, action: SetStateAction): Promise<void> {
+export async function statusWritten(ctx: ExecContext, storyKey: string, issueKey: string, save: (record: StoryRecord) => void = () => undefined): Promise<void> {
+  const record = await ctx.update(storyKey, (current) => {
+    save(current);
+    markStatusWritten(current, issueKey);
+  });
+  if (!hasOpenStatus(record)) ctx.openStatus.delete(storyKey);
+}
+
+/** Clears a used request in the tracker, when there is one (AC-317.3). Call it only after the status was written. */
+export async function clearUsedRequest(ctx: ExecContext, storyKey: string): Promise<void> {
+  const record = await ctx.load(storyKey);
+  if (!record.due.some((entry) => entry.unit === usedRequestMark(storyKey))) return;
+  await clearTrackerRequest(ctx, storyKey);
+  await ctx.update(storyKey, markRequestCleared);
+}
+
+/** Saves the new state of a story, with the marks of the status write that comes next. */
+async function saveState(ctx: ExecContext, action: SetStateAction): Promise<void> {
   const time = ctx.clock.now().toISOString();
-  const saved = await ctx.update(action.storyKey, (record) => {
+  ctx.openStatus.add(action.storyKey);
+  await ctx.update(action.storyKey, (record) => {
+    const blocks = record.state !== action.to && action.to === 'BLOCKED';
     if (record.state !== action.to) {
       record.history.push({ time, from: record.state, to: action.to, reason: action.reason });
       if (record.state === 'NEEDS_REFINEMENT') record.due = record.due.filter((entry) => !entry.unit.includes(':reminder:'));
@@ -119,15 +142,28 @@ export async function setState(ctx: ExecContext, action: SetStateAction): Promis
     else record.stateBefore = action.stateBefore;
     applyPatch(record, action.patch);
     addHandled(record, action.handle);
+    markStatusChange(record, action.storyKey, { usesRequest: usesRequest(action), blocks, time });
   });
-  const event = { storyKey: action.storyKey, user: saved.owner, tool: 'tracker', target: action.storyKey, action: `set-status ${action.to}`, idempotencyKey: action.idempotencyKey };
-  const expected = await externalWrite(ctx, event, () => ctx.ports.tracker.setStatus(action.storyKey, action.to));
-  await ctx.update(action.storyKey, (record) => {
-    record.expected = expected;
+}
+
+/**
+ * Changes the state. The new state is saved first, then the tracker status is set, then the status is saved (principle 4).
+ * When the status write fails or the process stops, the record keeps the mark of the open write, and `decide` gives this action
+ * again with `sync`. A sync only writes the status of the state that the record has.
+ */
+export async function setState(ctx: ExecContext, action: SetStateAction): Promise<void> {
+  if (action.sync !== true) await saveState(ctx, action);
+  const record = await ctx.load(action.storyKey);
+  if (action.sync === true && !record.due.some((entry) => entry.unit === statusMark(action.storyKey))) return;
+  const to = record.state;
+  const event = { storyKey: action.storyKey, user: record.owner, tool: 'tracker', target: action.storyKey, action: `set-status ${to}`, idempotencyKey: action.idempotencyKey };
+  const expected = await externalWrite(ctx, event, () => ctx.ports.tracker.setStatus(action.storyKey, to));
+  await statusWritten(ctx, action.storyKey, action.storyKey, (saved) => {
+    saved.expected = expected;
   });
-  await ctx.runLog(action.storyKey).append({ kind: 'state', storyKey: action.storyKey, to: action.to, reason: action.reason });
-  if (usesRequest(action)) await clearTrackerRequest(ctx, action.storyKey);
-  if (action.to === 'DONE' || action.to === 'CANCELLED') await closeRecordsOfEnd(ctx.runLog(action.storyKey), await readRunLog(ctx.paths.runLog(action.storyKey)).catch(() => []), action.to);
+  await ctx.runLog(action.storyKey).append({ kind: action.sync === true ? 'status-sync' : 'state', storyKey: action.storyKey, to, reason: action.reason });
+  await clearUsedRequest(ctx, action.storyKey);
+  if (to === 'DONE' || to === 'CANCELLED') await closeRecordsOfEnd(ctx.runLog(action.storyKey), await readRunLog(ctx.paths.runLog(action.storyKey)).catch(() => []), to);
 }
 
 /** Changes the record without a tracker write. */

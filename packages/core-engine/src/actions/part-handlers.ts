@@ -13,10 +13,11 @@ import { gitContext } from './git.ts';
 import { takeRemoteCommits } from './part-branch.ts';
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
-import { addHandled, clearTrackerRequest } from './record-actions.ts';
+import { addHandled, clearUsedRequest, statusWritten } from './record-actions.ts';
 import { readSpec, readSpecLinks } from './spec-files.ts';
 import { planSubTaskOf, subTaskInput } from './subtask-input.ts';
 import { subTaskKeyOf } from '../workflow/ids.ts';
+import { markStatusChange, statusMark } from '../workflow/status-sync.ts';
 
 /** The record of a part and the folder of its sub-task. It needs no code host. */
 async function partFolder(ctx: ExecContext, storyKey: string, partNumber: number): Promise<{ record: StoryRecord; part: PartRecord; subTaskKey: string; dir: string }> {
@@ -46,32 +47,48 @@ async function writePrLink(ctx: ExecContext, record: StoryRecord, part: PartReco
   await externalWrite(ctx, { storyKey: record.key, user: record.owner, tool: 'tracker', target: part.subTaskKey ?? '', action: 'link-pull-request' }, () => ctx.ports.tracker.upsertSubTask(record.key, input));
 }
 
-/**
- * Changes the state of a part. The new state is saved first, then the status of the sub-task is set, then the status is saved (principle 4).
- * A part that waits for a review gets the link of its pull request in the sub-task.
- */
-export async function setPartState(ctx: ExecContext, action: SetPartStateAction): Promise<void> {
-  const saved = await ctx.update(action.storyKey, (record) => {
+/** Saves the new state of a part, with the marks of the status write that comes next. */
+async function savePartState(ctx: ExecContext, action: SetPartStateAction): Promise<void> {
+  const time = ctx.clock.now().toISOString();
+  ctx.openStatus.add(action.storyKey);
+  await ctx.update(action.storyKey, (record) => {
     const part = findPart(record, action.part);
+    const blocks = part.state !== action.to && action.to === 'BLOCKED';
     part.state = action.to;
     if (action.stateBefore === undefined) delete part.stateBefore;
     else part.stateBefore = action.stateBefore;
     applyPartPatch(part, action.patch);
     addHandled(record, action.handle);
+    // A resume of a part answers the request too (AC-317.3). A request that stays would resume the part again after each block.
+    markStatusChange(record, part.subTaskKey, { usesRequest: action.reason === 'resume', blocks, time });
   });
-  const part = findPart(saved, action.part);
+}
+
+/** Sets the status of the sub-task. A part that waits for a review gets the link of its pull request in the sub-task too. */
+async function writePartStatus(ctx: ExecContext, action: SetPartStateAction, record: StoryRecord, part: PartRecord, subTaskKey: string): Promise<void> {
+  const to = part.state;
+  const event = { storyKey: action.storyKey, user: record.owner, tool: 'tracker', target: subTaskKey, action: `set-status ${to}`, idempotencyKey: action.idempotencyKey };
+  const expected = await externalWrite(ctx, event, () => ctx.ports.tracker.setStatus(subTaskKey, to));
+  await ctx.update(action.storyKey, (current) => {
+    findPart(current, action.part).expected = expected;
+  });
+  if (to === 'PR_REVIEW' || to === 'HUMAN_REVIEW') await writePrLink(ctx, record, part);
+  await statusWritten(ctx, action.storyKey, subTaskKey);
+}
+
+/**
+ * Changes the state of a part. The new state is saved first, then the status of the sub-task is set, then the status is saved (principle 4).
+ * When a write of the tracker fails, `decide` gives this action again with `sync`, which only writes the status of the part.
+ */
+export async function setPartState(ctx: ExecContext, action: SetPartStateAction): Promise<void> {
+  if (action.sync !== true) await savePartState(ctx, action);
+  const record = await ctx.load(action.storyKey);
+  const part = findPart(record, action.part);
   const subTaskKey = part.subTaskKey;
-  if (subTaskKey !== undefined) {
-    const event = { storyKey: action.storyKey, user: saved.owner, tool: 'tracker', target: subTaskKey, action: `set-status ${action.to}`, idempotencyKey: action.idempotencyKey };
-    const expected = await externalWrite(ctx, event, () => ctx.ports.tracker.setStatus(subTaskKey, action.to));
-    await ctx.update(action.storyKey, (record) => {
-      findPart(record, action.part).expected = expected;
-    });
-    if (action.to === 'PR_REVIEW' || action.to === 'HUMAN_REVIEW') await writePrLink(ctx, saved, part);
-  }
-  await ctx.runLog(action.storyKey).append({ kind: 'part-state', storyKey: action.storyKey, part: action.part, to: action.to, reason: action.reason });
-  // A resume of a part answers the request too (AC-317.3). A request that stays would resume the part again after each block.
-  if (action.reason === 'resume') await clearTrackerRequest(ctx, action.storyKey);
+  if (action.sync === true && !record.due.some((entry) => entry.unit === statusMark(subTaskKeyOf(action.storyKey, part)))) return;
+  if (subTaskKey !== undefined) await writePartStatus(ctx, action, record, part, subTaskKey);
+  await ctx.runLog(action.storyKey).append({ kind: action.sync === true ? 'status-sync' : 'part-state', storyKey: action.storyKey, part: action.part, to: part.state, reason: action.reason });
+  await clearUsedRequest(ctx, action.storyKey);
 }
 
 /** Writes `plan.md` and `tasks.json` of the part (AC-309.1). */
