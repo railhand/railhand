@@ -1,6 +1,6 @@
 ---
 technology: java
-updated: "2026-11-22"
+updated: "2026-12-27"
 ---
 # Java: common rules
 
@@ -58,7 +58,7 @@ Bad: `List names = new ArrayList();`
 
 ### BP-JAVA-011 Make concurrency explicit and bounded
 Use an `ExecutorService` and not a raw `Thread` that nobody owns. Name the threads. Close every executor and limit the number of tasks that run at the same time. Prefer immutable data and concurrent collections to shared mutable state. Use a lock when several steps must change the state as one unit.
-Good: `try (var executor = Executors.newFixedThreadPool(4)) { ... }`
+Good: `try (var executor = Executors.newFixedThreadPool(4)) { ... }` on Java 19 or newer. On Java 17, call `executor.shutdown()` and `awaitTermination` in a `finally` block.
 Bad: `new Thread(() -> work()).start()` without a handle.
 
 ### BP-JAVA-012 Log with placeholders and never log secrets
@@ -72,8 +72,8 @@ Good: `Objects.requireNonNull(name, "name");`
 Bad: let a `NullPointerException` happen deep in the code.
 
 ### BP-JAVA-014 Use switch expressions and pattern matching
-Use `switch` expressions with `->`. For sealed hierarchies omit `default` so the compiler checks all cases.
-Good: `return switch (shape) { case Circle c -> c.area(); case Square s -> s.area(); };`
+Use `switch` expressions with `->`. On Java 21 or newer a `switch` can match types. For sealed hierarchies omit `default` then, so the compiler checks all cases. Java 17 has no type patterns in `switch`, so use `instanceof` with a pattern variable there.
+Good: `return switch (shape) { case Circle c -> c.area(); case Square s -> s.area(); };` on Java 21 or newer, or `if (shape instanceof Circle c) { return c.area(); }` on Java 17.
 Bad: an `if` chain with `instanceof` and casts.
 
 ### BP-JAVA-015 Prefer small methods and do not add behavior flags
@@ -91,3 +91,4 @@ Bad: a test with many asserts for many cases and a sleep.
 - 2026-10-31: first version from public Java documentation.
 - 2026-11-22: fact-check fixes. BP-JAVA-002 says "prefer" for `Optional` (the Javadoc says "primarily"). BP-JAVA-012 names SLF4J and Log4j 2. BP-JAVA-015 has a measurable check. BP-JAVA-016 is neutral about the JUnit version. Phrasal verbs removed in 011 and 014.
 - 2026-11-22: second review. BP-JAVA-005 says how to create a `BigDecimal` (the `double` constructor keeps the binary error). BP-JAVA-011 no longer says "prefer `ConcurrentHashMap` to locks", because compound updates need a lock, and it names the limit of tasks. BP-JAVA-015 says "avoid" and not "do not add". BP-JAVA-016 forbids a fixed sleep and not every sleep, to match BP-JUNIT-006.
+- 2026-12-27: BP-JAVA-011 and BP-JAVA-014 name the Java version of their examples and give the form for Java 17, because a Java 17 repository gets only this file.
