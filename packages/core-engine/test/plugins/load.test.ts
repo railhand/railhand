@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { directoryLinkType, tempDir } from '@railhand/core-testkit';
 import { loadPlugins, coreZodVersion } from '../../src/plugins/load.ts';
 import { hashPackageDir } from '../../src/plugins/package-info.ts';
-import { moduleManifest, providerCode, write, writePlugin } from './helpers.ts';
+import { moduleManifest, OPEN_SCHEMA, providerCode, write, writePlugin } from './helpers.ts';
 
 test('TC-217 a valid plugin is loaded and a plugin with a bad manifest stops the start with the key path', async (t) => {
   const root = await tempDir(t);
@@ -128,4 +128,26 @@ test('a module with another coreApi major is refused before its code is imported
   assert.equal(errors[0]?.code, 'core-api');
   assert.match(errors[0].message, /core-api major 2/);
   assert.doesNotMatch(errors[0].message, /code ran/);
+});
+
+test('a module provider that is a class instance keeps its prototype methods and private fields', async (t) => {
+  const root = await tempDir(t);
+  const code = `class Provider {
+  #message = 'fine';
+  id = 'klass';
+  configSchema = ${OPEN_SCHEMA};
+  create() { return Promise.resolve({ adapters: this.adapters() }); }
+  check() { return Promise.resolve({ ok: true, message: this.#message }); }
+  adapters() { return []; }
+}
+export default new Provider();
+`;
+  await writePlugin(root, 'klass', { name: 'klass', manifest: moduleManifest('klass'), code });
+  const { plugins, errors } = await loadPlugins({ pluginsDir: root });
+  assert.deepEqual(errors, []);
+  const provider = plugins[0]?.provider;
+  assert.ok(provider);
+  const instance = await provider.create({}, {} as never);
+  assert.deepEqual(instance, { adapters: [] });
+  assert.deepEqual(await provider.check(instance), { ok: true, message: 'fine' });
 });

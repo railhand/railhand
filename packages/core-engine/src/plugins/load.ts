@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ManifestSchema, ModuleProviderSchema, errorMessage } from '@railhand/core-api';
+import type { ModuleProvider } from '@railhand/core-api';
 import type { Candidate, DiscoverOptions } from './discover.ts';
 import { discoverPlugins } from './discover.ts';
 import { formatManifestIssues, installedVersion, majorOf, resolveEntry } from './package-info.ts';
@@ -75,7 +76,8 @@ async function importProvider(plugin: LoadedPlugin, candidate: Candidate, peerPr
   if (checked.data.id !== plugin.manifest.id) {
     return { code: 'plugin-provider', package: plugin.packageName, message: `The provider ID "${checked.data.id}" differs from the manifest ID "${plugin.manifest.id ?? ''}"` };
   }
-  plugin.provider = checked.data;
+  // The schema is only a check. Its result is a copy that loses the methods and private fields of a class instance.
+  plugin.provider = exported as ModuleProvider<unknown>;
   return undefined;
 }
 
