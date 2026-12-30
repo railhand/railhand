@@ -19,11 +19,12 @@ async function readMeta(session: JiraSession): Promise<AttachmentMeta> {
 /**
  * Deletes an old copy. The new file is already uploaded, so a refused delete (HTTP 403, for example the file of
  * another account) only leaves an old copy. It is logged and must not fail the action, because a repeat would
- * upload the file again.
+ * upload the file again. HTTP 404 means that the copy is gone already, for example when `ctx.http` repeated a
+ * DELETE whose first answer was lost.
  */
 async function deleteOld(session: JiraSession, key: string, old: { id: string; filename: string }): Promise<void> {
   try {
-    await session.client.json('jira', 'DELETE', `/rest/api/3/attachment/${encodeURIComponent(old.id)}`);
+    await session.client.jsonOrUndefined('jira', 'DELETE', `/rest/api/3/attachment/${encodeURIComponent(old.id)}`);
   } catch (error) {
     if (!session.ctx.isOrchError(error) || error.httpStatus !== 403) throw error;
     session.ctx.logger.warn('An old attachment was not deleted because Jira refused it', { key, file: old.filename, id: old.id });

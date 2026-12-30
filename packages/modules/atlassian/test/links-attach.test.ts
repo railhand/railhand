@@ -80,3 +80,15 @@ test('TC-1812 closeSubTask moves the sub-task to Closed and marks the property',
   assert.equal(fake.issues.get(ref.key)?.status.name, 'Closed');
   assert.equal((fake.issues.get(ref.key)?.properties.get('railhand') as { state: string }).state, 'CANCELLED');
 });
+
+test('TC-1812 a DELETE that answers 404 counts as deleted, for an old attachment and for a link', async (t) => {
+  const fake = threeIssues();
+  fake.issues.get('PAY-1')?.attachments.push({ id: '70', filename: 'plan.txt', content: 'old' });
+  const gone = (path: string) => ({ method: 'DELETE', path, status: 404, json: { errorMessages: ['Not found'] } });
+  const { tracker, server } = await makeModule(t, [gone('/rest/api/3/attachment/:id'), gone('/rest/api/3/issueLink/:id'), ...fake.routes()]);
+  await tracker.attach('PAY-1', [{ name: 'plan.txt', content: 'new text' }]);
+  await tracker.setBlockedBy('PAY-2', ['PAY-3']);
+  await tracker.setBlockedBy('PAY-2', []);
+  assert.equal(server.requests.filter((request) => request.method === 'DELETE').length, 2);
+  assert.deepEqual(fake.issues.get('PAY-2')?.properties.get('railhand-links'), { schemaVersion: 1, blockedBy: [] });
+});
