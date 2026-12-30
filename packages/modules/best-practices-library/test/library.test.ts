@@ -183,3 +183,14 @@ test('TC-1404 check names the override folder, and warns when it is not a folder
     assert.deepEqual(result.warnings, [`The override folder ${wrong} is not a folder, so no rule is replaced`]);
   }
 });
+
+test('TC-1402 in local mode without dir writable is false, write throws permanent and the pack does not change', async (t) => {
+  const packRoot = await makePack(t);
+  const library = await makeProvider({ packRoot });
+  assert.equal(library.writable, false);
+  const error = await expectOrchError(() => library.write({ technology: 'kotlin', file: 'common.md' }, 'x'));
+  assert.equal(error.kind, 'permanent');
+  assert.equal(await readFile(join(packRoot, 'kotlin', 'common.md'), 'utf8'), libraryFile('2026-10-02', COMMON_BODY));
+  assert.equal((await makeProvider({ dir: await tempDir(t) })).writable, true);
+  assert.equal((await makeProvider({ mode: 'service', dir: await tempDir(t) })).writable, false);
+});
