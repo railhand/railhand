@@ -62,3 +62,15 @@ test('TC-1208 a GraphQL rate limit error is transient', async (t) => {
   ]);
   await assert.rejects(host.resolveThread(REPO, 'x'), (error: Error & { kind?: string }) => error.kind === 'transient');
 });
+
+test('a pending review comment is not listed', async (t) => {
+  const comment = (id: string, state: string, type = 'User'): object => ({ id, body: `text ${id}`, createdAt: '2026-10-28T10:00:00Z', state, author: { __typename: type, login: 'jdoe' } });
+  const thread = (id: string, comments: object[]): object => ({ id, isResolved: false, isOutdated: false, path: 'a.ts', line: 1, comments: { nodes: comments } });
+  const nodes = [thread('only-draft', [comment('1', 'PENDING')]), thread('with-draft-reply', [comment('2', 'SUBMITTED', 'Bot'), comment('3', 'PENDING')])];
+  const reviewThreads = { pageInfo: { hasNextPage: false, endCursor: null }, nodes };
+  const { host, server } = await makeHost(t, [graphqlRoute({ reviewThreads: () => ({ json: { data: { repository: { pullRequest: { reviewThreads } } } } }) })]);
+  const threads = await host.listReviewThreads(REPO, 7);
+  assert.deepEqual(threads.map((entry) => [entry.id, entry.authorType, entry.comments.map((item) => item.id)]), [['with-draft-reply', 'Bot', ['2']]]);
+  const { query } = server.requestsTo('POST', '/api/graphql')[0]?.json as { query: string };
+  assert.match(query, /comments\(first: 100\) \{ nodes \{[^}]*\bstate\b/);
+});

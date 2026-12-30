@@ -64,7 +64,7 @@ The module implements the `CodeHost` port. Each group below is a set of port met
 
 ### Review threads and reviews
 
-- `listReviewThreads` reads all threads with their comments and the author type, `Bot` or `User`.
+- `listReviewThreads` reads all threads with their comments and the author type, `Bot` or `User`. A comment of a review that is not submitted yet is not listed.
 - `replyToThread` replies to the first comment of a thread.
 - `resolveThread` marks a thread as resolved.
 - `createReview` posts one review with the event `COMMENT` and inline comments.
