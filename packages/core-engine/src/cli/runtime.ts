@@ -185,8 +185,11 @@ export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, conf
   return { config, orch, started, logger, masker, ...(local === undefined ? {} : { localModel: local.probe }) };
 }
 
-/** Checks the start, boots the orchestrator, runs `work` and stops all units at the end. SIGINT and SIGTERM stop the units (AC-801.2). */
-export async function withRuntime(ctx: CliContext, options: BootOptions, work: (runtime: Runtime, prepared: PreparedStart) => Promise<number>): Promise<number> {
+/**
+ * Checks the start, boots the orchestrator, runs `work` and stops all units at the end. SIGINT and SIGTERM stop the units (AC-801.2).
+ * `work` must give its `signal` to an agent run that it starts itself, because the stop of the units does not know such a run.
+ */
+export async function withRuntime(ctx: CliContext, options: BootOptions, work: (runtime: Runtime, prepared: PreparedStart, signal: AbortSignal) => Promise<number>): Promise<number> {
   const prepared = await prepareOrReport(ctx);
   if (prepared === undefined) return 2;
   const checked = checkStart(ctx, prepared);
@@ -197,7 +200,7 @@ export async function withRuntime(ctx: CliContext, options: BootOptions, work: (
     if (options.staleFrom !== undefined) await runtime.orch.recordStaleLock(options.staleFrom);
     return await withStopSignal(ctx.proc, (signal) => {
       signal.addEventListener('abort', () => void runtime.orch.stop().catch(() => undefined), { once: true });
-      return work(runtime, prepared);
+      return work(runtime, prepared, signal);
     });
   } finally {
     await runtime.orch.stop();

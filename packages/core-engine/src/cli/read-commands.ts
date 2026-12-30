@@ -105,7 +105,7 @@ export const leadHandler: Handler = (ctx) =>
 export function bestPracticesHandler(sub: 'status' | 'update'): Handler {
   return (ctx, args) => {
     const flags = [...(ctx.flags.version === undefined ? [] : ['--version', ctx.flags.version]), ...(ctx.flags.all ? ['--all'] : [])];
-    return withRuntime(ctx, { command: 'run-once', logToOutput: false }, (runtime) => withTempBase(ctx.tmpDir, (baseDir) => bestPracticesCommand([sub, ...args, ...flags], bestPracticesDeps(ctx, runtime, baseDir), ctx.io)));
+    return withRuntime(ctx, { command: 'run-once', logToOutput: false }, (runtime, _prepared, signal) => withTempBase(ctx.tmpDir, (baseDir) => bestPracticesCommand([sub, ...args, ...flags], bestPracticesDeps(ctx, runtime, baseDir, signal), ctx.io)));
   };
 }
 

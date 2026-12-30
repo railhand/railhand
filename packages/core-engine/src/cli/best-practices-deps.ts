@@ -19,7 +19,7 @@ export function libraryDirOf(config: Config): string | undefined {
 }
 
 /** The dependencies of the `best-practices` commands. The agent runs write their logs below `baseDir`, never into the work folder (AC-510.4). */
-export function bestPracticesDeps(ctx: CliContext, runtime: Runtime, baseDir: string): BestPracticesCommandDeps {
+export function bestPracticesDeps(ctx: CliContext, runtime: Runtime, baseDir: string, signal?: AbortSignal): BestPracticesCommandDeps {
   const { engine } = runtime.orch;
   const libraryDir = libraryDirOf(runtime.config);
   return {
@@ -33,6 +33,7 @@ export function bestPracticesDeps(ctx: CliContext, runtime: Runtime, baseDir: st
     units: createKnowledgeUnits(engine.services.units, { baseDirOf: (key) => join(baseDir, key) }),
     scan: gitleaksScan(engine.baseEnv),
     ...(libraryDir === undefined ? {} : { libraryDir }),
+    ...(signal === undefined ? {} : { signal }),
   };
 }
 

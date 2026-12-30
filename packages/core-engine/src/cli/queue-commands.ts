@@ -31,7 +31,8 @@ async function cleanStories(ctx: CliContext, runtime: Runtime, key: string | und
   return report.failed ? 1 : 0;
 }
 
-async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: string[]): Promise<number> {
+/** Does the work of a queued command in this process. `signal` aborts at SIGINT or SIGTERM. */
+async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: string[], signal: AbortSignal): Promise<number> {
   const orch: Orchestrator = runtime.orch;
   const [first = ''] = args;
   switch (name) {
@@ -51,7 +52,7 @@ async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: st
       return cleanStories(ctx, runtime, args[0]);
     case 'knowledge refresh':
     case 'knowledge clear':
-      return orch.knowledge([name.slice('knowledge '.length), ...args], ctx.io);
+      return orch.knowledge([name.slice('knowledge '.length), ...args], ctx.io, signal);
   }
 }
 
@@ -75,7 +76,7 @@ export function queuedHandler(name: QueuedName): Handler {
       clock: ctx.clock,
       pid: ctx.pid,
       ...(ctx.isAlive === undefined ? {} : { isAlive: ctx.isAlive }),
-      act: async ({ staleFrom }) => withRuntime(ctx, { command: 'run-once', logToOutput: false, localModel: await mayStartAgent(name, args), ...(staleFrom === undefined ? {} : { staleFrom }) }, (runtime) => act(ctx, runtime, name, args)),
+      act: async ({ staleFrom }) => withRuntime(ctx, { command: 'run-once', logToOutput: false, localModel: await mayStartAgent(name, args), ...(staleFrom === undefined ? {} : { staleFrom }) }, (runtime, _prepared, signal) => act(ctx, runtime, name, args, signal)),
     });
     if (outcome.outcome === 'queued') {
       ctx.io.out(QUEUED_MESSAGE);

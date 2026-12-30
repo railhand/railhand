@@ -23,6 +23,8 @@ export interface KnowledgeCommandDeps {
   resolveRepo?(name: string): Promise<RepoRef | undefined>;
   /** The person who gets the approval question. */
   owner: TrackerUser;
+  /** Aborted at SIGINT or SIGTERM. It stops the agent runs of `refresh`. */
+  signal?: AbortSignal;
 }
 
 async function describeCore(deps: KnowledgeCommandDeps, repository: string, io: CommandIo): Promise<void> {
@@ -129,7 +131,8 @@ async function refresh(deps: KnowledgeCommandDeps, args: string[], io: CommandIo
   let result;
   try {
     // The key `knowledge-<repo>` is not a story, so a blocked reason must not tell a person to resume it.
-    result = await deps.service.prepare(repo, { key: `knowledge-${name}`, owner: deps.owner }, { force: true, nextStep: `run again: railhand knowledge refresh ${name}` });
+    const stop = deps.signal === undefined ? {} : { signal: deps.signal };
+    result = await deps.service.prepare(repo, { key: `knowledge-${name}`, owner: deps.owner }, { force: true, nextStep: `run again: railhand knowledge refresh ${name}`, ...stop });
   } catch (error) {
     if (!isOrchError(error)) throw error;
     io.err(error.message);
