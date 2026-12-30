@@ -103,19 +103,45 @@ function matchTokens(tokens: readonly Token[], path: string): boolean {
   return after[0] === true;
 }
 
+/** A test of a path against one prepared pattern. */
+export type GlobMatcher = (path: string) => boolean;
+
+/** A pattern with one `*` and no other wildcard, such as `detekt*.yml`: the start and the end are compared. `*` stays in one folder. */
+function oneStar(option: string): GlobMatcher | undefined {
+  const [start = '', end, ...more] = option.split('*');
+  if (end === undefined || more.length > 0 || option.includes('?')) return undefined;
+  return (path) => path.length >= start.length + end.length && path.startsWith(start) && path.endsWith(end) && !path.slice(start.length, path.length - end.length).includes('/');
+}
+
+/** Prepares one pattern without braces. Most patterns are a name or have one star, and need no table. */
+function compileOption(option: string): GlobMatcher {
+  const wildcard = option.search(/[*?]/);
+  if (wildcard < 0) return (path) => path === option;
+  const simple = oneStar(option);
+  if (simple !== undefined) return simple;
+  const tokens = tokenize(option);
+  const start = option.slice(0, wildcard);
+  return (path) => path.startsWith(start) && matchTokens(tokens, path);
+}
+
 /**
- * Matches a path with `/` separators against a glob. Supported: `*` (no `/`), `**`, `**` plus `/` (zero or more folders),
+ * Prepares a glob for many paths with `/` separators. Supported: `*` (no `/`), `**`, `**` plus `/` (zero or more folders),
  * `?` and `{a,b}`. A pattern that ends with `/` matches every file below that folder.
  * A pattern with more than 64 brace options or more than 512 characters is not a real glob and matches every path.
  * Every caller reads a match as the careful answer: two parts may touch the same file, a protected path changed, a check applies.
  */
-export function globMatch(pattern: string, path: string): boolean {
+export function compileGlob(pattern: string): GlobMatcher {
   const normal = pattern.startsWith('./') ? pattern.slice(2) : pattern;
   const full = normal.endsWith('/') ? `${normal}**` : normal;
-  if (full.length > MAX_PATTERN_LENGTH) return true;
-  const options = expandBraces(full);
-  if (options === undefined) return true;
-  return options.some((option) => matchTokens(tokenize(option), path));
+  const options = full.length > MAX_PATTERN_LENGTH ? undefined : expandBraces(full);
+  if (options === undefined) return () => true;
+  const matchers = options.map(compileOption);
+  return (path) => matchers.some((matches) => matches(path));
+}
+
+/** Matches one path against a glob, as `compileGlob` reads it. */
+export function globMatch(pattern: string, path: string): boolean {
+  return compileGlob(pattern)(path);
 }
 
 /** True when at least one glob matches the path. */
