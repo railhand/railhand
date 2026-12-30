@@ -66,6 +66,9 @@ jobs:
       - name: G-05 Build
         run: npm run build
       - name: G-06 e2e-fast
+        # The tests start `railhand` many times. With this folder Node.js compiles the sources only once. Not set for the coverage steps.
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: npm run e2e:fast
 
   supply-chain:

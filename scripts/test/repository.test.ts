@@ -84,6 +84,14 @@ test('ci.yml runs the gates on Node.js 26 for three systems and on Node.js 24.12
   assert.ok(ci.jobs['pack-smoke'] !== undefined);
 });
 
+test('ci.yml sets the compile cache of Node.js for the e2e step only, not for the coverage steps', async () => {
+  const ci = parse(await readFile(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')) as { env?: unknown; jobs: { checks: { env?: unknown; steps: { run?: string; env?: Record<string, string> }[] } } };
+  assert.equal(ci.env, undefined);
+  assert.equal(ci.jobs.checks.env, undefined);
+  const cached = ci.jobs.checks.steps.filter((step) => step.env?.NODE_COMPILE_CACHE !== undefined);
+  assert.deepEqual(cached.map((step) => step.run), ['npm run e2e:fast']);
+});
+
 test('e2e-jvm.yml runs on pull requests to main and release.yml runs only for v tags', async () => {
   const jvm = await workflow('e2e-jvm.yml');
   assert.deepEqual(jvm.on.pull_request, { branches: ['main'] });

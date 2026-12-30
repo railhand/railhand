@@ -19,6 +19,8 @@ npm run e2e:fast
 
 It takes some minutes, because TC-2203 and TC-2204 are long.
 
+Node.js can keep the compiled code of the sources, so that each start of `railhand` needs less CPU time. To use this, set `NODE_COMPILE_CACHE` to a folder of your own. The harness gives it to `railhand`. CI sets it for the e2e step only.
+
 Run one test file:
 
 ```bash
