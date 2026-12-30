@@ -201,3 +201,23 @@ test('TC-522 update --all runs once for each technology of the library', async (
   assert.equal(call?.variables.technology, 'spring-boot');
   assert.equal(call.variables.versionLine, '4.2');
 });
+
+test('TC-520 status uses the same line as the merge for an empty version and for a phrase', async (t) => {
+  const rig = await makeRig(t, {}, springLibrary());
+  rig.provider.files.set('spring-boot/4.2.md', libraryFile('2026-10-04', '### BP-SPRING-4.2-001 Newer rule\nText.\n'));
+  for (const file of ['index.md', 'common.md', '4.1.md', '4.2.md']) {
+    const text = rig.provider.files.get(`spring-boot/${file}`) ?? '';
+    rig.provider.files.set(`kotlin/${file}`, text.replace('technology: spring-boot', 'technology: kotlin'));
+  }
+  const technologies = [{ name: 'spring-boot', version: '' }, { name: 'kotlin', version: 'Kotlin 4.1 (from build.gradle)' }];
+  rig.units.analyzeQueue = [{ ok: true, result: knowledge({ profile: profileText({}, { technologies }) }) }];
+  await rig.service.prepare(REPO, STORY);
+  const io = output();
+  assert.equal(await bestPracticesCommand(['status'], depsOf(rig), io), 0);
+  const text = io.lines.join('\n');
+  assert.match(text, /spring-boot \(unknown version\): line 4\.2, /);
+  assert.match(text, /kotlin Kotlin 4\.1 \(from build\.gradle\): line 4\.1, /);
+  assert.match(text, /spring-boot\/4\.2\.md\s+updated 2026-10-04/);
+  assert.match(text, /kotlin\/4\.1\.md\s+updated 2026-10-02/);
+  assert.doesNotMatch(text, /MISSING/);
+});

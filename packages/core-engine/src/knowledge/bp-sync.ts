@@ -2,14 +2,13 @@ import { createHash } from 'node:crypto';
 import type { LibraryFileRef } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import { checkBeforeSave, describeFindings } from './checks.ts';
-import { mergeBestPractices, newestLine, parseIndex, versionLine } from './best-practices.ts';
+import { chooseLine, mergeBestPractices, parseIndex } from './best-practices.ts';
 import type { KnowledgeStore } from './files.ts';
 import { parseDuration } from './freshness.ts';
 import { isoSeconds } from './kinds.ts';
 import { readProfile } from './profile.ts';
 import type { Profile } from './profile.ts';
 import type { KnowledgeContext, KnowledgeMeta } from './types.ts';
-import { cleanVersion } from './version.ts';
 
 type Technology = Profile['technologies'][number];
 
@@ -68,19 +67,16 @@ async function select(ctx: KnowledgeContext, refs: readonly LibraryFileRef[], te
   const indexRef = own.find((ref) => ref.file === 'index.md');
   const index = indexRef === undefined ? undefined : parseIndex((await ctx.provider.read(indexRef)) ?? '');
   if (index === undefined) return undefined;
-  const cleaned = cleanVersion(tech.version);
-  const newest = newestLine(index);
-  const selected: { line: string; fallback?: string } = cleaned === undefined ? { line: newest ?? '' } : versionLine(index, cleaned);
-  const exact = cleaned === undefined || index.lines.includes(selected.line);
-  const lineName = exact ? selected.line : selected.fallback;
+  const choice = chooseLine(index, tech.version);
+  const lineFile = choice.used === undefined ? undefined : `${choice.used}.md`;
   return {
     index,
-    line: selected.line,
-    exact,
-    version: cleaned ?? newest ?? 'unknown',
-    unparsed: cleaned === undefined && tech.version.trim() !== '',
+    line: choice.line,
+    exact: !choice.missing,
+    version: choice.version ?? (choice.line === '' ? 'unknown' : choice.line),
+    unparsed: choice.version === undefined && tech.version.trim() !== '',
     commonRef: own.find((ref) => ref.file === 'common.md'),
-    lineRef: lineName === undefined || lineName === '' ? undefined : own.find((ref) => ref.file === `${lineName}.md`),
+    lineRef: own.find((ref) => ref.file === lineFile),
   };
 }
 

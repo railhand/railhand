@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { parseDocument, renderDocument } from './frontmatter.ts';
 import type { KnowledgeMeta } from './types.ts';
+import { cleanVersion } from './version.ts';
 
 const IndexSchema = z.object({
   technology: z.string().min(1),
@@ -58,6 +59,30 @@ export function versionLine(index: BpIndex, version: string): { line: string; fa
   if (index.lines.includes(line)) return { line };
   const older = index.lines.filter((candidate) => compareLines(candidate, line) < 0).sort(compareLines).at(-1);
   return older === undefined ? { line } : { line, fallback: older };
+}
+
+/** The version line that the merge and `best-practices status` use for a version of `profile.md`. */
+export interface LineChoice {
+  /** The line of the version. For an unknown version the newest line, or `''` when the index has no line. */
+  line: string;
+  /** The line whose file is used with `common.md`. `undefined` when only `common.md` is used. */
+  used: string | undefined;
+  /** The cleaned version (AC-509.6). `undefined` when the text has no number, so the version is unknown (AC-509.7). */
+  version: string | undefined;
+  /** True when the library does not have the line of a known version, so a message names it (AC-509.3). */
+  missing: boolean;
+}
+
+/** The one choice of the version line, so the merge and `status` never differ (AC-509.2, AC-509.3, AC-509.7). */
+export function chooseLine(index: BpIndex, version: string): LineChoice {
+  const cleaned = cleanVersion(version);
+  if (cleaned === undefined) {
+    const newest = newestLine(index);
+    return { line: newest ?? '', used: newest, version: undefined, missing: false };
+  }
+  const { line, fallback } = versionLine(index, cleaned);
+  const exact = index.lines.includes(line);
+  return { line, used: exact ? line : fallback, version: cleaned, missing: !exact };
 }
 
 /** The rule blocks (`### <ID> <title>` with their text) of a library file, without its front matter and change log. */
