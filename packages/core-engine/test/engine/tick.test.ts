@@ -221,3 +221,22 @@ test('TC-732 a unit that ends while a slow tick is still reading other stories d
   await h.orch.settled();
   assert.equal(starts, 1, 'the unit that ended in the middle of the tick is not started again');
 });
+
+test('a failed unit does not reset the breaker of its system, and a unit that ends well does', async (t) => {
+  const h = await makeEngine(t, { config: { teamLead: { advisor: 'none' } } });
+  const record = buildRecord('ANALYZING');
+  record.handled.commentIds.push(`railhand:${KEY}:knowledge-ready`);
+  await h.addStory(record);
+  const agent = h.orch.engine.core.modules.agent;
+  const failuresOfAgent = (): number => h.orch.engine.breakers.states().find((state) => state.system === agent)?.failures ?? 0;
+  h.orch.engine.breakers.restore([{ system: agent, failures: 2, status: 'closed' }]);
+  h.units.failNext('analyze-requirements');
+  await h.orch.tick();
+  await h.orch.settled();
+  assert.equal(failuresOfAgent(), 2);
+  await h.addStory(buildRecord('ANALYZING', { key: 'TASK-0002', handled: { commentIds: ['railhand:TASK-0002:knowledge-ready'], fileHashes: {} } }));
+  h.units.queue('analyze-requirements', review({ questions: [question('Q1')] }));
+  await h.orch.tick();
+  await h.orch.settled();
+  assert.equal(failuresOfAgent(), 0);
+});

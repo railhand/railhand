@@ -19,12 +19,12 @@ import { storyCleanupOf } from './cleanup-adapter.ts';
 import { readKillSwitch, writeKillSwitch } from './kill-switch.ts';
 import type { OrchestratorOptions } from './options.ts';
 import { dueStoryKeys, newStartKeys } from '../serve/list-due.ts';
-import { discardFailedOutcome } from './discard.ts';
 import { checkStartKey, handleRequest, reviewCommand, SignalBox, signalCommand, startCommand } from './requests.ts';
 import type { RequestDeps } from './requests.ts';
 import { leadStatusData } from './status.ts';
 import { withoutBusyCheckouts } from './tick.ts';
 import { pollErrorOf, TickRunner } from './tick-run.ts';
+import { runLaunchedUnit } from './unit-run.ts';
 import type { Prepared, StartsResult, TickReport, TickShared } from './tick-run.ts';
 
 /** The most follow-up ticks in a row after a tick that ran actions (`Orchestrator.followUp`). */
@@ -416,27 +416,19 @@ export class Orchestrator {
     const { engine } = this;
     const controller = engine.running.begin({ id: unit.id, storyKey: unit.storyKey, agent: unit.agent, needs: unit.needs, startedAt: engine.options.clock.now().toISOString(), ...(unit.partNumber === undefined ? {} : { partNumber: unit.partNumber }) });
     this.#runner.started(unit);
-    const task = this.#runUnit(unit, controller).finally(() => {
-      this.#shared.endedInTick.add(unit.id);
-      engine.running.end(unit.id);
-      this.#inflight.delete(task);
-      this.wake();
-    });
+    const task = runLaunchedUnit(engine, unit, controller.signal, this.#shared.discarded)
+      .then((systems) => {
+        this.#successes.push(...systems);
+      })
+      .finally(() => {
+        this.#shared.endedInTick.add(unit.id);
+        engine.running.end(unit.id);
+        this.#inflight.delete(task);
+        this.wake();
+      });
     this.#inflight.add(task);
   }
 
-  async #runUnit(unit: ReadyUnit, controller: AbortController): Promise<void> {
-    const { engine } = this;
-    try {
-      const report = await engine.executor.execute(unit.actions);
-      if (controller.signal.aborted) {
-        this.#shared.discarded.add(unit.id);
-        await discardFailedOutcome(engine.paths.storyDir(unit.storyKey), unit.id);
-      } else if (report.failedStories.length === 0) this.#successes.push(...unit.needs);
-    } catch (error) {
-      engine.logger.error('A unit ended with an error', { unit: unit.id, error: errorMessage(error) });
-    }
-  }
 }
 
 /** Builds the orchestrator (FR-811.1). Services are made from the config and the adapters. There is no global state. */
