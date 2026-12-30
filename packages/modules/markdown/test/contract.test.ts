@@ -47,6 +47,24 @@ test('TC-1115 create gives the four adapters and the commands, and check does no
   await access(join(dir, 'ATTENTION.md'));
 });
 
+test('TC-1115 check warns about broken person files before the first poll and counts only stories', async (t) => {
+  const dir = await tempDir(t);
+  await put(dir, 'inbox/broken.md', storyText({ type: 'epic' }));
+  await put(dir, 'stories/TASK-0001/story.md', '---\nstatus: [\n---\n');
+  await put(dir, 'stories/.DS_Store', 'x');
+  const ctx = await testModuleContext({ moduleId: 'markdown', dataDir: await tempDir(t) });
+  const instance = await provider.create(provider.configSchema.parse({ markdown: { dir, owner: 'jdoe' } }), ctx);
+  const result = await provider.check(instance);
+  assert.equal(result.ok, true);
+  assert.match(result.message, /: 1 stories, 1 inbox files$/);
+  assert.equal(result.warnings?.length, 2);
+  assert.match(result.warnings[0] ?? '', /^inbox\/broken\.md: type: type must be/);
+  assert.match(result.warnings[1] ?? '', /^stories\/TASK-0001\/story\.md: The front matter is not valid YAML/);
+  // A fixed file has no warning any more.
+  await put(dir, 'inbox/broken.md', storyText({ title: 'Now fine' }));
+  assert.equal((await provider.check(instance)).warnings?.length, 1);
+});
+
 test('TC-1115 the commands start and review write one inbox file and report errors', async (t) => {
   const fixture = await makeFixture(t);
   const commands = makeCommands(fixture.runtime.tracker);

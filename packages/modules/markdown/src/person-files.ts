@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { Loaded } from './doc-cache.ts';
+import type { Env } from './env.ts';
 import { listNames, statOrUndefined } from './files.ts';
 import { checkReviewFile, checkRoundFile, checkStoryFile } from './story-file.ts';
 
@@ -35,4 +36,23 @@ export function problemOf(rel: string, loaded: Loaded): string | undefined {
     return 'reason' in checked ? checked.reason : undefined;
   }
   return checkRoundFile(loaded.doc);
+}
+
+/**
+ * Reads the inbox files and the person files of the stories, and gives `<path>: <reason>` for each one that cannot be used.
+ * It writes nothing, so it also shows a file that no poll has seen yet (`railhand doctor`).
+ */
+export async function brokenFiles(env: Env, inbox: string[], stories: string[]): Promise<string[]> {
+  // An inbox file is checked as a story file.
+  const files = inbox.map((name) => ({ path: join(env.layout.inbox, name), rel: STORY_FILE }));
+  for (const key of stories) {
+    const dir = env.layout.storyDir(key);
+    for (const rel of await personFiles(dir)) files.push({ path: join(dir, rel), rel });
+  }
+  const broken: string[] = [];
+  for (const { path, rel } of files) {
+    const reason = problemOf(rel, await env.cache.load(path));
+    if (reason !== undefined) broken.push(`${env.layout.rel(path)}: ${reason}`);
+  }
+  return broken;
 }

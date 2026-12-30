@@ -38,7 +38,7 @@ Doctor starts the module first. A start creates the folder, the subfolders and t
 
 5. Fix the folder or the file. Then run the doctor again.
 
-The same warnings are in `ATTENTION.md` under the heading `Files that railhand cannot read`. To see the value of each key, run `railhand config show`.
+The check reads the files at this moment. After the next poll, `ATTENTION.md` lists the same files under the heading `Files that railhand cannot read`. To see the value of each key, run `railhand config show`.
 
 ## Common problems
 
