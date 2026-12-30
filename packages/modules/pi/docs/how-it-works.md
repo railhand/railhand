@@ -41,7 +41,7 @@ Legend: green is the module, yellow is files and logs, pink is the `pi` run, red
 2. The module checks the input. It starts no process for a run that cannot work.
 3. The module makes the folder `<run directory>/pi-agent` when the run needs it. For a local model it writes `models.json` there.
 4. The module starts `pi` in the checkout. It sends the prompt on standard input.
-5. Each line of output goes to the engine and to the parser. It also goes to `agent.log`, except the streamed pieces of the types `message_update` and `tool_execution_update`.
+5. Each line of output goes to the engine and to the parser. It also goes to `agent.log`, except the streamed pieces of the types `message_update` and `tool_execution_update`. The module hides secrets in each line before it writes it to the file. After the run, the engine hides secrets in the whole file again.
 6. When the process ends, the module maps the facts to a result. The engine then reads `result.json` that the agent wrote, and runs its own checks.
 
 ## Functions

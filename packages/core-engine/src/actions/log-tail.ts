@@ -5,7 +5,7 @@ const MAX_BYTES = 128 * 1024;
 
 /**
  * The last lines of a log file, at most `maxLines`. Only the end of the file is read, so a large agent log is cheap.
- * A missing or unreadable file gives an empty text. The agent runner masks `agent.log` when the run ends (AC-804.3).
+ * A missing or unreadable file gives an empty text. The engine masks `agent.log` when the run ends (AC-804.3).
  */
 export async function logTail(file: string, maxLines = DEFAULT_LINES): Promise<string> {
   try {

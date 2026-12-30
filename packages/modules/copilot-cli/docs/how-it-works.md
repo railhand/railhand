@@ -133,7 +133,7 @@ The module has no `dataDir` and writes no file except one.
 | `prompt.md`, `context/`, `output-schema.json`, `skills/` | the engine | the same run folder |
 | `result.json` | the agent | the same run folder |
 
-The module creates `agent.log` empty at the start and adds each line at once. So you can read it while the run goes on, and it stays after a stop. A write error is logged as a warning, and the run goes on. The engine masks secrets in the log after the run.
+The module creates `agent.log` empty at the start and adds each line at once. So you can read it while the run goes on, and it stays after a stop. A write error is logged as a warning, and the run goes on. The module masks secrets in each line before it writes the line. So a killed orchestrator leaves no plain token in the file. After the run, the engine masks the whole file again, also a secret of more than one line.
 
 The module keeps nothing in memory between runs. It reads no environment variable of its own and no file.
 

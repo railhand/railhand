@@ -221,3 +221,16 @@ test('TC-868 a secret that the cut of an error message would divide is masked be
   assert.match(outcome.message ?? '', /xxx \*\*\*/);
   assert.ok(!(outcome.message ?? '').includes('tok-3'), outcome.message);
 });
+
+test('TC-1308 each line is masked before it is written, so agent.log of a killed run has no secret (AC-804.3)', async (t) => {
+  const setup = await setupRun(t);
+  await setup.fake.configure({ fixture: 'success.jsonl', stderr: `token ${CUT_SECRET}`, resultJson: { summary: 'ok' } });
+  // The engine never runs here, so the file is what a killed orchestrator leaves behind.
+  setup.ctx.mask = (text) => text.replaceAll(CUT_SECRET, '***').replaceAll('"type":"result"', '###');
+  const outcome = await setup.runner.run(setup.input, NEVER);
+  assert.equal(outcome.status, 'completed');
+  const log = await readFile(join(setup.runDir, 'agent.log'), 'utf8');
+  assert.match(log, /token \*\*\*/);
+  assert.ok(!log.includes(CUT_SECRET), log);
+  assert.ok(!log.includes('"type":"result"') && log.includes('###'), 'the lines of stdout are masked too');
+});

@@ -144,7 +144,7 @@ The module writes two files in the run directory. It reads two things there. It 
 | `agent.log` | module | Created empty at the start. The module appends each stdout and stderr line at once. |
 | `result.json` | the agent | The module never reads it. The engine reads it and checks it. |
 
-A write error of `agent.log` is a warning and does not stop the run. A run that is killed keeps the lines that were written. After the run, the engine hides secrets in `agent.log`. Its path is in `outcome.logFile`.
+A write error of `agent.log` is a warning and does not stop the run. A run that is killed keeps the lines that were written. The module hides secrets in each line before it writes the line. So a killed orchestrator leaves no plain token in the file. After the run, the engine hides secrets in the whole file again, also a secret of more than one line. The path of the file is in `outcome.logFile`.
 
 The run directory is `<workDir>/stories/<KEY>/logs/agents/<unit id>/`. The checkout is outside it. An `edit-build` run changes files in the checkout. The engine commits and pushes them, not the module.
 

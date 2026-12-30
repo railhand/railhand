@@ -34,7 +34,10 @@ export const CAPABILITIES: AgentCapabilities = {
   costReport: false,
 };
 
-/** Opens `agent.log` and appends each line at once, so a run that is killed keeps its log. A write error logs a warning and does not stop the run (AC-1307.5). */
+/**
+ * Opens `agent.log` and appends each line at once, so a run that is killed keeps its log. A write error logs a warning and does not stop the run (AC-1307.5).
+ * A line is masked before the write, because the engine masks the file only when the run ends, and a killed orchestrator never does that (AC-804.3).
+ */
 async function openLog(ctx: RunnerContext, path: string): Promise<{ add(line: string): void; close(): Promise<void> }> {
   try {
     await writeFile(path, '');
@@ -50,7 +53,7 @@ async function openLog(ctx: RunnerContext, path: string): Promise<{ add(line: st
   });
   return {
     add: (line) => {
-      if (!failed) stream.write(`${line}\n`);
+      if (!failed) stream.write(`${ctx.mask?.(line) ?? line}\n`);
     },
     close: () => (failed ? Promise.resolve() : new Promise((resolve) => {
       stream.end(() => {
