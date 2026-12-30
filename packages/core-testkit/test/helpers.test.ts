@@ -110,7 +110,8 @@ test('TC-906 testModuleContext exec gives each line while the program runs and s
 
 test('testModuleContext exec stops a program that writes nothing for stallMs and keeps one that writes', async () => {
   const ctx = await testModuleContext();
-  const silent = await ctx.exec(process.execPath, ['-e', 'setTimeout(() => undefined, 30000)'], { stallMs: 1500, timeoutMs: 20_000 });
+  // A silent program stalls however slow the computer is, so this limit can be short. The busy program below needs a long one.
+  const silent = await ctx.exec(process.execPath, ['-e', 'setTimeout(() => undefined, 30000)'], { stallMs: 300, timeoutMs: 20_000 });
   assert.equal(silent.stalled, true);
   assert.equal(silent.timedOut, false);
   assert.notEqual(silent.exitCode, 0);
