@@ -33,6 +33,8 @@ export interface FakeIssue {
   properties: Map<string, unknown>;
   attachments: FakeAttachment[];
   changelogAdder?: string;
+  /** The entries of the change log, oldest first. Default: one entry in which `changelogAdder` adds the label. */
+  changelog?: { author: string; from: string; to: string }[];
 }
 
 export const STATUSES: Record<string, string> = {
@@ -67,6 +69,8 @@ export class FakeJira {
   /** Statuses that exist in the project. Default: all. */
   projectStatuses: string[] = Object.keys(STATUSES).filter((name) => name !== 'Needs Refinement' && name !== 'Refined' && name !== 'Spec Review');
   uploadLimit = 1_000_000;
+  /** The number of comments and of change log entries that one answer holds, to test paging. */
+  pageSize = 100;
   /** Permissions that `mypermissions` denies. */
   denied = new Set<string>();
 

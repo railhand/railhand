@@ -137,3 +137,15 @@ test('TC-1810 readIssue does not give the history file of the module as an attac
   const { tracker } = await makeOnFake(t, fake);
   assert.deepEqual((await tracker.readIssue('PAY-1')).attachments.map((file) => file.name), ['notes.txt']);
 });
+
+test('TC-1810 the comments of all pages are read, so a marker on page 2 stops a second post', async (t) => {
+  const fake = new FakeJira();
+  fake.pageSize = 2;
+  const issue = fake.addIssue({ key: 'PAY-1' });
+  const comment = (id: string, value: string) => ({ id, author: { accountId: 'alex', displayName: 'Alex Roe' }, created: '2026-10-28T10:00:00.000+0000', body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }] } });
+  issue.comments.push(comment('1', 'first'), comment('2', 'second'), comment('3', MARKER));
+  const { tracker, server } = await makeOnFake(t, fake);
+  assert.deepEqual(await tracker.postMessage('PAY-1', { marker: MARKER, body: 'x' }), { id: '3' });
+  assert.equal(server.requestsTo('POST', '/rest/api/3/issue/PAY-1/comment').length, 0);
+  assert.deepEqual(server.requestsTo('GET', '/rest/api/3/issue/PAY-1/comment').map((request) => request.query.startAt), ['0', '2']);
+});
