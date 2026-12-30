@@ -73,10 +73,10 @@ Warning: `railhand best-practices update` starts a real agent run, so it can cos
 
 What `update` does, step by step:
 
-1. The command stops with exit code 2 when the mode is not `local`, the agent has no web search or no provider is set.
+1. The command stops with exit code 2 when the mode is not `local`, the agent has no web search, no provider is set or the source is read only.
 2. It reads `index.md`, `common.md` and the file of the version line through the module. So the text that the agent sees has your override rules.
 3. The agent returns new file texts. The command checks each file, and it writes nothing when one file fails.
-4. It writes each file with `write`. In a pack with no `dir`, this is where it stops with exit code 2.
+4. It writes each file with `write`.
 5. It prints `Written: <technology>/<file>.md` for each file. When `dir` is a Git repository, it also prints `git diff -- .` of the folder. A new file that Git does not track is not in that diff.
 
 ## Files and data
