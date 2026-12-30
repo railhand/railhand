@@ -167,3 +167,19 @@ describe('TC-1405 BestPracticesProvider contract', () => {
 describe('TC-1405 module provider contract', () => {
   describeModuleProviderContract('best-practices-library', () => provider, { packageDir: PACKAGE_DIR });
 });
+
+test('TC-1404 check names the override folder, and warns when it is not a folder', async (t) => {
+  const packRoot = await makePack(t);
+  const overrideDir = await tempDir(t);
+  const found = await (await makeProvider({ mode: 'service', packRoot, overrideDir })).checkSource();
+  assert.equal(found.ok, true);
+  assert.ok(found.message.includes(overrideDir));
+  assert.equal(found.warnings, undefined);
+  await writeTree(overrideDir, { 'a-file.md': 'x' });
+  for (const wrong of [join(overrideDir, 'no-such-folder'), join(overrideDir, 'a-file.md')]) {
+    const result = await (await makeProvider({ mode: 'service', packRoot, overrideDir: wrong })).checkSource();
+    // The library is still usable, so the check does not stop the start.
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.warnings, [`The override folder ${wrong} is not a folder, so no rule is replaced`]);
+  }
+});

@@ -57,7 +57,7 @@ A file without a front matter, or with a YAML error, is still listed. It has no 
 
 ### Check the source
 
-The check of `railhand doctor` finds the source folder and tests that it is a folder. It does not read a file. See [Troubleshooting](troubleshooting.md#check-the-module) for the messages.
+The check of `railhand doctor` finds the source folder and tests that it is a folder. When `overrideDir` is set and is not a folder, the check gives a warning. It does not read a file. See [Troubleshooting](troubleshooting.md#check-the-module) for the messages.
 
 ### Commands of the core that use the module
 

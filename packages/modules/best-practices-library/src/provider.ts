@@ -36,7 +36,7 @@ export class LibraryProvider implements BestPracticesProvider {
     return this.ctx.mode === 'local' && this.config.dir !== undefined;
   }
 
-  /** Checks that the library folder or the pack exists (AC-1402.3). It does not throw. */
+  /** Checks that the library folder or the pack exists (AC-1402.3), and looks at the override folder. It does not throw. */
   async checkSource(): Promise<CheckResult> {
     let root: string;
     try {
@@ -45,7 +45,20 @@ export class LibraryProvider implements BestPracticesProvider {
     } catch (error) {
       return { ok: false, message: (error as Error).message };
     }
-    return { ok: true, message: `Best practices are read from ${root}` };
+    return this.withOverrideFolder({ ok: true, message: `Best practices are read from ${root}` });
+  }
+
+  /**
+   * Adds the override folder to a good check result. When it is not a folder, the check gives a warning,
+   * because `read` treats each missing override file as "no override" and says nothing.
+   */
+  private async withOverrideFolder(result: CheckResult): Promise<CheckResult> {
+    if (this.config.overrideDir === undefined) return result;
+    const folder = this.ctx.paths.expand(this.config.overrideDir);
+    const isFolder = await stat(folder).then((entry) => entry.isDirectory(), () => false);
+    return isFolder
+      ? { ...result, message: `${result.message}. Override rules are read from ${folder}` }
+      : { ...result, warnings: [`The override folder ${folder} is not a folder, so no rule is replaced`] };
   }
 
   async list(): Promise<LibraryFileRef[]> {
