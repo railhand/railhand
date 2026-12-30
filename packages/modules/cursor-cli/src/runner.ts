@@ -85,6 +85,8 @@ export function createCursorCliRunner(options: CursorCliRunnerOptions): AgentRun
   let resolved: string | undefined;
   const find = async (env?: Record<string, string>): Promise<{ command: string; stdout: string }> => {
     const found = await resolveCommand(ctx, resolved ?? configured, env);
+    // A busy computer or a CLI that updates itself can answer late. A new try can work, so this is not a permanent problem.
+    if (found.result.timedOut) throw ctx.error('transient', `"${found.command} --version" did not answer in time`);
     if (found.result.exitCode !== 0) {
       throw ctx.error('permanent', `"${found.command} --version" failed with exit code ${String(found.result.exitCode)}`, { stderr: (ctx.mask?.(found.result.stderr) ?? found.result.stderr).slice(0, 300) });
     }
