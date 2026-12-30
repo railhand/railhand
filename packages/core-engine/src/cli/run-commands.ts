@@ -16,7 +16,8 @@ import type { Lock } from '../work/lock.ts';
 import { runRetention } from '../work/retention.ts';
 import type { CliContext, Handler } from './context.ts';
 import { bootRuntime, checkStart, prepareOrReport } from './runtime.ts';
-import type { Runtime } from './runtime.ts';
+import type { BootOptions, Runtime } from './runtime.ts';
+import { withStopSignal } from './stop-signal.ts';
 
 /** The retention of AC-810.1. It logs what it removed. */
 export function retentionOf(config: Config, orch: Orchestrator, ctx: CliContext, logger: Logger): () => Promise<void> {
@@ -77,6 +78,34 @@ async function startRecorded(runtime: Runtime, ctx: CliContext, lock: Lock | und
 }
 
 /**
+ * Boots the runtime and runs `after`, the first writes of the start, while SIGINT and SIGTERM stop the programs and calls of the
+ * modules. Without a handler a signal during the start ends Node.js at once, and the lock and the programs stay (AC-807.3).
+ * After a signal it stops the runtime and gives the exit code of AC-801.2.
+ */
+async function startStoppable(ctx: CliContext, stage: Staged, options: BootOptions, after: (runtime: Runtime) => Promise<void> = () => Promise.resolve()): Promise<Runtime | { code: number }> {
+  const booted: { runtime?: Runtime } = {};
+  let code: number | undefined;
+  try {
+    code = await withStopSignal(ctx.proc, async (signal) => {
+      try {
+        const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { ...options, signal });
+        if ('code' in runtime) return runtime.code;
+        booted.runtime = runtime;
+        if (!signal.aborted) await after(runtime);
+      } catch (error) {
+        // A call that the signal stopped can fail, and that is not a problem of the start.
+        if (!signal.aborted) throw error;
+      }
+      return 0;
+    });
+    return code === 0 && booted.runtime !== undefined ? booted.runtime : { code };
+  } finally {
+    // The runtime is not given to the caller, so it is stopped here.
+    if (code !== 0) await booted.runtime?.orch.stop();
+  }
+}
+
+/**
  * `railhand serve --setup` (FR-815). The same steps as `serve` up to the module checks, but a failed `check()` is a warning.
  * Then only the web page runs, until a stop signal. A stale lock is taken over without a crash record and a notification,
  * because setup mode sends nothing.
@@ -92,7 +121,7 @@ async function setupHandler(ctx: CliContext): Promise<number> {
       ctx.io.err(SETUP_NEEDS_WEB);
       return 2;
     }
-    const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'serve', logToOutput: true, setup: true });
+    const runtime = await startStoppable(ctx, stage, { command: 'serve', logToOutput: true, setup: true });
     if ('code' in runtime) return runtime.code;
     try {
       const adapters = ctx.orchestrator?.adapters ?? runtime.started.live.flatMap((module) => module.instance.adapters);
@@ -160,10 +189,9 @@ export const serveHandler: Handler = async (ctx) => {
   const stop = { cut: false };
   let code: number;
   try {
-    const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'serve', logToOutput: true, localModel: true });
+    const runtime = await startStoppable(ctx, stage, { command: 'serve', logToOutput: true, localModel: true }, (started) => startRecorded(started, ctx, lock));
     if ('code' in runtime) return runtime.code;
     try {
-      await startRecorded(runtime, ctx, lock);
       code = await serveLoop(ctx, stage, runtime, lock, () => { stop.cut = true; });
     } finally {
       // After a cut, `stop()` would wait for the same work again, and it has no time limit.
@@ -193,10 +221,10 @@ export const runOnceHandler: Handler = async (ctx) => {
   if (typeof stage === 'number') return stage;
   const { lock } = stage;
   try {
-    const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { command: 'run-once', logToOutput: !listing, dryRun: dry, localModel: true });
+    const record = dry ? undefined : (started: Runtime): Promise<void> => startRecorded(started, ctx, lock);
+    const runtime = await startStoppable(ctx, stage, { command: 'run-once', logToOutput: !listing, dryRun: dry, localModel: true }, record);
     if ('code' in runtime) return runtime.code;
     try {
-      if (!dry) await startRecorded(runtime, ctx, lock);
       return await runOnce({
         orch: runtime.orch,
         signals: ctx.proc,
