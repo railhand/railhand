@@ -8,6 +8,7 @@ import { deliver } from './delivery-steps.ts';
 import { isHandled, partMarker, stagePrompt } from './ids.ts';
 import { blockPart, lastOf, nextRound, nextUnitId, partContext, partUnit, pendingPartIds, setPart, subTaskOf } from './part-helpers.ts';
 import type { PartContext } from './part-helpers.ts';
+import { decideWaitingPrFix } from './pr-steps.ts';
 import { findingsText } from './spec-docs.ts';
 import { blocking } from './step-helpers.ts';
 import type { GatesDone, Outcome, RebaseDone, UnitDone } from './types.ts';
@@ -218,7 +219,7 @@ export function decideCode(pc: PartContext): Action[] {
   const last = lastOf(pc);
   if (last === undefined) {
     if (pc.part.state === 'CODING') return [{ kind: 'create-checkout', storyKey: pc.record.key, part: pc.part.number, from: pc.part.pr === undefined ? 'default' : 'branch' }, partUnit(pc, 'implement-part')];
-    return [gatesRun(pc, 'fix')];
+    return decideWaitingPrFix(pc) ?? [gatesRun(pc, 'fix')];
   }
   if (!last.ok) return [];
   if (last.step === 'unit') return afterUnit(pc, last);

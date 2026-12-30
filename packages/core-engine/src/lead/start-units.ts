@@ -64,7 +64,8 @@ function eligible(input: StartInput, state: LoopState, unit: ReadyUnit): LeadSto
   if (state.blockedHere.has(blockKey(unit.storyKey)) || state.blockedHere.has(blockKey(unit.storyKey, unit.partNumber))) return undefined;
   if (waiting(story, unit, input.now, input.phase)) return undefined;
   const parts = state.partsRunning.get(unit.storyKey) ?? new Set<number>();
-  if (unit.partNumber !== undefined && !parts.has(unit.partNumber) && parts.size >= input.cfg.maxParallelParts) return undefined;
+  // One part has one checkout, so only one unit of a part runs at a time.
+  if (unit.partNumber !== undefined && (parts.has(unit.partNumber) || parts.size >= input.cfg.maxParallelParts)) return undefined;
   return story;
 }
 

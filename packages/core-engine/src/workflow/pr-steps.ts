@@ -75,6 +75,11 @@ function failedChecksText(pc: PartContext, failed: readonly CheckRun[]): string 
   return failed.map((run) => `Check "${run.name}" failed (${run.conclusion ?? 'failure'}).\n${excerpt(pc.po.checkLogs?.[run.id] ?? '', MAX_LOG_LINES)}`.trim()).join('\n\n');
 }
 
+/** The change to `FIXING` of a part that leaves its pull request state. A part that is in `FIXING` already needs no change. */
+function enterFixing(pc: PartContext, reason: string): Action[] {
+  return pc.part.state === 'FIXING' ? [] : [setPart(pc, 'FIXING', reason, { stateBefore: pc.part.state })];
+}
+
 /** A failed required check starts a CI fix round, or blocks the part at the limit (AC-312.4, AC-411.1). */
 function ciFix(pc: PartContext, failed: readonly CheckRun[]): Action[] {
   const { part, record } = pc;
@@ -83,7 +88,7 @@ function ciFix(pc: PartContext, failed: readonly CheckRun[]): Action[] {
   const findings = failedChecksText(pc, failed);
   return [
     { kind: 'create-checkout', storyKey: record.key, part: part.number, from: 'branch' },
-    setPart(pc, 'FIXING', 'a required check failed', { stateBefore: part.state }),
+    ...enterFixing(pc, 'a required check failed'),
     partUnit(pc, 'fix-findings', { variables: { findings }, partCounter: 'ciRounds' }),
   ];
 }
@@ -164,26 +169,56 @@ function botGate(pc: PartContext, pr: PullRequestDetails): BotStep | undefined {
   return { actions: waited >= limit ? blockPart(pc, `The bot review did not come within ${String(limit)} minutes after the request. Resume the part to wait again, or review the pull request ${pr.url} yourself.`) : [] };
 }
 
-/** The first open thread starts `handle-pr-comment`. The bot loop stops at `limits.maxFixRounds` (AC-313.4). A `pr-fix` story has no such limit (AC-321.3). */
-function threadStep(pc: PartContext, pr: PullRequestDetails): BotStep {
+/** The threads that wait for an answer. */
+function openThreads(pc: PartContext): ReviewThread[] {
+  return (pc.po.threads ?? []).filter((thread) => isOpenThread(pc, thread));
+}
+
+/** True when the bot loop used all its rounds (AC-313.4). A `pr-fix` story has no such limit (AC-321.3). */
+function atBotLimit(pc: PartContext): boolean {
+  return !pc.policy.answersEveryThread && loopDecision('bot', pc.part.counters.botRounds, pc.cfg.limits.maxFixRounds).state === 'HUMAN_REVIEW';
+}
+
+/** The run of `handle-pr-comment` for one thread. */
+function threadFix(pc: PartContext, pr: PullRequestDetails, thread: ReviewThread): Action[] {
   const { part, record } = pc;
-  const open = (pc.po.threads ?? []).filter((thread) => isOpenThread(pc, thread));
+  const variables = { pullRequest: describeThread(pr, thread), ...(pc.policy.answersEveryThread ? { specPart: pc.obs.issue?.text ?? '' } : {}) };
+  return [
+    { kind: 'create-checkout', storyKey: record.key, part: part.number, from: 'branch' },
+    ...enterFixing(pc, 'a comment of the pull request needs an answer'),
+    partUnit(pc, 'handle-pr-comment', { variables, partCounter: 'botRounds', ref: thread.id }),
+  ];
+}
+
+/** The first open thread starts `handle-pr-comment`. The bot loop stops at `limits.maxFixRounds`. */
+function threadStep(pc: PartContext, pr: PullRequestDetails): BotStep {
+  const open = openThreads(pc);
   const first = open[0];
   if (first === undefined) {
     const needsHuman = deliveryOf(pc).needsHumanThreads ?? [];
     if (needsHuman.length > 0) return { actions: blockPart(pc, `A pull request comment needs a human decision: ${needsHuman.join(' / ')}`) };
     return { done: { openComments: [], warnings: [] } };
   }
-  const every = pc.policy.answersEveryThread;
-  if (!every && loopDecision('bot', part.counters.botRounds, pc.cfg.limits.maxFixRounds).state === 'HUMAN_REVIEW') return { done: { openComments: open.map(openCommentLine), warnings: [] } };
-  const variables = { pullRequest: describeThread(pr, first), ...(every ? { specPart: pc.obs.issue?.text ?? '' } : {}) };
-  return {
-    actions: [
-      { kind: 'create-checkout', storyKey: record.key, part: part.number, from: 'branch' },
-      setPart(pc, 'FIXING', 'a comment of the pull request needs an answer', { stateBefore: part.state }),
-      partUnit(pc, 'handle-pr-comment', { variables, partCounter: 'botRounds', ref: first.id }),
-    ],
-  };
+  if (atBotLimit(pc)) return { done: { openComments: open.map(openCommentLine), warnings: [] } };
+  return { actions: threadFix(pc, pr, first) };
+}
+
+/**
+ * The fix unit of a part that went from its pull request to `FIXING` and has no result: the unit did not start yet (no free slot,
+ * a restart), or it failed and the Team Lead released it. The reason is not saved, so it is read from the pull request again
+ * (AC-312.4, AC-313.2). `undefined` when the pull request shows no reason, then the gates run.
+ */
+export function decideWaitingPrFix(pc: PartContext): Action[] | undefined {
+  const { part } = pc;
+  const pr = pc.po.pr;
+  const from = part.stateBefore;
+  if (part.state !== 'FIXING' || pr?.state !== 'open' || (from !== 'PR_REVIEW' && from !== 'HUMAN_REVIEW')) return undefined;
+  const { failed } = checkVerdict(pc);
+  if (failed.length > 0) return ciFix(pc, failed);
+  const thread = from === 'PR_REVIEW' ? openThreads(pc)[0] : undefined;
+  // A thread with a saved fix needs only the gates and the push, which send the saved reply.
+  if (thread === undefined || deliveryOf(pc).pendingThread !== undefined || atBotLimit(pc)) return undefined;
+  return threadFix(pc, pr, thread);
 }
 
 /** The bot review loop (FR-313) or, for a `pr-fix` story, only the threads (FR-321). It gives `actions` to run now, or `done` with the open comments when the part can go to people. */

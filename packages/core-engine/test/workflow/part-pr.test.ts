@@ -225,3 +225,35 @@ test('TC-332 the notice of a story with two pull requests lists both links and k
   assert.equal(notice.whereRef, 'story');
   assert.match(notice.report ?? '', /pull\/1[\s\S]*pull\/2/);
 });
+
+/** A part in FIXING that came from the pull request: its fix unit did not start, or it was released after a failure. */
+function fixingFrom(stateBefore: 'PR_REVIEW' | 'HUMAN_REVIEW', extra = counters()) {
+  return storyWith('IMPLEMENTING', [part(1, 'FIXING', { stateBefore, pr: { number: 7, url: pullRequest().url }, counters: extra })]);
+}
+
+test('a part in FIXING from PR_REVIEW with a failed required check and no outcome gives fix-findings, not gates', () => {
+  for (const before of ['PR_REVIEW', 'HUMAN_REVIEW'] as const) {
+    const actions = decide(fixingFrom(before), obsWith(facts({ checks: [check('build', 'failure')] })), cfg, at(20));
+    assert.deepEqual(kinds(actions), ['create-checkout', 'run-unit'], before);
+    assert.equal(must(actions, 'run-unit').promptId, 'fix-findings');
+    assert.equal(must(actions, 'run-unit').partCounter, 'ciRounds');
+  }
+});
+
+test('a part in FIXING from PR_REVIEW with an open bot thread and no outcome gives handle-pr-comment, not gates', () => {
+  const actions = decide(fixingFrom('PR_REVIEW'), obsWith(facts({ threads: [thread('bot-1', 'Bot')] })), cfg, at(20));
+  assert.deepEqual(kinds(actions), ['create-checkout', 'run-unit']);
+  assert.equal(must(actions, 'run-unit').promptId, 'handle-pr-comment');
+  assert.equal(must(actions, 'run-unit').ref, 'bot-1');
+});
+
+test('a part in FIXING from PR_REVIEW with nothing left on the pull request, or with a saved fix of a thread, runs the gates', () => {
+  assert.equal(must(decide(fixingFrom('PR_REVIEW'), obsWith(facts()), cfg, at(20)), 'run-code-gates').stage, 'fix');
+  const saved = facts({ threads: [thread('bot-1', 'Bot')], delivery: { pushedAt: PUSHED, headSha: HEAD, pendingThread: { id: 'bot-1', reply: 'Fixed.' } } });
+  assert.equal(must(decide(fixingFrom('PR_REVIEW'), obsWith(saved), cfg, at(20)), 'run-code-gates').stage, 'fix');
+});
+
+test('a part in FIXING from PR_REVIEW at the CI fix limit is blocked', () => {
+  const actions = decide(fixingFrom('PR_REVIEW', counters(0, 3)), obsWith(facts({ checks: [check('build', 'failure')] })), cfg, at(20));
+  assert.equal(must(actions, 'set-part-state').to, 'BLOCKED');
+});

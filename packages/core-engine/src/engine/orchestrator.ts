@@ -23,6 +23,7 @@ import { discardFailedOutcome } from './discard.ts';
 import { checkStartKey, handleRequest, reviewCommand, SignalBox, signalCommand, startCommand } from './requests.ts';
 import type { RequestDeps } from './requests.ts';
 import { leadStatusData } from './status.ts';
+import { withoutBusyCheckouts } from './tick.ts';
 import { pollErrorOf, TickRunner } from './tick-run.ts';
 import type { Prepared, StartsResult, TickReport, TickShared } from './tick-run.ts';
 
@@ -365,7 +366,7 @@ export class Orchestrator {
     }
     const unreadable = active.filter((key) => !items.some((item) => item.record.key === key));
     if (!dry) for (const item of items) await keepKnowledgeAnswers(engine.paths.storyDir(item.record.key), item.units);
-    const ran = await engine.executor.execute(items.flatMap((item) => item.instant));
+    const ran = await engine.executor.execute(withoutBusyCheckouts(items.flatMap((item) => item.instant), engine.running.list()));
     const failed = new Set(ran.failedStories);
     this.#clearSignals(items, failed);
     const snapshot = await this.#runner.snapshot(items, this.#successes.splice(0), failed);

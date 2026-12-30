@@ -120,3 +120,14 @@ test('TC-736 a record of an action without a unit is closed when a later unit of
   assert.deepEqual(closedBy(after(1000)), ['F-0', 'F-1', 'F-2'], 'the record of the unit fix-spec needs a unit of its own family');
   assert.deepEqual(closedBy(after(-1000)), []);
 });
+
+test('a ready unit of a part that has a running unit does not start', () => {
+  const cfg = cfgOf({ limits: { maxParallelRuns: 5, maxParallelParts: 3 } });
+  const fix = unitOf({ id: 'TASK-0001-01:fix-findings:1', partNumber: 1 });
+  const gates = unitOf({ id: 'TASK-0001-01:gates-fix:1', partNumber: 1, agent: false });
+  const other = unitOf({ id: 'TASK-0001-02:implement-part:1', partNumber: 2 });
+  const running = [{ id: fix.id, storyKey: 'TASK-0001', partNumber: 1, agent: true, needs: [] }];
+  assert.deepEqual(started(decideLead(snapOf({ ready: [gates, other], running }), cfg, NOW)), [other.id]);
+  // Two ready units of one part: only the first one starts in one tick.
+  assert.deepEqual(started(decideLead(snapOf({ ready: [fix, gates, other] }), cfg, NOW)), [fix.id, other.id]);
+});
