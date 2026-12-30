@@ -14,7 +14,7 @@ A part is one piece of work that one agent run can finish and that a person can 
 4. **Expand, migrate, contract.** A wide change of a shared name, type or contract goes in three steps. Expand: add the new form next to the old one. Migrate: move the users one part at a time. Contract: remove the old form when nobody uses it.
 5. **One run.** A part fits one agent run. When a part needs more than a few files or more than one idea, split it.
 6. **Diff limit.** A part stays below the diff limit of the repository (`gates.maxDiffLines`, default 1000 added plus deleted lines). Plan for about half of it.
-7. **Order.** Write `dependsOn` for each real dependency. Two parts that change the same file get a dependency too.
+7. **Order.** Write `dependsOn` only when a part needs the code of another part, and name that file or function. Two parts that only change the same file get no dependency, because the orchestrator orders them itself.
 8. **Each part is testable.** Each part lists the test cases it needs. A part with no test case is not a part.
 9. **Documentation follows the code.** Text that describes a behavior goes into the part that adds the behavior. After each merge, the documentation is true.
 

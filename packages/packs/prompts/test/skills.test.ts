@@ -89,3 +89,10 @@ test('TC-2006 the secret scan finds a planted token and the pack files have none
   assert.equal((await regexScan(join(PACK_ROOT, 'skills'))).clean, true);
   assert.equal((await regexScan(join(PACK_ROOT, 'prompts'))).clean, true);
 });
+
+test('TC-2006 vertical-slices gives the same dependsOn rule as the spec prompts', () => {
+  const text = read(join(PACK_ROOT, 'skills', 'vertical-slices', 'SKILL.md'));
+  assert.ok(text.includes('Write `dependsOn` only when a part needs the code of another part, and name that file or function.'));
+  assert.ok(text.includes('Two parts that only change the same file get no dependency, because the orchestrator orders them itself.'));
+  assert.ok(!text.includes('get a dependency too'));
+});
