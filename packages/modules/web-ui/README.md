@@ -86,7 +86,7 @@ Code is in `src/` and `static/`:
 - `src/login.ts` and `src/login-page.ts` (login routes), `src/session.ts` (signed cookies and CSRF token), `src/csrf.ts` (Host and Origin checks).
 - `src/headers.ts`, `src/body.ts`, `src/static.ts` (the fixed list of page files), `src/config.ts`, `src/auth-none.ts`, `src/notifier.ts`.
 - `static/`: plain HTML, CSS, JavaScript and SVG with no library and no build step. The page "Settings" is `static/js/settings-model.js` (logic without the DOM), `settings-fields.js` (one function for each element type) and `settings.js` (the view and the calls).
-- `test/`: real `node:http` tests on random ports with a fake control API. `test/demo.ts` is for `npm run demo`.
+- `test/`: real `node:http` tests on random ports with a fake control API. The page scripts run with `node:vm` in a very small fake browser (`test/fake-page.ts`). `test/demo.ts` is for `npm run demo`.
 
 Write the test first, then the code. The full rules are in [AGENTS.md](AGENTS.md). A person must review every change of `csrf.ts`, `session.ts`, `server.ts`, `login.ts`, `api.ts` and `settings-api.ts`.
 
