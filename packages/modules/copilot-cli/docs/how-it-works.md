@@ -105,10 +105,11 @@ The module checks these rules in order. The first rule that fits wins.
 | The engine stopped the run | `failed`, `the run was stopped` |
 | A `result` event, exit code 0 and exit code 0 in the event | `completed`. The message names the denied tools, if any |
 | The process failed, a permission request has no answer and there is no error event | `waiting-for-input` |
-| `session.error` with status 429, 5xx, a rate limit type or a text of `copilotCli.transientPatterns` | an error of kind `transient` |
+| `session.error` with status 429 or 5xx, a rate limit text, a network text (for example `ECONNRESET` or `fetch failed`) or a text of `copilotCli.transientPatterns` | an error of kind `transient` |
 | `session.error` with status 401 or 403, a login text or a text of `copilotCli.authPatterns` | an error of kind `permanent` |
 | `session.error` with a text such as `Model "<name>" is not available.` | an error of kind `permanent`, message `Copilot model problem: ...` |
 | Another `session.error` | `failed` with the error text |
+| A rate limit text, a network text or a text of `copilotCli.transientPatterns` on the standard error and no error event | an error of kind `transient` |
 | A login text (built in or from `copilotCli.authPatterns`) on the standard error and no error event | an error of kind `permanent` |
 | Exit code 1 after a `result` event, and the text `model returned an empty response` | `completed`. The engine checks `result.json` |
 | Another exit code that is not 0 | `crashed` with the exit code and the last error line |

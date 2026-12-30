@@ -66,3 +66,46 @@ test('TC-1315 a transient pattern of the config is checked before the built-in r
   const error = await expectOrchError(() => runner.run(setup.input, NEVER));
   assert.equal(error.kind, 'transient');
 });
+
+/** The kind of a thrown error, or the status of an outcome. */
+function result(done: Finished): string {
+  const decision = decideOutcome(done);
+  return 'error' in decision ? `error:${decision.error.kind}` : decision.outcome.status;
+}
+
+/** A failed process without a stream error, with this text on stderr. */
+function stderrRun(text: string): Finished {
+  return { summary: parseStream([]), exitCode: 1, timedOut: false, aborted: false, lastErrorLine: text };
+}
+
+test('TC-1305 an unknown error near the word model is not a model problem', () => {
+  for (const text of [
+    'Failed to get response from the AI model; retried 5 times (total retry wait time: 6.05 seconds) Last error: Unknown error',
+    'The request to the model failed with an unknown error',
+  ]) {
+    assert.equal(result(errorRun('query', text, 1)), 'failed', text);
+    assert.equal(result(stderrRun(text)), 'crashed', text);
+  }
+  for (const text of ['Execution failed: Model "gpt-99" is not available.', 'Model gpt-99 was not found', 'The model gpt-99 does not exist', 'The model gpt-99 is unknown', 'Unknown model: gpt-99']) {
+    assert.equal(result(errorRun('query', text, 1)), 'error:permanent', text);
+    assert.equal(result(stderrRun(text)), 'error:permanent', text);
+  }
+});
+
+test('TC-1305 a rate limit text and a network problem are transient, in session.error and on stderr', () => {
+  for (const text of [
+    'Sorry, you have hit a rate limit. Please try again later.',
+    'The service is temporarily unavailable',
+    'Execution failed: TypeError: fetch failed (ECONNRESET)',
+    'getaddrinfo ENOTFOUND api.yourcompany.example',
+    'connect ECONNREFUSED 127.0.0.1:1',
+    'socket hang up',
+    'Request timed out.',
+    `${'x'.repeat(400)} fetch failed`,
+  ]) {
+    assert.equal(result(errorRun('query', text, 1)), 'error:transient', text);
+    assert.equal(result(stderrRun(text)), 'error:transient', text);
+  }
+  const long = decideOutcome(errorRun('query', `${'x'.repeat(400)} fetch failed`, 1));
+  assert.ok('error' in long && long.error.message.length < 340, 'the message of a long text is cut');
+});

@@ -36,9 +36,14 @@ type Decision = { outcome: Omit<AgentRunOutcome, 'logFile'> } | { error: RunErro
 const AUTH_PATTERN = /not logged in|no authentication|copilot login|\/login|authentication (?:failed|required)|bad credentials|unauthorized/i;
 /** The CLI text when the model ends a run with no final answer. The CLI exits with 1, but the work and `result.json` are done (AC-1301.7). */
 const EMPTY_ANSWER_PATTERN = /model returned an empty response/i;
-/** The CLI text when the model of the config does not exist or the plan has no access to it. Only a change of the config helps, so it is permanent. */
-const MODEL_PATTERN = /model\b.{0,80}\b(?:is not available|not found|does not exist|unknown)/i;
+/**
+ * The CLI text when the model of the config does not exist or the plan has no access to it. Only a change of the config helps, so it is permanent.
+ * The words must say that the model itself is missing, so "model ... unknown error" does not match.
+ */
+const MODEL_PATTERN = /model\b[^;\n]{0,80}?\b(?:is not available|not found|does not exist|is unknown)\b|\bunknown model\b/i;
 const TRANSIENT_PATTERN = /rate[_ -]?limit|overloaded|temporarily unavailable/i;
+/** A network problem: the service cannot be reached or is too slow. The same texts as in the other agent modules (AC-1301.8). */
+const NETWORK_PATTERN = /\b(?:ECONNREFUSED|ECONNRESET|ECONNABORTED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|UND_ERR_(?:SOCKET|CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|CLOSED))\b|connection refused|unable to connect|can't reach the api|fetch failed|socket hang up|other side closed|request timed out/i;
 
 function common(summary: StreamSummary): Pick<AgentRunOutcome, 'sessionId' | 'turns'> {
   return {
@@ -63,9 +68,9 @@ function early(done: Finished): Decision | undefined {
   return undefined;
 }
 
-/** True for status 429, a status of 500 or more, a rate limit type, or a text that the config names as a short problem. */
-function isTransient(text: string, type: string, status: number | undefined, rules: OutcomeRules): boolean {
-  return (status !== undefined && (status === 429 || status >= 500)) || TRANSIENT_PATTERN.test(type) || rules.transientPatterns.some((pattern) => pattern.test(text));
+/** True for status 429, a status of 500 or more, a rate limit or network text, or a text that the config names as a short problem. */
+function isTransient(text: string, status: number | undefined, rules: OutcomeRules): boolean {
+  return (status !== undefined && (status === 429 || status >= 500)) || TRANSIENT_PATTERN.test(text) || NETWORK_PATTERN.test(text) || rules.transientPatterns.some((pattern) => pattern.test(text));
 }
 
 /** True for a built-in login text or a text that the config names as a login problem. */
@@ -75,14 +80,16 @@ function isLoginText(text: string, rules: OutcomeRules): boolean {
 
 function classifyError(summary: StreamSummary, error: NonNullable<StreamSummary['error']>, rules: OutcomeRules): Decision {
   const { status, type, message } = error;
-  const text = `${type}: ${message}`.slice(0, 300);
-  if (isTransient(text, type, status, rules)) {
+  const full = `${type}: ${message}`;
+  // The rules read the whole text. Only the message of the result is cut.
+  const text = full.slice(0, 300);
+  if (isTransient(full, status, rules)) {
     return { error: { kind: 'transient', message: `Copilot API error${status === undefined ? '' : ` ${String(status)}`}: ${text}`, details: { ...(status === undefined ? {} : { status }) } } };
   }
-  if (status === 401 || status === 403 || isLoginText(text, rules)) {
+  if (status === 401 || status === 403 || isLoginText(full, rules)) {
     return { error: { kind: 'permanent', message: `Copilot login problem: ${text}`, details: { ...(status === undefined ? {} : { status }) } } };
   }
-  if (MODEL_PATTERN.test(text)) {
+  if (MODEL_PATTERN.test(full)) {
     return { error: { kind: 'permanent', message: `Copilot model problem: ${text}`, details: {} } };
   }
   return { outcome: { status: 'failed', message: text, ...common(summary) } };
@@ -95,7 +102,7 @@ function completed(summary: StreamSummary): Decision {
 
 function classifyStderr(text: string, rules: OutcomeRules): Decision | undefined {
   const cut = text.slice(0, 300);
-  if (isTransient(text, text, undefined, rules)) return { error: { kind: 'transient', message: `Copilot API error: ${cut}`, details: {} } };
+  if (isTransient(text, undefined, rules)) return { error: { kind: 'transient', message: `Copilot API error: ${cut}`, details: {} } };
   if (isLoginText(text, rules)) return { error: { kind: 'permanent', message: `Copilot login problem: ${cut}`, details: {} } };
   if (MODEL_PATTERN.test(text)) return { error: { kind: 'permanent', message: `Copilot model problem: ${cut}`, details: {} } };
   return undefined;
