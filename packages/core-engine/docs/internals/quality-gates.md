@@ -90,7 +90,7 @@ A path in a diff header can be quoted. `diff-paths.ts` is the only reader of the
 5. A changed file that is not in the `touches` list of the plan. A file that belongs to another running part adds a dependency.
 6. A secret in the diff. `gitleaks stdin` scans the text, and `gitleaks dir` scans binary files in a temp folder.
 
-The rules of `gitleaks` come from the `.gitleaks.toml` of the merge base, never from the checkout, because the agent can write that file. The report never holds the secret.
+The rules of `gitleaks` come from the `.gitleaks.toml` of the merge base, never from the checkout, because the agent can write that file. For the same reason a `gitleaks:allow` comment does not hide a secret (`--ignore-gitleaks-allow`). To allow a test value, add it to the allowlist in `.gitleaks.toml` of the base branch. The report never holds the secret.
 
 The matcher for paths is `glob.ts`. It supports `*`, `**`, `?` and `{a,b}`. A pattern that is too long or has too many options matches every path, which is the careful answer.
 

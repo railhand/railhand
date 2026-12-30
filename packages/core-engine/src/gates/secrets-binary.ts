@@ -170,7 +170,7 @@ export async function scanBinaries(ctx: ToolContext, files: readonly FileDiff[],
   }
   if (staged.length === 0) return { status: 'OK', violations: [], skipped };
   const report = join(folder, 'binary-report.json');
-  const args = ['dir', root, '--exit-code', String(LEAK_EXIT), '--report-format', 'json', '--report-path', report, '--no-banner', '--redact', '--max-archive-depth', ARCHIVE_DEPTH, '--max-target-megabytes', '50'];
+  const args = ['dir', root, '--exit-code', String(LEAK_EXIT), '--report-format', 'json', '--report-path', report, '--no-banner', '--redact', '--ignore-gitleaks-allow', '--max-archive-depth', ARCHIVE_DEPTH, '--max-target-megabytes', '50'];
   if (configFile !== undefined) args.push('--config', configFile);
   try {
     const result = await ctx.exec(program, args, { cwd: folder, env: ctx.env, timeoutMs: timeoutMs(ctx.profile, 'gitleaks') });
