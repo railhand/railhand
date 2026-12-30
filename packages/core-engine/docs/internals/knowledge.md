@@ -66,6 +66,8 @@ An agent writes the text of a knowledge file, so the engine checks it before it 
 1. `checkKnowledgeFile` checks the front matter, the required sections, the rule IDs, the size against `knowledge.maxFileKb` and links. It has no I/O.
 2. `checkBeforeSave` adds a scan for secrets with `gitleaks dir` on a temp folder.
 3. A file that fails the checks is not saved. The old file stays, and the log tells the reason.
+
+A `profile.md` of an agent is also checked as the engine reads it. Its front matter must be valid YAML with values of the right type, for example a text in `env` and in each command. Else it is not saved.
 4. The old version moves to `history/` so that a running story can read the version it started with.
 
 ## The profile gate and the approval

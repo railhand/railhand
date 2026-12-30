@@ -143,3 +143,24 @@ test('TC-507 a secret that a cut of the log divides does not reach fix-profile',
     assert.match(excerpt, /\*\*\*/);
   }
 });
+
+test('an analysis whose profile cannot be read saves no profile and blocks', async (t) => {
+  const rig = await makeRig(t);
+  rig.units.analyzeQueue = [{ ok: true, result: knowledge({ profile: profileText({}, { env: { CI: true } }) }) }];
+  const result = await rig.service.prepare(REPO, STORY);
+  assert.equal(result.status, 'blocked');
+  assert.match(result.reason, /profile\.md could not be made.*env\.CI/);
+  await assert.rejects(stat(join(dirOf(rig.root), 'profile.md')));
+});
+
+test('a fix-profile result that cannot be read does not replace the profile', async (t) => {
+  const rig = await makeRig(t);
+  rig.commandResults.mvn = { exitCode: 1, output: 'fail', timedOut: false };
+  rig.units.fixQueue = [{ ok: true, result: { changed: true, content: 'mvn -B verify\n\n## Change log\n\n- fix\n', changeLogLine: 'fix 1' } }];
+  await rig.service.prepare(REPO, STORY);
+  await approve(rig);
+  const result = await rig.service.prepare(REPO, STORY);
+  assert.equal(result.status, 'blocked');
+  assert.match(result.reason, /profile\.md was not saved.*no valid front matter/);
+  assert.match(await readFile(join(dirOf(rig.root), 'profile.md'), 'utf8'), /fullCheck: mvn clean verify/);
+});

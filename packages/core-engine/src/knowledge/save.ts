@@ -15,9 +15,13 @@ export function inputsHashFor(ctx: Pick<KnowledgeContext, 'inventory'>, kind: Co
   return inputsHashOf(ctx.inventory, KIND_CATEGORIES[kind]);
 }
 
-/** Sets `verified: false` in the front matter, and adds the section `## Differences` when the analysis found differences (AC-503.2). */
+/**
+ * Sets `verified: false` in the front matter, and adds the section `## Differences` when the analysis found differences (AC-503.2).
+ * A text without valid front matter stays as it is, so the check of a save still sees what the agent wrote and refuses it.
+ */
 export function prepareProfile(content: string, differences: readonly string[]): string {
-  const doc = parseDocument(content) ?? { data: {}, body: content };
+  const doc = parseDocument(content);
+  if (doc === undefined) return content;
   const body = differences.length === 0 ? doc.body : setSection(doc.body, 'Differences', differences.map((line) => `- ${line}`).join('\n'));
   return renderDocument({ ...doc.data, verified: false }, body);
 }
@@ -73,12 +77,23 @@ export function promptLimitKb(maxFileKb: number): string {
 }
 
 /**
+ * Why the engine cannot read the profile that the agent wrote. Such a text must not replace a good `profile.md`: with it the gates
+ * run no command, or the profile check blocks every story of the repository (AC-505.3).
+ * It reads the content of the agent, before the orchestrator adds its own front matter.
+ */
+function readProblems(kind: CoreKind, content: string): string[] {
+  if (kind !== 'profile') return [];
+  const read = readProfile(content);
+  return read.ok ? [] : [read.reason];
+}
+
+/**
  * The problems that would make a save refuse the content of the agent, without the secret scan (AC-505.2).
  * It is the same text and the same checks as `saveCoreFile`, so a save never fails for a reason that this list did not show.
  */
 export function saveProblems(ctx: KnowledgeContext, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): string[] {
   const { text } = coreText(ctx, kind, content, previous);
-  return checkKnowledgeFile(text, kind, ctx.options.config.knowledge.maxFileKb).map((finding) => finding.message);
+  return [...readProblems(kind, content), ...checkKnowledgeFile(text, kind, ctx.options.config.knowledge.maxFileKb).map((finding) => finding.message)];
 }
 
 /**
@@ -99,6 +114,8 @@ export function checkCoreContent(ctx: KnowledgeContext, kind: CoreKind, content:
 export async function saveCoreFile(ctx: KnowledgeContext, store: KnowledgeStore, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): Promise<SaveResult> {
   const { text, now } = coreText(ctx, kind, content, previous);
   const name = `${kind}.md`;
+  const unreadable = readProblems(kind, content);
+  if (unreadable.length > 0) return { ok: false, message: `${name} was not saved: ${unreadable.join('. ')}` };
   const findings = await checkBeforeSave(text, kind, ctx.options.config.knowledge.maxFileKb, ctx.scan);
   if (findings.length > 0) return { ok: false, message: `${name} was not saved: ${describeFindings(findings)}` };
   if (previous !== undefined) await store.archive(name, now);
