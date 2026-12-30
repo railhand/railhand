@@ -13,9 +13,8 @@ import type { Engine } from './build.ts';
  */
 export async function runQueuedKnowledge(engine: Engine, args: string[], deps: KnowledgeCommandDeps, io: CommandIo, stopping: boolean): Promise<number> {
   const [sub, name] = args;
-  if (name === undefined) return knowledgeCommand(args, deps, io);
-  if (sub === 'clear' && engine.mutex.isBusy(name)) throw new RequestLater(`A knowledge step of ${name} runs`);
-  if (sub !== 'refresh') return knowledgeCommand(args, deps, io);
+  if (sub === 'clear' && name !== undefined && engine.mutex.isBusy(name)) throw new RequestLater(`A knowledge step of ${name} runs`);
+  if (sub !== 'refresh' || name === undefined) return knowledgeCommand(args, deps, io);
   if (engine.leadCfg.killSwitch || stopping) {
     io.err(`The refresh of ${name} did not start, because the kill switch is on or the process stops. Run it again later.`);
     return 1;

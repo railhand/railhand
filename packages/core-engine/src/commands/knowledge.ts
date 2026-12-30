@@ -138,8 +138,9 @@ async function prepareNow(deps: KnowledgeCommandDeps, repo: RepoRef, name: strin
     // A stopped run gives no result that counts.
     if (!stopped()) return result;
   } catch (error) {
-    if (!stopped() && !isOrchError(error)) throw error;
+    // An abort can end in any error, so only a run that was not stopped reports it.
     if (!stopped()) {
+      if (!isOrchError(error)) throw error;
       io.err(errorMessage(error));
       return undefined;
     }
