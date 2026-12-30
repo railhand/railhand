@@ -26,6 +26,7 @@ The installable product: the `railhand` binary with all open source modules and 
 - AC-1001.3 THE package SHALL ship `examples/config/local-markdown.yaml`, `local-atlassian.yaml`, `github-actions.yaml` and `service.yaml` with placeholder values only, and each SHALL pass `railhand config show --config <file>` with the needed environment variables set to dummy values.
 - AC-1001.4 (M7) `packages/cli/package.json` SHALL have `@railhand/pi` in `dependencies`, so `doctor` lists it (AC-1001.2).
 - AC-1001.5 (M7) THE package SHALL ship `examples/config/local-model.yaml` with `modules.agent: pi` and `localModel: { provider: splash }`, using only placeholder values. The file SHALL pass `railhand config show --config <file>` without any environment variable. `config show` makes no probe.
+- AC-1001.6 THE pack smoke test (gate G-10) SHALL install the tarball of each login plugin (`auth-oidc`, `auth-ldap`) with `plugin add` and load the installed plugin.
 
 #### FR-1002 GitHub Actions example (M5)
 - AC-1002.1 `examples/github-actions/railhand.yml` SHALL have the triggers `schedule` (every 10 minutes), `workflow_dispatch` with the input `issue` and the input `action` (`run`, `resume` or `cancel`, default `run`), and optional `issue_comment` and `pull_request_review`. WHEN the action is `resume` or `cancel` THE workflow SHALL run `railhand resume <key>` or `railhand cancel <key>` for the input `issue`, because there is no running process that could read a request. THE workflow SHALL install `gitleaks` in both jobs, because every start scans the skills of the prompt pack, and SHALL run the `install.cjs` of `@anthropic-ai/claude-code` after the install with `--ignore-scripts`, because the native binary of the agent is installed by it.
@@ -45,6 +46,7 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 #### FR-1004 Release
 - AC-1004.1 THE `release.yml` workflow SHALL publish the packages to the public npm registry with npm provenance (trusted publishing), only from a tag `v*` on `main`, and only after all CI jobs pass.
 - AC-1004.2 WHEN the publish of all packages fails THE release job SHALL publish each package whose version is not on the registry yet, in the order of the workspaces, so that a second run of the job can finish a partly done publish.
+- AC-1004.3 BEFORE the publish THE release job SHALL copy each bundled dependency of a package, and what it needs, into the `node_modules` folder of that package, because npm leaves a missing one out of the published package without an error.
 
 ## 3. Design
 
@@ -56,6 +58,8 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 | `packages/cli/examples/github-actions/railhand.yml` | FR-1002 |
 | `packages/cli/Dockerfile`, `packages/cli/.dockerignore` | FR-1003 |
 | `.github/workflows/release.yml`, `scripts/publish-missing.ts` | FR-1004 |
+| `scripts/bundle-deps.ts` | AC-1004.3 |
+| `scripts/pack-smoke.ts` | AC-1001.2, AC-1001.6 |
 
 `run-once --list-due --json` is defined in AC-809.4.
 
@@ -72,6 +76,8 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 | TC-1007 | AC-1001.4, AC-1001.5 | `examples/config/local-model.yaml`, no environment variable of the config, and `packages/cli/package.json` | `config show --config <file>`, and read the package file | exit 0 and 0 HTTP requests, and `@railhand/pi` is in `dependencies` |
 | TC-1008 | AC-N03.5 | the script runner and the gitleaks installer | run `npm --version`, choose the `tar` program | `npm` starts on every system. Windows uses `%SystemRoot%\System32\tar.exe` when it exists, else `tar` of `PATH`. A failed unpack gives a warning that gitleaks is not installed |
 | TC-1009 | AC-1004.2 | a fake `npm` and a fake registry on `127.0.0.1`, one version already published | `scripts/publish-missing.ts`, and a read of `release.yml` | only the missing packages are published, in order, the first failed publish stops the script, another error of the registry publishes nothing, and the publish step runs the script after a failure |
+| TC-1010 | AC-1004.3 | a workspace with a package that bundles a dependency of the root folder, then with that dependency not installed, and `release.yml` | `scripts/bundle-deps.ts`, and a read of `release.yml` | the dependency and what it needs are copied into the package folder once, a missing one stops the script, and the release job runs the script before `npm publish` |
+| TC-1011 | AC-1001.6, AC-1004.3 | a fake `npm` and a fake `railhand`, and a login plugin with a bundled dependency | `scripts/pack-smoke.ts` | the tarball must hold the bundled dependency, each login plugin is added and loaded, a refusal or a load error fails the gate, and the copies are removed |
 
 ## 5. Traceability
 
@@ -82,3 +88,5 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 | FR-1003 | TC-1004, TC-1005 | T-33 |
 | FR-1004 | TC-1005, TC-1009 | T-33 |
 | NFR-03 | TC-1008 | T-86 |
+| FR-1001 | TC-1011 | T-87 |
+| FR-1004 | TC-1010 | T-87 |

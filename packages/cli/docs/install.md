@@ -174,7 +174,7 @@ A plugin is a package that `railhand` loads from the folder `plugins.dir`. The d
    railhand plugin list
    ```
 
-The command `plugin add` uses `npm` and `tar`. It refuses a package with a link or a special file. It also refuses a package that has runtime dependencies and no `npm-shrinkwrap.json`. See the [CLI reference](../../core-engine/docs/guide/cli-reference.md) and [Write a custom module](../../core-engine/docs/guide/write-a-custom-module.md).
+The command `plugin add` uses `npm` and `tar`. It refuses a package with a link or a special file. It also refuses a package that does not contain one of its runtime dependencies and has no `npm-shrinkwrap.json`. See the [CLI reference](../../core-engine/docs/guide/cli-reference.md) and [Write a custom module](../../core-engine/docs/guide/write-a-custom-module.md).
 
 ## Add the login modules
 
@@ -194,7 +194,7 @@ npm pack --workspace @railhand/auth-oidc
 node packages/cli/dist/bin.js plugin add ./railhand-auth-oidc-0.1.0.tgz
 ```
 
-The package `auth-ldap` has the runtime dependency `ldapts`. Its `plugin add` stops with exit code 2 until the package has a file `npm-shrinkwrap.json`. See the [README of auth-ldap](../../modules/auth-ldap/README.md). The overviews of the two modules are [auth-oidc](../../modules/auth-oidc/docs/overview.md) and [auth-ldap](../../modules/auth-ldap/docs/overview.md).
+The package `auth-ldap` brings its library `ldapts` inside the package. Version `0.1.0` does not, so `plugin add` stops with exit code 2. For a tarball of `auth-ldap` from a clone, run `node scripts/bundle-deps.ts` before `npm pack`. See the [README of auth-ldap](../../modules/auth-ldap/README.md). The overviews of the two modules are [auth-oidc](../../modules/auth-oidc/docs/overview.md) and [auth-ldap](../../modules/auth-ldap/docs/overview.md).
 
 ## Common problems
 

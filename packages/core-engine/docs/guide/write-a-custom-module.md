@@ -113,7 +113,7 @@ The field `railhand` of `package.json` is the manifest. This is the file of the 
 | `provides.adapters` | One entry for each adapter: the port and the adapter ID. |
 | `provides.commands` | Optional. Names of commands that appear as `railhand <module id> <name>`. |
 
-`zod` is a peer dependency. It must have the same major version as the `zod` of `core-api`, or the start stops. Your module has no other runtime dependency in this example. A package with runtime dependencies needs `npm-shrinkwrap.json` for `railhand plugin add`.
+`zod` is a peer dependency. It must have the same major version as the `zod` of `core-api`, or the start stops. Your module has no other runtime dependency in this example. For `railhand plugin add`, a package with runtime dependencies names them in `bundleDependencies`, so they are inside the package. A `npm-shrinkwrap.json` works too, but npm 12 cannot make one.
 
 ## Write the provider
 
@@ -303,7 +303,7 @@ There are two ways. Both end in `plugins.dir`, which is `~/.railhand/plugins` by
    railhand plugin add ./custom-notifier-example-0.0.0.tgz
    ```
 
-   The command unpacks the package into `plugins.dir`. It refuses a package with a link or a special file, and a package with runtime dependencies and no `npm-shrinkwrap.json`.
+   The command unpacks the package into `plugins.dir`. It refuses a package with a link or a special file. It also refuses a package that does not contain one of its runtime dependencies and has no `npm-shrinkwrap.json`.
 
 Then select the module in the config and check the setup:
 

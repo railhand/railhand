@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import type { Runner, RunnerResult } from '../lib/pack.ts';
@@ -91,21 +92,30 @@ interface Call {
   args: string[];
   cwd: string;
   json?: string;
+  env?: NodeJS.ProcessEnv;
+}
+
+/** What `npm pack --json` prints for the package of a folder. */
+async function fakePack(cwd: string, byName: boolean): Promise<RunnerResult> {
+  const name = (JSON.parse(await readFile(join(cwd, 'package.json'), 'utf8')) as { name: string }).name;
+  const cli = name === '@s/cli';
+  const files = ['package.json', 'dist/index.js', ...(cli ? ['dist/bin.js', ...['local-markdown', 'local-atlassian', 'github-actions', 'service'].map((entry) => `examples/config/${entry}.yaml`)] : [])];
+  // Like npm, the pack takes a bundled dependency only from the `node_modules` folder of the package.
+  const own = await readdir(join(cwd, 'node_modules')).catch(() => []);
+  files.push(...own.map((entry) => `node_modules/${entry}/package.json`));
+  const filename = `${name.replace('@', '').replace('/', '-')}-0.1.0.tgz`;
+  const packed = { name, filename, files: files.map((path) => ({ path })) };
+  // npm 12 prints an object with the package names as keys, older versions print a list.
+  return { code: 0, stdout: JSON.stringify(byName ? { [name]: packed } : [packed]), stderr: '' };
 }
 
 /** A runner that fakes npm and the installed `railhand`. `failOffline` makes the offline install fail. */
-function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: string; doctorCode?: number; installCode?: number; byName?: boolean } = {}): Runner {
+function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: string; doctorCode?: number; installCode?: number; byName?: boolean; addCode?: number; loadCode?: number } = {}): Runner {
   return async (command, args, run): Promise<RunnerResult> => {
-    calls.push({ command, args, cwd: run.cwd, ...(args[0] === 'install' ? { json: await readFile(join(run.cwd, 'package.json'), 'utf8') } : {}) });
-    if (args[0] === 'pack') {
-      const name = (JSON.parse(await readFile(join(run.cwd, 'package.json'), 'utf8')) as { name: string }).name;
-      const cli = name === '@s/cli';
-      const files = ['package.json', 'dist/index.js', ...(cli ? ['dist/bin.js', ...['local-markdown', 'local-atlassian', 'github-actions', 'service'].map((entry) => `examples/config/${entry}.yaml`)] : [])];
-      const filename = `${name.replace('@', '').replace('/', '-')}-0.1.0.tgz`;
-      const packed = { name, filename, files: files.map((path) => ({ path })) };
-      // npm 12 prints an object with the package names as keys, older versions print a list.
-      return { code: 0, stdout: JSON.stringify(options.byName === true ? { [name]: packed } : [packed]), stderr: '' };
-    }
+    calls.push({ command, args, cwd: run.cwd, env: run.env, ...(args[0] === 'install' ? { json: await readFile(join(run.cwd, 'package.json'), 'utf8') } : {}) });
+    if (command === process.execPath) return { code: options.loadCode ?? 0, stdout: '', stderr: 'ERR_MODULE_NOT_FOUND' };
+    if (args[0] === 'plugin') return { code: options.addCode ?? 0, stdout: '', stderr: 'refused' };
+    if (args[0] === 'pack') return await fakePack(run.cwd, options.byName === true);
     if (args[0] === 'install') {
       if (options.installCode !== undefined) return { code: options.installCode, stdout: '', stderr: 'boom' };
       if (options.failOffline === true && args.includes('--offline')) return { code: 1, stdout: '', stderr: 'ENOTCACHED' };
@@ -215,4 +225,52 @@ test('TC-1001 packSmoke reports a finding when npm pack prints text that is not 
   const { code, log } = await run(t, runner);
   assert.equal(code, 1);
   assert.match(log.join('\n'), /FAIL: npm pack of @s\/\w+ printed no JSON/);
+});
+
+/** The same workspace, where the login plugin bundles the library `left` that the workspace installs at the root. */
+function bundledTree(): Record<string, string> {
+  return {
+    ...tree(),
+    'packages/login/package.json': pkg({ name: '@s/login', dependencies: { left: '1.0.0' }, bundleDependencies: ['left'], ...manifest }),
+    'node_modules/left/package.json': pkg({ name: 'left' }),
+  };
+}
+
+const BUNDLED_LISTING = { doctor: '@s/mod 0.1.0 (module x, distribution)' };
+
+test('TC-1011 checkTarballFiles needs each bundled dependency in the tarball', () => {
+  const login = { name: '@s/login', isCli: false, bundled: ['left'] };
+  assert.deepEqual(checkTarballFiles(login, ['dist/index.js', 'node_modules/left/package.json']), []);
+  assert.match(checkTarballFiles(login, ['dist/index.js']).join('\n'), /@s\/login: the tarball does not hold the bundled dependency left/);
+});
+
+test('TC-1011 packSmoke installs each login plugin with plugin add, loads it and removes the copies', async (t) => {
+  const root = await makeTree(t, bundledTree());
+  const calls: Call[] = [];
+  const { code, log } = await run(t, fakeRunner(calls, BUNDLED_LISTING), { root });
+  assert.equal(code, 0, log.join('\n'));
+  const added = calls.find((call) => call.args[0] === 'plugin');
+  assert.equal(added?.args[1], 'add');
+  assert.equal(basename(added.args[2] ?? ''), 's-login-0.1.0.tgz');
+  assert.ok(added.env?.RAILHAND__PLUGINS__DIR !== undefined);
+  const loaded = calls.find((call) => call.command === process.execPath);
+  assert.match(loaded?.args.at(-1) ?? '', /^file:.*\/s-login\/dist\/index\.js$/);
+  assert.equal(existsSync(join(root, 'packages', 'login', 'node_modules', 'left')), false);
+});
+
+test('TC-1011 packSmoke fails when plugin add refuses a login plugin or the plugin does not load', async (t) => {
+  const refused = await run(t, fakeRunner([], { ...BUNDLED_LISTING, addCode: 2 }), { root: await makeTree(t, bundledTree()) });
+  assert.equal(refused.code, 1);
+  assert.match(refused.log.join('\n'), /FAIL: plugin add of @s\/login ended with exit code 2: refused/);
+  const broken = await run(t, fakeRunner([], { ...BUNDLED_LISTING, loadCode: 1 }), { root: await makeTree(t, bundledTree()) });
+  assert.equal(broken.code, 1);
+  assert.match(broken.log.join('\n'), /FAIL: @s\/login does not load after plugin add: ERR_MODULE_NOT_FOUND/);
+});
+
+test('TC-1011 packSmoke fails when a bundled dependency is not installed', async (t) => {
+  const files = bundledTree();
+  delete files['node_modules/left/package.json'];
+  const { code, log } = await run(t, fakeRunner([], BUNDLED_LISTING), { root: await makeTree(t, files) });
+  assert.equal(code, 1);
+  assert.match(log.join('\n'), /the bundled dependency left is not installed/);
 });

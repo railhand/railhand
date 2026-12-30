@@ -17,6 +17,8 @@ export interface PackageInfo {
   readonly private: boolean;
   /** Names in `dependencies`. */
   readonly dependencies: string[];
+  /** Names in `bundleDependencies`. The tarball must hold them. */
+  readonly bundled: string[];
   /** True when `package.json` has an `railhand` field, so the plugin loader takes it. */
   readonly plugin: boolean;
 }
@@ -42,6 +44,7 @@ interface RawPackage {
   version?: string;
   private?: boolean;
   dependencies?: Record<string, string>;
+  bundleDependencies?: string[];
   railhand?: unknown;
 }
 
@@ -57,6 +60,7 @@ export async function readWorkspacePackages(root: string): Promise<PackageInfo[]
       version: raw.version ?? '0.0.0',
       private: raw.private === true,
       dependencies: Object.keys(raw.dependencies ?? {}),
+      bundled: raw.bundleDependencies ?? [],
       plugin: raw.railhand !== undefined,
     });
   }
@@ -88,13 +92,14 @@ export function projectJson(cliName: string, tarballs: Record<string, string>): 
 }
 
 /**
- * What a packed package must contain: `dist`, the `docs` folder when the package has one (AC-2301.3),
- * and for the cli also the bin file and the example configs.
+ * What a packed package must contain: `dist`, the `docs` folder when the package has one (AC-2301.3), each bundled
+ * dependency (AC-1004.3), and for the cli also the bin file and the example configs.
  */
-export function checkTarballFiles(pack: { name: string; isCli: boolean; hasDocs?: boolean }, files: readonly string[]): string[] {
+export function checkTarballFiles(pack: { name: string; isCli: boolean; hasDocs?: boolean; bundled?: readonly string[] }, files: readonly string[]): string[] {
   const findings: string[] = [];
   if (!files.some((file) => file.startsWith('dist/'))) findings.push(`${pack.name}: the tarball has no dist folder. Run npm run build first`);
   if (pack.hasDocs === true && !files.some((file) => file.startsWith('docs/'))) findings.push(`${pack.name}: the tarball has no docs folder. Add "docs" to "files" of package.json`);
+  for (const name of pack.bundled ?? []) if (!files.includes(`node_modules/${name}/package.json`)) findings.push(`${pack.name}: the tarball does not hold the bundled dependency ${name}`);
   if (!pack.isCli) return findings;
   const wanted = ['dist/bin.js', ...EXAMPLE_CONFIGS.map((name) => `examples/config/${name}.yaml`)];
   for (const file of wanted) if (!files.includes(file)) findings.push(`${pack.name}: the tarball has no ${file}`);
@@ -130,7 +135,7 @@ export async function packOne(info: PackageInfo, tarDir: string, options: PackOp
   if (packed === undefined) return { findings: [`npm pack of ${info.name} printed no JSON with a tarball`] };
   const isCli = info.name === (options.cliName ?? CLI_NAME);
   const hasDocs = await exists(join(info.dir, 'docs'));
-  return { filename: packed.filename, findings: checkTarballFiles({ name: info.name, isCli, hasDocs }, packed.files.map((entry) => entry.path)) };
+  return { filename: packed.filename, findings: checkTarballFiles({ name: info.name, isCli, hasDocs, bundled: info.bundled }, packed.files.map((entry) => entry.path)) };
 }
 
 /**

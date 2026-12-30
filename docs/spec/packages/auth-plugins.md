@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-01
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -41,6 +41,7 @@ Two optional login plugins for the web UI, installed with `railhand plugin add`.
 - AC-1902.10 WHEN a user name has 50 failed logins in 15 minutes from all sources together THE plugin SHALL refuse new tries for that user name from every source for 15 minutes.
 - AC-1902.11 THE plugin SHALL keep the source table, the pair table and the user name table apart, each with a fixed maximum size, and SHALL remove the oldest entry first. An entry that is locked SHALL be removed only when no entry without a lock is left in that table.
 - AC-1902.12 THE plugin SHALL log a refused login with a reason and a keyed hash of the user name only, and SHALL NOT log a password or an address.
+- AC-1902.13 THE package SHALL bring its runtime dependencies inside its archive (`bundleDependencies`), so `plugin add` installs it without `npm ci` (AC-211.7).
 
 ## 3. Design
 
@@ -74,7 +75,7 @@ A try is refused when one of the tables has a lock for its key. A refusal by the
 - `auth-ldap` `check()` text for an unreachable directory is `The directory at <host> is not reachable: <reason>`. For an `AggregateError` (a host with an IPv4 and an IPv6 address, where all fail) the reason joins the messages of the inner errors, or their error codes when a message is empty. It is never empty. The text for a missing password variable at `doctor` comes from `create()`: `The environment variable X (ldap.bindPasswordEnv) is not set`.
 - `auth-ldap` behind a reverse proxy: the source of a login is the address that `web-ui` gives. Without `web.trustedProxies` of `web-ui` it is the address of the proxy, so all users share one source limit (AC-1902.8).
 - `auth-ldap` in the AND form gives the user no groups. With `web.roles` set, every such user is a `viewer` (AC-1705.3).
-- `auth-ldap` has the runtime dependency `ldapts`, so `railhand plugin add @railhand/auth-ldap` stops with exit code 2 until the package has an `npm-shrinkwrap.json` (AC-211.2). The file is a step of the release, and T-35 stays open for it. `auth-oidc` has no runtime dependency, so it installs without the file.
+- `auth-ldap` brings `ldapts` inside its package (AC-1902.13). It needs a `railhand` of the same release or a newer one, because an older `plugin add` asks for `npm-shrinkwrap.json`. Version `0.1.0` has neither the file nor the bundled dependency and cannot be installed. `auth-oidc` has no runtime dependency.
 
 ## 4. Test cases
 
@@ -98,6 +99,7 @@ A try is refused when one of the tables has a lock for its key. A refusal by the
 | TC-1916 | AC-1902.11 | tables with a small maximum size, a lock in each table, then a flood of other keys | `begin` | the size stays at the maximum, quiet keys go first, a flood of one table does not remove a lock of another |
 | TC-1917 | AC-1902.12 | a refusal by the source limit, with a typed password and an address | logs and error | no password text, no address, no clear user name |
 | TC-1918 | AC-1902.8 | IPv6 addresses of one /64 in short and long form, another /64, a zone id, and an IPv4 address mapped into IPv6 in dotted and hex form | `sourceKey` | one key for the same /64, another key for the other /64, no zone id in the key, the IPv4 key for the mapped address |
+| TC-1919 | AC-1902.13 | `package.json` of `auth-ldap` | read it | `bundleDependencies` names every entry of `dependencies`, which is `ldapts` |
 
 ## 5. Traceability
 
@@ -105,3 +107,4 @@ A try is refused when one of the tables has a lock for its key. A refusal by the
 |---|---|---|
 | FR-1901 | TC-1901 to TC-1904, TC-1909 | T-34 |
 | FR-1902 | TC-1905 to TC-1918 | T-35 |
+| FR-1902 | TC-1919 | T-87 |

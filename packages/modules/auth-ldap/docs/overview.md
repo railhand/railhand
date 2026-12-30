@@ -100,7 +100,7 @@ Before you configure `auth-ldap`, prepare these items:
 - **A read-only service account** in the directory that can read users and groups under `ldap.baseDn`. No write permission is needed.
 - **An environment variable for the bind password** named by `ldap.bindPasswordEnv`. Never place passwords in YAML.
 - **`web-ui` service configuration:** `web.auth: ldap`, an `https` `web.publicUrl` and a secret of at least 32 characters in `web.sessionSecretEnv`. See the [README of web-ui](../../web-ui/README.md).
-- **Plugin installation:** version `0.1.0` of `auth-ldap` cannot be installed with `railhand plugin add`. The published package has no `npm-shrinkwrap.json`, so the command exits with code 2. See [Troubleshooting](troubleshooting.md#plugin-add-stops-with-exit-code-2).
+- **Plugin installation:** use `railhand plugin add` with a version of `auth-ldap` that is newer than `0.1.0`, and a `railhand` of the same release or newer. Version `0.1.0` cannot be installed with `railhand plugin add`. See [Troubleshooting](troubleshooting.md#plugin-add-stops-with-exit-code-2).
 
 > [!WARNING]
 > This module controls access to an admin web interface. Only `ldap.allowedGroups` (with a `groupFilter` that has `{dn}` or `{username}`) or a `ldap.groupFilter` without a placeholder limits the access. In every other case, each user matched by `ldap.userFilter` can sign in. Without `web.roles` of `web-ui`, each of them is an `admin`. Automated tests use a fake directory only, so run the manual check in the [README](../README.md#manual-check-a-person-with-a-real-directory) against your real directory before production use.

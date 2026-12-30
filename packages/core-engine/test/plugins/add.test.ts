@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { tempDir } from '@railhand/core-testkit';
 import { addPlugin, pluginFolderName, type ExecFn } from '../../src/plugins/add.ts';
@@ -107,4 +107,56 @@ test('TC-224 name@version is fetched with npm pack, and failures of npm pack and
 test('TC-224 the folder name of a scoped package has no slash', () => {
   assert.equal(pluginFolderName('@yourcompany/plug'), 'yourcompany-plug');
   assert.equal(pluginFolderName('plain'), 'plain');
+});
+
+/** The `package.json` of a dependency that a package brings in its `node_modules` folder. */
+const bundled = (folder: string, dependencies: Record<string, string> = {}): Record<string, string> => ({
+  [`node_modules/${folder}/package.json`]: JSON.stringify({ name: folder, version: '1.0.0', dependencies }),
+});
+
+test('TC-283 a package that brings all its dependencies installs with no npm ci, also with a shrinkwrap', async (t) => {
+  const root = await tempDir(t);
+  // `left` needs `deep` next to it and `inner` in its own folder.
+  const files = { ...bundled('left', { deep: '1.0.0', inner: '1.0.0' }), ...bundled('deep'), ...bundled('left/node_modules/inner') };
+  for (const [name, extra] of [['plain', {}], ['locked', { 'npm-shrinkwrap.json': '{}' }]] as const) {
+    const file = await tarball(root, pkg({ dependencies: { left: '1.0.0' } }), { ...files, ...extra });
+    const calls: Call[] = [];
+    const { io } = makeIo();
+    assert.equal(await addPlugin({ source: file, pluginsDir: `${root}/${name}`, exec: fakeExec(calls), tmpDir: root, env: {}, io }), 0);
+    assert.ok(existsSync(`${root}/${name}/yourcompany-plug/node_modules/deep/package.json`));
+    assert.equal(calls.some((call) => call.command === 'npm'), false);
+  }
+});
+
+test('TC-284 a dependency that is not in the package and has no shrinkwrap exits 2 and is named', async (t) => {
+  const root = await tempDir(t);
+  const cases = [
+    // `left` is in the package, but its own dependency `deep` is not.
+    { dependencies: { left: '1.0.0' }, files: bundled('left', { deep: '1.0.0' }), missing: 'deep' },
+    // A name that leaves the package folder never counts as present.
+    { dependencies: { '../outside': '1.0.0' }, files: {}, missing: '../outside' },
+  ];
+  for (const { dependencies, files, missing } of cases) {
+    const file = await tarball(root, pkg({ dependencies }), files);
+    const calls: Call[] = [];
+    const { io, err } = makeIo();
+    assert.equal(await addPlugin({ source: file, pluginsDir: `${root}/plugins`, exec: fakeExec(calls), tmpDir: root, env: {}, io }), 2);
+    assert.ok(err.join('\n').includes(`does not contain the runtime dependency ${missing} and has no npm-shrinkwrap.json`), err.join('\n'));
+    assert.equal(existsSync(`${root}/plugins`), false);
+    assert.equal(calls.some((call) => call.command === 'npm'), false);
+  }
+});
+
+test('TC-285 npm ci gets the shrinkwrap as package-lock.json, because npm 12 does not read a shrinkwrap', async (t) => {
+  const root = await tempDir(t);
+  const lock = '{"lockfileVersion":3}';
+  const file = await tarball(root, pkg({ dependencies: { left: '1.0.0' } }), { 'npm-shrinkwrap.json': lock });
+  let seen: string | undefined;
+  const exec = fakeExec([], () => {
+    seen = readFileSync(`${root}/plugins/yourcompany-plug/package-lock.json`, 'utf8');
+    return {};
+  });
+  const { io } = makeIo();
+  assert.equal(await addPlugin({ source: file, pluginsDir: `${root}/plugins`, exec, tmpDir: root, env: {}, io }), 0);
+  assert.equal(seen, lock);
 });

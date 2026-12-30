@@ -69,12 +69,13 @@ The values come from command-line arguments, environment variables, one YAML fil
 - AC-210.3 THE start SHALL stop when: two items have the same ID and none of them is in `replaces`, two plugins replace the same item, an item in `replaces` does not exist in the pack, a replacing prompt (of a plugin, or a file in `prompts.overrideDir`) has another `outputSchema` than the original, or a manifest names a prompt, role or skill that the plugin does not contain. A replacing prompt whose header is not valid YAML gives an error that names the YAML problem and the file.
 
 #### FR-211 `plugin add`
-- AC-211.1 `railhand plugin add <tarball | name@version>` SHALL unpack the package into `<plugins.dir>/<name>/` and run `npm ci --omit=dev --ignore-scripts` there.
-- AC-211.2 IF the package has runtime dependencies and no `npm-shrinkwrap.json` THEN THE command SHALL stop with exit code 2 and write nothing.
+- AC-211.1 `railhand plugin add <tarball | name@version>` SHALL unpack the package into `<plugins.dir>/<name>/`. WHERE the package has `npm-shrinkwrap.json` and does not bring its runtime dependencies (AC-211.7) THE command SHALL copy that file to `package-lock.json` and run `npm ci --omit=dev --ignore-scripts` there. The copy is needed because npm 12 does not read `npm-shrinkwrap.json`.
+- AC-211.2 IF a runtime dependency of the package, direct or indirect, is not in the package and the package has no `npm-shrinkwrap.json` THEN THE command SHALL stop with exit code 2 and write nothing. THE message SHALL name the dependency.
 - AC-211.3 IF the unpacked package has a symbolic link, a hard link or a special file (for example a pipe) THEN THE command SHALL stop with exit code 2 and write nothing. The command checks the unpacked folder with `lstat`, not the program `tar`.
 - AC-211.4 WHEN a step after the copy fails (`npm ci`, the peer links or another error) THE command SHALL remove the half made folder in `plugins.dir`.
 - AC-211.5 THE argument of `plugin add` MAY start with `~` (AC-806.5). THE command SHALL run `tar` in the folder of the archive and give it the archive as `./<name>`, because a GNU `tar`, for example the one of Git for Windows, reads the `C:` of a path as a host name. Windows has its own `tar` only from Windows 10 version 1803 and Windows Server 2019, so the command SHALL NOT need that one.
 - AC-211.6 IF `tar` is missing or fails THEN THE command SHALL print a warning that the package cannot be unpacked and that the plugin is not installed, write nothing in `plugins.dir` and exit with code 1. THE process SHALL NOT end with an unhandled error. No other command of the product needs `tar`: the cleanup writes its archives itself (FR-816).
+- AC-211.7 WHERE the package brings every runtime dependency in its `node_modules` folders (`bundleDependencies`) THE command SHALL install it without `npm ci`, so it needs no registry and no lock file.
 
 Additional rules (D-36, NFR-05):
 - After the unpack (and after `npm ci`) `plugin add` links the host copies of `zod` and `@railhand/core-api` into `<plugin>/node_modules` (a symlink of type `dir`, a junction on Windows). On Windows the link SHALL be a junction, not a symbolic link, because a symbolic link needs Developer Mode or an elevated terminal. The plugin loader does the same at load for each module in `plugins.dir` that has no copy. An existing folder or link is never replaced (a broken link is replaced). A plugin that brings its own `zod` through its shrinkwrap keeps it, and FR-208 applies.
@@ -277,7 +278,7 @@ repositories: { roots: [~/projects/] }
 | `src/plugins/discover.ts`, `src/plugins/load.ts` | FR-207, FR-208 |
 | `src/plugins/registry.ts` | FR-210 |
 | `src/plugins/start-checks.ts` | FR-209 |
-| `src/plugins/add.ts` | FR-211 |
+| `src/plugins/add.ts`, `src/plugins/bundled.ts` | FR-211 |
 | `src/commands/doctor.ts`, `src/commands/plugin-list.ts`, `src/commands/config.ts` | FR-206, FR-212 |
 | `src/local-model/config.ts` | new (T-54). The zod block of FR-217 |
 | `src/local-model/probe.ts` | new (T-54). FR-218 and section 3.6 |
@@ -457,6 +458,9 @@ localModel:
 | TC-280 | AC-211.5, AC-806.5 | a tarball in the home folder | `plugin add ~/plug.tgz`, then `plugin add @yourcompany/plug@1.2.3` | the first installs, the second name reaches `npm pack` unchanged |
 | TC-281 | AC-211.5 | a tarball, and on Windows only the `usr\bin` folder of Git on `Path` | `plugin add` | `tar` gets `./plug.tgz` in the folder of the archive and the plugin is installed |
 | TC-282 | AC-211.6 | a tarball, then no `tar` on `PATH`, then a `tar` that exits with code 2 | `plugin add` | a warning with the reason, exit code 1, no folder in `plugins.dir` and no temp folder |
+| TC-283 | AC-211.7 | a tarball that brings its dependency `left` and what `left` needs, next to it and in its own folder, once with `npm-shrinkwrap.json` | `plugin add` | exit 0, the dependencies are in the plugin folder, no `npm` call |
+| TC-284 | AC-211.2 | a tarball that brings `left` but not its dependency `deep`, and one with a dependency name that leaves the package folder, both without `npm-shrinkwrap.json` | `plugin add` | exit 2, the message names the dependency, no folder, no `npm` call |
+| TC-285 | AC-211.1 | a tarball with a dependency that it does not bring and with `npm-shrinkwrap.json` | `plugin add` | when `npm ci` runs, `package-lock.json` has the content of the shrinkwrap (fake `exec`) |
 
 ## 5. Traceability
 
@@ -484,3 +488,4 @@ localModel:
 | FR-219 | TC-260 to TC-262, TC-276 (T-74) | T-54, T-74 |
 | FR-201 | TC-278, TC-279 | T-86 |
 | FR-211 | TC-280 to TC-282 | T-86 |
+| FR-211 | TC-283 to TC-285 | T-87 |

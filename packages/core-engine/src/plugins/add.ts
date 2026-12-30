@@ -1,9 +1,10 @@
 import { existsSync, statSync } from 'node:fs';
-import { cp, lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { copyFile, cp, lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { basename, dirname, join, sep } from 'node:path';
 import type { CommandIo, ModuleContext } from '@railhand/core-api';
 import { errorMessage, ManifestSchema } from '@railhand/core-api';
 import { snapshotEnv } from '../runs/sandbox.ts';
+import { missingDependency } from './bundled.ts';
 import { formatManifestIssues, readPackageJson } from './package-info.ts';
 import { linkPeers } from './peers.ts';
 
@@ -68,8 +69,11 @@ async function fetchTarball(options: AddPluginOptions, staging: string): Promise
 interface Checked {
   name: string;
   version: string;
-  hasShrinkwrap: boolean;
+  /** True when `npm ci` must install from the shrinkwrap file. */
+  needsInstall: boolean;
 }
+
+const SHRINKWRAP = 'npm-shrinkwrap.json';
 
 function check(dir: string, io: CommandIo): Checked | undefined {
   const pkg = readPackageJson(dir);
@@ -82,12 +86,15 @@ function check(dir: string, io: CommandIo): Checked | undefined {
     io.err(`${pkg.name} is not a plugin: ${formatManifestIssues(manifest.error)}`);
     return undefined;
   }
-  const hasShrinkwrap = existsSync(join(dir, 'npm-shrinkwrap.json'));
-  if (Object.keys(pkg.dependencies ?? {}).length > 0 && !hasShrinkwrap) {
-    io.err(`${pkg.name} has runtime dependencies and no npm-shrinkwrap.json. Nothing was installed`);
+  const missing = missingDependency(dir);
+  const hasShrinkwrap = existsSync(join(dir, SHRINKWRAP));
+  if (missing !== undefined && !hasShrinkwrap) {
+    io.err(`${pkg.name} does not contain the runtime dependency ${missing} and has no npm-shrinkwrap.json. Nothing was installed`);
     return undefined;
   }
-  return { name: pkg.name, version: pkg.version ?? '0.0.0', hasShrinkwrap };
+  // A package that brings its dependencies needs no registry (AC-211.7).
+  const bundled = missing === undefined && Object.keys(pkg.dependencies ?? {}).length > 0;
+  return { name: pkg.name, version: pkg.version ?? '0.0.0', needsInstall: hasShrinkwrap && !bundled };
 }
 
 /**
@@ -149,7 +156,9 @@ export async function addPlugin(options: AddPluginOptions): Promise<number> {
     let complete = false;
     try {
       await cp(source, target, { recursive: true });
-      if (found.hasShrinkwrap) {
+      if (found.needsInstall) {
+        // npm 12 does not read `npm-shrinkwrap.json`. The same content is a valid `package-lock.json`.
+        await copyFile(join(target, SHRINKWRAP), join(target, 'package-lock.json'));
         const installed = await options.exec('npm', ['ci', '--omit=dev', '--ignore-scripts'], toolOptions(options, 'install', target));
         if (installed.exitCode !== 0) {
           options.io.err(`npm ci failed for ${found.name}: ${failure(installed, options, 'install')}`);

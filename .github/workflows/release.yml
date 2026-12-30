@@ -87,6 +87,9 @@ jobs:
         run: npm install --global --ignore-scripts npm@11.21.3
       - run: npm ci --ignore-scripts
       - run: npm run build
+      # npm takes a bundled dependency only from the folder of its package, and leaves it out without an error when it
+      # is not there. The workspace install puts it into the root folder (AC-1004.3).
+      - run: node scripts/bundle-deps.ts
       # npm gets a short-lived token for each package from the id token of this job (AC-1004.1).
       - name: Publish all public packages to the public registry
         env:
