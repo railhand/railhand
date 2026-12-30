@@ -1,4 +1,4 @@
-import { isCollection, isSeq, parseDocument, stringify } from 'yaml';
+import { isAlias, isCollection, isSeq, parseDocument, stringify } from 'yaml';
 import type { Document } from 'yaml';
 import type { ConfigChange } from '@railhand/core-api';
 
@@ -15,6 +15,8 @@ function prepareParents(document: Document, path: readonly string[]): void {
     const node = document.getIn(parent, true);
     if (node === undefined) return;
     if (isSeq(node)) throw new Error(`The path ${path.join('.')} goes through the list ${parent.join('.')}`);
+    // A new map in place of the alias would lose all other keys that the block gets from the alias.
+    if (isAlias(node)) throw new Error(`The path ${path.join('.')} goes through the YAML alias ${parent.join('.')}. Change the config file by hand`);
     if (!isCollection(node)) document.setIn(parent, document.createNode({}));
   }
 }
@@ -22,7 +24,7 @@ function prepareParents(document: Document, path: readonly string[]): void {
 /**
  * Applies the changes to the text of a config file in memory (AC-215.3): `setIn` for a change with a value and `deleteIn` for
  * one without. An empty text works too. Comments and keys outside the changed blocks stay. It throws an `Error` with a plain message
- * when the text is not valid YAML or a path goes through a list.
+ * when the text is not valid YAML or a path goes through a list or a YAML alias.
  */
 export function applyChanges(text: string, changes: readonly ConfigChange[]): ChangedText {
   const document = parseDocument(text);
