@@ -68,7 +68,9 @@ export class ChangePoll {
         if ((await adapters.state.load(key)) !== undefined) continue;
         const issue = await adapters.tracker.readIssue(key);
         const trackerUser = await this.#user();
-        const request: StartRequest = { ref: key, key, title: issue.title, kind: issue.kind, owner: recoveredOwner(issue, trackerUser, options.mode, core.user.name), priority: issue.priority };
+        // The tracker gives the pull request of a story file as a link, for example a `pr-fix` story of `markdown`.
+        const pullRequestUrl = issue.links.find((link) => link.relation === 'pull request')?.url;
+        const request: StartRequest = { ref: key, key, title: issue.title, kind: issue.kind, owner: recoveredOwner(issue, trackerUser, options.mode, core.user.name), priority: issue.priority, ...(pullRequestUrl === undefined ? {} : { pullRequestUrl }) };
         actions.push(...decideStart({ request, issue, ...(trackerUser === undefined ? {} : { trackerUser }) }, workflow));
       } catch (error) {
         ok = false;
