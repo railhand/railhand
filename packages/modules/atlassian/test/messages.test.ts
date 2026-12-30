@@ -129,3 +129,11 @@ test('TC-1819 the answers of an approval round are read by its number', async (t
   comments?.push({ id: '900', author: { accountId: 'alex', displayName: 'Alex Roe' }, created: '2026-10-28T11:00:00.000+0100', body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Q1: approve' }] }] } });
   assert.deepEqual((await tracker.readAnswers('PAY-1', 2))?.answers, [{ questionId: 'profile-approval-0123456789abcdef', text: 'approve' }]);
 });
+
+test('TC-1810 readIssue does not give the history file of the module as an attachment of the story', async (t) => {
+  const fake = new FakeJira();
+  const issue = fake.addIssue({ key: 'PAY-1' });
+  issue.attachments.push({ id: '70', filename: 'state-history.json', content: '[]' }, { id: '71', filename: 'notes.txt', content: 'notes' });
+  const { tracker } = await makeOnFake(t, fake);
+  assert.deepEqual((await tracker.readIssue('PAY-1')).attachments.map((file) => file.name), ['notes.txt']);
+});

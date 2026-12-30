@@ -1,5 +1,6 @@
 import type { Issue, IssueComment, IssueLink, StoryKind } from '@railhand/core-api';
 import { adfToMarkdown } from './adf-read.ts';
+import { HISTORY_FILE } from './properties.ts';
 import type { JiraSession } from './session.ts';
 import { toUtcIso, trackerUser, type JiraComment, type JiraIssue } from './types.ts';
 import { findStatus } from './workflow.ts';
@@ -78,7 +79,8 @@ export async function readIssue(session: JiraSession, key: string): Promise<Issu
     labels: fields.labels ?? [],
     comments: comments.map(commentOf),
     links: [...linksOf(session, issue), ...(await remoteLinks(session, key))],
-    attachments: (fields.attachment ?? []).map((file) => ({
+    // The history file belongs to the module. It is not an input of the story for the agents.
+    attachments: (fields.attachment ?? []).filter((file) => file.filename !== HISTORY_FILE).map((file) => ({
       name: file.filename,
       ...(file.mimeType === undefined ? {} : { mimeType: file.mimeType }),
       ...(file.size === undefined ? {} : { sizeBytes: file.size }),
