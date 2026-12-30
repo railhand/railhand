@@ -253,3 +253,18 @@ test('TC-901 FakeCodeHost gives two pull requests that are opened at the same ti
   const same = await Promise.allSettled([open('ai/part-3'), open('ai/part-3')]);
   assert.deepEqual(same.map((result) => result.status).sort(), ['fulfilled', 'rejected']);
 });
+
+test('TC-901 FakeCodeHost compares review times as times and gives no log lines for a limit of 0, as the GitHub adapter does', async () => {
+  const host = await FakeCodeHost.create({ dir: await tempDir(), repos: [REPO] });
+  await host.openDraftPullRequest(REPO, { title: 'T', body: 'B', head: 'ai/part-1', base: 'main' });
+  const review = (id: string, submittedAt: string) => ({ id, author: 'bot', submittedAt, state: 'COMMENTED', body: '' });
+  // As texts, `12:00:00Z` sorts after `12:00:00.500Z`, but it is the earlier time.
+  host.addBotReview(REPO, 1, review('whole', '2026-10-28T12:00:00Z'));
+  assert.equal(await host.latestBotReview(REPO, 1, '2026-10-28T12:00:00.500Z'), undefined);
+  host.addBotReview(REPO, 1, review('half', '2026-10-28T12:00:00.500Z'));
+  assert.equal((await host.latestBotReview(REPO, 1, '2026-10-28T11:00:00Z'))?.id, 'half');
+
+  host.setCheckLog('k', 'a\nb\n');
+  const check = { id: 'k', name: 'build', status: 'completed', source: 'check-run' } as const;
+  assert.equal(await host.readCheckLog(REPO, check, 0), '');
+});
