@@ -162,7 +162,10 @@ export class FakeIssueTracker implements IssueTracker {
     if (index >= 0) this.#starts.splice(index, 1);
     this.#counter += 1;
     const key = req.key ?? `TASK-${String(this.#counter).padStart(4, '0')}`;
-    this.#create(key, { title: req.title, kind: req.kind, status: 'ANALYZING', priority: req.priority, reporter: { id: req.owner, name: req.owner } });
+    // The engine accepts a start again after a stopped process. Like the real trackers, keep the story with its comments.
+    if (req.key === undefined || !this.#items.has(req.key)) {
+      this.#create(key, { title: req.title, kind: req.kind, status: 'ANALYZING', priority: req.priority, reporter: { id: req.owner, name: req.owner } });
+    }
     return Promise.resolve(key);
   }
 
@@ -236,7 +239,8 @@ export class FakeIssueTracker implements IssueTracker {
     this.calls.record('closeSubTask', key);
     return attempt(() => {
       const stored = this.#get(key);
-      stored.issue.status = 'DONE';
+      // A closed sub-task is a removed part, not a finished one, as in the `markdown` and Jira trackers.
+      stored.issue.status = 'CANCELLED';
       stored.issue.isFinal = true;
       this.#touch(stored);
     });

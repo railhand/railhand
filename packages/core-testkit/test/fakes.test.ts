@@ -268,3 +268,17 @@ test('TC-901 FakeCodeHost compares review times as times and gives no log lines 
   const check = { id: 'k', name: 'build', status: 'completed', source: 'check-run' } as const;
   assert.equal(await host.readCheckLog(REPO, check, 0), '');
 });
+
+test('TC-901 FakeIssueTracker keeps a story that is accepted again and cancels a closed sub-task, as the real trackers do', async () => {
+  const tracker = new FakeIssueTracker({ starts: [] });
+  const request = buildStartRequest({ key: 'JIRA-7' });
+  await tracker.acceptStart(request);
+  tracker.addComment('JIRA-7', 'An answer');
+  // The engine accepts a start again when the process stopped before the first save.
+  assert.equal(await tracker.acceptStart(request), 'JIRA-7');
+  assert.equal((await tracker.readIssue('JIRA-7')).comments.length, 1);
+  const sub = await tracker.upsertSubTask('JIRA-7', buildSubTaskInput(1));
+  await tracker.closeSubTask(sub.key);
+  const closed = await tracker.readIssue(sub.key);
+  assert.deepEqual([closed.status, closed.isFinal], ['CANCELLED', true]);
+});
