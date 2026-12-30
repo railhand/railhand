@@ -188,35 +188,49 @@ test('TC-703 the kill switch aborts a running advisor call, and the call is a ru
 });
 
 test('TC-732 a unit that ends while a slow tick is still reading other stories does not start a second time in that tick', async (t) => {
-  const h = await makeEngine(t);
-  h.knowledge.queuePrepare({ status: 'ready', versions: {} }, { status: 'ready', versions: {} });
   const unitGate = Promise.withResolvers<undefined>();
   const readGate = Promise.withResolvers<undefined>();
+  // Registered before the hook of `makeEngine`, so it runs first and a waiting unit cannot block the stop of the engine.
   t.after(() => {
     unitGate.resolve(undefined);
     readGate.resolve(undefined);
   });
+  const h = await makeEngine(t);
+  h.knowledge.queuePrepare({ status: 'ready', versions: {} }, { status: 'ready', versions: {} });
   let starts = 0;
+  const entered = Promise.withResolvers<undefined>();
   const prepare = h.knowledge.prepare.bind(h.knowledge);
   h.knowledge.prepare = async (...args: Parameters<typeof prepare>) => {
     starts += 1;
+    entered.resolve(undefined);
     await unitGate.promise;
     return prepare(...args);
   };
   await h.addStory(buildRecord('ANALYZING', { key: 'TASK-0001' }));
   await h.addStory(buildRecord('HUMAN_REVIEW', { key: 'TASK-0002' }));
   await h.orch.tick();
-  await delay(30);
+  await entered.promise;
   assert.equal(starts, 1, 'the first tick starts the unit');
   const load = h.state.load.bind(h.state);
+  const reading = Promise.withResolvers<undefined>();
   h.state.load = async (key: string) => {
-    if (key === 'TASK-0002') await readGate.promise;
+    if (key === 'TASK-0002') {
+      reading.resolve(undefined);
+      await readGate.promise;
+    }
     return load(key);
   };
+  const { running } = h.orch.engine;
+  const ended = Promise.withResolvers<undefined>();
+  const end = running.end.bind(running);
+  running.end = (id) => {
+    end(id);
+    ended.resolve(undefined);
+  };
   const slow = h.orch.tick();
-  await delay(30);
+  await reading.promise;
   unitGate.resolve(undefined);
-  await delay(150);
+  await ended.promise;
   readGate.resolve(undefined);
   await slow;
   await h.orch.settled();
