@@ -30,6 +30,11 @@ export function splitRules(text: string): RulePart[] {
   return parts.filter((part) => part.lines.length > 0);
 }
 
+/** The text without a byte order mark. Some Windows tools write one at the start of a UTF-8 file. */
+export function withoutBom(text: string): string {
+  return text.startsWith('\uFEFF') ? text.slice(1) : text;
+}
+
 function trailingBlankCount(lines: string[]): number {
   let count = 0;
   while (count < lines.length && lines[lines.length - 1 - count]?.trim() === '') count += 1;
@@ -48,7 +53,8 @@ function withOldEnding(replacement: string[], old: string[]): string[] {
  */
 export function applyOverride(library: string, override: string): string {
   const replacements = new Map<string, string[]>();
-  for (const part of splitRules(override)) {
+  // With the mark in front, a heading in the first line would not be seen.
+  for (const part of splitRules(withoutBom(override))) {
     if (part.id !== undefined) replacements.set(part.id, part.lines);
   }
   if (replacements.size === 0) return library;

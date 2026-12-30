@@ -2,9 +2,10 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { LibraryFileRef } from '@railhand/core-api';
 import { parse } from 'yaml';
+import { withoutBom } from './rules.ts';
 
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+const FRONT_MATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 /** Folders of the pack that are not a technology: older files, installed packages and the pages for readers (`docs/`). */
 const IGNORED_FOLDERS = new Set(['history', 'node_modules', 'docs']);
 
@@ -20,7 +21,8 @@ export function refPath(root: string, ref: LibraryFileRef): string {
 
 /** Reads the `updated` date of the front matter, or `undefined` when there is none or it is not valid YAML. */
 export function readUpdated(text: string): string | undefined {
-  const match = FRONT_MATTER.exec(text);
+  // The same rules as the front matter parser of the core: a byte order mark and spaces after `---` are allowed.
+  const match = FRONT_MATTER.exec(withoutBom(text));
   if (match?.[1] === undefined) return undefined;
   try {
     const data: unknown = parse(match[1]);

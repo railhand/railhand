@@ -194,3 +194,13 @@ test('TC-1402 in local mode without dir writable is false, write throws permanen
   assert.equal((await makeProvider({ dir: await tempDir(t) })).writable, true);
   assert.equal((await makeProvider({ mode: 'service', dir: await tempDir(t) })).writable, false);
 });
+
+test('TC-1401 list gives the date of a file with a BOM or with spaces after ---', async (t) => {
+  const dir = await tempDir(t);
+  await writeTree(dir, {
+    'kotlin/bom.md': `\uFEFF${libraryFile('2026-10-02', '')}`,
+    'kotlin/spaces.md': '--- \r\nupdated: 2026-10-03\r\n---\t\r\ntext\r\n',
+  });
+  const library = await makeProvider({ dir });
+  assert.deepEqual((await library.list()).map((ref) => ref.updated), ['2026-10-02', '2026-10-03']);
+});
