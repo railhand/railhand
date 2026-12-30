@@ -5,7 +5,7 @@ import { closeRecordsOfEnd } from '../lead/records.ts';
 import { readRunLog } from '../log/run-log.ts';
 import { atomicWrite } from '../platform/files.ts';
 import type { AcceptStartAction, DecisionEntry, LogAction, RecordDecisionsAction, RecordPatch, ScheduleAction, SetStateAction, UpdateRecordAction } from '../workflow/actions.ts';
-import { hasOpenStatus, markRequestCleared, markStatusChange, markStatusWritten, statusMark, usedRequestMark } from '../workflow/status-sync.ts';
+import { hasOpenStatus, markRequestCleared, REVIEW_AGAIN, markStatusChange, markStatusWritten, statusMark, usedRequestMark } from '../workflow/status-sync.ts';
 import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
 import { readTextOr } from './json-file.ts';
@@ -95,7 +95,7 @@ export async function acceptStart(ctx: ExecContext, action: AcceptStartAction): 
 
 /** True when the state change answers a request of a person: `refine` (the round of questions), `cancel` or `resume` (AC-317.3). */
 function usesRequest(action: SetStateAction): boolean {
-  return action.to === 'NEEDS_REFINEMENT' || action.to === 'CANCELLED' || action.reason === 'resume';
+  return action.to === 'NEEDS_REFINEMENT' || action.to === 'CANCELLED' || action.reason === 'resume' || action.reason === REVIEW_AGAIN;
 }
 
 /** Removes the `request` of the tracker after it was used, so the next poll does not read it again. A failure is only logged. */
@@ -132,7 +132,7 @@ async function saveState(ctx: ExecContext, action: SetStateAction): Promise<void
   const time = ctx.clock.now().toISOString();
   ctx.openStatus.add(action.storyKey);
   await ctx.update(action.storyKey, (record) => {
-    const blocks = record.state !== action.to && action.to === 'BLOCKED';
+    const blocks = record.state !== action.to && (action.to === 'BLOCKED' || action.to === 'REVIEWED');
     if (record.state !== action.to) {
       record.history.push({ time, from: record.state, to: action.to, reason: action.reason });
       if (record.state === 'NEEDS_REFINEMENT') record.due = record.due.filter((entry) => !entry.unit.includes(':reminder:'));

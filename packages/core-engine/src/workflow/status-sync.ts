@@ -17,16 +17,19 @@ export function usedRequestMark(storyKey: string): string {
   return `${storyKey}:used-request`;
 }
 
-/** This issue was blocked after the request was used, so that request must not resume it. */
+/** This issue began to wait for a `resume` (blocked or reviewed) after the request was used, so that request must not resume it. */
 export function laterBlockMark(issueKey: string): string {
   return `${issueKey}:blocked-later`;
 }
+
+/** The reason of the state change that a `resume` of a reviewed story makes (FR-320). */
+export const REVIEW_AGAIN = 'resume, review again';
 
 /** What a state change means for the marks. */
 export interface StatusChange {
   /** The state change answers a request of a person (AC-317.3). */
   usesRequest: boolean;
-  /** The story or the part goes to `BLOCKED` now. */
+  /** The story or the part goes to a state that a `resume` leaves: `BLOCKED` or `REVIEWED`. */
   blocks: boolean;
   /** UTC time. */
   time: string;
@@ -64,8 +67,8 @@ export function markRequestCleared(record: StoryRecord): void {
 }
 
 /**
- * True when a `resume` signal may resume this issue. An issue that was blocked after a request was used needs a signal that is newer
- * than the block, so the old request does not resume it.
+ * True when a `resume` signal may resume this issue. An issue that began to wait after a request was used needs a signal that is
+ * newer than that, so the old request does not resume it.
  */
 export function mayResume(record: StoryRecord, issueKey: string, signals: readonly Signal[]): boolean {
   const blocked = record.due.find((entry) => entry.unit === laterBlockMark(issueKey))?.time;

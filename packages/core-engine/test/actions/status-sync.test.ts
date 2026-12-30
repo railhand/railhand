@@ -116,3 +116,20 @@ test('a removed sub-task keeps no open status write, so a later sync cannot reop
   assert.deepEqual((await h.record(KEY)).due, []);
   assert.deepEqual(h.executor.openStatusStories(), []);
 });
+
+test('a used resume request does not review a story again that was reviewed after it, when no status write worked', async (t) => {
+  const h = await started(t);
+  const reviewDone: Action = { kind: 'set-state', storyKey: KEY, to: 'REVIEWED', reason: 'review done', idempotencyKey: 'r1' };
+  await h.executor.execute([reviewDone]);
+  h.tracker.pushSignal(KEY, { kind: 'resume', at: h.clock.now().toISOString() });
+  failStatus(h, 2);
+  await h.tick(KEY);
+  assert.equal((await h.record(KEY)).state, 'ANALYZING');
+  h.clock.advance(60_000);
+  await h.executor.execute([{ ...reviewDone, idempotencyKey: 'r2' }]);
+  h.clock.advance(60_000);
+  await h.tick(KEY);
+  assert.equal((await h.record(KEY)).state, 'REVIEWED', 'the old request must not review again');
+  assert.equal(cleared(h), 1);
+  assert.deepEqual((await h.record(KEY)).due, []);
+});

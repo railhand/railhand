@@ -5,6 +5,7 @@ import type { PlannedReview } from '../runs/review-checks.ts';
 import type { Action } from './actions.ts';
 import { isHandled, marker, reviewAnalyzedMarker } from './ids.ts';
 import { knowledgeStep } from './knowledge-step.ts';
+import { mayResume, REVIEW_AGAIN } from './status-sync.ts';
 import { notify, pendingIds, renderCounts, setState } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 import type { Outcome, ReviewGatesDone, ReviewPostedDone } from './types.ts';
@@ -137,7 +138,7 @@ function decideReviewing(ctx: StepContext): Action[] {
 
 /** `REVIEWED` waits. The signal `resume` reviews again: the story goes to `ANALYZING` (workflow section 2). */
 function decideReviewed(ctx: StepContext): Action[] {
-  return ctx.obs.signals.some((signal) => signal.kind === 'resume') ? [setState(ctx, 'ANALYZING', 'resume, review again')] : [];
+  return mayResume(ctx.record, ctx.record.key, ctx.obs.signals) ? [setState(ctx, 'ANALYZING', REVIEW_AGAIN)] : [];
 }
 
 /** The rules of a review request: `REVIEWING` and `REVIEWED` (FR-320). */
