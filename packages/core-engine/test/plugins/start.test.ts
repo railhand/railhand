@@ -12,6 +12,23 @@ test('TC-215 a preset ID of an installed content pack is merged in the start ord
   assert.ok(prepared.loaded.configFiles.some((file) => file.endsWith(join('presets', 'team.yaml'))));
 });
 
+test('TC-215 a preset ID sets prompts.pack and prompts.overrideDir, and the registry uses them', async (t) => {
+  const root = await tempDir(t);
+  const plugins = `${root}/plugins`;
+  await write(join(root, 'mine', 'write-spec.md'), '---\noutputSchema: spec\n---\nmine\n');
+  await writePlugin(plugins, 'company', { name: '@yourcompany/company-prompts', manifest: { kind: 'prompt-pack', coreApi: 1 }, files: { 'prompts/spec/review-spec.md': '---\noutputSchema: findings\n---\nx\n' } });
+  const preset = `prompts: { pack: '@yourcompany/company-prompts', overrideDir: '${join(root, 'mine')}' }\n`;
+  await writePlugin(plugins, 'team', { name: 'team-pack', manifest: { kind: 'content-pack', coreApi: 1 }, files: { 'presets/team.yaml': preset } });
+  await write(`${root}/c.yaml`, `extends: team\nplugins: { dir: ${plugins} }\n`);
+  const result = await prepareStart({ args: ['--config', `${root}/c.yaml`], env: {}, platform: process.platform, home: root });
+  assert.ok(result.ok, result.ok ? '' : result.error.join('\n'));
+  const { registry, loaded } = result.value;
+  assert.equal(registry.lookup('prompt', 'review-spec')?.packageName, '@yourcompany/company-prompts');
+  assert.deepEqual(registry.overrideFiles, [join(root, 'mine', 'write-spec.md')]);
+  assert.equal(loaded.config.prompts.pack, '@yourcompany/company-prompts');
+  assert.equal(loaded.configFiles.filter((file) => file.endsWith('team.yaml')).length, 1);
+});
+
 test('TC-205 the module block is only known after the plugins are loaded (two steps)', async (t) => {
   const root = await tempDir(t);
   await write(`${root}/c.yaml`, 'markdown: { pollSeconds: 5 }\n');

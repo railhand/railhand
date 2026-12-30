@@ -245,6 +245,14 @@ test('TC-215 an unknown preset ID, and a preset that sets modules or plugins.dir
   assert.match(dirError?.message ?? '', /cannot set plugins\.dir/);
 });
 
+test('TC-253 a preset ID cannot add localModel in github-actions, because the core rules run again after the merge', () => {
+  const files = { '/c.yaml': 'extends: team\nmode: github-actions\n', '/p.yaml': 'localModel: { provider: splash }\n' };
+  const modules = { presets: { team: '/p.yaml' } };
+  const [error] = errors(loadConfig(input(files, { RAILHAND_CONFIG: '/c.yaml' }, { modules })));
+  assert.equal(error?.path, 'localModel');
+  assert.match(error.message, /localModel is not allowed in mode github-actions/);
+});
+
 test('TC-201 a default config file that cannot be read is a config error, not an exception', () => {
   const files = {
     read(): string {
