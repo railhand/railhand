@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile, readdir, stat } from 'node:fs/promises';
+import { createServer as createNetServer } from 'node:net';
 import { join } from 'node:path';
 import { isOrchError } from '@railhand/core-api';
 import { blockExternalFetch, buildIncident, buildNotification, CallLog, runGit, startFakeHttp, testModuleContext } from '../src/index.ts';
@@ -165,4 +166,37 @@ test('testModuleContext exec without env finds node on PATH and passes no other 
   const ctx = await testModuleContext();
   const result = await ctx.exec('node', ['-e', 'process.stdout.write(process.env.TESTKIT_FAKE_TOKEN ?? "unset")']);
   assert.deepEqual({ exitCode: result.exitCode, stdout: result.stdout }, { exitCode: 0, stdout: 'unset' });
+});
+
+/** True for the error that the core gives for a failed HTTP call of the module `demo`. */
+const httpError =
+  (kind: 'transient' | 'permanent') =>
+  (error: unknown): boolean =>
+    isOrchError(error) && error.kind === kind && error.system === 'demo';
+
+test('testModuleContext http gives the errors of the core', async (t) => {
+  const server = await startFakeHttp(
+    [
+      { method: 'GET', path: '/not-json', body: '<html>' },
+      { method: 'GET', path: '/slow', delayMs: 500, json: {} },
+      { method: 'GET', path: '/denied', status: 401 },
+    ],
+    t,
+  );
+  // A server that ends each connection at once, so `fetch` fails as for a network error.
+  const broken = createNetServer((socket) => {
+    socket.destroy();
+  });
+  await new Promise<void>((resolve) => broken.listen(0, '127.0.0.1', resolve));
+  t.after(() => broken.close());
+  const address = broken.address();
+  const brokenUrl = `http://127.0.0.1:${String(typeof address === 'object' ? address?.port : '')}/x`;
+  const ctx = await testModuleContext({ moduleId: 'demo' });
+
+  await assert.rejects(ctx.http.json(brokenUrl), httpError('transient'));
+  await assert.rejects(ctx.http.json(`${server.url}/slow`, { timeoutMs: 50 }), httpError('transient'));
+  await assert.rejects(ctx.http.json(`${server.url}/slow`, { timeoutMs: 50, signal: new AbortController().signal }), httpError('transient'));
+  await assert.rejects(ctx.http.json(`${server.url}/not-json`), httpError('permanent'));
+  await assert.rejects(ctx.http.text(`${server.url}/denied?token=not-a-real-token#part`), { message: `HTTP 401 from ${server.url}/denied` });
+  await assert.rejects(ctx.http.text(`${server.url}/slow`, { signal: AbortSignal.abort() }), (error: unknown) => !isOrchError(error));
 });
