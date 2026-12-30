@@ -46,7 +46,7 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p scripts/tsconfig.json --noEmit && tsc -p e2e/tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "npm test --workspaces --if-present",
+    "test": "node scripts/test-workspaces.ts",
     "test:scripts": "node --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=\"scripts/**/*.ts\" --test-coverage-exclude=\"scripts/test/**\" --test-coverage-lines=90 --test-coverage-branches=80 \"scripts/test/**/*.test.ts\"",
     "check:repo": "node scripts/check-repo.ts",
     "build": "npm run build --workspaces --if-present",

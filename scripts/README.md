@@ -14,6 +14,10 @@ The tests of the scripts are in `scripts/test/`:
 npm run test:scripts    # coverage thresholds: 90 % lines, 80 % branches
 ```
 
+## Tests of the packages (gate G-03)
+
+`npm test` runs `test-workspaces.ts`. It runs the `test` script of each workspace with `npm`, so each package keeps its own coverage thresholds. Several packages run at the same time: half the number of CPU cores, at most 4. `core-engine` starts first, because its tests take the longest. The output of each package is printed as one block when its tests end. All packages run also after a failure, the last line names the failed ones, and the exit code is then 1. To choose the number of packages at the same time, use `npm test -- --limit=1`. To test one package, use `npm test -w @railhand/<name>` as before.
+
 ## Repository checks (gate G-04)
 
 `npm run check:repo` runs these six checks. Each one can also run alone.
