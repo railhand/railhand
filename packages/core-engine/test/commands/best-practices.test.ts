@@ -221,3 +221,54 @@ test('TC-520 status uses the same line as the merge for an empty version and for
   assert.match(text, /kotlin\/4\.1\.md\s+updated 2026-10-02/);
   assert.doesNotMatch(text, /MISSING/);
 });
+
+test('TC-520 status names a listed line without a file as missing', async (t) => {
+  const rig = await makeRig(t, {}, springLibrary());
+  rig.units.analyzeQueue = [{ ok: true, result: knowledge({ profile: profileText({}, { technologies: [{ name: 'spring-boot', version: '4.2.0' }] }) }) }];
+  await rig.service.prepare(REPO, STORY);
+  const io = output();
+  await bestPracticesCommand(['status'], depsOf(rig), io);
+  assert.match(io.lines.join('\n'), /MISSING spring-boot\/4\.2\.md \(4\.1\.md is used\)/);
+});
+
+const kotlinIndex = (lines: string[], versionModel = 'minor'): string =>
+  `---\ntechnology: kotlin\nversionModel: ${versionModel}\nlines: [${lines.map((line) => `"${line}"`).join(', ')}]\nupdated: 2026-10-01\n---\n## Change log\n\n- first\n`;
+const kotlinRules = (id: string): string => libraryFile('2026-10-01', `### ${id} A rule\nText.\n`);
+
+/** Runs `update kotlin` with a library that lists 2.3 (without a file) and 2.4, and with the files that the agent gives. */
+async function updateKotlin(t: Parameters<typeof makeRig>[0], files: { path: string; content: string }[]): Promise<{ code: number; errors: string; written: string[] }> {
+  const rig = await makeRig(t);
+  const provider = new Writable();
+  provider.files.set('kotlin/index.md', kotlinIndex(['2.3', '2.4']));
+  provider.files.set('kotlin/common.md', kotlinRules('BP-KOTLIN-001'));
+  provider.files.set('kotlin/2.4.md', kotlinRules('BP-KOTLIN-2.4-001'));
+  rig.units.updateQueue = [{ ok: true, result: { changed: true, files } }];
+  const io = output();
+  const code = await bestPracticesCommand(['update', 'kotlin', '--version', '2.5'], depsOf(rig, { provider }), io);
+  return { code, errors: io.errors.join('\n'), written: provider.written };
+}
+
+const NEW_LINE = { path: 'kotlin/2.5.md', content: kotlinRules('BP-KOTLIN-2.5-001') };
+const newIndex = (lines: string[], versionModel?: string): { path: string; content: string } => ({ path: 'kotlin/index.md', content: kotlinIndex(lines, versionModel) });
+
+const BROKEN_UPDATES: [string, { path: string; content: string }[], RegExp][] = [
+  ['an index that the engine cannot read', [newIndex(['2.3', '2.4'], 'Minor')], /index\.md.*cannot read/],
+  ['a new listed line without a file', [newIndex(['2.3', '2.4', '2.5'])], /2\.5\.md is missing/],
+  ['a line file that the index does not list', [NEW_LINE], /2\.5\.md is not in lines of index\.md/],
+  ['an index without a line that has a file', [newIndex(['2.3', '2.5']), NEW_LINE], /2\.4\.md is not in lines of index\.md/],
+];
+
+for (const [name, files, error] of BROKEN_UPDATES) {
+  test(`TC-522 ${name} stops the update`, async (t) => {
+    const result = await updateKotlin(t, files);
+    assert.equal(result.code, 1);
+    assert.match(result.errors, error);
+    assert.deepEqual(result.written, []);
+  });
+}
+
+test('TC-522 a new line with its file and its entry in the index is written, an old entry without a file stays allowed', async (t) => {
+  const result = await updateKotlin(t, [newIndex(['2.3', '2.4', '2.5']), NEW_LINE]);
+  assert.equal(result.code, 0, result.errors);
+  assert.deepEqual(result.written, ['kotlin/index.md', 'kotlin/2.5.md']);
+});

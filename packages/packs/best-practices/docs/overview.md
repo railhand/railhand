@@ -57,7 +57,7 @@ These facts come from the code of the module and of the engine:
 2. By default, the module reads the installed package named in `bestPracticesLibrary.pack`. The default is `@railhand/best-practices`. In `local` mode, the key `bestPracticesLibrary.dir` can name a folder instead. Only then can the module write files.
 3. When `bestPracticesLibrary.overrideDir` is set, a rule in that folder replaces the rule with the same ID in the pack. A rule that exists only in your folder is not added.
 4. The knowledge step reads the technologies and versions from `profile.md` of the repository. It uses at most `bestPractices.maxTechnologies` of them. The default is 6.
-5. For each technology, it picks the line from `index.md`. It joins the rules of `common.md` and the rules of that line into `best-practices/<technology>.md` of the repository.
+5. For each technology, it picks the line from `index.md`. A line counts only when it is in `lines` and has its file. It joins the rules of `common.md` and the rules of that line into `best-practices/<technology>.md` of the repository.
 6. When the line has no file, the step uses the newest older line. When no older line exists, it uses only `common.md`. In both cases it sends a notice with the command `railhand best-practices update <technology> --version <line>`.
 7. The step merges again only when the list of source files or their `updated` dates change. So a change of a rule needs a new `updated` date.
 8. A source file that is older than `bestPractices.maxAge` (default 90 days) gives a warning in the report of the pull request.

@@ -67,7 +67,7 @@ async function select(ctx: KnowledgeContext, refs: readonly LibraryFileRef[], te
   const indexRef = own.find((ref) => ref.file === 'index.md');
   const index = indexRef === undefined ? undefined : parseIndex((await ctx.provider.read(indexRef)) ?? '');
   if (index === undefined) return undefined;
-  const choice = chooseLine(index, tech.version);
+  const choice = chooseLine(index, tech.version, own.map((ref) => ref.file));
   const lineFile = choice.used === undefined ? undefined : `${choice.used}.md`;
   return {
     index,

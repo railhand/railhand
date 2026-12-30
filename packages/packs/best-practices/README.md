@@ -141,7 +141,7 @@ None.
 
 ## Troubleshooting
 
-- `kotlin/2.5.md is missing` notification: the repository uses a line that has no file. The core uses the newest older line. Add the file with `railhand best-practices update kotlin --version 2.5` or write it by hand.
+- `kotlin/2.5.md is missing` notification: the repository uses a line that has no file. The core uses the newest older line. Add the file with `railhand best-practices update kotlin --version 2.5`, or write it by hand and add the line to `lines` of `index.md`. The core reads only a line that is in `lines` and has its file.
 - `railhand best-practices update` fails with `best-practices source is read only` (exit code 2) when `bestPracticesLibrary.dir` is not set, because the installed pack is read only. Set `bestPracticesLibrary.dir` to a folder that you can write to, then run the command again.
 - A test names a rule ID: fix the ID, a heading or a missing `Good:` or `Bad:` line in that file.
 - `checkKnowledgeFile` finds a link or a missing `## Change log`: remove the link or add the section.

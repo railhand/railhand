@@ -100,3 +100,14 @@ test('TC-509 a merge that fails the checks keeps the old file and warns', async 
   await assert.rejects(stat(bpFile(rig.root)));
   assert.ok(rig.logLines.some((line) => line.includes('best-practices/spring-boot.md was not saved')));
 });
+
+for (const version of ['4.2.0', '4.x']) {
+  test(`TC-517 a listed line without a file uses the newest older line and notifies (version ${version})`, async (t) => {
+    // The index of springLibrary lists the line 4.2, and there is no 4.2.md.
+    const rig = await makeRig(t);
+    rig.units.analyzeQueue = [{ ok: true, result: knowledge({ profile: profileText({}, { technologies: [{ name: 'spring-boot', version }] }) }) }];
+    await rig.service.prepare(REPO, STORY);
+    assert.match(await readFile(bpFile(rig.root), 'utf8'), /libraryFiles:\n {2}- spring-boot\/common.md@2026-10-02\n {2}- spring-boot\/4.1.md@2026-10-02\n/);
+    assert.equal(rig.notifications[0]?.action, 'railhand best-practices update spring-boot --version 4.2');
+  });
+}
