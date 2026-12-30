@@ -146,7 +146,8 @@ export class GateAdapter implements GateService {
     const name = input.repository === undefined ? undefined : folderOf(input.repository);
     const repoKnowledge = input.repoKnowledge ?? (name === undefined ? '' : await knowledgeText(workDir, name));
     const settings = { ...this.#options.config.gates.spec, sections: { ...this.#options.config.gates.spec.sections, [input.storyKind === 'bug' ? 'bug' : 'feature']: input.sections }, vagueWords: input.vagueWords };
-    return runGate1({ storyKey: input.storyKey, round: input.round, baseDir: input.baseDir, files: input.spec, kind: input.storyKind, decisions: input.decisions, settings, repoKnowledge }, agents, clock, logger);
+    const stop = input.signal === undefined ? {} : { signal: input.signal };
+    return runGate1({ storyKey: input.storyKey, round: input.round, baseDir: input.baseDir, files: input.spec, kind: input.storyKind, decisions: input.decisions, settings, repoKnowledge, ...stop }, agents, clock, logger);
   }
 
   async #code(input: CodeGateRequest): Promise<GateReport[]> {

@@ -21,6 +21,8 @@ export interface Gate1Input {
   repoKnowledge: string;
   /** The knowledge files for the context of the review. */
   knowledgeFiles?: ContextFile[];
+  /** A stop, the kill switch and `cancel` abort it. It stops the run of `review-spec`. */
+  signal?: AbortSignal;
 }
 
 /** The text of the whole spec for the review: the root document and then each part. */
@@ -49,6 +51,7 @@ export async function runGate1(input: Gate1Input, agents: ReviewRunner, clock: C
       variables: { spec: specText(input.files), repoKnowledge: input.repoKnowledge },
       ...(input.knowledgeFiles === undefined ? {} : { contextFiles: input.knowledgeFiles }),
       baseDir: input.baseDir,
+      ...(input.signal === undefined ? {} : { signal: input.signal }),
     },
     'review-spec',
     'core',

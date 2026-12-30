@@ -116,12 +116,14 @@ export async function prepareKnowledge(ctx: ExecContext, action: PrepareKnowledg
 
 /**
  * Runs Gate 1 (FR-402). A gate with the status `ERROR` is a tool failure of kind `transient`. It goes to the Team Lead
- * and never to a fix agent (AC-401.3).
+ * and never to a fix agent (AC-401.3). A stop of the run saves nothing, so the gate runs again later.
  */
 export async function runGates(ctx: ExecContext, action: RunGatesAction): Promise<void> {
   const record = await ctx.load(action.storyKey);
   const storyDir = ctx.paths.storyDir(action.storyKey);
+  const signal = ctx.options.signalOf?.(startUnitId(action));
   const reports = await ctx.services.gates.run({
+    ...(signal === undefined ? {} : { signal }),
     gate: action.gate,
     storyKey: action.storyKey,
     storyKind: record.kind,
@@ -134,6 +136,7 @@ export async function runGates(ctx: ExecContext, action: RunGatesAction): Promis
     sections: action.sections,
     vagueWords: action.vagueWords,
   });
+  if (signal?.aborted === true) return;
   const id = `${action.storyKey}:gate-${String(action.gate)}:${String(action.round)}`;
   await saveGateOutcome(ctx, { id, promptId: `gate-${String(action.gate)}`, round: action.round, step: 'gates', ok: true, results: reports }, reports, { storyKey: action.storyKey, state: record.state });
   await ctx.runLog(action.storyKey).append({ kind: 'gates', storyKey: action.storyKey, gate: action.gate, statuses: reports.map((report) => report.status) });

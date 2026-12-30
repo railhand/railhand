@@ -56,3 +56,21 @@ test('the context files of the request reach each review, and review-code-spec g
   assert.equal(at(reviewer.inputs, 1).promptId, 'review-code-standards');
   assert.equal(at(reviewer.inputs, 1).variables.repoKnowledge, 'knowledge');
 });
+
+test('a stop during Gate 6 reaches the running review and starts no other review', async (t) => {
+  const repo = await repoWithChange(t);
+  const controller = new AbortController();
+  const reviewer = new FakeReviewer();
+  // The stop of the process, the kill switch or `cancel` comes while the first review runs.
+  const agents = {
+    run: (input: Parameters<FakeReviewer['run']>[0]) => {
+      controller.abort();
+      return reviewer.run(input);
+    },
+  };
+  const gate = at(await runGates(await gateInput(t, repo, { gates: [6], signal: controller.signal }), gateDeps({ agents })), 0);
+  assert.equal(reviewer.inputs.length, 1);
+  assert.equal(at(reviewer.inputs, 0).signal, controller.signal);
+  assert.equal(gate.status, 'ERROR', 'a gate without all its reviews never passes');
+  assert.match(gate.reason, /the run was stopped/);
+});
