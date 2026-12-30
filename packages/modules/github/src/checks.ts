@@ -15,6 +15,22 @@ const CONCLUSIONS: Record<string, CheckConclusion> = {
   stale: 'stale',
 };
 
+/** How many job logs are kept, and the longest text that is kept. The oldest log is removed first. */
+const MAX_KEPT_LOGS = 100;
+const MAX_KEPT_CHARS = 500_000;
+
+/**
+ * The last lines of job logs that were read, by log path and line count. The engine asks for the log of each failed check
+ * at every observation. The log of a completed job does not change, and a new run of a job has a new ID.
+ */
+export type KeptLogs = Map<string, string>;
+
+function keepLog(kept: KeptLogs, key: string, text: string): void {
+  if (text.length > MAX_KEPT_CHARS) return;
+  if (kept.size >= MAX_KEPT_LOGS) kept.delete(kept.keys().next().value ?? key);
+  kept.set(key, text);
+}
+
 function toStatus(status: string): CheckStatus {
   if (status === 'completed' || status === 'in_progress') return status;
   return 'queued';
@@ -58,15 +74,21 @@ export async function listChecks(client: GithubClient, repo: RepoRef, sha: strin
  * The last `maxLines` lines of the log of a GitHub Actions job (AC-1205.2).
  * The end of a log holds the error, so the tail is returned.
  * Checks of other CI systems and logs that are gone give an empty text.
+ * The text of a completed job is kept in `kept`, so the log is downloaded once.
  */
-export async function readCheckLog(client: GithubClient, repo: RepoRef, check: CheckRun, maxLines: number): Promise<string> {
+export async function readCheckLog(client: GithubClient, repo: RepoRef, check: CheckRun, maxLines: number, kept: KeptLogs): Promise<string> {
   if (maxLines <= 0 || check.source !== 'check-run') return '';
   const match = ACTIONS_JOB_URL.exec(check.url ?? '');
   if (match === null) return '';
-  const jobId = match[1] ?? check.id;
+  const path = `${repoPath(repo)}/actions/jobs/${encodeURIComponent(match[1] ?? check.id)}/logs`;
+  const key = `${path} ${String(maxLines)}`;
+  const known = kept.get(key);
+  if (known !== undefined) return known;
   try {
-    const log = await client.text(`${repoPath(repo)}/actions/jobs/${encodeURIComponent(jobId)}/logs`);
-    return log.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').slice(-maxLines).join('\n');
+    const log = await client.text(path);
+    const tail = log.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').slice(-maxLines).join('\n');
+    if (check.status === 'completed') keepLog(kept, key, tail);
+    return tail;
   } catch (error) {
     const status = client.statusOf(error);
     if (status === 404 || status === 410) return '';

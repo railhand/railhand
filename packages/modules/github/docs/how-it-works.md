@@ -83,6 +83,7 @@ It keeps a few things in memory. A restart clears all of them:
 
 - The ETag and the text of the last answers of GET calls, at most 300 answers. An answer of more than 500000 characters is not kept.
 - The answer of `repoInfo` for each repository, for 5 minutes.
+- The last lines of the logs of completed jobs, at most 100 logs. A log that was read once is not downloaded again.
 - The installation token of a GitHub App, until 5 minutes before it expires.
 
 The engine writes the log lines of the module into its own log files. The engine also holds the checkouts and the story files. See [Platform](../../../core-engine/docs/internals/platform.md) for the work folder.

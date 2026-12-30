@@ -13,7 +13,7 @@ import type {
 } from '@railhand/core-api';
 import { gitAuthEnv } from './auth.ts';
 import { latestBotReview, requestBotReview } from './bot-review.ts';
-import { listChecks, readCheckLog } from './checks.ts';
+import { listChecks, readCheckLog, type KeptLogs } from './checks.ts';
 import type { GithubClient } from './client.ts';
 import type { CodeHostEntry } from './config.ts';
 import * as pulls from './pulls.ts';
@@ -36,6 +36,7 @@ export class GithubCodeHost implements CodeHost {
   private readonly client: GithubClient;
   private readonly entry: CodeHostEntry;
   private readonly repoInfos = new Map<string, { info: RepoInfo; readAt: number }>();
+  private readonly logs: KeptLogs = new Map();
 
   constructor(client: GithubClient, entry: CodeHostEntry) {
     this.client = client;
@@ -105,7 +106,7 @@ export class GithubCodeHost implements CodeHost {
   }
 
   readCheckLog(repo: RepoRef, check: CheckRun, maxLines: number): Promise<string> {
-    return readCheckLog(this.client, repo, check, maxLines);
+    return readCheckLog(this.client, repo, check, maxLines, this.logs);
   }
 
   listReviewThreads(repo: RepoRef, n: number): Promise<ReviewThread[]> {
