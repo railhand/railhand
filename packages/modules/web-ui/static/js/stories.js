@@ -5,12 +5,17 @@
   const AO = window.AO;
   const openKeys = {};
 
+  /** The `data-focus` key of a button or link of a story. */
+  function focusKey(story, name) {
+    return 'story ' + story.key + ' ' + name;
+  }
+
   function linksCell(story) {
     const cell = AO.el('td');
     const parts = [];
-    if (story.specUrl) parts.push(AO.link(story.specUrl, 'Spec'));
+    if (story.specUrl) parts.push(AO.keyed(AO.link(story.specUrl, 'Spec'), focusKey(story, 'spec')));
     (story.pullRequestUrls || []).forEach(function (url, index) {
-      parts.push(AO.link(url, 'PR ' + (index + 1)));
+      parts.push(AO.keyed(AO.link(url, 'PR ' + (index + 1)), focusKey(story, 'pr ' + index)));
     });
     parts.forEach(function (node, index) {
       if (index > 0) cell.appendChild(document.createTextNode(' '));
@@ -23,18 +28,23 @@
     const button = AO.el('button', {
       text: label,
       className: 'small',
-      attrs: { type: 'button' },
+      attrs: { type: 'button', 'data-focus': focusKey(story, action) },
       onClick: function (event) {
         event.stopPropagation();
         const place = button.getBoundingClientRect();
+        // A disabled button loses the focus, so remember it and give it back after the action.
+        const focused = document.activeElement === button ? focusKey(story, action) : null;
         button.disabled = true;
         AO.call('POST', '/api/issues/' + encodeURIComponent(story.key) + '/' + action)
           .then(function () {
             AO.toast(label + ' ' + story.key + ': done', false, place);
-            return onDone();
+            return onDone().then(function () {
+              AO.restoreFocus(focused);
+            });
           })
           .catch(function (error) {
             button.disabled = false;
+            AO.restoreFocus(focused);
             AO.toast(label + ' ' + story.key + ': ' + error.message, true, place);
           });
       },
@@ -55,7 +65,7 @@
         AO.el('span', { text: part.title }),
         AO.chip(part.state),
         part.subTaskKey ? AO.el('span', { text: part.subTaskKey, className: 'muted' }) : null,
-        part.pullRequestUrl ? AO.link(part.pullRequestUrl, 'PR') : null,
+        part.pullRequestUrl ? AO.keyed(AO.link(part.pullRequestUrl, 'PR'), focusKey(story, 'part ' + part.number)) : null,
         part.blockReason ? AO.el('span', { text: part.blockReason, className: 'muted' }) : null,
       ]);
       box.appendChild(line);
@@ -64,11 +74,11 @@
   }
 
   function cells(story, onDone) {
-    const key = story.url ? AO.link(story.url, story.key) : AO.el('span', { text: story.key });
+    const key = story.url ? AO.keyed(AO.link(story.url, story.key), focusKey(story, 'link')) : AO.el('span', { text: story.key });
     const toggle = AO.el('button', {
       text: openKeys[story.key] ? 'Hide' : 'Details',
       className: 'small',
-      attrs: { type: 'button', 'aria-expanded': openKeys[story.key] ? 'true' : 'false' },
+      attrs: { type: 'button', 'aria-expanded': openKeys[story.key] ? 'true' : 'false', 'data-focus': focusKey(story, 'details') },
       onClick: function () {
         openKeys[story.key] = !openKeys[story.key];
         AO.refresh();
@@ -97,18 +107,25 @@
     ];
   }
 
-  /** Shows the stories. `onDone` runs after a row action. */
-  AO.renderStories = function (issues, onDone) {
+  /**
+   * Shows the stories. `onDone` runs after a row action and returns a promise.
+   * `note` is the reason of the server for an empty list, for example when no tracker user was found.
+   */
+  AO.renderStories = function (issues, onDone, note) {
     const body = document.getElementById('stories-body');
-    AO.clear(body);
-    issues.forEach(function (story) {
-      const row = AO.el('tr', { className: 'open-row' }, cells(story, onDone));
-      body.appendChild(row);
-      if (openKeys[story.key]) {
-        const detail = AO.el('td', { attrs: { colspan: 11 } }, [partsBox(story)]);
-        body.appendChild(AO.el('tr', { className: 'detail' }, [detail]));
-      }
+    AO.redrawKeepingFocus(function () {
+      AO.clear(body);
+      issues.forEach(function (story) {
+        const row = AO.el('tr', { className: 'open-row' }, cells(story, onDone));
+        body.appendChild(row);
+        if (openKeys[story.key]) {
+          const detail = AO.el('td', { attrs: { colspan: 11 } }, [partsBox(story)]);
+          body.appendChild(AO.el('tr', { className: 'detail' }, [detail]));
+        }
+      });
     });
-    document.getElementById('stories-empty').hidden = issues.length > 0;
+    const empty = document.getElementById('stories-empty');
+    empty.textContent = note || 'No stories to show.';
+    empty.hidden = issues.length > 0;
   };
 })();

@@ -6,7 +6,7 @@
   const REFRESH_MS = 30000;
   const DAY_MS = 24 * 3600 * 1000;
   const WHATS = ['error', 'stall', 'agent crash', 'process crash', 'crash loop', 'breaker', 'limit'];
-  const state = { status: null, issues: [], failures: [], openFailures: 0, offlineSince: null, seen: null };
+  const state = { status: null, issues: [], note: '', failures: [], openFailures: 0, offlineSince: null, seen: null };
 
   function byId(id) {
     return document.getElementById(id);
@@ -108,7 +108,7 @@
 
   function draw() {
     drawTop();
-    AO.renderStories(state.issues, AO.refresh);
+    AO.renderStories(state.issues, AO.refresh, state.note);
     showSetupMode();
     if (state.status) {
       AO.renderProcess(state.status);
@@ -178,6 +178,7 @@
       }),
       read('/api/issues?' + issueQuery(), function (data) {
         state.issues = data.issues;
+        state.note = data.note;
       }),
       read('/api/failures?' + failuresQuery, function (data) {
         state.failures = data.failures;
@@ -209,7 +210,10 @@
   }
 
   AO.refresh = function () {
-    return load().then(draw);
+    return load().then(function () {
+      draw();
+      if (view() === 'problems') AO.reloadDetails(draw);
+    });
   };
 
   function bind() {

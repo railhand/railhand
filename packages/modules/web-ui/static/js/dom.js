@@ -35,6 +35,30 @@
     return AO.el('span', { text: label });
   };
 
+  // A redraw replaces the buttons and links of a table, and the browser then moves the focus to the top of the page.
+  // Each of them has a `data-focus` key, so that the focus can go to the new element with the same key.
+
+  /** Gives an element its `data-focus` key and returns the element. */
+  AO.keyed = function (node, key) {
+    node.setAttribute('data-focus', key);
+    return node;
+  };
+
+  /** Focuses the element with this key. It does nothing when the person has moved the focus to another element. */
+  AO.restoreFocus = function (key) {
+    if (!key || document.activeElement !== document.body) return;
+    document.querySelectorAll('[data-focus]').forEach(function (node) {
+      if (node.getAttribute('data-focus') === key) node.focus({ preventScroll: true });
+    });
+  };
+
+  /** Runs `redraw` and keeps the focus on the same button or link. */
+  AO.redrawKeepingFocus = function (redraw) {
+    const key = document.activeElement && document.activeElement.getAttribute('data-focus');
+    redraw();
+    AO.restoreFocus(key);
+  };
+
   const GOOD = ['DONE', 'MERGED', 'RESOLVED', 'resolved'];
   const BAD = ['BLOCKED', 'FAILED', 'blocked', 'cancelled'];
   const WAIT = ['retrying', 'waiting'];

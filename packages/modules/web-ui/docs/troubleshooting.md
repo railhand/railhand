@@ -90,7 +90,7 @@ Select-String '"module":"web-ui"' $HOME\.railhand\work\logs\railhand.log
 | Field not drawn | `This field type is not supported: <type>`, or the card `This section uses format <n>` | A module gives a view that this page version cannot draw. | Update `web-ui` and the module together. |
 | No recent notifications | The list is empty or has no card. | `web-ui` is not in `modules.notifiers`, or the items name other people. | Add `web-ui` to `modules.notifiers`. In `local` mode the page shows only items with no recipient. |
 | No browser pop-up | The button "Allow notifications" is missing or nothing shows. | The browser has not allowed it, or the page is closed. Pop-ups come from "Needs my attention", not from the notifier. | Allow notifications for the address of the page, and keep the page open. |
-| "My issues" is empty | The list has no story that you own. | The control API found no tracker user for you. | In `service` mode, make sure that the e-mail of the login matches your tracker user. |
+| "My issues" is empty | The list has no story that you own, or it says `No tracker user was found for you`. | The control API found no tracker user for you. | In `service` mode, make sure that the e-mail of the login matches your tracker user. |
 | Audit shows the proxy address | The field `remote` is the address of your proxy. | `web.trustedProxies` is not set. | List the IP addresses of your proxies in `web.trustedProxies`. |
 
 ## Next steps
