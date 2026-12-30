@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { test } from 'node:test';
-import type { IssueTracker, RepoLocator, StoryRecord, SubTaskInput, SubTaskRef, TrackerMessage } from '@railhand/core-api';
+import type { AgentRunStatus, IssueTracker, RepoLocator, StoryRecord, SubTaskInput, SubTaskRef, TrackerMessage } from '@railhand/core-api';
 import {
   FakeCodeHost,
   FakeIssueTracker,
@@ -15,6 +15,8 @@ import {
   tempDir,
   codeHostContractCases,
   repoLocatorContractCases,
+  agentRunnerContractCases,
+  type AgentRunnerSubject,
 } from '../src/index.ts';
 import { stubModule } from './stubs.ts';
 
@@ -142,4 +144,37 @@ test('TC-902 a locator that reads outside of the repository fails the contract',
   await assert.rejects(runContractCase(() => locator(() => true), outside), /Missing expected rejection/);
   await runContractCase(() => locator((path) => !normalize(path).startsWith(`..${sep}`)), outside);
   assert.deepEqual(await readdir(root), [], 'the contract removes its file');
+});
+
+/** A runner that writes its log and then gives the status that the signal and the test ask for. */
+async function fixedRunner(statusOf: (signal: AbortSignal) => AgentRunStatus): Promise<AgentRunnerSubject> {
+  const root = await tempDir();
+  return {
+    root,
+    runDir: root,
+    cwd: root,
+    runner: {
+      capabilities: { webSearch: false, model: false, skills: false, costReport: false },
+      version: () => Promise.resolve('1'),
+      async run(input, signal) {
+        const logFile = join(input.runDir, 'agent.log');
+        await writeFile(logFile, 'x');
+        return { status: statusOf(signal), logFile };
+      },
+    },
+  };
+}
+
+test('TC-902 a runner whose scripted run does not complete fails the contract', async () => {
+  const scripted = find(agentRunnerContractCases(), 'a scripted run runs to its end');
+  for (const status of ['failed', 'stalled', 'timeout', 'waiting-for-input'] as const) {
+    await assert.rejects(runContractCase(() => fixedRunner(() => status), scripted), /must complete/);
+  }
+  await runContractCase(() => fixedRunner(() => 'completed'), scripted);
+});
+
+test('TC-902 a runner that ignores an aborted signal fails the contract', async () => {
+  const aborted = find(agentRunnerContractCases(), 'aborted signal');
+  await assert.rejects(runContractCase(() => fixedRunner(() => 'completed'), aborted), /aborted/);
+  await runContractCase(() => fixedRunner((signal) => (signal.aborted ? 'failed' : 'completed')), aborted);
 });
