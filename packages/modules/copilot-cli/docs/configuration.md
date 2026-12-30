@@ -43,12 +43,12 @@ The `copilot` program changes often. The keys of this section let you follow a c
 
 `copilotCli.toolFlags` is an object. Its keys are the tool profiles `read-only`, `edit-build` and `web-research`. Each value is a list of CLI flags, and it replaces the flags that the module adds for that profile. A profile that you do not name keeps its built-in flags. The built-in flags are in [How it works](how-it-works.md#arguments-and-environment-of-a-run).
 
-Example: a user allows only `npm` commands in code runs and not all tools.
+Example: a user allows only `npm` commands in code runs and not all tools. Keep `--allow-tool write`, because without it the agent cannot edit files or write `result.json`.
 
 ```yaml
 copilotCli:
   toolFlags:
-    edit-build: [--allow-tool, "shell(npm:*)"]
+    edit-build: [--allow-tool, "shell(npm:*)", --allow-tool, write]
 ```
 
 `copilotCli.authPatterns` and `copilotCli.transientPatterns` are lists of regular expressions written as text. Each one has at most 200 characters. The start checks that it is valid, and a bad one stops the start with `Must be a regular expression`. A pattern is matched without regard to case. A text of an error that matches `authPatterns` gives a `permanent` error. A match with `transientPatterns` gives a `transient` error. The module checks the transient rules first, then the login rules and the model rule.

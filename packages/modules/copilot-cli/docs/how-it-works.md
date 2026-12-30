@@ -90,7 +90,7 @@ The module reads the output line by line. Each line goes to `agent.log` and to t
 
 A run without questions, for example with `--deny-tool shell`, sends no permission events. The CLI refuses the tool and reports it only in `tool.execution_complete`, with the text `Permission to run this tool was denied due to the following rules: ` and the rule `shell` in backticks. The run ends with exit code 0, and the outcome is `completed` with a message that names the rule (AC-1304.4).
 
-The last line on the standard error is kept for the rules below.
+The last three lines on the standard error are kept for the rules below.
 
 ### The outcome
 

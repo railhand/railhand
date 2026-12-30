@@ -23,7 +23,7 @@ These are the results:
 | `copilot-cli: FAILED (cannot start the copilot command "copilot": Cannot start copilot: not found on PATH. Install the GitHub Copilot CLI or set copilotCli.command)` | The program is not on `PATH`, or the path in `copilotCli.command` is wrong. |
 | `copilot-cli: FAILED ("copilot --version" failed with exit code 1)` | The program started, but the version call failed. The number is the exit code. |
 
-The check never prints a warning. It has no list of supported versions, because the CLI changes often. When a check fails, `railhand doctor` ends with exit code 1, and `railhand serve` does not start.
+The check prints a warning for each flag that the CLI does not know. It has no list of supported versions, because the CLI changes often, and it never warns about a version. When a check fails, `railhand doctor` ends with exit code 1, and `railhand serve` does not start.
 
 The check starts the program without any environment variable of your shell. The `copilot` 1.0.122 program starts with an empty environment, so the check works. A wrapper script that needs `node` from your `PATH` may still fail with a code such as 127, although `copilot --version` works in your terminal.
 

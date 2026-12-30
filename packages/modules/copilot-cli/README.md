@@ -134,7 +134,7 @@ All keys are optional. The block is strict, an unknown key stops the start. The 
 
 Decision D-86 adds these optional keys. They have no value until the config sets them.
 
-- `copilotCli.toolFlags` is an object with the keys `read-only`, `edit-build` and `web-research`. Each key is a list of CLI flags that replaces the flags of that profile. For example, a user can replace `--allow-all-tools` with `--allow-tool 'shell(npm:*)'` in code runs.
+- `copilotCli.toolFlags` is an object with the keys `read-only`, `edit-build` and `web-research`. Each key is a list of CLI flags that replaces the flags of that profile. For example, a user can replace `--allow-all-tools` with `--allow-tool 'shell(npm:*)' --allow-tool write` in code runs. Keep `--allow-tool write`, because without it the agent cannot edit files or write `result.json`.
 - `copilotCli.authPatterns` and `copilotCli.transientPatterns` are lists of regular expressions as text. Each has at most 200 characters, is checked at the start and is matched without regard to case. A text of an error that matches `authPatterns` gives a `permanent` error. A match with `transientPatterns` gives `transient`. The patterns are added to the built-in rules and never remove one. A good use is a wrapper that prints a new login text of a new CLI version.
 
 A config that replaces flags can make a run weaker or stronger. The read-only guard of the engine still applies. Each key has an environment form, see [the configuration page](docs/configuration.md#environment-variables-and-secrets).
