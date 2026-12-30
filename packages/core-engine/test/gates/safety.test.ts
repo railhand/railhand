@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { collectDiff } from '../../src/gates/diff.ts';
 import { checkSafety } from '../../src/gates/safety.ts';
 import type { SafetyOptions } from '../../src/gates/safety.ts';
 import { loadPatterns } from '../../src/gates/patterns.ts';
 import type { GateProfile, PartPlan } from '../../src/gates/types.ts';
-import { textDiff } from './helpers.ts';
+import { makeRepo, textDiff, writeFiles } from './helpers.ts';
 
 const PROFILE: GateProfile = { commands: {}, protectedPaths: ['infra/**'], generatedPaths: ['build/generated/'] };
 const PLAN: PartPlan = { part: 2, touches: ['src/A.kt', 'src/main/', 'web/**/*.ts', 'package.json'], task: 'do it' };
@@ -146,4 +147,19 @@ test('a call of a method with the name test is not a new test case, a subtest is
   assert.equal(await testsStatus('web/a.test.ts', ['if (/^a/.test(name)) return;'], removed), 'FAILED');
   assert.equal(await testsStatus('web/a.test.ts', ["await t.test('a', () => {});"], removed), 'PASSED');
   assert.equal(await testsStatus('web/a.test.ts', ['x'], ["  await t.test('sub', () => {});"]), 'FAILED');
+});
+
+test('a new text file over 1 MB counts its lines in the diff size, a binary file of that size does not', async (t) => {
+  const repo = await makeRepo(t);
+  await writeFiles(repo, {
+    'src/big.txt': `${'x'.repeat(99)}\n`.repeat(20_000),
+    'src/no-end.txt': `first\n${'a'.repeat(1_100_000)}`,
+    'src/big.bin': `\u0000${'y\n'.repeat(600_000)}`,
+  });
+  const diff = await collectDiff(repo, 'main');
+  const counts = Object.fromEntries(diff.files.map((file) => [file.path, file.addedCount]));
+  assert.deepEqual(counts, { 'src/big.bin': 0, 'src/big.txt': 20_000, 'src/no-end.txt': 2 });
+  assert.doesNotMatch(diff.text, /xxxxxxxxxx/, 'the text of a large file stays out of the diff');
+  const result = checkSafety(diff.files, PROFILE, TEST_PLAN, [], await options());
+  assert.equal(result.checks.find((entry) => entry.id === 'diff-size')?.status, 'FAILED', result.reason);
 });

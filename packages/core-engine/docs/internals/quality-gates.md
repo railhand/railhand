@@ -68,7 +68,7 @@ The function `afterGates(results, gateRounds, maxFixRounds)` in `rounds.ts` turn
 
 ## The diff
 
-`collectDiff` in `diff.ts` finds the merge base with `git merge-base` and reads `git diff -U0 -M` against it. It adds the untracked files as added files. The git call uses fixed prefixes, `--text`, no external diff driver and no text conversion, so an attribute of the repository cannot hide a file.
+`collectDiff` in `diff.ts` finds the merge base with `git merge-base` and reads `git diff -U0 -M` against it. It adds the untracked files as added files. An untracked file over 1,000,000 bytes is not in the diff text, but its lines count for `gates.maxDiffLines`. The git call uses fixed prefixes, `--text`, no external diff driver and no text conversion, so an attribute of the repository cannot hide a file.
 
 A path in a diff header can be quoted. `diff-paths.ts` is the only reader of these paths. A header that it cannot read makes `collectDiff` reject. Then Gate 5 is `ERROR`, so a changed file never escapes the checks.
 
