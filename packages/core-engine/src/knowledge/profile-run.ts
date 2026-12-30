@@ -1,5 +1,4 @@
-import { join } from 'node:path';
-import { timeoutMs } from '../gates/tools.ts';
+import { programPath, timeoutMs } from '../gates/tools.ts';
 import { exec } from '../platform/exec.ts';
 import { buildAgentEnv } from '../runs/sandbox.ts';
 import { assertApproved } from './approved-profile.ts';
@@ -8,12 +7,11 @@ import type { CommandResult, CommandRunner, KnowledgeContext } from './types.ts'
 
 /**
  * The default runner of profile commands: `exec` with an argument list and no shell.
- * A program that starts with `./` is a file of the repository, such as `./mvnw`, so it is looked for in `cwd` (like Gate 3 does).
+ * A program with a relative path, such as `./mvnw` or `scripts/test.sh`, is looked for in `cwd` (like the gates do).
  */
 export const defaultCommandRunner: CommandRunner = async (argv, options) => {
   const [name = '', ...args] = argv;
-  const program = name.startsWith('./') || name.startsWith('.\\') ? join(options.cwd, name) : name;
-  const result = await exec(program, args, { cwd: options.cwd, env: options.env, timeoutMs: options.timeoutMs, ...(options.signal === undefined ? {} : { signal: options.signal }) });
+  const result = await exec(programPath(name, options.cwd), args, { cwd: options.cwd, env: options.env, timeoutMs: options.timeoutMs, ...(options.signal === undefined ? {} : { signal: options.signal }) });
   return { exitCode: result.exitCode, output: `${result.stdout}\n${result.stderr}`.trim(), timedOut: result.timedOut };
 };
 

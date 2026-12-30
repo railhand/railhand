@@ -132,3 +132,11 @@ test('commands have no shell and the env is the given env only', async (t) => {
   assert.deepEqual(at(exec.calls, 0).options.env, { PATH: '/bin', TOKEN: 'x' });
   assert.ok((await stat(repo)).isDirectory());
 });
+
+test('a relative program path of a command is a file of the checkout, a plain name and an absolute path stay', async (t) => {
+  const repo = await makeRepo(t);
+  const exec = new FakeExec();
+  const commands = { format: 'scripts/format.sh --check', lint: 'vendor/bin/phpunit', architecture: `"${process.execPath}" -v` };
+  await runGates(await gateInput(t, repo, { gates: [2, 4], profile: { commands } }), gateDeps({ exec: exec.fn }));
+  assert.deepEqual(exec.calls.map((call) => call.program), [join(repo, 'scripts', 'format.sh'), join(repo, 'vendor', 'bin', 'phpunit'), process.execPath]);
+});

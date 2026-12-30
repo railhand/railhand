@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '@railhand/core-testkit';
@@ -99,4 +99,13 @@ test('TC-504 the default command runner ends a running program when the signal a
   assert.notEqual(result.exitCode, 0);
   assert.equal(result.timedOut, false);
   assert.ok(Date.now() - started < 3000, 'the program was stopped, not waited for');
+});
+
+test('TC-504 the default command runner looks for a relative path without ./ in the folder of the command', { skip: process.platform === 'win32' && 'the test program is a shell script' }, async (t) => {
+  const dir = await tempDir(t);
+  await mkdir(join(dir, 'scripts'));
+  await writeFile(join(dir, 'scripts', 'test.sh'), '#!/bin/sh\necho "from the checkout"\n', { mode: 0o755 });
+  const result = await defaultCommandRunner(['scripts/test.sh'], { cwd: dir, env: { PATH: process.env.PATH ?? '' }, timeoutMs: 20_000 });
+  assert.equal(result.exitCode, 0);
+  assert.match(result.output, /from the checkout/);
 });
