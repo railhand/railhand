@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { OrchError } from '@railhand/core-api';
 import type { Clock, CoverageReader, Finding, ModuleLogger, ReviewCheck } from '@railhand/core-api';
+import { z } from 'zod';
 import type { CoreConfig } from '../config/core-schema.ts';
 import { crapSection } from '../gates/excerpt.ts';
 import { runGates } from '../gates/runner.ts';
@@ -9,14 +10,14 @@ import { runGate1 } from '../gates/spec-gates.ts';
 import { installDependencies, installFailure } from '../gates/install.ts';
 import type { GateDeps, GateExec, GateResult, ReviewRunner } from '../gates/types.ts';
 import { knowledgeDirOf } from '../knowledge/kinds.ts';
-import { isDir } from '../platform/files.ts';
+import { atomicWrite, isDir } from '../platform/files.ts';
 import { buildAgentEnv } from '../runs/sandbox.ts';
 import { forAutonomy } from '../workflow/autonomy.ts';
 import type { FileProfileService, ProfileFacts } from './profile-service.ts';
 import { readOverridePaths } from './override-paths.ts';
 import { runPullRequestGates } from './review-gates.ts';
 import type { CodeGateRequest, GateReport, GateRequest, GateService, InstallRequest, PullRequestGateRequest, PullRequestGateResult, SpecGateRequest } from './services.ts';
-import { readTextOr } from '../actions/json-file.ts';
+import { readJsonFile, readTextOr } from '../actions/json-file.ts';
 
 /** What the gate adapter needs from the composition root. */
 export interface GateAdapterOptions {
@@ -39,6 +40,26 @@ export interface GateAdapterOptions {
 }
 
 const KNOWLEDGE_FILES = ['profile.md', 'standards.md', 'limitations.md', 'overrides.md'];
+
+/** The file in the folder of a part that names the files that the format command changed. */
+const FORMAT_CHANGED_FILE = 'format-changed.json';
+const FormatChanged = z.object({ schemaVersion: z.literal(1), files: z.array(z.string()) });
+
+/** The files that the format command changed in the earlier gate runs of a part. */
+async function readFormatChanged(baseDir: string): Promise<string[]> {
+  return (await readJsonFile(join(baseDir, FORMAT_CHANGED_FILE), FormatChanged))?.files ?? [];
+}
+
+/**
+ * Adds the files that the format command changed in this run to the record of the part. They stay in the diff of the part,
+ * but the next run of the formatter does not change them again. Without the record the `touches` check of that run fails on them (AC-408.6).
+ */
+async function saveFormatChanged(baseDir: string, earlier: readonly string[], results: readonly GateResult[]): Promise<void> {
+  const changed = results.find((result) => result.gate === 2)?.changedFiles ?? [];
+  const files = [...new Set([...earlier, ...changed])].sort();
+  if (files.length === earlier.length) return;
+  await atomicWrite(join(baseDir, FORMAT_CHANGED_FILE), `${JSON.stringify({ schemaVersion: 1, files }, null, 2)}\n`);
+}
 
 /** The knowledge text of a repository for the reviews: the rule files and the best practices. */
 export async function knowledgeText(workDir: string, folder: string): Promise<string> {
@@ -139,6 +160,7 @@ export class GateAdapter implements GateService {
     const folder = folderOf(input.repository);
     const env = this.#envOf(facts);
     const gates = input.stage === 'review' ? ([6] as const) : ([2, 3, 4, 5] as const);
+    const formatChanged = await readFormatChanged(input.baseDir);
     const results = await runGates(
       {
         storyKey: input.storyKey,
@@ -152,6 +174,7 @@ export class GateAdapter implements GateService {
         plan: input.plan,
         others: input.others,
         changedModules: [],
+        formatChanged,
         overridePaths: await readOverridePaths(workDir, folder),
         testMode: input.stage === 'pre-pr' ? 'pre-pr' : 'fix',
         gates,
@@ -165,6 +188,7 @@ export class GateAdapter implements GateService {
       },
       this.#deps,
     );
+    await saveFormatChanged(input.baseDir, formatChanged, results);
     return results.map(toReport);
   }
 }
