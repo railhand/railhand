@@ -7,7 +7,7 @@ import { saveGateOutcome, saveOutcome } from './outcomes.ts';
 import { mapFindings, patchLines, postedFingerprints, renderReviewBody } from './review-mapping.ts';
 import { diffIsCut } from './review-units.ts';
 import { reviewCheckoutKey } from './review-checkout.ts';
-import { addPosted, readCheckResults, readFacts, readPosted, renderChecks, writeCheckResults } from './review-files.ts';
+import { addPosted, readCheckResults, readFacts, readPendingReview, readPosted, renderChecks, writeCheckResults, writePendingReview } from './review-files.ts';
 import type { ReviewFacts } from './review-files.ts';
 
 async function needFacts(ctx: ExecContext, storyKey: string): Promise<ReviewFacts> {
@@ -51,18 +51,23 @@ export async function createReview(ctx: ExecContext, action: CreateReviewAction)
   const diffCut = await diffIsCut(facts.checkout, facts.baseBranch);
   const hidden = `<!-- ${action.idempotencyKey} -->`;
   const earlier = reviews.find((review) => review.body.includes(hidden));
+  // After a kill or a lost answer the review is on the pull request, and its findings count as posted. So the numbers of the
+  // first run are used.
+  const saved = earlier === undefined ? undefined : await readPendingReview(storyDir, action.idempotencyKey);
+  const pending = saved ?? { key: action.idempotencyKey, counts: mapped.counts, skippedPosted: mapped.skipped.alreadyPosted, fingerprints: [...mapped.inline, ...mapped.inBody].map((entry) => entry.fingerprint) };
   let url = earlier === undefined ? undefined : (earlier.url ?? facts.url);
-  if (mapped.inline.length + mapped.inBody.length > 0 || diffCut) {
+  if (pending.fingerprints.length > 0 || diffCut) {
     if (earlier === undefined) {
+      await writePendingReview(storyDir, pending);
       const body = renderReviewBody(mapped, { checks: await readCheckResults(storyDir), noIssue: facts.issueKeys.length === 0, diffCut });
       const input = { body: `${body}\n\n${hidden}`, comments: mapped.inline.map(({ path, line, body: text }) => ({ path, line, body: text })), commitSha: facts.headSha };
       const event = { storyKey: action.storyKey, user: record.owner, tool: 'code-host', target: String(facts.number), action: 'create-review', idempotencyKey: action.idempotencyKey };
       url = (await externalWrite(ctx, event, () => found.host.createReview(repo, facts.number, input))).url;
     }
-    await addPosted(storyDir, [...mapped.inline.map((entry) => entry.fingerprint), ...mapped.inBody.map((entry) => entry.fingerprint)]);
+    await addPosted(storyDir, pending.fingerprints);
   }
   const id = `${action.storyKey}:review-posted:${String(action.round)}`;
-  await saveOutcome(storyDir, { id, step: 'review-posted', ok: true, promptId: 'review-posted', round: action.round, ...(url === undefined ? {} : { url }), counts: mapped.counts, skippedPosted: mapped.skipped.alreadyPosted, ...(diffCut ? { diffCut } : {}) }, ctx.clock.now());
+  await saveOutcome(storyDir, { id, step: 'review-posted', ok: true, promptId: 'review-posted', round: action.round, ...(url === undefined ? {} : { url }), counts: pending.counts, skippedPosted: pending.skippedPosted, ...(diffCut ? { diffCut } : {}) }, ctx.clock.now());
   await releaseCheckoutOf(ctx, reviewCheckoutKey(action.storyKey));
   await ctx.runLog(action.storyKey).append({ kind: 'review-posted', storyKey: action.storyKey, inline: mapped.inline.length, body: mapped.inBody.length, skipped: mapped.skipped });
 }

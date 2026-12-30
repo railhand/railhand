@@ -3,8 +3,10 @@ import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
+import { OrchError } from '@railhand/core-api';
 import type { StoryRecord } from '@railhand/core-api';
 import { runGit, tempDir } from '@railhand/core-testkit';
+import { readOutcomes } from '../../src/actions/outcomes.ts';
 import { review } from '../builders.ts';
 import { featureStart, makeHarness } from './harness.ts';
 import type { Harness } from './harness.ts';
@@ -178,4 +180,30 @@ test('TC-338 a diff under the size limit gets no cut note', async (t) => {
   await until(h, reviewed);
   assert.doesNotMatch(host.createdReviews(REPO, 1)[0]?.body ?? '', /first part/);
   assert.doesNotMatch(await trackerText(h), /first part/);
+});
+
+test('a repeat of create-review after a kill gives the same counts and link as the run that posted it (AC-320.7)', async (t) => {
+  const h = await setup(t);
+  const host = h.codeHost;
+  assert.ok(host);
+  queueReviews(h, [appFinding('1', 'CRITICAL', 2), appFinding('2', 'HIGH', 99)]);
+  await h.start(featureStart());
+  // The code host stored the review, and the answer was lost.
+  const post = host.createReview.bind(host);
+  const answer = { lost: true };
+  host.createReview = async (repo, number, input) => {
+    const created = await post(repo, number, input);
+    if (!answer.lost) return created;
+    answer.lost = false;
+    throw new OrchError('transient', 'The request timed out', { system: 'github' });
+  };
+  for (let index = 0; index < 15 && answer.lost; index += 1) await h.tick(KEY);
+  assert.equal((await until(h, reviewed)).state, 'REVIEWED');
+  assert.equal(host.createdReviews(REPO, 1).length, 1);
+  const outcome = (await readOutcomes(h.paths.storyDir(KEY))).find((entry) => entry.step === 'review-posted');
+  assert.ok(outcome?.step === 'review-posted');
+  assert.deepEqual([outcome.counts, outcome.skippedPosted], [{ CRITICAL: 1, HIGH: 1, MEDIUM: 0, LOW: 0 }, 0]);
+  const text = await trackerText(h);
+  assert.match(text, /Review done: 1 CRITICAL, 1 HIGH\./);
+  assert.doesNotMatch(text, /No new problems found/);
 });
