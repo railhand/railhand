@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Finding, PrFile, Review, ReviewThread, Severity } from '@railhand/core-api';
-import { commentMarker, mapFindings, patchLines, postedFingerprints, publishable, renderCounts, renderReviewBody } from '../../src/actions/review-mapping.ts';
+import { commentMarker, fitToBody, mapFindings, patchLines, postedFingerprints, publishable, renderCounts, renderReviewBody } from '../../src/actions/review-mapping.ts';
 import type { MapOptions } from '../../src/actions/review-mapping.ts';
 import { findingFingerprint } from '../../src/lead/snapshot.ts';
 import { at } from '../gates/helpers.ts';
@@ -128,4 +128,29 @@ test('every posted text of a finding is made publishable and the real marker sta
 test('TC-339 the fingerprint of a finding has a fixed value, so the markers in posted threads keep matching (AC-320.6)', () => {
   assert.equal(findingFingerprint({ ruleId: 'R1', quote: 'a  b', location: { path: 'src/A.kt' } }), '6f9dc00d5f6e3767');
   assert.equal(findingFingerprint({ ruleId: 'R1', quote: ' a b ' }), 'af8f24ab40226262');
+});
+
+test('a review body over the GitHub limit leaves out the least severe findings, and they do not count as posted', () => {
+  const long = 'x'.repeat(1900);
+  const list = Array.from({ length: 40 }, (_unused, index) => ({ ...finding(index, index < 5 ? 'CRITICAL' : 'MEDIUM', 'src/Other.kt', index + 1), text: long, fix: long }));
+  const hidden = '<!-- railhand:TASK-0001:review-1 -->';
+  const all = mapFindings([...list, finding(99, 'HIGH', 'src/App.kt', 2)], options());
+  const extras = { checks: '- CI check build: success' };
+  assert.ok(renderReviewBody(all, extras).length > 65_000, 'without the cap the body is too long');
+  const mapped = fitToBody(all, extras, hidden);
+  const body = `${renderReviewBody(mapped, extras)}\n\n${hidden}`;
+  // The inline comments can move into the body when the code host refuses one, so their size is kept free too.
+  assert.ok(body.length + mapped.inline.reduce((sum, comment) => sum + comment.body.length, 0) <= 65_000, String(body.length));
+  assert.equal(mapped.inline.length, 1);
+  assert.equal(mapped.counts.CRITICAL, 5, 'the worst findings stay');
+  const leftOut = all.inBody.length - mapped.inBody.length;
+  assert.ok(leftOut > 0);
+  assert.equal(mapped.counts.MEDIUM, all.counts.MEDIUM - leftOut);
+  assert.equal(body.match(/<!-- railhand:review:[0-9a-f]{16} -->/g)?.length, mapped.inBody.length);
+  assert.ok(body.includes(`${String(leftOut)} more findings did not fit into this review.`));
+});
+
+test('a review that fits is not changed by the cap', () => {
+  const mapped = mapFindings([finding(1, 'HIGH', 'src/Other.kt', 1), finding(2, 'LOW', undefined, undefined)], options({ minSeverity: 'LOW' }));
+  assert.equal(fitToBody(mapped, { checks: '' }, '<!-- k -->'), mapped);
 });

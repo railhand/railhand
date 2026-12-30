@@ -207,3 +207,21 @@ test('a repeat of create-review after a kill gives the same counts and link as t
   assert.match(text, /Review done: 1 CRITICAL, 1 HIGH\./);
   assert.doesNotMatch(text, /No new problems found/);
 });
+
+test('findings that did not fit into the review body are not saved as posted, so the next review can post them', async (t) => {
+  const h = await setup(t);
+  const host = h.codeHost;
+  assert.ok(host);
+  const long = 'x'.repeat(1900);
+  queueReviews(h, Array.from({ length: 30 }, (_unused, index) => ({ ...appFinding(String(index), 'HIGH', 500 + index), text: long, fix: long })));
+  await h.start(featureStart());
+  assert.equal((await until(h, reviewed)).state, 'REVIEWED');
+  const body = host.createdReviews(REPO, 1)[0]?.body ?? '';
+  assert.ok(body.length <= 65_000, String(body.length));
+  assert.match(body, /<!-- railhand:TASK-0001:review-1 -->$/);
+  const inBody = body.match(/<!-- railhand:review:[0-9a-f]{16} -->/g)?.length ?? 0;
+  assert.ok(inBody > 0 && inBody < 30, String(inBody));
+  const posted = JSON.parse(await readFile(join(h.paths.storyDir(KEY), 'review', 'posted.json'), 'utf8')) as string[];
+  assert.equal(posted.length, inBody);
+  assert.match(await trackerText(h), new RegExp(`Review done: ${String(inBody)} HIGH\\.`));
+});

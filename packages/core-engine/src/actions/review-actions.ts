@@ -4,7 +4,7 @@ import { releaseCheckoutOf } from './checkout-folder.ts';
 import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
 import { saveGateOutcome, saveOutcome } from './outcomes.ts';
-import { mapFindings, patchLines, postedFingerprints, renderReviewBody } from './review-mapping.ts';
+import { fitToBody, mapFindings, patchLines, postedFingerprints, renderReviewBody } from './review-mapping.ts';
 import { diffIsCut } from './review-units.ts';
 import { reviewCheckoutKey } from './review-checkout.ts';
 import { addPosted, readCheckResults, readFacts, readPendingReview, readPosted, renderChecks, writeCheckResults, writePendingReview } from './review-files.ts';
@@ -47,19 +47,22 @@ export async function createReview(ctx: ExecContext, action: CreateReviewAction)
   if (found === undefined || repo === undefined) throw new OrchError('permanent', `No code host for the pull request of ${action.storyKey}`, { system: 'code-host' });
   const reviews = await found.host.listReviews(repo, facts.number);
   const posted = new Set([...(await readPosted(storyDir)), ...postedFingerprints(await found.host.listReviewThreads(repo, facts.number), reviews)]);
-  const mapped = mapFindings(action.findings, { minSeverity: action.minSeverity, maxComments: action.maxComments, patchLines: patchLines(facts.files), posted });
+  const all = mapFindings(action.findings, { minSeverity: action.minSeverity, maxComments: action.maxComments, patchLines: patchLines(facts.files), posted });
   const diffCut = await diffIsCut(facts.checkout, facts.baseBranch);
   const hidden = `<!-- ${action.idempotencyKey} -->`;
+  const extras = { checks: await readCheckResults(storyDir), noIssue: facts.issueKeys.length === 0, diffCut };
+  // Findings that do not fit into the body are left out here, so they are not saved as posted.
+  const mapped = fitToBody(all, extras, hidden);
   const earlier = reviews.find((review) => review.body.includes(hidden));
   // After a kill or a lost answer the review is on the pull request, and its findings count as posted. So the numbers of the
   // first run are used.
   const saved = earlier === undefined ? undefined : await readPendingReview(storyDir, action.idempotencyKey);
   const pending = saved ?? { key: action.idempotencyKey, counts: mapped.counts, skippedPosted: mapped.skipped.alreadyPosted, fingerprints: [...mapped.inline, ...mapped.inBody].map((entry) => entry.fingerprint) };
   let url = earlier === undefined ? undefined : (earlier.url ?? facts.url);
-  if (pending.fingerprints.length > 0 || diffCut) {
+  if (pending.fingerprints.length > 0 || diffCut || mapped.leftOut !== undefined) {
     if (earlier === undefined) {
       await writePendingReview(storyDir, pending);
-      const body = renderReviewBody(mapped, { checks: await readCheckResults(storyDir), noIssue: facts.issueKeys.length === 0, diffCut });
+      const body = renderReviewBody(mapped, extras);
       const input = { body: `${body}\n\n${hidden}`, comments: mapped.inline.map(({ path, line, body: text }) => ({ path, line, body: text })), commitSha: facts.headSha };
       const event = { storyKey: action.storyKey, user: record.owner, tool: 'code-host', target: String(facts.number), action: 'create-review', idempotencyKey: action.idempotencyKey };
       url = (await externalWrite(ctx, event, () => found.host.createReview(repo, facts.number, input))).url;
