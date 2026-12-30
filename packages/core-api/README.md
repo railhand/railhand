@@ -196,13 +196,16 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 - Requirement IDs match `REQ-<digits>`. In `spec`, `dependsOn` has part numbers. In `plan`, `dependsOn` has task IDs. In a question, `recommended` is the text of the recommended option. `waitUntil` is a UTC time with `Z`.
 - Sub-types are exported for the engine: `Question`, `Requirement`, `DorCheck`, `SpecPart`, `Assumption`, `Finding`, `PlanTask`, `PlanProblem`, `BestPracticesFile`, `LeadDecisionAction`.
 
-**Module context.** `secrets.get` returns a promise because a keychain call runs a process. It gives `undefined` for a missing or empty secret. `clock.sleep(ms, signal?)` has an optional signal. `exec` takes `{ cwd?, env?, input?, timeoutMs?, stallMs?, signal?, onLine? }` and returns `{ exitCode, stdout, stderr, timedOut, stalled? }`. `http.*` takes the `fetch` options and an optional `timeoutMs`.
+**Module context.** `secrets.get` returns a promise because a keychain call runs a process. It gives `undefined` for a missing or empty secret. `clock.sleep(ms, signal?)` has an optional signal. `exec` takes `{ cwd?, env?, input?, timeoutMs?, stallMs?, stallPaused?, signal?, onLine? }` and returns `{ exitCode, stdout, stderr, timedOut, stalled? }`. `http.*` takes the `fetch` options and an optional `timeoutMs`.
 
 **Tests.** The lint rule `switch-exhaustiveness-check` does not allow a `switch` with a missing case, so the negative check of TC-109 uses an `if` chain that ends in `assertNever`. The exhaustive `switch` check is in the same file. `scripts/` is part of the type check and the lint run of the package (`tsconfig.json` includes it), but not of the build output.
 
 **Module context and port additions (all optional or additive).**
 
 - `ExecOptions.stallMs` stops the program and its process tree when it writes nothing to stdout or stderr for that many milliseconds. `ExecResult.stalled` is then `true`.
+- `ExecOptions.stallPaused?()` is asked when the stall time ends. While it returns `true`, the program is not stopped and the stall time starts again. `timeoutMs` still applies.
+- `AgentRunInput.onToolState?(running)` tells the engine if a tool of the agent runs now. While one runs, the stall time does not count. A module that cannot see tool calls in its output does not call it.
+- `PrComment.needsHuman?` is `true` when a rule forbids the requested change or a person must decide before the work can continue (AC-313.2).
 - `ModuleContext.mask?(text)` hides secrets as the log does. A module calls it before it cuts a text that can hold a secret (AC-804.5). It is optional, so the major version stays 1.
 - `ModuleContext.isOrchError(value)` is the type guard `isOrchError`. `ModuleContext.fs.writeFileAtomic(path, data, { mode? })` is the atomic file write of the core (temp file, flush, rename, retry on Windows). `data` is text (written with LF) or bytes.
 - `HttpInit.retries` is the number of retries of a `transient` HTTP error. The default is 3. `0` means no retry, for a POST that is not idempotent.

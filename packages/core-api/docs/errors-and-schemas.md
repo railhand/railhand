@@ -122,7 +122,7 @@ These are the fields of each schema. A field with `?` is optional. All other fie
 | `plan` | `plan`, `tasks[]` (`id`, `title`, `requirementIds[]`, `testCaseIds[]`, `touches[]`, `dependsOn[]`) |
 | `agent-result` | `summary`, `changedFiles[]`, `notes[]`, `planProblem?` (`reason`, `missing[]`) |
 | `pr-description` | `title`, `body` |
-| `pr-comment` | `action` (`fix` or `reply`), `reply` |
+| `pr-comment` | `action` (`fix` or `reply`), `reply`, `needsHuman?` (a person must decide before the work can continue) |
 | `lead-decision` | `action`, `reason`, `hint?`, `waitUntil?`, `report` |
 | `repo-knowledge` | `profile`, `standards`, `limitations`, `glossary`, `differences[]` |
 | `knowledge-refresh` | `changed`, `content?`, `changeLogLine?` |
