@@ -329,3 +329,30 @@ test('a failed status write of a cancelled story is not repeated in a loop, and 
   assert.equal((await h.state.load(KEY))?.expected.status, 'CANCELLED');
   assert.equal(h.tracker.calls.of('clearRequest').length, 1);
 });
+
+test('a cancel request is still used after a tick that could not read the story', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(buildRecord('BLOCKED', { stateBefore: 'ANALYZING' }));
+  const read = h.tracker.readIssue.bind(h.tracker);
+  let fail = true;
+  h.tracker.readIssue = (key) => (fail ? Promise.reject(new OrchError('transient', 'HTTP 503', { system: 'atlassian' })) : read(key));
+  await writeRequest(h.workDir, { schemaVersion: 1, command: 'cancel', args: [KEY], user: 'jdoe', time: h.clock.now().toISOString() });
+  assert.deepEqual((await h.orch.tick()).unreadable, [KEY]);
+  fail = false;
+  await h.orch.tick();
+  await h.orch.settled();
+  assert.equal((await h.state.load(KEY))?.state, 'CANCELLED');
+});
+
+test('a cancel of another story is kept by a tick that is limited to one story', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(buildRecord('BLOCKED', { key: 'TASK-0001', stateBefore: 'ANALYZING' }));
+  await h.addStory(buildRecord('IMPLEMENTING', { key: 'TASK-0002', parts: [buildPartRecord({ number: 1, state: 'BLOCKED', stateBefore: 'CODING', subTaskKey: 'TASK-0002-01' })] }));
+  await h.tracker.upsertSubTask('TASK-0002', buildSubTaskInput(1));
+  await writeRequest(h.workDir, { schemaVersion: 1, command: 'resume', args: ['TASK-0002-01'], user: 'jdoe', time: h.clock.now().toISOString() });
+  await h.orch.tick({ only: 'TASK-0001' });
+  assert.equal((await h.state.load('TASK-0002'))?.parts[0]?.state, 'BLOCKED');
+  await h.orch.tick();
+  await h.orch.settled();
+  assert.notEqual((await h.state.load('TASK-0002'))?.parts[0]?.state, 'BLOCKED');
+});

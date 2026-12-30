@@ -370,7 +370,7 @@ export class Orchestrator {
     if (!dry) for (const item of items) await keepKnowledgeAnswers(engine.paths.storyDir(item.record.key), item.units);
     const ran = await engine.executor.execute(withoutBusyCheckouts(items.flatMap((item) => item.instant), engine.running.list()));
     const failed = new Set(ran.failedStories);
-    this.#clearSignals(items, failed);
+    this.#clearSignals(items, failed, tracked);
     const snapshot = await this.#runner.snapshot(items, this.#successes.splice(0), failed);
     const decision = this.#runner.decideLead(snapshot);
     const started: string[] = [];
@@ -406,12 +406,17 @@ export class Orchestrator {
     }
   }
 
-  /** A signal is used when the tick ran the actions of its story without a failure, or when the story is not tracked any more. */
-  #clearSignals(items: readonly Prepared[], failed: ReadonlySet<string>): void {
-    const keysOf = (item: Prepared): string[] => [item.record.key, ...item.record.parts.flatMap((part) => (part.subTaskKey === undefined ? [] : [part.subTaskKey]))];
-    const active = new Set(items.flatMap(keysOf));
-    const keep = new Set(items.filter((item) => failed.has(item.record.key)).flatMap(keysOf));
-    for (const key of this.#shared.signals.keys()) if (!keep.has(key) || !active.has(key)) this.#shared.signals.clear(key);
+  /**
+   * A signal is used when the tick read its story and ran its actions without a failure. The signal of a story that the tick did not
+   * read (a read error, `run-once --issue`) stays for a later tick, unless the story is not tracked any more.
+   */
+  #clearSignals(items: readonly Prepared[], failed: ReadonlySet<string>, tracked: ReadonlySet<string>): void {
+    const read = new Set(items.map((item) => item.record.key));
+    const { signals } = this.#shared;
+    for (const key of signals.keys()) {
+      const story = signals.storyOf(key);
+      if (!failed.has(story) && (read.has(story) || !tracked.has(story))) signals.clear(key);
+    }
   }
 
   #launch(unit: ReadyUnit): void {
