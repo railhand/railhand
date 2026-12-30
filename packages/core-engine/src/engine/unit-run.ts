@@ -1,14 +1,8 @@
 import { errorMessage } from '@railhand/core-api';
-import { readOutcomes } from '../actions/outcomes.ts';
+import { hasGoodOutcome } from '../actions/outcomes.ts';
 import type { ReadyUnit } from '../lead/types.ts';
 import type { Engine } from './build.ts';
 import { discardFailedOutcome } from './discard.ts';
-
-/** True when the unit saved a good outcome. The executor also reports no failed story for a failed agent run, so only the outcome tells. */
-async function endedWell(engine: Engine, unit: ReadyUnit): Promise<boolean> {
-  const outcomes = await readOutcomes(engine.paths.storyDir(unit.storyKey));
-  return outcomes.some((outcome) => outcome.id === unit.id && outcome.ok);
-}
 
 /**
  * Writes `unit-start` or `unit-end` to the run log of the story. A gate run and the knowledge step have no `agent-run` event with
@@ -36,7 +30,8 @@ export async function runLaunchedUnit(engine: Engine, unit: ReadyUnit, signal: A
       await discardFailedOutcome(engine.paths.storyDir(unit.storyKey), unit.id);
       return [];
     }
-    return report.failedStories.length === 0 && (await endedWell(engine, unit)) ? unit.needs : [];
+    // The executor reports no failed story for a failed agent run, so only the saved outcome tells that the unit ended well.
+    return report.failedStories.length === 0 && (await hasGoodOutcome(engine.paths.storyDir(unit.storyKey), unit.id)) ? unit.needs : [];
   } catch (error) {
     engine.logger.error('A unit ended with an error', { unit: unit.id, error: errorMessage(error) });
     return [];

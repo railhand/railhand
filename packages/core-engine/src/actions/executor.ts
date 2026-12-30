@@ -23,7 +23,7 @@ import { reviewRead } from './review-read.ts';
 import { killAfterWrite } from './test-hook.ts';
 import { isUnitStart, startPart, startStep, startUnitId } from '../engine/tick.ts';
 import type { UnitStart } from '../engine/tick.ts';
-import { saveOutcome } from './outcomes.ts';
+import { hasGoodOutcome, saveOutcome } from './outcomes.ts';
 import type { NewOutcome } from './outcomes.ts';
 
 type Handler<K extends ActionKind> = (ctx: ExecContext, action: Extract<Action, { kind: K }>) => Promise<void>;
@@ -195,13 +195,15 @@ export class ActionExecutor {
     const { ctx } = this;
     const record = await ctx.state.load(key).catch(() => undefined);
     const failure = this.failureOf(action, key, record, error);
-    ctx.services.failures.report(failure);
+    // A unit that saved a good outcome ended well and only a later step failed. Its result stays, and the unit has no failure.
+    const ended = isUnitStart(action) && (await hasGoodOutcome(ctx.paths.storyDir(key), failure.unitId).catch(() => false));
+    if (!ended) ctx.services.failures.report(failure);
     holdUndecided(ctx, action, key, record?.state, failure);
     ctx.options.logger?.error('Action failed', { storyKey: key, action: action.kind, kind: failure.kind, message: failure.message, ...(failure.kind === 'unknown' && failure.logExcerpt !== undefined ? { stack: failure.logExcerpt } : {}) });
     const event = { kind: 'action-failed', storyKey: key, action: action.kind, errorKind: failure.kind, message: failure.message };
     try {
       await ctx.runLog(key).append(event);
-      if (isUnitStart(action)) await saveOutcome(ctx.paths.storyDir(key), failedOutcome(action, failure), ctx.clock.now());
+      if (isUnitStart(action) && !ended) await saveOutcome(ctx.paths.storyDir(key), failedOutcome(action, failure), ctx.clock.now());
     } catch {
       // A start request that has no key yet has no story folder, so there is no run log. The logger has the failure.
     }

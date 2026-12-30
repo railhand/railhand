@@ -45,6 +45,11 @@ export async function readOutcomes(storyDir: string): Promise<Outcome[]> {
   return [...byId.values()].sort((a, b) => a.seq - b.seq);
 }
 
+/** True when the story has a good outcome with this ID. */
+export async function hasGoodOutcome(storyDir: string, id: string): Promise<boolean> {
+  return (await readOutcomes(storyDir)).some((outcome) => outcome.id === id && outcome.ok);
+}
+
 /** Writes an outcome. The number is one more than the highest number of the story. The caller keeps one writer per story. */
 export async function saveOutcome(storyDir: string, outcome: NewOutcome, finishedAt: Date): Promise<Outcome> {
   const dir = outcomesDir(storyDir);

@@ -2,6 +2,7 @@ import { errorMessage, OrchError } from '@railhand/core-api';
 import type { Clock, CodeHost, DocsStore, IssueTracker, ModuleLogger, Notifier, RepoLocator, RepoRef, StateStore, StoryRecord } from '@railhand/core-api';
 import type { ExecutorServices } from '../engine/services.ts';
 import type { CostLedger } from '../lead/cost-ledger.ts';
+import type { RecordChange } from './costs.ts';
 import type { ExecSlots } from './heavy-actions.ts';
 import { UndecidedHolds } from './holds.ts';
 import type { LeadRuntime } from '../lead/runtime.ts';
@@ -84,6 +85,8 @@ export interface ExecContext {
    * `listActive` leaves out.
    */
   openStatus: Set<string>;
+  /** The record changes of units whose save failed, by story (`bookUnit`). */
+  unbooked: Map<string, RecordChange[]>;
   /** Loads the record of a story. It throws a `permanent` error when there is none. */
   load(storyKey: string): Promise<StoryRecord>;
   /** Loads the record, lets `change` edit it and saves it. Saves of one story run one after the other. */
@@ -117,6 +120,7 @@ export function createContext(parts: Pick<ExecContext, 'ports' | 'services' | 's
     paths,
     holds: new UndecidedHolds(),
     openStatus: new Set(),
+    unbooked: new Map(),
     load,
     update: (storyKey, change) =>
       mutex.run(storyKey, async () => {

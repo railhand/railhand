@@ -299,3 +299,36 @@ test('TC-350 a resume of a part clears the request of the tracker, so a part tha
   await h.executor.execute([change('CODING', 'resume', 'p2')]);
   assert.deepEqual(h.tracker.calls.of('clearRequest').map((call) => call.args), [[KEY]]);
 });
+
+test('executor: a failed record save after a good unit keeps the good outcome, and the cost is added later', async (t) => {
+  const h = await makeHarness(t);
+  await h.start(featureStart());
+  const save = h.state.save.bind(h.state);
+  let failing = false;
+  h.state.save = (record) => {
+    if (!failing) return save(record);
+    failing = false;
+    return Promise.reject(new OrchError('transient', 'HTTP 503', { system: 'atlassian' }));
+  };
+  h.units.queue('analyze-requirements', () => {
+    failing = true;
+    return review({ questions: [question('Q1')] });
+  });
+  const report = await h.executor.execute([{ kind: 'run-unit', storyKey: KEY, promptId: 'analyze-requirements', round: 1 }]);
+  assert.deepEqual(report.failedStories, []);
+  assert.deepEqual((await readOutcomes(h.paths.storyDir(KEY))).map((outcome) => [outcome.id, outcome.ok]), [[`${KEY}:analyze-requirements:1`, true]]);
+  assert.equal((await h.record(KEY)).costUsd, 0.5);
+  assert.deepEqual(h.failures.failures, []);
+});
+
+test('executor: a step that fails after it saved a good outcome does not replace it with a failed one', async (t) => {
+  const h = await makeHarness(t);
+  await h.start(featureStart());
+  // A folder where the warnings file goes, so the write after the outcome fails.
+  await mkdir(join(h.paths.storyDir(KEY), 'knowledge-warnings.md'), { recursive: true });
+  h.knowledge.queuePrepare({ status: 'ready', versions: {}, warnings: ['a library file is old'] });
+  const report = await h.executor.execute([{ kind: 'prepare-knowledge', storyKey: KEY, repository: 'github:yourcompany/sample', round: 1 }]);
+  assert.deepEqual(report.failedStories, [KEY]);
+  assert.deepEqual((await readOutcomes(h.paths.storyDir(KEY))).map((outcome) => [outcome.id, outcome.ok]), [[`${KEY}:knowledge:1`, true]]);
+  assert.deepEqual(h.failures.failures, [], 'the unit ended well, so the Team Lead gets no failure of it');
+});

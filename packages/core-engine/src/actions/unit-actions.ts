@@ -6,6 +6,7 @@ import type { UnitFailure } from '../runs/types.ts';
 import type { PrepareKnowledgeAction, RunGatesAction, RunUnitAction } from '../workflow/actions.ts';
 import { startUnitId } from '../engine/tick.ts';
 import type { ExecContext } from './context.ts';
+import { bookUnit } from './costs.ts';
 import { dropKnowledgeAnswers, readKnowledgeAnswers } from './knowledge-answers.ts';
 import { keepKnowledgeWarnings } from './knowledge-read.ts';
 import { logTail } from './log-tail.ts';
@@ -71,7 +72,7 @@ export async function runUnit(ctx: ExecContext, action: RunUnitAction): Promise<
     // A transient outage must not use up the rounds (AC-702.1). A failed agent run is a round of its loop (AC-702.4).
     counted = effectiveKind(failure) !== 'transient';
   }
-  await ctx.update(action.storyKey, (current) => {
+  await bookUnit(ctx, action.storyKey, (current) => {
     current.costUsd = (current.costUsd ?? 0) + result.costUsd;
     if (!counted) return;
     // A unit that has no counter of its own counts in the loop of its part (`gateRounds`) or of its story (`specFixRounds`) when it fails.
