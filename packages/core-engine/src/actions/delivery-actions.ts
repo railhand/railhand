@@ -1,4 +1,4 @@
-import { OrchError } from '@railhand/core-api';
+import { errorMessage, OrchError } from '@railhand/core-api';
 import type { CommitPushAction, PostPrCommentAction, RebaseAction, ReplyThreadAction, RequestBotReviewAction, RequestReviewersAction } from '../workflow/actions.ts';
 import { partUnitId } from '../workflow/ids.ts';
 import { settingsOf } from './code-gates.ts';
@@ -117,8 +117,18 @@ export async function replyThread(ctx: ExecContext, action: ReplyThreadAction): 
 /**
  * Posts a comment on the pull request as a review of the kind `COMMENT`. One key posts once.
  * The body carries the hidden key of the write. A retry after a kill finds the key in the reviews and does not post again.
+ * With `bestEffort` a failure is only logged.
  */
 export async function postPrComment(ctx: ExecContext, action: PostPrCommentAction): Promise<void> {
+  try {
+    await commentOnce(ctx, action);
+  } catch (error) {
+    if (action.bestEffort !== true) throw error;
+    ctx.options.logger?.warn('The comment on the pull request could not be posted', { storyKey: action.storyKey, part: action.part, error: errorMessage(error) });
+  }
+}
+
+async function commentOnce(ctx: ExecContext, action: PostPrCommentAction): Promise<void> {
   const env = await partEnv(ctx, action.storyKey, action.part);
   if (env.record.handled.commentIds.includes(action.idempotencyKey) || env.part.pr === undefined) return;
   const { number } = env.part.pr;

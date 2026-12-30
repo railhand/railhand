@@ -22,7 +22,8 @@ function has(ctx: StepContext, kind: string): boolean {
 }
 
 /**
- * `cancel` (AC-318.1): stop the runs of the parts, then the story. Open pull requests get one comment and stay open.
+ * `cancel` (AC-318.1): stop the runs of the parts, then the story. Open pull requests get one comment and stay open. The comment is
+ * best effort, so a locked conversation or a code host that is down does not stop the cancel.
  * The remote branches stay. Local checkouts are removed only when their work is safe on the remote (AC-803.3). Then `CANCELLED`.
  */
 function cancel(ctx: StepContext): Action[] {
@@ -32,7 +33,7 @@ function cancel(ctx: StepContext): Action[] {
   for (const part of parts) {
     const pr = ctx.obs.parts?.[part.number]?.pr;
     if (part.pr !== undefined && pr?.state !== 'closed') {
-      actions.push({ kind: 'post-pr-comment', storyKey: record.key, part: part.number, body: 'Stopped by cancel.', idempotencyKey: partMarker(record.key, 'cancel-comment', part.number) });
+      actions.push({ kind: 'post-pr-comment', storyKey: record.key, part: part.number, body: 'Stopped by cancel.', bestEffort: true, idempotencyKey: partMarker(record.key, 'cancel-comment', part.number) });
     }
   }
   for (const part of parts) actions.push({ kind: 'remove-checkout', storyKey: record.key, part: part.number });

@@ -136,3 +136,24 @@ test('an open breaker of the system stops the instant writes of that system, and
   const breaker = actions.find((action) => action.type === 'breaker');
   assert.equal(breaker?.type === 'breaker' ? breaker.state.status : undefined, 'closed');
 });
+
+test('a failed action that the Team Lead does not decide on waits longer each time before it runs again', async (t) => {
+  const h = await setup(t);
+  // The Team Lead decides no failure of a blocked story, so nothing would hold the next try.
+  await h.state.save({ ...(await h.record()), state: 'BLOCKED', stateBefore: 'IMPLEMENTING' });
+  const run = async (): Promise<number> => {
+    await h.executor.execute([MESSAGE]);
+    return h.flags.calls;
+  };
+  assert.equal(await run(), 1);
+  assert.equal(await run(), 1, 'not again at once');
+  h.clock.advance(10_000);
+  assert.equal(await run(), 2);
+  h.clock.advance(10_000);
+  assert.equal(await run(), 2, 'the second wait is longer');
+  h.clock.advance(10_000);
+  h.flags.down = false;
+  assert.equal(await run(), 3);
+  h.flags.down = true;
+  assert.equal(await run(), 4, 'a success ends the waits');
+});

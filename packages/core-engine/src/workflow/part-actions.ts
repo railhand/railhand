@@ -182,6 +182,8 @@ export interface PostPrCommentAction {
   storyKey: string;
   part: number;
   body: string;
+  /** A comment that must not stop the other actions: a failed post is only logged. */
+  bestEffort?: true;
   idempotencyKey: string;
 }
 

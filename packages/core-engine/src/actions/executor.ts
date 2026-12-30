@@ -7,7 +7,7 @@ import type { ExecContext, ExecutorOptions, ExecutorPorts, RunLogSource } from '
 import { mask } from '../log/mask.ts';
 import { failureFromError } from './failures.ts';
 import { takeSlot } from './heavy-actions.ts';
-import { checkHold, familyOf, isTrackedAction, nextTryId, partOf, releaseTries, settleSuccess, systemOf } from './instant-failures.ts';
+import { checkHold, familyOf, holdUndecided, isTrackedAction, nextTryId, partOf, releaseTries, settleSuccess, systemOf } from './instant-failures.ts';
 import { runLeadAction } from './lead-actions.ts';
 import { acceptStart, logEvent, recordDecisions, schedule, setState, updateRecord } from './record-actions.ts';
 import { writeRequirements, writeSpecFiles } from './spec-files.ts';
@@ -176,15 +176,22 @@ export class ActionExecutor {
     return (HANDLERS[action.kind] as (ctx: ExecContext, action: Action) => Promise<void>)(this.ctx, action);
   }
 
-  private async fail(action: Action, key: string, error: unknown): Promise<void> {
+  /** The facts of a failed action for the Team Lead. */
+  private failureOf(action: Action, key: string, record: StoryRecord | undefined, error: unknown): StepFailure {
     const { ctx } = this;
-    const record = await ctx.state.load(key).catch(() => undefined);
     const step = stepOf(action, key, record);
     const part = step.partNumber === undefined ? undefined : record?.parts.find((entry) => entry.number === step.partNumber);
     const role = isTrackedAction(action) ? systemOf(action.kind) : undefined;
     const info = { ...step, storyKey: key, state: part?.state ?? record?.state ?? 'UNKNOWN', time: ctx.clock.now(), ...(role === undefined ? {} : { system: role }) };
-    const failure = failureFromError(info, error, ctx.options.mask ?? ((text) => mask(text, [])));
+    return failureFromError(info, error, ctx.options.mask ?? ((text) => mask(text, [])));
+  }
+
+  private async fail(action: Action, key: string, error: unknown): Promise<void> {
+    const { ctx } = this;
+    const record = await ctx.state.load(key).catch(() => undefined);
+    const failure = this.failureOf(action, key, record, error);
     ctx.services.failures.report(failure);
+    holdUndecided(ctx, action, key, record?.state, failure);
     ctx.options.logger?.error('Action failed', { storyKey: key, action: action.kind, kind: failure.kind, message: failure.message, ...(failure.kind === 'unknown' && failure.logExcerpt !== undefined ? { stack: failure.logExcerpt } : {}) });
     const event = { kind: 'action-failed', storyKey: key, action: action.kind, errorKind: failure.kind, message: failure.message };
     try {

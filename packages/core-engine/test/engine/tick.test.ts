@@ -262,3 +262,45 @@ test('a knowledge step that a killed process left is known as a running unit, so
   await h.orch.settled();
   assert.deepEqual(await scanRunningUnits(h.workDir), []);
 });
+
+test('a cancel ends in CANCELLED when the comment on the pull request fails, and the comment is tried once', async (t) => {
+  const h = await makeEngine(t);
+  const pr = await h.host.openDraftPullRequest(REPO, { title: 't', body: 'b', head: 'ai/task-0001-01', base: 'main' });
+  const part = buildPartRecord({ number: 1, state: 'BLOCKED', stateBefore: 'PR_REVIEW', subTaskKey: 'TASK-0001-01', branch: 'ai/task-0001-01', pr: { number: pr.number, url: pr.url } });
+  await h.addStory(buildRecord('BLOCKED', { stateBefore: 'IMPLEMENTING', parts: [part] }));
+  await h.tracker.upsertSubTask(KEY, buildSubTaskInput(1));
+  let posts = 0;
+  h.host.createReview = () => {
+    posts += 1;
+    return Promise.reject(new OrchError('permanent', 'The conversation is locked', { system: 'github' }));
+  };
+  await writeRequest(h.workDir, { schemaVersion: 1, command: 'cancel', args: [KEY], user: 'jdoe', time: h.clock.now().toISOString() });
+  await h.orch.tick();
+  await h.orch.settled();
+  assert.equal((await h.state.load(KEY))?.state, 'CANCELLED');
+  assert.equal(posts, 1);
+});
+
+test('a Team Lead block whose tracker message fails does not run again in a loop, and it ends when the tracker is back', async (t) => {
+  const h = await makeEngine(t);
+  const record = buildRecord('ANALYZING');
+  record.handled.commentIds.push(`railhand:${KEY}:knowledge-ready`);
+  await h.addStory(record);
+  const failed = { storyKey: KEY, unitId: `${KEY}:analyze-requirements:1`, step: 'analyze-requirements', state: 'ANALYZING', kind: 'permanent' as const, message: 'no access', time: h.clock.now().toISOString() };
+  await saveOutcome(h.paths.storyDir(KEY), { id: failed.unitId, step: 'unit', ok: false, promptId: 'analyze-requirements', round: 1, failure: failed }, h.clock.now());
+  const post = h.tracker.postMessage.bind(h.tracker);
+  let posts = 0;
+  let down = true;
+  h.tracker.postMessage = (key, message) => {
+    posts += 1;
+    return down ? Promise.reject(new OrchError('transient', 'HTTP 503', { system: 'atlassian' })) : post(key, message);
+  };
+  await h.orch.tick();
+  await h.orch.settled();
+  assert.equal(posts, 1);
+  down = false;
+  h.clock.advance(600_000);
+  await h.orch.tick();
+  await h.orch.settled();
+  assert.equal((await h.state.load(KEY))?.state, 'BLOCKED');
+});
