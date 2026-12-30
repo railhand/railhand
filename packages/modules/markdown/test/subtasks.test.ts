@@ -32,6 +32,19 @@ test('TC-1108 upsertSubTask twice gives one file, attach replaces by name, close
   assert.match(await read(fixture.dir, `stories/${key}/subtasks/TASK-0001-01.md`), /\[Plan\]/);
 });
 
+test('TC-1108 the links point to version 10 of the plan and the tasks, not to version 9', async (t) => {
+  const fixture = await makeFixture(t);
+  const key = await openStory(fixture);
+  const { tracker } = fixture.runtime;
+  await tracker.upsertSubTask(key, buildSubTaskInput(1));
+  // The last version has another slug that sorts before the old one, as after a changed spec.
+  const names = ['plan-01-web-v2.md', 'plan-01-web-v9.md', 'plan-01-api-v10.md', 'tasks-01-web-v9.json', 'tasks-01-api-v10.json'];
+  await tracker.attach('TASK-0001-01', names.map((name) => ({ name, content: 'x' })));
+  const text = await read(fixture.dir, `stories/${key}/subtasks/TASK-0001-01.md`);
+  assert.match(text, /\[Plan\]\(TASK-0001-01\/plan-01-api-v10\.md\)/);
+  assert.match(text, /\[Tasks\]\(TASK-0001-01\/tasks-01-api-v10\.json\)/);
+});
+
 test('TC-1108 dependsOn, setBlockedBy and story attachments', async (t) => {
   const fixture = await makeFixture(t);
   const key = await openStory(fixture);
