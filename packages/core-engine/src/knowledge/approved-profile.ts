@@ -37,8 +37,8 @@ async function historyCopies(dir: string): Promise<string[]> {
  * `commands`, `env` and `tools` of the profile equals the hash in `approvals.json`. When `profile.md` changed after the
  * approval (a refresh), the newest copy in `history/` with the approved hash is used, so a running story keeps its commands.
  * This is also true when the changed profile has no command at all.
- * A missing `profile.md` gives no result. A profile that runs nothing, when nothing was approved yet, gives a result without commands. Gates, profile checks and every
- * other caller that runs a profile command must read the profile through this function.
+ * A missing `profile.md` is not `ok`. A profile that runs nothing is `ok` while nothing was approved yet.
+ * Gates, profile checks and every other caller that runs a profile command must read the profile through this function.
  */
 export async function readApprovedProfile(dir: string): Promise<ApprovedProfileResult> {
   const current = await readOptional(join(dir, 'profile.md'));
