@@ -70,9 +70,17 @@ function kindOf(status: number): ErrorKind {
   return 'unknown';
 }
 
+/** All three forms of an HTTP date start with the name of a weekday. */
+const HTTP_DATE_START = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/;
+
+/**
+ * The wait time of a `Retry-After` value: a number of seconds or an HTTP date. Any other value gives `undefined`.
+ * `Date.parse` alone reads texts such as `-1` as a date in the past, which means a retry without any wait.
+ */
 function retryAfterHeader(value: string, now: Date): number | undefined {
   const text = value.trim();
   if (/^\d+(\.\d+)?$/.test(text)) return Math.round(Number(text) * 1000);
+  if (!HTTP_DATE_START.test(text)) return undefined;
   const date = Date.parse(text);
   return Number.isNaN(date) ? undefined : Math.max(0, date - now.getTime());
 }
