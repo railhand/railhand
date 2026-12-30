@@ -93,7 +93,7 @@ Legend: blue is a protection of the core, pink is the agent, yellow is a folder 
 3. **Tool profile.** `toolProfileOf` (`runs/profiles.ts`) gives `read-only`, `edit-build` or `web-research` from the prompt ID, never from the role file. A prompt that the core does not know is `read-only`.
 4. **Read-only guard.** `snapshotRun` and `checkReadOnly` (`runs/guard.ts`) compare the checkout and the run directory before and after the run. A change is reverted with `git reset --hard` and `git clean -fd`, and the run fails. A read-only run starts only on a clean checkout.
 5. **Git state.** `snapshotGitState` and `checkGitState` (`runs/git-state.ts`) save `.git/config`, `.git/hooks`, `.git/info`, `.git/modules` and `.git/worktrees`. A change is put back, and the run fails. See the next section for why.
-6. **Masking.** The log `agent.log` is masked with the shared `Masker` after the run.
+6. **Masking.** The log `agent.log` is masked with the shared `Masker` after the run. `log/mask-file.ts` reads the file in parts, so a log of any size is masked. A secret at the border of two parts is masked too.
 
 ## Git in a checkout that an agent wrote
 

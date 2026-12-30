@@ -146,6 +146,13 @@ test('executor: an error that is not an OrchError has kind unknown, and a start 
   assert.deepEqual(h.failures.failures.map((failure) => [failure.kind, failure.state]), [['unknown', 'UNKNOWN']]);
 });
 
+test('TC-868 an executor without a mask of its own still hides a token in the stack of a bug', async (t) => {
+  const h = await makeHarness(t);
+  h.tracker.acceptStart = () => Promise.reject(new Error('rejected token ghp_abcdef123456'));
+  await h.executor.execute([{ kind: 'accept-start', request: featureStart({ ref: 'inbox/story one.md' }), owner: 'jdoe', idempotencyKey: 'k' }]);
+  assert.match(h.failures.failures[0]?.logExcerpt ?? '', /^Error: rejected token \*\*\*\n/);
+});
+
 test('executor: a notifier that fails never fails the step, and the notification is tried again later', async (t) => {
   const h = await makeHarness(t);
   await h.start(featureStart());

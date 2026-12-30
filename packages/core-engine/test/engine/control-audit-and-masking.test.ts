@@ -3,8 +3,10 @@ import { mkdir, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { OrchError } from '@railhand/core-api';
 import type { AuthUser } from '@railhand/core-api';
+import { buildStartRequest } from '@railhand/core-testkit';
 import { createControlApi } from '../../src/engine/control.ts';
 import type { ControlOptions } from '../../src/engine/control.ts';
+import type { StepFailure } from '../../src/engine/services.ts';
 import { readRunLog } from '../../src/log/run-log.ts';
 import { buildRecord, makeEngine } from './helpers.ts';
 import type { EngineHarness } from './helpers.ts';
@@ -71,5 +73,20 @@ test('status, listStories and queue mask a registered secret', async (t) => {
   assert.doesNotMatch(JSON.stringify(answers), new RegExp(SECRET));
   assert.match(JSON.stringify(answers[1]), /Title with/);
   assert.equal((await control.queue()).length, 1);
+  await h.orch.stop();
+});
+
+test('TC-868 the engine hides a registered secret before the stack of a bug is cut', async (t) => {
+  const h = await makeEngine(t);
+  h.orch.engine.masker.register('first-half\nsecond-half');
+  const reported: StepFailure[] = [];
+  h.orch.engine.sink.report = (failure) => {
+    reported.push(failure);
+  };
+  const bug = new TypeError('cannot read the field');
+  bug.stack = [...Array.from({ length: 19 }, (_, index) => `line ${String(index + 1)}`), 'key first-half', 'second-half rest'].join('\n');
+  h.tracker.acceptStart = () => Promise.reject(bug);
+  await h.orch.engine.executor.execute([{ kind: 'accept-start', request: buildStartRequest(), owner: 'jdoe', idempotencyKey: 'k' }]);
+  assert.equal(reported[0]?.logExcerpt?.split('\n').at(-1), 'key *** rest');
   await h.orch.stop();
 });

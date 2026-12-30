@@ -1,7 +1,8 @@
-import { readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentRunInput, AgentRunOutcome, OrchError } from '@railhand/core-api';
 import { errorMessage, isOrchError } from '@railhand/core-api';
+import { maskFile } from '../log/mask-file.ts';
 import type { Masker } from '../log/mask.ts';
 import { isRegularFileInside } from '../platform/regular-file.ts';
 import { checkGitState, snapshotGitState } from './git-state.ts';
@@ -18,7 +19,6 @@ import type { TripReason } from './watchdog.ts';
 import { wrapperEnv } from './wrappers.ts';
 
 const DEFAULT_GRACE_MS = 10_000;
-const MAX_MASK_BYTES = 20_000_000;
 
 /** The model of a run: the model of its role, only for an agent with the `model` capability (AC-604.4). */
 export function modelOf(services: RunServices, spec: RunSpec): string | undefined {
@@ -168,7 +168,7 @@ async function runWithWatchdog(services: RunServices, spec: RunSpec, prepared: P
 }
 
 /**
- * Makes sure that `agent.log` exists and hides secrets in it (AC-804.3). A very large log is not rewritten.
+ * Makes sure that `agent.log` exists and hides secrets in it, whatever its size is (AC-804.3).
  * The agent can write the run directory, so a log that is a link or a special file is replaced and never written through.
  */
 async function saveLog(runDir: string, outcome: AgentRunOutcome, masker: Masker): Promise<AgentRunOutcome> {
@@ -180,11 +180,7 @@ async function saveLog(runDir: string, outcome: AgentRunOutcome, masker: Masker)
     await writeFile(own, `${masker.mask(outcome.message ?? `The agent run ended with the status ${outcome.status}`)}\n`);
     return { ...outcome, logFile: own };
   }
-  if ((await stat(logFile)).size < MAX_MASK_BYTES) {
-    const text = await readFile(logFile, 'utf8');
-    const masked = masker.mask(text);
-    if (masked !== text) await writeFile(logFile, masked);
-  }
+  await maskFile(logFile, masker);
   return { ...outcome, logFile };
 }
 
