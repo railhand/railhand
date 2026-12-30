@@ -202,11 +202,13 @@ web: {}
 
 Restart `railhand serve` and open the address that the process prints, for example `http://127.0.0.1:8787`. The page listens only on `127.0.0.1` and needs no login in local mode. To use another port, set `web.port`. See [Web UI configuration](packages/modules/web-ui/docs/configuration.md) for all options and service mode.
 
-For container deployments, pull the base image from GitHub Container Registry. The registry may ask you to log in first (`docker login ghcr.io`):
+For container deployments, pull the base image from GitHub Container Registry. The image is public, so you do not need to log in. It is built only for `linux/amd64`, so keep `--platform` in the command. Without it, the pull fails on an `arm64` computer, for example a Mac with Apple Silicon:
 
 ```bash
-docker pull ghcr.io/railhand/railhand:0.1.0
+docker pull --platform linux/amd64 ghcr.io/railhand/railhand:0.1.0
 ```
+
+On an `arm64` computer, add `--platform linux/amd64` to `docker run` too. Docker then shows no warning about the platform.
 
 <details>
 <summary>Or run from a local repository clone</summary>
