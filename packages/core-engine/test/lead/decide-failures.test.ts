@@ -152,3 +152,28 @@ test('leadStoryOf gives the plan problem of a pending outcome as a failure when 
   record.handled.commentIds.push('railhand:TASK-0001:plan-problem-01:TASK-0001-01:fix-gate:1');
   assert.deepEqual(failuresOf(), [{ storyKey: 'TASK-0001', partNumber: 1, unitId: outcome.id, step: 'fix-gate', state: 'FIXING', kind: 'agent', message: planProblem.reason, planProblem, time: NOW.toISOString() }]);
 });
+
+test('a unit that becomes ready during a 429 wait waits too, and a unit that waits already is left as it is', () => {
+  const failure = transient(1, { httpStatus: 429, system: 'claude-code', retryAfterMs: 3_600_000 });
+  const waitUntil = after(3_600_000).toISOString();
+  const decision = { time: NOW.toISOString(), unit: failure.unitId, rule: 'LEAD-TRANSIENT', action: 'wait' as const, reason: 'r', waitUntil, applied: true };
+  const failed = storyOf({ failures: [failure], decisions: [decision] });
+  const other = storyOf({ key: 'TASK-0002', state: 'ANALYZING' });
+  const later = unitOf({ id: 'TASK-0002:analyze-requirements:1', storyKey: 'TASK-0002', needs: ['claude-code'] });
+  const actions = decideLead(snapOf({ stories: [failed, other], ready: [later] }), cfgOf(), after(60_000));
+  assert.deepEqual(ofType(actions, 'wait').map((action) => [action.unit, action.until]), [[later.id, waitUntil]]);
+  assert.deepEqual(ofType(actions, 'start'), []);
+  const saved = storyOf({ key: 'TASK-0002', state: 'ANALYZING', due: [{ unit: later.id, time: waitUntil }] });
+  assert.deepEqual(ofType(decideLead(snapOf({ stories: [failed, saved], ready: [later] }), cfgOf(), after(120_000)), 'wait'), []);
+});
+
+test('a failed plugin review check gives no Team Lead action', () => {
+  const finishedAt = NOW.toISOString();
+  const planned = [{ id: 'review-code-spec', promptId: 'review-code-spec', origin: 'core' as const }, { id: 'acme-review', promptId: 'acme-review', origin: 'plugin' as const }];
+  const gates = { id: 'TASK-0001:review-gates:1', seq: 1, step: 'review-gates' as const, ok: true as const, promptId: 'review-gates', round: 1, finishedAt, results: [], planned };
+  const failed = (promptId: string) => ({ id: `TASK-0001:${promptId}:1`, seq: 2, step: 'unit' as const, ok: false as const, promptId, round: 1, finishedAt, failure: failureOf({ unitId: `TASK-0001:${promptId}:1`, step: promptId, state: 'REVIEWING' }) });
+  const record = buildRecord('REVIEWING');
+  const failuresOf = (promptId: string): string[] => leadStoryOf(record, { outcomes: [gates, failed(promptId)], pending: [gates, failed(promptId)], extraFailures: [failed(promptId).failure] }).failures.map((failure) => failure.step);
+  assert.deepEqual(failuresOf('acme-review'), []);
+  assert.deepEqual(failuresOf('review-code-spec'), ['review-code-spec']);
+});

@@ -3,7 +3,7 @@ import type { Finding, LastFailure, StoryRecord } from '@railhand/core-api';
 import type { RunLogEvent } from '../log/run-log.ts';
 import { planProblemFailure, planProblemMarker } from '../workflow/plan-problem.ts';
 import { blocking } from '../workflow/step-helpers.ts';
-import type { GatesDone, Outcome } from '../workflow/types.ts';
+import type { GatesDone, Outcome, ReviewGatesDone } from '../workflow/types.ts';
 import { unitFamily } from './failures.ts';
 import { openRecordRefs } from './records.ts';
 import type { Failure, FixLoop, LeadStory } from './types.ts';
@@ -85,6 +85,12 @@ function planProblemOf(record: StoryRecord, outcome: Outcome): Failure | undefin
   return planProblemFailure(outcome, { storyKey: record.key, partNumber, state, time: outcome.finishedAt });
 }
 
+/** The prompts of the plugin review checks of the newest review request (FR-607). */
+function pluginChecks(outcomes: readonly Outcome[]): Set<string> {
+  const planned = outcomes.filter((outcome): outcome is ReviewGatesDone => outcome.step === 'review-gates').at(-1)?.planned ?? [];
+  return new Set(planned.filter((entry) => entry.origin === 'plugin').map((entry) => entry.promptId));
+}
+
 function failuresOf(record: StoryRecord, pending: readonly Outcome[], extra: readonly Failure[]): Failure[] {
   const failures: Failure[] = [];
   for (const outcome of pending) {
@@ -111,6 +117,7 @@ export interface LeadStoryInput {
 
 /** Makes the Team Lead view of one story from its record, its outcomes and its run log. */
 export function leadStoryOf(record: StoryRecord, input: LeadStoryInput): LeadStory {
+  const plugins = pluginChecks(input.outcomes);
   const fixRounds: Record<string, number> = { story: record.counters.specFixRounds };
   const replans: Record<string, number> = {};
   const blockedParts: number[] = [];
@@ -133,7 +140,8 @@ export function leadStoryOf(record: StoryRecord, input: LeadStoryInput): LeadSto
     blockedParts,
     fixRounds,
     replans,
-    failures: failuresOf(record, input.pending, input.extraFailures ?? []),
+    // A failed plugin review check only adds a finding to the review and never changes what comes next (AC-607.2).
+    failures: failuresOf(record, input.pending, input.extraFailures ?? []).filter((failure) => failure.partNumber !== undefined || !plugins.has(failure.step)),
     loops: loopsOf(input.outcomes, lastResume(record), partResumes(input.events ?? [])),
     openRecords: openRecordRefs(input.events ?? []),
     succeeded: input.outcomes.filter((outcome) => outcome.ok).map((outcome) => ({ family: unitFamily(outcome.id), time: outcome.finishedAt })),
