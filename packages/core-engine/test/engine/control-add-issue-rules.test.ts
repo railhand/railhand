@@ -73,6 +73,17 @@ test('addIssue fails when the account lookup fails, so no wrong owner is saved f
   await h.orch.stop();
 });
 
+test('addIssue keeps the fallback owner when the tracker refuses the account lookup for good', async (t) => {
+  const h = await makeEngine(t, { config: { user: { name: 'jdoe' } } });
+  await h.tracker.acceptStart(buildStartRequest({ key: 'TASK-0953', title: 'x', owner: 'colleague' }));
+  const refused = (): Promise<never> => Promise.reject(new OrchError('permanent', 'HTTP 403 from the tracker', { system: 'jira' }));
+  Object.assign(h.tracker, { findUserByEmail: refused, currentUser: refused });
+  const una: AuthUser = { id: 'oidc-7', name: 'Una', email: 'una@yourcompany.example', groups: [] };
+  await createControlApi(h.orch).addIssue('TASK-0953', una);
+  assert.equal((await requestFiles(h)).length, 1);
+  await h.orch.stop();
+});
+
 test('addIssue takes only a regular .md file of at most 1 MB', async (t) => {
   const h = await makeEngine(t);
   Object.assign(h.tracker, { startFromFile: (path: string) => Promise.resolve(`inbox/${basename(path)}`) });

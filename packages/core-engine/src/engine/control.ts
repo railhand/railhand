@@ -1,4 +1,4 @@
-import { OrchError, errorMessage } from '@railhand/core-api';
+import { OrchError, errorMessage, isOrchError } from '@railhand/core-api';
 import type {
   AddIssueResult,
   AuthUser,
@@ -161,12 +161,11 @@ class EngineControl implements ControlApi {
    * The owner of a story that this user adds (AC-1705.1): the tracker account of the user (a Jira account ID). Without an account
    * the owner is the configured user in local mode (the page has the login `none`, the person is the user of the config), else the login ID.
    * In local mode only the configured user is tracked, so a person with another tracker account gets an error (D-40).
-   * A lookup that fails is an error too. Else a short tracker problem would save a wrong owner for ever.
    */
   async #ownerOf(user: AuthUser): Promise<string> {
-    const found = await this.#trackerUserOf(user);
+    const found = await this.#ownerAccount(user);
     if (this.#mode !== 'local') return found?.id ?? user.id;
-    if (found !== undefined && found.id !== (await this.#trackerUserOf({ id: LOCAL_USER_ID, name: '', groups: [] }))?.id) {
+    if (found !== undefined && found.id !== (await this.#ownerAccount({ id: LOCAL_USER_ID, name: '', groups: [] }))?.id) {
       throw plainError('In local mode only the configured user can add a story. Use the service mode for more people');
     }
     return found?.id ?? this.#orch.engine.core.user.name ?? user.id;
@@ -174,6 +173,19 @@ class EngineControl implements ControlApi {
 
   get #mode(): RunMode {
     return this.#options.mode ?? this.#orch.engine.options.mode;
+  }
+
+  /**
+   * The tracker account for the owner of a new story. A `permanent` refusal, for example a missing right, counts as no
+   * account. Every other failure is thrown, else a short tracker problem would save a wrong owner for ever.
+   */
+  async #ownerAccount(user: AuthUser): Promise<TrackerUser | undefined> {
+    try {
+      return await this.#trackerUserOf(user);
+    } catch (error) {
+      if (isOrchError(error) && error.kind === 'permanent') return undefined;
+      throw error;
+    }
   }
 
   /** The tracker account for the list filter of the page. A lookup that fails counts as no account. */
