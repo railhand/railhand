@@ -123,3 +123,9 @@ test('TC-1829 a row without a status is an error and good rows give no error', (
   const good = validateDraft(draftOf({ transitionFields: ROWS }), { config: FACTS_CONFIG, statuses: [], targets: [], projects: [] });
   assert.equal(good.filter((message) => message.level === 'error').length, 0);
 });
+
+test('TC-1829 a null value of the config, which clears a field, stays in the block', () => {
+  const config = payConfig({ transitionFields: { Done: { resolution: 'Done' }, Closed: { resolution: null } } });
+  const model = draftOf({ transitionFields: [{ status: '@text:Done', field: 'resolution', type: 'text', value: 'Done' }] });
+  assert.deepEqual(valueOf(model, config), { transitionFields: { Done: { resolution: 'Done' }, Closed: { resolution: null } } });
+});

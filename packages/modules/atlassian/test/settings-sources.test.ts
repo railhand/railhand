@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { draftOfView, makeSection, mappingOf, selectOf, SettingsJira } from './settings-rig.ts';
+import { draftOfView, findElement, makeSection, mappingOf, selectOf, SettingsJira } from './settings-rig.ts';
 
 const STORY_ROW = (view: Awaited<ReturnType<Awaited<ReturnType<typeof makeSection>>['section']['open']>>, state: string) =>
   mappingOf(view, 'story').rows.find((row) => row.key === state);
@@ -71,4 +71,24 @@ test('TC-1822 a draft with values of a wrong type inherits and does not stop the
 test('TC-1822 an unknown action is a permanent error', async (t) => {
   const rig = await makeSection(t, new SettingsJira(), {});
   await assert.rejects(rig.section.run('nope', rig.input({}), rig.signal), /no action "nope"/);
+});
+
+test('TC-1823 a transition field of a preset, a variable or an argument has no row and is not written into the file', async (t) => {
+  const transitionFields = { Done: { resolution: 'Done', labels: ['a'], meta: { x: 1 } }, Closed: { resolution: null, comment: 'x', flag: true, mixed: { own: 1, other: 2 } } };
+  const rig = await makeSection(t, new SettingsJira(), { workflow: { transitionFields }, projects: { PAY: {} } });
+  const preset = { kind: 'preset', name: 'team.yaml' } as const;
+  const sources = {
+    'jira.workflow.transitionFields.Done.resolution': preset,
+    'jira.workflow.transitionFields.Done.labels': { kind: 'argument' },
+    'jira.workflow.transitionFields.Done.meta.x': preset,
+    'jira.workflow.transitionFields.Closed.resolution': preset,
+    'jira.workflow.transitionFields.Closed.flag': { kind: 'env', name: 'RAILHAND__JIRA__WORKFLOW__TRANSITION_FIELDS' },
+    'jira.workflow.transitionFields.Closed.mixed.other': preset,
+  } as const;
+  const view = await rig.section.open(rig.input(undefined, sources), rig.signal);
+  const rows = findElement(view, 'transitionFields');
+  assert.deepEqual(rows.type === 'rows' && rows.value.map((row) => row.field), ['comment']);
+  const changes = await rig.section.changes(rig.input(draftOfView(view), sources), rig.signal);
+  // A map that the file gives in part is kept as a whole, so no value of the file is lost.
+  assert.deepEqual(changes.changes, [{ path: ['jira', 'workflow'], value: { transitionFields: { Closed: { mixed: { own: 1, other: 2 }, comment: 'x' } } } }]);
 });
