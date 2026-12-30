@@ -75,3 +75,17 @@ test('TC-1332 a local run reports cost 0 in the outcome and in the error details
   const failed = decideOutcome(facts({ local: true, summary: summary({ lastStopReason: 'error', errorMessage: 'HTTP 429 rate limit', costUsd: 0.02 }) }));
   assert.ok('error' in failed && failed.error.kind === 'transient' && failed.error.details.costUsd === 0);
 });
+
+// The core makes all units of the module wait after an HTTP 429, and it reads the status from `details.status` (AC-702.7).
+test('TC-1330 a 429 error has details.status 429, and another transient error has no status', () => {
+  const statusOf = (errorMessage: string): unknown => {
+    const decision = decideOutcome(facts({ summary: summary({ lastStopReason: 'error', errorMessage }) }));
+    assert.ok('error' in decision && decision.error.kind === 'transient', errorMessage);
+    return decision.error.details.status;
+  };
+  assert.equal(statusOf('429: {"type":"rate_limit_error"}'), 429);
+  assert.equal(statusOf('HTTP 429 rate limit'), 429);
+  assert.equal(statusOf('503: {"type":"overloaded_error"}'), undefined);
+  assert.equal(statusOf('connect ECONNREFUSED 127.0.0.1:429'), undefined);
+  assert.equal(statusOf('503: the request used 429 tokens'), undefined);
+});
