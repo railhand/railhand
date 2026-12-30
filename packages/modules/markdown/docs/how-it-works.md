@@ -74,7 +74,7 @@ The method `clearRequest` removes only the line `request` from `story.md`. The m
 
 ### Questions
 
-The method `postQuestions` writes `questions/round-NN.md` with `status: open`. Each question has context, lettered options and an empty `Answer:` line. The last option is always "other, please describe". An existing round file is never changed.
+The method `postQuestions` writes `questions/round-NN.md` with `status: open`. Each question has context, lettered options and an empty `Answer:` line. The last option is always "other, please describe". The title, the context and each option are written on one line each, so a heading inside them cannot end a question. An existing round file is never changed.
 
 The method `readAnswers` returns the answers when the round has `status: answered`. The answer of a question is the text after `Answer:` up to the next heading. The question IDs come from the list `questions` in the front matter of the file.
 
