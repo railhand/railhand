@@ -139,7 +139,7 @@ Rules: each entry looks like `T-00`, no entry twice. `check-tc-ids` reads the fi
 
 - `tests` has every test case ID (first column of a test case table) with its tasks in plan order.
 - `manual` and `ci-job` are copied from test-strategy section 2. These test cases need no test file.
-- `check-tc-ids` fails when a test name has an ID that is not in `tests`. It also fails when the first task of a test case is in `docs/tasks-done.json` and no test has the ID. Skipped and todo tests do not count. Only test names written as plain strings are read.
+- `check-tc-ids` fails when a test name has an ID that is not in `tests`. It also fails when the first task of a test case is in `docs/tasks-done.json` and no test has the ID. Skipped and todo tests do not count, and the same is true for the tests inside a skipped or todo suite. Only test names written as plain strings are read.
 
 ### How the index is made
 

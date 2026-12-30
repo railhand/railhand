@@ -10,7 +10,7 @@ export interface LongString {
 export interface TestName {
   readonly name: string;
   readonly line: number;
-  /** True for `.skip`, `.todo` and for the options `skip` or `todo`. */
+  /** True for `.skip`, `.todo` and for the options `skip` or `todo`, also when a suite around the call has one of them. */
   readonly skipped: boolean;
 }
 
@@ -60,32 +60,40 @@ function calleeInfo(expression: ts.Expression): { skipped: boolean } | undefined
   return undefined;
 }
 
-function optionSkips(args: readonly ts.Expression[]): boolean {
-  return args.some(
-    (arg) =>
-      ts.isObjectLiteralExpression(arg) &&
-      arg.properties.some(
-        (property) =>
-          ts.isPropertyAssignment(property) &&
-          ts.isIdentifier(property.name) &&
-          SKIP_MARKS.has(property.name.text) &&
-          property.initializer.kind !== ts.SyntaxKind.FalseKeyword,
-      ),
+/** True for `skip: value`, `todo: value` (not for `false`) and for the short forms `{ skip }` and `{ todo }`. */
+function isSkipProperty(property: ts.ObjectLiteralElementLike): boolean {
+  if (ts.isShorthandPropertyAssignment(property)) return SKIP_MARKS.has(property.name.text);
+  return (
+    ts.isPropertyAssignment(property) &&
+    ts.isIdentifier(property.name) &&
+    SKIP_MARKS.has(property.name.text) &&
+    property.initializer.kind !== ts.SyntaxKind.FalseKeyword
   );
+}
+
+function optionSkips(args: readonly ts.Expression[]): boolean {
+  return args.some((arg) => ts.isObjectLiteralExpression(arg) && arg.properties.some(isSkipProperty));
 }
 
 /** Finds the literal names of `test`, `it`, `describe` and `suite` calls. Names built at run time are not found. */
 export function findTestNames(text: string): TestName[] {
   const source = parse(text, 'file.test.ts');
   const found: TestName[] = [];
-  visit(source, (node) => {
-    if (!ts.isCallExpression(node)) return;
-    const info = calleeInfo(node.expression);
-    const first = node.arguments[0];
-    if (info === undefined || first === undefined) return;
-    if (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first)) {
-      found.push({ name: first.text, line: lineOf(source, first), skipped: info.skipped || optionSkips(node.arguments) });
+  // `inSkipped` is true inside a skipped call: the tests of a skipped suite do not run.
+  const walk = (node: ts.Node, inSkipped: boolean): void => {
+    let skipped = inSkipped;
+    if (ts.isCallExpression(node)) {
+      const info = calleeInfo(node.expression);
+      const first = node.arguments[0];
+      if (info !== undefined) skipped ||= info.skipped || optionSkips(node.arguments);
+      if (info !== undefined && first !== undefined && (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first))) {
+        found.push({ name: first.text, line: lineOf(source, first), skipped });
+      }
     }
-  });
+    ts.forEachChild(node, (child) => {
+      walk(child, skipped);
+    });
+  };
+  walk(source, false);
   return found;
 }
