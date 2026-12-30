@@ -50,6 +50,8 @@ Legend: blue is a job, purple is a person, pink is an agent run, gray is an outs
 
 The input `issue` is a story key such as `PAY-123`. The input `action` is `run` (default), `resume` or `cancel`. The actions `resume` and `cancel` need the input `issue`. A blocked story is resumed with `action: resume`, because no running process could read a request file.
 
+Warning: a manual `cancel` or `resume` can be dropped without a message. It waits while a job of the same story runs, and GitHub keeps only one waiting job for each story. A scheduled run can then replace your waiting job. Check in the list of runs that your manual run was not cancelled, and start it again when it was.
+
 The workflow never reads the text of a comment. It does not start for a comment or a review that a bot wrote, so the own comments of `railhand` make no loop.
 
 ### Job list-due
