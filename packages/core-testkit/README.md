@@ -220,7 +220,7 @@ Each port has `describe<Port>Contract(name, factory, options?)`, which registers
 | Function | Factory gives | Options | What it checks |
 |---|---|---|---|
 | `describeIssueTrackerContract` | `IssueTracker` with **one pending start request** | none | start requests, key and issue facts, idempotent `postMessage` by marker, idempotent `upsertSubTask`, repeatable `setBlockedBy` and `closeSubTask`, status and signals, `attach` replaces, unknown user, errors are `OrchError` |
-| `describeStateStoreContract` | `StateStore` | none | unknown key, save then load equal (revision plus one), copy on load, `listActive` |
+| `describeStateStoreContract` | `StateStore` | none | unknown key and sub-task key, save then load equal (revision plus one), copy on load, `listActive` |
 | `describeDocsStoreContract` | `DocsStore` | `storyKey?` | links per part, same links on a second publish, `pending` decision |
 | `describeCodeHostContract` | `CodeHost` | `repo`, `head` (required), `base?`, `repositoryUrl?` (the web URL of the repository, to check `parseRepositoryUrl`) | repo info without credentials, draft PR flow, labels, reviews, URL parsing, errors are `OrchError` |
 | `describeRepoLocatorContract` | `RepoLocator` | `knownName?`, `hints?`, `readable?` | unknown name gives `undefined`, known name gives a folder, `readFile` refuses a path outside the repository and a missing file, and with `readable` it reads that file |

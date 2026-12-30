@@ -8,9 +8,15 @@ import { subTaskKey } from './layout.ts';
 
 const LINKS = '\n## Links\n';
 
+/** The version in a file name such as `plan-01-api-v10.md`. A name without a version gives 0. */
+function versionOf(name: string): number {
+  return Number(/-v(\d+)\./.exec(name)?.[1] ?? 0);
+}
+
+/** The file with the highest version. Of files with the same version, the last one in text order is used. */
 async function newest(dir: string, prefix: string, pattern: RegExp): Promise<string | undefined> {
   const names = (await listNames(dir)).filter((name) => pattern.test(name) && name.startsWith(prefix));
-  return names.at(-1);
+  return names.sort((a, b) => versionOf(a) - versionOf(b)).at(-1);
 }
 
 /** The links section: relative links to the spec part, the plan and the tasks (AC-1106.1). */

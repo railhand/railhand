@@ -3,7 +3,7 @@ import type { StateStore, StoryRecord } from '@railhand/core-api';
 import { mkdir } from 'node:fs/promises';
 import { nowIso, permanent, type Env } from './env.ts';
 import { listNames, readRaw, writeText } from './files.ts';
-import { checkedStoryKey } from './keys.ts';
+import { checkedKey, checkedStoryKey } from './keys.ts';
 import { parseKey } from './layout.ts';
 import { nextAction, renderStatus } from './status.ts';
 
@@ -46,7 +46,9 @@ export class MarkdownStateStore implements StateStore {
     return record;
   }
 
+  /** The record of a story. A sub-task has no record of its own, so its key gives `undefined`, as for any key without a record. */
   async load(key: string): Promise<StoryRecord | undefined> {
+    if (checkedKey(this.env, key).part !== undefined) return undefined;
     const where = await this.fileOf(key);
     return where === undefined ? undefined : this.read(where.file, key);
   }

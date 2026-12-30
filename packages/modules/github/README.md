@@ -154,8 +154,8 @@ Environment variables: `codeHosts` is a list, so only the whole list has a varia
 - Code search: about 10 requests per minute, only the first 100 hits of each org, and one request per org.
 - Pull request files: GitHub lists at most 3000 files. Binary and very large files have no `patch`.
 - Review threads: 50 threads per page, up to 100 comments per thread. Lists stop at 100 pages.
-- Review body: GitHub accepts 65536 characters. The module cuts the body made from inline comments at 65000.
-- Job logs: GitHub keeps them 90 days. A missing log gives an empty text.
+- Review body: GitHub accepts 65536 characters. The module cuts each longer review body to 65000. The hidden comment at the end of the body stays. When the body with the inline comments is too long, the list of inline comments comes first, so the cut removes other text.
+- Job logs: GitHub keeps them 90 days. A missing log gives an empty text. The last lines of up to 100 logs of completed jobs stay in memory, so a failed check is not downloaded again at each tick.
 
 ## Troubleshooting
 
@@ -186,11 +186,12 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 - **`markReady`** reads the pull request first and does nothing when it is not a draft. The engine has no action that calls it, because the orchestrator never marks a pull request ready (AC-314.1). So nothing calls `markReady` today, and a person marks each pull request ready (AC-1204.2). The method stays in the port for other tools and for a later opt-in feature.
 - **`requestBotReview`.** After the REST call the requested reviewers are read back. The bot is found by a login that starts with `copilot` (GitHub lists it as `Copilot`). A 422 on the REST call also goes to the GraphQL fallback. `latestBotReview` reads the reviews even when `botReviewer` is `none`.
 - **`readCheckLog`.** It returns the last `maxLines` lines, because the error is at the end. A check is a GitHub Actions job when its URL has `/actions/runs/<id>`. The job ID is taken from `/job/<id>` or else from the check ID. A 404 or 410 gives an empty text.
+- **`listReviewThreads`** does not list the comments of a review that is not submitted yet (pending), and a thread that has only such comments. GitHub shows these private drafts to the user of the token.
 - **`replyToThread`** reads the first comment of the thread with GraphQL and then uses the REST reply endpoint for that comment.
 - **`searchCode`** makes one request per org and returns no hits (with a warning) when `orgs` is empty, because the search would cover the whole host.
 - **`createReview`** uses `commitSha` of the input, else the head SHA of the pull request.
 - **`listReviews`** gives the submitted reviews of a pull request, oldest first, with their bodies. The engine uses it to look for a hidden marker before it posts a review again. A review that is not submitted yet (pending) is not listed.
 - **POST calls that are not idempotent.** A new pull request, a review and a reply to a thread are sent once (`retries: 0`), because a repeat could post twice. When the call fails, the engine repeats the whole action.
-- **`resolveThread`** stops with a `permanent` error when the repository belongs to another code host ID.
+- **`resolveThread`** sends only the thread ID, which names the thread on the site. It does not use and does not check the repository argument.
 - **GitHub App.** The code is in `src/app-auth.ts` (key parsing and the JWT) and `createTokenSource` in `src/auth.ts`. The installation is found with `GET /orgs/<first org>/installation`, and with `GET /users/<first org>/installation` when the answer is 404. Without `orgs` the module uses `GET /app/installations` and accepts exactly one installation. So only the first entry of `orgs` picks the installation. An App that works in several organizations needs one `codeHosts` entry for each. Concurrent calls share one token request. `TokenSource.checkToken()` gives the JWT for `GET /app`, because an installation token cannot read it.
 - **Real calls.** Tests use only the fake HTTP server on `127.0.0.1` with fixtures written by hand from the public API docs and with RSA keys that the tests generate. The first call against a real GitHub test repository and the first use of a real GitHub App key are human steps (plan section 4) and are not done yet.

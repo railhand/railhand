@@ -15,14 +15,41 @@ interface CachedAnswer {
   link: string | null;
 }
 
+interface GraphqlError {
+  type?: string;
+  message?: string;
+}
+
 interface GraphqlAnswer<T> {
   data?: T | null;
-  errors?: { type?: string; message?: string }[];
+  errors?: GraphqlError[];
+}
+
+/** A failure of the GitHub server itself, for example a timeout of a query. GitHub gives it no `type`. */
+function isServerFailure(error: GraphqlError): boolean {
+  return error.type === undefined && error.message?.startsWith('Something went wrong') === true;
+}
+
+/**
+ * The wait that a rate limit answer names, in milliseconds. It is `retry-after`, else the time until `x-ratelimit-reset`
+ * when no request is left. GitHub sends both in seconds.
+ */
+function rateLimitWait(headers: Headers, now: Date): number | undefined {
+  const retryAfter = headers.get('retry-after') ?? '';
+  if (/^\d+$/.test(retryAfter)) return Number(retryAfter) * 1000;
+  const reset = headers.get('x-ratelimit-reset') ?? '';
+  if (headers.get('x-ratelimit-remaining') !== '0' || !/^\d+$/.test(reset)) return undefined;
+  return Math.max(0, Number(reset) * 1000 - now.getTime());
 }
 
 /** Encodes the owner and name of a repository for a REST path. */
 export function repoPath(repo: RepoRef): string {
   return `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
+}
+
+/** The URL without query and fragment, for an error message. */
+function withoutQuery(url: string): string {
+  return url.split(/[?#]/)[0] ?? url;
 }
 
 /** REST and GraphQL calls to one GitHub site. All calls use `ctx.http`, which maps HTTP errors (AC-1209.2). */
@@ -71,7 +98,19 @@ export class GithubClient {
     try {
       return JSON.parse(text);
     } catch (error) {
-      throw this.ctx.error('permanent', `The answer of ${url.split(/[?#]/)[0] ?? url} is not valid JSON`, { cause: error });
+      throw this.ctx.error('permanent', `The answer of ${withoutQuery(url)} is not valid JSON`, { cause: error });
+    }
+  }
+
+  /**
+   * Reads the body of an answer. `ctx.http.request` has returned at this point, so it does not see a failure here.
+   * A broken connection or a time limit at this point gives a `transient` error.
+   */
+  private async bodyOf(response: Response, url: string): Promise<string> {
+    try {
+      return await response.text();
+    } catch (error) {
+      throw this.ctx.error('transient', `The answer of ${withoutQuery(url)} was not received completely`, { cause: error });
     }
   }
 
@@ -82,7 +121,7 @@ export class GithubClient {
     const asked = kept === undefined ? init : { ...init, headers: { ...(init.headers as Record<string, string>), 'if-none-match': kept.etag } };
     try {
       const response = await this.ctx.http.request(url, asked);
-      const answer = { etag: response.headers.get('etag') ?? '', text: await response.text(), link: response.headers.get('link') };
+      const answer = { etag: response.headers.get('etag') ?? '', text: await this.bodyOf(response, url), link: response.headers.get('link') };
       this.keep(url, answer);
       return answer;
     } catch (error) {
@@ -106,7 +145,8 @@ export class GithubClient {
 
   /** One REST call with a text answer, for example a job log. */
   async text(path: string): Promise<string> {
-    return this.ctx.http.text(`${this.site.apiUrl}${path}`, await this.init('GET'));
+    const url = `${this.site.apiUrl}${path}`;
+    return this.bodyOf(await this.ctx.http.request(url, await this.init('GET')), url);
   }
 
   /** Reads all pages of a list answer (an array). */
@@ -153,14 +193,26 @@ export class GithubClient {
     return items as T[];
   }
 
-  /** One GraphQL call. An `errors` list in a 200 answer becomes an `OrchError`. */
-  async graphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-    const answer = await this.ctx.http.json<GraphqlAnswer<T>>(this.site.graphqlUrl, await this.init('POST', { query, variables }));
-    if (answer.errors !== undefined && answer.errors.length > 0) {
-      const limited = answer.errors.some((error) => error.type === 'RATE_LIMITED');
-      const message = answer.errors.map((error) => error.message ?? 'GraphQL error').join('. ');
-      throw this.ctx.error(limited ? 'transient' : 'permanent', `GitHub GraphQL error: ${message}`);
+  /** The error of a 200 answer with an `errors` list. A rate limit also gets the wait time of the headers. */
+  private graphqlError(errors: GraphqlError[], headers: Headers): Error {
+    const message = `GitHub GraphQL error: ${errors.map((error) => error.message ?? 'GraphQL error').join('. ')}`;
+    if (!errors.some((error) => error.type === 'RATE_LIMITED')) {
+      return this.ctx.error(errors.some(isServerFailure) ? 'transient' : 'permanent', message);
     }
+    const retryAfterMs = rateLimitWait(headers, this.ctx.clock.now());
+    const limited = this.ctx.error('transient', message);
+    return retryAfterMs === undefined ? limited : Object.assign(limited, { retryAfterMs });
+  }
+
+  /**
+   * One GraphQL call. An `errors` list in a 200 answer becomes an `OrchError`.
+   * It uses `ctx.http.request` and not `json`, because a rate limit names its wait time only in the headers.
+   */
+  async graphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+    const url = this.site.graphqlUrl;
+    const response = await this.ctx.http.request(url, await this.init('POST', { query, variables }));
+    const answer = this.parseJson(await this.bodyOf(response, url), url) as GraphqlAnswer<T>;
+    if (answer.errors !== undefined && answer.errors.length > 0) throw this.graphqlError(answer.errors, response.headers);
     if (answer.data === undefined || answer.data === null) throw this.ctx.error('permanent', 'GitHub GraphQL answer has no data.');
     return answer.data;
   }

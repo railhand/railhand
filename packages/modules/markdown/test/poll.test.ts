@@ -3,7 +3,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { buildQuestionRound, buildStoryRecord } from '@railhand/core-testkit';
-import { makeFixture, openStory, put, read, touch } from './helpers.ts';
+import { makeFixture, openStory, put, read, storyText, touch } from './helpers.ts';
 
 const NOW = '2026-10-28T10:00:00Z';
 
@@ -35,6 +35,22 @@ test('TC-1109 cancel and refine map to cancel and needs-refinement, CRLF stays b
   }
   await tracker.clearRequest(key);
   assert.equal(await read(fixture.dir, `stories/${key}/story.md`), '---\r\nstatus: ready\r\ntype: feature\r\ntitle: T\r\n---\r\nBody\r\n');
+});
+
+test('TC-1109 clearRequest removes the request line of a story file with a BOM and keeps the BOM', async (t) => {
+  const fixture = await makeFixture(t);
+  const key = await openStory(fixture);
+  const { tracker } = fixture.runtime;
+  const bom = '\uFEFF';
+  for (const [index, eol] of ['\r\n', '\n'].entries()) {
+    const text = `${bom}${storyText({ request: 'resume' }, 'Body\n', eol)}`;
+    await put(fixture.dir, `stories/${key}/story.md`, text);
+    await touch(join(fixture.dir, `stories/${key}/story.md`), 10 * (index + 1));
+    assert.deepEqual((await tracker.readSignals(key, { status: 'x' })).map((signal) => signal.kind), ['resume']);
+    await tracker.clearRequest(key);
+    assert.equal(await read(fixture.dir, `stories/${key}/story.md`), text.replace(`request: resume${eol}`, ''));
+    assert.deepEqual(await tracker.readSignals(key, { status: 'x' }), []);
+  }
 });
 
 test('TC-1110 unchanged person files are not parsed again', async (t) => {

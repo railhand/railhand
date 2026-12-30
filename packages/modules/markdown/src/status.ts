@@ -27,7 +27,7 @@ export function nextAction(record: Pick<StoryRecord, 'state' | 'owner'>, round: 
     case 'HUMAN_REVIEW':
       return { waitingFor: owner, text: `${owner}: review the pull request and merge it, or write comments` };
     case 'REVIEWED':
-      return { waitingFor: owner, text: `${owner}: read the review result in status.md` };
+      return { waitingFor: owner, text: `${owner}: read the review on the pull request or in messages/` };
     case 'BLOCKED':
       return { waitingFor: owner, text: `${owner}: read why the story is blocked, fix it, then add request: resume to story.md` };
     case 'DONE':

@@ -49,3 +49,21 @@ test('TC-1105 postQuestions writes an open round and never touches an older roun
   assert.equal(await tracker.readAnswers(key, 5), undefined);
   assert.ok((await readFile(path, 'utf8')).includes('USD, please'));
 });
+
+test('TC-1105 a context with a heading does not hide the answer', async (t) => {
+  const fixture = await makeFixture(t);
+  const key = await openStory(fixture);
+  const { tracker } = fixture.runtime;
+  await tracker.postQuestions(key, buildQuestionRound(1, { questions: [
+    { id: 'Q-1', title: 'Which\nformat?', context: 'The story says:\r\n## Acceptance criteria\n```\n- round the value', options: ['as\n# the story says'], recommended: 'as\n# the story says' },
+    { id: 'Q-2', title: 'Limit?', context: 'c', options: ['b'], recommended: 'b' },
+  ] }));
+  const path = `stories/${key}/questions/round-01.md`;
+  const text = await read(fixture.dir, path);
+  assert.match(text, /^## Q1\. Which format\?$/m);
+  assert.match(text, /^Context: The story says: ## Acceptance criteria ``` - round the value$/m);
+  assert.match(text, /^- A \(recommended\): as # the story says$/m);
+  await put(fixture.dir, path, text.replace('status: open', 'status: answered').replace(/^Answer:$/gm, 'Answer: A'));
+  const answers = await tracker.readAnswers(key, 1);
+  assert.deepEqual(answers?.answers, [{ questionId: 'Q-1', text: 'A' }, { questionId: 'Q-2', text: 'A' }]);
+});

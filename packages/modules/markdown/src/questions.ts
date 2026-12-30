@@ -8,6 +8,14 @@ export function roundFileName(round: number): string {
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
+/**
+ * A text of the engine on one line. The parser of the answers reads headings and code fences line by line,
+ * so such a line in a context would end the question before its answer.
+ */
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 /** The text of a round file (spec section 3.2). Each question has an empty `Answer:` line (AC-1103.1). */
 export function renderRound(key: string, round: QuestionRound, created: string): string {
   const head = renderDocument(
@@ -16,10 +24,10 @@ export function renderRound(key: string, round: QuestionRound, created: string):
   );
   const lines = [`# ${key}: questions, round ${String(round.round)}`, '', 'How to answer: after each "Answer:" write the letter of the option that you choose, for example "B". If you choose "other", write its letter and your own text, for example "D: my own answer". A short note after the letter is fine. Then set status: answered.', ''];
   round.questions.forEach((question, index) => {
-    lines.push(`## Q${String(index + 1)}. ${question.title}`, `Context: ${question.context}`);
+    lines.push(`## Q${String(index + 1)}. ${oneLine(question.title)}`, `Context: ${oneLine(question.context)}`);
     question.options.forEach((option, number) => {
       const mark = option === question.recommended ? ' (recommended)' : '';
-      lines.push(`- ${LETTERS[number] ?? String(number + 1)}${mark}: ${option}`);
+      lines.push(`- ${LETTERS[number] ?? String(number + 1)}${mark}: ${oneLine(option)}`);
     });
     lines.push(`- ${LETTERS[question.options.length] ?? String(question.options.length + 1)}: other, please describe`, '', 'Answer:', '');
   });

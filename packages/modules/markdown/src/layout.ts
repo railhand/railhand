@@ -70,9 +70,12 @@ export class Layout {
     return path.slice(this.root.length + 1).split('\\').join('/');
   }
 
-  /** The next free story key: one more than the highest key in `stories/` and `archive/` (AC-1102.1). */
+  /**
+   * The next free story key: one more than the highest key in `stories/` and `archive/` (AC-1102.1).
+   * The letter case of the prefix does not count, because `TASK-0001` and `task-0001` are one folder on macOS and Windows.
+   */
   async nextNumber(prefix: string): Promise<number> {
-    const pattern = new RegExp(`^${prefix}-(\\d+)$`);
+    const pattern = new RegExp(`^${prefix}-(\\d+)$`, 'i');
     let highest = 0;
     for (const base of [this.stories, this.archive]) {
       for (const name of await listNames(base)) {

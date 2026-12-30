@@ -48,13 +48,15 @@ The method `findStarts` reads each `.md` file of `inbox/`. It returns a start re
 
 The method `acceptStart` takes one start request. It chooses the key (one more than the highest key in `stories/` and `archive/`), moves the file to `stories/<KEY>/story.md` and adds the key. When a request already has a key and the folder has a `story.md`, it returns the key and changes nothing. This helps after a crash.
 
+When the move of the file fails, the module removes the new folder again. A story folder without `story.md` and `state.json` can stay when the process stops at this moment. The poll and `BOARD.md` ignore such a folder.
+
 For a story of the type `pr-fix`, the pull request URL is the value of `pullRequest`. When it is empty, the module takes the first URL of the form `http(s)://<host>/<owner>/<name>/pull/<n>` from the text. Without a URL, the file stays in `inbox/`.
 
 ### Commands
 
-The command `start <file>` copies a story file to `inbox/` with `status: ready`. A file without front matter gets one, with the title from the first `#` heading or from the file name. The new file gets a free name, so an older inbox file is never replaced. The module checks the result first. When it is not valid, nothing is written.
+The command `start <file>` copies a story file to `inbox/` with `status: ready`. A file without front matter gets one, with the title from the first `#` heading or from the file name. The new file gets a free name, so an older inbox file is never replaced. Its name always ends with `.md`, for example `story.md` for the file `story.txt`. The module checks the result first. When it is not valid, nothing is written.
 
-The command `review <pull-request-url>` writes `inbox/review-<slug>.md` for the URL. It starts from your `templates/review.md` when it exists. It sets `type: review`, `status: ready` and the `pullRequest`. A second call for the same URL returns the same file. Both commands print `Written: <path>` and exit with 0. A wrong argument or a failure gives a message and the exit code 2. The core commands `railhand start` and `railhand review` call the same code.
+The command `review <pull-request-url>` writes `inbox/review-<slug>.md` for the URL. It starts from your `templates/review.md` when it exists. It sets `type: review`, `status: ready` and the `pullRequest`. A second call for the same URL returns the same file. Another pull request with the same file name gets a new file, for example `review-<slug>-2.md`. Both commands print `Written: <path>` and exit with 0. A wrong argument or a failure gives a message and the exit code 2. The core commands `railhand start` and `railhand review` call the same code.
 
 ### Read and poll
 
@@ -72,7 +74,7 @@ The method `clearRequest` removes only the line `request` from `story.md`. The m
 
 ### Questions
 
-The method `postQuestions` writes `questions/round-NN.md` with `status: open`. Each question has context, lettered options and an empty `Answer:` line. The last option is always "other, please describe". An existing round file is never changed.
+The method `postQuestions` writes `questions/round-NN.md` with `status: open`. Each question has context, lettered options and an empty `Answer:` line. The last option is always "other, please describe". The title, the context and each option are written on one line each, so a heading inside them cannot end a question. An existing round file is never changed.
 
 The method `readAnswers` returns the answers when the round has `status: answered`. The answer of a question is the text after `Answer:` up to the next heading. The question IDs come from the list `questions` in the front matter of the file.
 
@@ -84,7 +86,7 @@ The method `upsertSubTask` writes `subtasks/<KEY>-NN.md` for one part of a story
 
 ### State
 
-The method `save` of the state store writes `state.json` and then `status.md`. It raises the revision by one and keeps the file hashes that the tracker wrote. The method `load` reads `state.json` and checks it with the schema of the engine. The method `listActive` lists the stories that are not `DONE` or `CANCELLED`. It skips a story whose `state.json` cannot be read and writes a warning to the log.
+The method `save` of the state store writes `state.json` and then `status.md`. It raises the revision by one and keeps the file hashes that the tracker wrote. The method `load` reads `state.json` and checks it with the schema of the engine. A sub-task has no record of its own, so `load` gives nothing for a key such as `TASK-0001-01`. The method `listActive` lists the stories that are not `DONE` or `CANCELLED`. It skips a story whose `state.json` cannot be read and writes a warning to the log.
 
 ### Spec and review
 

@@ -3,6 +3,8 @@ import type { CheckResult, ModuleContext, ModuleInstance, ModuleProvider } from 
 import { makeCommands } from './commands.ts';
 import { MarkdownConfigSchema, type MarkdownConfig } from './config.ts';
 import { listNames } from './files.ts';
+import { parseKey } from './layout.ts';
+import { brokenFiles } from './person-files.ts';
 import { createRuntime, type Runtime } from './runtime.ts';
 
 const runtimes = new WeakMap<ModuleInstance, Runtime>();
@@ -33,11 +35,12 @@ async function check(instance: ModuleInstance): Promise<CheckResult> {
   } catch {
     return { ok: false, message: `The folder ${layout.root} is not readable and writable` };
   }
-  const stories = (await listNames(layout.stories)).length;
-  const inbox = (await listNames(layout.inbox)).filter((name) => name.endsWith('.md')).length;
-  await runtime.env.attention.load();
-  const warnings = runtime.env.attention.problems.map((problem) => `${problem.path}: ${problem.reason}`);
-  return { ok: true, message: `Folder ${layout.root} is ready: ${String(stories)} stories, ${String(inbox)} inbox files`, ...(warnings.length > 0 ? { warnings } : {}) };
+  // Only a story key names a story, so a file such as `.DS_Store` does not count.
+  const stories = (await listNames(layout.stories)).filter((name) => parseKey(name) !== undefined);
+  const inbox = (await listNames(layout.inbox)).filter((name) => name.toLowerCase().endsWith('.md'));
+  const warnings = await brokenFiles(runtime.env, inbox, stories);
+  const message = `Folder ${layout.root} is ready: ${String(stories.length)} stories, ${String(inbox.length)} inbox files`;
+  return { ok: true, message, ...(warnings.length > 0 ? { warnings } : {}) };
 }
 
 /** The module provider (core-api section 3.3). The config schema has one entry for each key of `configKeys`. */

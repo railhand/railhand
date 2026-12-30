@@ -91,3 +91,28 @@ test('readCheckLog encodes the job ID when the URL has no job segment', async (t
   assert.equal(await host.readCheckLog(REPO, check, 10), 'ok');
   assert.equal(server.requestsTo('GET', `${REPO_PATH}/actions/jobs/..%2Fsecret/logs`).length, 1);
 });
+
+const LOG_PATH = `${REPO_PATH}/actions/jobs/4/logs`;
+
+test('a second read of the same job log sends no request', async (t) => {
+  const { host, server } = await makeHost(t, [{ method: 'GET', path: LOG_PATH, body: 'one\ntwo\nthree\n' }, ...checkRoutes]);
+  const [check] = await host.listChecks(REPO, SHA);
+  assert.ok(check);
+  assert.equal(await host.readCheckLog(REPO, check, 2), 'two\nthree');
+  assert.equal(await host.readCheckLog(REPO, check, 2), 'two\nthree');
+  assert.equal(server.requestsTo('GET', LOG_PATH).length, 1);
+  // More lines are not in the kept text, so the log is read again.
+  assert.equal(await host.readCheckLog(REPO, check, 3), 'one\ntwo\nthree');
+  assert.equal(server.requestsTo('GET', LOG_PATH).length, 2);
+});
+
+test('a log that is not there yet, and the log of a job that still runs, are read again', async (t) => {
+  const route = { method: 'GET', path: LOG_PATH, sequence: [{ status: 404, json: {} }, { body: 'first' }, { body: 'first\nsecond' }] };
+  const { host } = await makeHost(t, [route, ...checkRoutes]);
+  const [check] = await host.listChecks(REPO, SHA);
+  assert.ok(check);
+  const running = { ...check, status: 'in_progress' as const };
+  assert.equal(await host.readCheckLog(REPO, check, 10), '');
+  assert.equal(await host.readCheckLog(REPO, running, 10), 'first');
+  assert.equal(await host.readCheckLog(REPO, running, 10), 'first\nsecond');
+});

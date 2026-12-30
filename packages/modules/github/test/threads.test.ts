@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import type { FakeHttpReply } from '@railhand/core-testkit';
+import { test, type TestContext } from 'node:test';
+import { fixedClock, type FakeHttpReply } from '@railhand/core-testkit';
 import { fixture, graphqlRoute, makeHost, REPO, REPO_PATH } from './helpers.ts';
 
 const threadRoute = graphqlRoute({
@@ -61,4 +61,44 @@ test('TC-1208 a GraphQL rate limit error is transient', async (t) => {
     graphqlRoute({ resolveReviewThread: () => ({ json: { data: null, errors: [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded' }] } }) }),
   ]);
   await assert.rejects(host.resolveThread(REPO, 'x'), (error: Error & { kind?: string }) => error.kind === 'transient');
+});
+
+test('a pending review comment is not listed', async (t) => {
+  const comment = (id: string, state: string, type = 'User'): object => ({ id, body: `text ${id}`, createdAt: '2026-10-28T10:00:00Z', state, author: { __typename: type, login: 'jdoe' } });
+  const thread = (id: string, comments: object[]): object => ({ id, isResolved: false, isOutdated: false, path: 'a.ts', line: 1, comments: { nodes: comments } });
+  const nodes = [thread('only-draft', [comment('1', 'PENDING')]), thread('with-draft-reply', [comment('2', 'SUBMITTED', 'Bot'), comment('3', 'PENDING')])];
+  const reviewThreads = { pageInfo: { hasNextPage: false, endCursor: null }, nodes };
+  const { host, server } = await makeHost(t, [graphqlRoute({ reviewThreads: () => ({ json: { data: { repository: { pullRequest: { reviewThreads } } } } }) })]);
+  const threads = await host.listReviewThreads(REPO, 7);
+  assert.deepEqual(threads.map((entry) => [entry.id, entry.authorType, entry.comments.map((item) => item.id)]), [['with-draft-reply', 'Bot', ['2']]]);
+  const { query } = server.requestsTo('POST', '/api/graphql')[0]?.json as { query: string };
+  assert.match(query, /comments\(first: 100\) \{ nodes \{[^}]*\bstate\b/);
+});
+
+/** What a failed `resolveThread` throws for this GraphQL answer, at 10:00 UTC. */
+async function graphqlFailure(t: TestContext, reply: FakeHttpReply): Promise<{ kind?: string; retryAfterMs?: number }> {
+  const clock = fixedClock('2026-10-28T10:00:00Z');
+  const { host } = await makeHost(t, [graphqlRoute({ resolveReviewThread: () => reply })], { clock });
+  return host.resolveThread(REPO, 'x').then(
+    () => assert.fail('the call must fail'),
+    (error: unknown) => error as { kind?: string; retryAfterMs?: number },
+  );
+}
+
+test('a GraphQL rate limit has the wait time of the reset header', async (t) => {
+  const limited = { data: null, errors: [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded' }] };
+  const reset = String(Date.parse('2026-10-28T10:50:00Z') / 1000);
+  const primary = await graphqlFailure(t, { json: limited, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset } });
+  assert.deepEqual([primary.kind, primary.retryAfterMs], ['transient', 3_000_000]);
+  const retryAfter = await graphqlFailure(t, { json: limited, headers: { 'retry-after': '90' } });
+  assert.deepEqual([retryAfter.kind, retryAfter.retryAfterMs], ['transient', 90_000]);
+  // With requests left, the reset time is not the time to wait for.
+  const unknown = await graphqlFailure(t, { json: limited, headers: { 'x-ratelimit-remaining': '12', 'x-ratelimit-reset': reset } });
+  assert.deepEqual([unknown.kind, unknown.retryAfterMs], ['transient', undefined]);
+});
+
+test('a GraphQL server timeout is transient', async (t) => {
+  const message = 'Something went wrong while executing your query. This may be the result of a timeout, or it could be a GitHub bug.';
+  assert.equal((await graphqlFailure(t, { json: { data: null, errors: [{ message }] } })).kind, 'transient');
+  assert.equal((await graphqlFailure(t, { json: { data: null, errors: [{ message: 'Field does not exist' }] } })).kind, 'permanent');
 });

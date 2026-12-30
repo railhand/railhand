@@ -5,7 +5,7 @@ import type { Env } from './env.ts';
 import { fingerprint } from './doc-cache.ts';
 import { listNames, statOrUndefined } from './files.ts';
 import { parseKey } from './layout.ts';
-import { personFiles, problemOf } from './person-files.ts';
+import { isEmptyStory, personFiles, problemOf } from './person-files.ts';
 import type { MarkdownStateStore } from './state-store.ts';
 
 const DAY_MS = 86_400_000;
@@ -39,6 +39,7 @@ interface Handled {
 /** Looks at the person files of one story. Returns true when one is new, changed or removed. */
 async function checkStory(env: Env, state: MarkdownStateStore, key: string): Promise<boolean> {
   const dir = env.layout.storyDir(key);
+  if (await isEmptyStory(dir)) return false;
   const record = await state.load(key).catch((error: unknown) => {
     env.ctx.logger.warn('Cannot read state.json', { story: key, error: String(error) });
     return undefined;

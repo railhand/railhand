@@ -21,7 +21,10 @@ before(() => {
 
 after(async () => {
   restoreFetch?.();
-  for (const server of servers) await server.close();
+  // `close` throws for a server that got a request without a route. All servers are closed before the first failure is
+  // thrown, because one open server keeps the process running.
+  const closed = await Promise.allSettled(servers.map((server) => server.close()));
+  for (const result of closed) if (result.status === 'rejected') throw result.reason;
 });
 
 async function freshHost(): Promise<CodeHost> {

@@ -77,9 +77,13 @@ export function renderDocument(data: Record<string, unknown>, body: string): str
   return `---\n${lines.join('\n')}\n---\n${toLf(body)}`;
 }
 
-/** The index range of the front matter lines (between the two `---` lines) of raw text. */
+/**
+ * The index range of the front matter lines (between the two `---` lines) of raw text.
+ * A byte order mark before the first `---` is skipped here and stays in the file.
+ */
 function frontMatterRange(lines: string[]): { start: number; end: number } | undefined {
-  if (lines[0]?.trimEnd() !== '---') return undefined;
+  const first = lines[0]?.startsWith(BOM) === true ? lines[0].slice(1) : lines[0];
+  if (first?.trimEnd() !== '---') return undefined;
   for (let index = 1; index < lines.length; index += 1) {
     if (lines[index]?.trimEnd() === '---') return { start: 1, end: index };
   }
