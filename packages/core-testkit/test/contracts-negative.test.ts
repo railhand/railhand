@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { test } from 'node:test';
-import type { AgentRunStatus, IssueTracker, RepoLocator, StoryRecord, SubTaskInput, SubTaskRef, TrackerMessage } from '@railhand/core-api';
+import type { AgentRunStatus, IssueTracker, QuestionRound, RepoLocator, StoryRecord, SubTaskInput, SubTaskRef, TrackerMessage } from '@railhand/core-api';
 import {
   FakeCodeHost,
   FakeIssueTracker,
@@ -177,4 +177,29 @@ test('TC-902 a runner that ignores an aborted signal fails the contract', async 
   const aborted = find(agentRunnerContractCases(), 'aborted signal');
   await assert.rejects(runContractCase(() => fixedRunner(() => 'completed'), aborted), /aborted/);
   await runContractCase(() => fixedRunner((signal) => (signal.aborted ? 'failed' : 'completed')), aborted);
+});
+
+test('TC-902 a tracker that posts the questions again fails the contract', async () => {
+  class RepeatingTracker extends FakeIssueTracker {
+    override async postQuestions(key: string, round: QuestionRound): Promise<void> {
+      await super.postQuestions(key, round);
+      this.addComment(key, 'the same questions again');
+    }
+  }
+  const questions = find(issueTrackerContractCases(), 'postQuestions can run twice');
+  await assert.rejects(runContractCase(() => new RepeatingTracker(), questions), /must not add a comment/);
+  await runContractCase(() => new FakeIssueTracker(), questions);
+});
+
+test('TC-902 a tracker that adds the same link again fails the contract', async () => {
+  class LinkingTracker extends FakeIssueTracker {
+    readonly #links: string[] = [];
+    override async setBlockedBy(key: string, blockedBy: string[]): Promise<void> {
+      this.#links.push(...blockedBy);
+      await super.setBlockedBy(key, this.#links);
+    }
+  }
+  const links = find(issueTrackerContractCases(), 'setBlockedBy and closeSubTask');
+  await assert.rejects(runContractCase(() => new LinkingTracker(), links), /must not add a link/);
+  await runContractCase(() => new FakeIssueTracker(), links);
 });
