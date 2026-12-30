@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { errorFromHttp, errorMessage, isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
+import { setTimeout as delay } from 'node:timers/promises';
+import { errorCode, errorFromHttp, errorMessage, isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
 import type { Clock, ExecOptions, ExecResult, HttpInit, ModuleContext, ModuleLogger, RunMode } from '@railhand/core-api';
 import { DEFAULT_START_TIME, fixedClock } from './clock.ts';
 import { tempDir } from './temp.ts';
@@ -208,13 +210,27 @@ function exec(command: string, args: string[], options: ExecOptions = {}): Promi
   });
 }
 
-/** Writes a temp file in the same folder and renames it. The test version has no fsync and no Windows retry. */
+/** Renames a file. Windows refuses it for a short time while another write replaces the same file, so it is tried again. */
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      if (attempt > 10 || !['EPERM', 'EBUSY'].includes(errorCode(error) ?? '')) throw error;
+      await delay(attempt * 10);
+    }
+  }
+}
+
+/** Writes a temp file in the same folder and renames it. The test version has no fsync. */
 async function writeFileAtomic(path: string, data: string | Uint8Array, options?: { mode?: number }): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  const temp = join(dirname(path), `.${basename(path)}.${String(process.pid)}.${String(Date.now())}.tmp`);
+  // A random name, so two writes at the same time never share a temp file.
+  const temp = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString('hex')}.tmp`);
   try {
     await writeFile(temp, typeof data === 'string' ? data.replaceAll('\r\n', '\n').replaceAll('\r', '\n') : data, options?.mode === undefined ? {} : { mode: options.mode });
-    await rename(temp, path);
+    await renameWithRetry(temp, path);
   } catch (error) {
     await rm(temp, { force: true });
     throw error;

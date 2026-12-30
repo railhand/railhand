@@ -200,3 +200,11 @@ test('testModuleContext http gives the errors of the core', async (t) => {
   await assert.rejects(ctx.http.text(`${server.url}/denied?token=not-a-real-token#part`), { message: `HTTP 401 from ${server.url}/denied` });
   await assert.rejects(ctx.http.text(`${server.url}/slow`, { signal: AbortSignal.abort() }), (error: unknown) => !isOrchError(error));
 });
+
+test('testModuleContext fs.writeFileAtomic takes writes to one file at the same time', async () => {
+  const ctx = await testModuleContext();
+  const file = join(ctx.dataDir, 'cache', 'token.json');
+  await Promise.all(Array.from({ length: 20 }, (_, index) => ctx.fs.writeFileAtomic(file, `write ${String(index)}`)));
+  assert.match(await readFile(file, 'utf8'), /^write \d+$/);
+  assert.deepEqual(await readdir(join(ctx.dataDir, 'cache')), ['token.json']);
+});
