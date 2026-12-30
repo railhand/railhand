@@ -128,6 +128,8 @@ export interface BootOptions {
   /** True when the logger also writes to the output. Short commands keep the output clean and use the log file only. */
   logToOutput: boolean;
   dryRun?: boolean;
+  /** The command only reads (AC-802.4). */
+  readOnly?: boolean;
   /** Setup mode (AC-815.1): a failed `check()` of a module is printed as `warning: Module <id>: <message>` and the start goes on. */
   setup?: boolean;
   /** The lock of a process that crashed, taken over by this command. The crash is recorded after the start (AC-802.2). */
@@ -180,6 +182,7 @@ export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, conf
     ...(ctx.stdout === undefined ? {} : { stdout: ctx.stdout }),
     ...(local === undefined ? {} : { localModel: local.probe }),
     ...(options.dryRun === true ? { dryRun: true, out: (line: string) => { ctx.io.out(line); } } : {}),
+    ...(options.readOnly === true ? { readOnly: true } : {}),
     ...seam,
   });
   return { config, orch, started, logger, masker, ...(local === undefined ? {} : { localModel: local.probe }) };

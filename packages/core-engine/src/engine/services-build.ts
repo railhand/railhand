@@ -41,7 +41,7 @@ export interface ServiceInput {
   notifier: Notifier;
   runLog: (key: string) => RunLog;
   hosts: CodeHost[];
-  boot(registry: Registry, config: Pick<CoreConfig, 'prompts' | 'skills' | 'roles' | 'agent'>, workDir: string, baseEnv: Record<string, string>, effortLevels?: readonly string[]): Promise<PromptStore>;
+  boot(registry: Registry, config: Pick<CoreConfig, 'prompts' | 'skills' | 'roles' | 'agent'>, workDir: string, baseEnv: Record<string, string>, effortLevels?: readonly string[], readOnly?: boolean): Promise<PromptStore>;
 }
 
 /** The services of the executor. */
@@ -94,7 +94,8 @@ async function baseUnits(input: ServiceInput): Promise<{ units: UnitService; rol
   if (given !== undefined) return { units: given };
   const { agent } = input.adapters;
   if (agent === undefined) throw new OrchError('permanent', `The agent module "${input.core.modules.agent}" gave no AgentRunner`, { system: 'engine' });
-  const store = input.options.promptStore ?? (await input.boot(input.options.registry, input.core, input.core.workDir, input.baseEnv, agent.capabilities.effortLevels));
+  const readOnly = input.options.readOnly === true || input.options.dryRun === true;
+  const store = input.options.promptStore ?? (await input.boot(input.options.registry, input.core, input.core.workDir, input.baseEnv, agent.capabilities.effortLevels, readOnly));
   const keys = input.options.registry.find(input.core.modules.agent)?.manifest.configKeys;
   const allow = agentEnvAllow(input.options.config, input.core, keys);
   const probe = input.options.localModel;
