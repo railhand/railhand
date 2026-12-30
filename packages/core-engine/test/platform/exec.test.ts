@@ -1,8 +1,10 @@
 import { test } from 'node:test';
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { delimiter, join, posix } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import type { ExecResult } from '@railhand/core-api';
 import { tempDir } from '@railhand/core-testkit';
 import { exec } from '../../src/platform/exec.ts';
 import { buildSpawnPlan, escapeCmdArgument, resolveExecutable } from '../../src/platform/exec-resolve.ts';
@@ -192,4 +194,52 @@ test('exec does not count the stall time while stallPaused returns true, and the
   let asked = 0;
   const ended = await exec(process.execPath, silent, { env: ENV, stallMs: 300, timeoutMs: 20_000, stallPaused: () => ++asked < 3 });
   assert.deepEqual([ended.stalled, ended.timedOut, asked], [true, false, 3]);
+});
+
+/** Starts a child that runs for 30 s, prints its process ID and ends. `argv[1]`: `held` or `own` keep the output open. */
+const LEAVE_A_CHILD = `
+const { spawn } = require('node:child_process');
+const mode = process.argv[1];
+const stdio = mode === 'quiet' ? 'ignore' : ['ignore', 'inherit', 'inherit'];
+const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio, detached: mode === 'own' });
+child.unref();
+process.stdout.write(String(child.pid));
+`;
+
+/** Runs `LEAVE_A_CHILD` and gives the result and the process ID of the child. The child is stopped after the test. */
+async function leaveChild(t: TestContext, mode: 'held' | 'own' | 'quiet'): Promise<{ result: ExecResult; pid: number; ms: number }> {
+  const started = Date.now();
+  const result = await exec(process.execPath, ['-e', LEAVE_A_CHILD, mode], { env: ENV, timeoutMs: 15_000 });
+  const pid = Number(result.stdout);
+  t.after(() => {
+    if (alive(pid)) process.kill(pid);
+  });
+  return { result, pid, ms: Date.now() - started };
+}
+
+test('exec ends with the program, also while a program that it started holds the output open', async (t) => {
+  for (const mode of ['held', 'own'] as const) {
+    const { result, ms } = await leaveChild(t, mode);
+    assert.deepEqual([result.exitCode, result.timedOut], [0, false], mode);
+    assert.ok(ms < 10_000, `${mode}: ${String(ms)} ms`);
+  }
+});
+
+test('exec stops what the program leaves in its process group', { skip: process.platform === 'win32' ? 'Windows has no process group' : false }, async (t) => {
+  const { pid } = await leaveChild(t, 'quiet');
+  await waitDead([pid], 4000);
+});
+
+test('exec stops a program that writes more than the output limit, and never cuts the output silently', async () => {
+  for (const stream of ['stdout', 'stderr']) {
+    const flood = `setInterval(() => process.${stream}.write('x'.repeat(4000)), 5)`;
+    await assert.rejects(exec(process.execPath, ['-e', flood], { env: ENV, maxOutputBytes: 10_000, timeoutMs: 30_000 }), {
+      name: 'OrchError',
+      kind: 'permanent',
+      message: /wrote more than 10000 bytes of output/,
+    });
+  }
+  const lines: string[] = [];
+  const full = await exec(process.execPath, ['-e', `process.stdout.write('x'.repeat(10000))`], { env: ENV, maxOutputBytes: 10_000, onLine: (line) => lines.push(line) });
+  assert.deepEqual([full.stdout.length, lines.length, lines[0]?.length], [10_000, 1, 10_000]);
 });
