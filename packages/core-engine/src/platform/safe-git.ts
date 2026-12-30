@@ -91,10 +91,16 @@ const RULES: Rules = [
 ];
 
 /**
- * Rules for keys of every config scope. The global config is included, because an agent keeps the real `HOME`
- * and `core.hooksPath` turns off the hooks folder of the global config too.
+ * Rules for keys of every config scope. The global config is included, because an agent keeps the real `HOME`.
+ * For git a URL key such as `http.<url>.sslVerify` wins over `http.sslVerify`, so each URL key is set again.
  */
-const ANY_SCOPE_RULES: Rules = [[/^hook\..+\.(command|event)$/i, disabledHook]];
+const ANY_SCOPE_RULES: Rules = [
+  [/^hook\..+\.(command|event)$/i, disabledHook],
+  [/^http\..+\.sslverify$/i, (key) => [[key, 'true']]],
+];
+
+/** A proxy or a CA file of the repository config could let a local proxy read the token header. */
+const NETWORK_KEY = /^(http\.(.+\.)?(proxy|sslcainfo|sslcapath)|remote\..+\.proxy)$/i;
 
 /**
  * The `-c` arguments that switch off the keys that match a rule. Without `rules` these are the keys of the
@@ -156,6 +162,19 @@ function localKeys(entries: readonly ConfigEntry[]): string[] {
   return entries.filter((entry) => entry.scope === 'local' || entry.scope === 'worktree').map((entry) => entry.key);
 }
 
+/**
+ * The rule for the proxy and CA keys of the repository config. `-c` cannot remove a key, so the key gets the value that
+ * the developer (or a kept system key) has for it or for the general `http.` key. So a company proxy keeps working.
+ * Without such a value the key gets an empty one: git then uses no proxy, and a network call with an empty CA key fails.
+ */
+function networkRules(entries: readonly ConfigEntry[]): Rules {
+  const trusted = entries.filter((entry) => entry.scope === 'global' || (entry.scope === 'system' && SYSTEM_KEYS.has(entry.key)));
+  // The global entries come after the system entries, so they win.
+  const values = new Map(trusted.map((entry) => [entry.key, entry.value]));
+  const valueOf = (key: string): string => values.get(key) ?? values.get(`http.${key.slice(key.lastIndexOf('.') + 1)}`) ?? '';
+  return [[NETWORK_KEY, (key) => [[key, valueOf(key)]]]];
+}
+
 /** The `-c` arguments for the kept keys of the system config. The config of the developer still wins over the system config. */
 function keptSystemConfig(entries: readonly ConfigEntry[]): string[] {
   const own = new Set(entries.filter((entry) => entry.scope === 'global').map((entry) => entry.key));
@@ -202,7 +221,10 @@ export function localGitEnv(env: Record<string, string> | undefined): Record<str
 export async function safeGit(args: string[], options: RunGitOptions = {}): Promise<string> {
   const statics = STATIC_CONFIG.flatMap(([key, value]) => ['-c', `${key}=${value}`]);
   const entries = await configEntries(options.cwd, localGitEnv(options.env));
-  const dynamic = [...neutralizeKeys(localKeys(entries)), ...neutralizeKeys(entries.map((entry) => entry.key), ANY_SCOPE_RULES)];
+  const dynamic = [
+    ...neutralizeKeys(localKeys(entries), [...RULES, ...networkRules(entries)]),
+    ...neutralizeKeys(entries.map((entry) => entry.key), ANY_SCOPE_RULES),
+  ];
   try {
     return await runGit([...keptSystemConfig(entries), ...statics, ...dynamic, ...withFlags(args)], { ...options, env: { ...options.env, ...SAFE_ENV } });
   } catch (error) {

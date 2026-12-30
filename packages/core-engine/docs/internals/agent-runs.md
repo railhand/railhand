@@ -99,9 +99,9 @@ Legend: blue is a protection of the core, pink is the agent, yellow is a folder 
 
 An agent with a shell can write `.git/hooks` and `.git/config`. A plain `git` call of the orchestrator would then run code of the agent, with the push token in its environment. So every `git` call that touches such a checkout uses `safeGit` (`platform/safe-git.ts`).
 
-`safeGit` turns off hooks (the hooks folder and the hooks that a config sets), `core.fsmonitor`, `core.sshCommand`, credential helpers, filters, diff drivers, merge drivers and the auto maintenance of git. It also fixes the upload and receive pack programs. The caller cannot weaken these settings. A file of a repository is opened only after an `lstat` check (`platform/regular-file.ts`), because a link can leave the clone and a FIFO can hang a read.
+`safeGit` turns off hooks (the hooks folder and the hooks that a config sets), `core.fsmonitor`, `core.sshCommand`, credential helpers, filters, diff drivers, merge drivers and the auto maintenance of git. It also fixes the upload and receive pack programs, keeps the TLS check on and does not use a proxy or a CA file of the repository config. The caller cannot weaken these settings. A file of a repository is opened only after an `lstat` check (`platform/regular-file.ts`), because a link can leave the clone and a FIFO can hang a read.
 
-Some risk stays. An agent keeps the real `HOME`, and it can call the real `git` by its absolute path. It has no push credentials, so a push fails.
+Some risk stays. An agent keeps the real `HOME`, so it can write the global git config, which `safeGit` reads (also a proxy and a CA file). It can call the real `git` by its absolute path. It has no push credentials, so a push fails.
 
 ## Limits and sessions
 
