@@ -1,4 +1,4 @@
-import { cp, lstat, mkdir, rm, stat } from 'node:fs/promises';
+import { cp, lstat, mkdir, realpath, rm, stat } from 'node:fs/promises';
 import { isAbsolute, join, normalize, sep } from 'node:path';
 import { OrchError } from '@railhand/core-api';
 import type { PromptStore, ToolProfile } from '@railhand/core-api';
@@ -43,7 +43,8 @@ export async function copyRunSkills(options: RunSkillsOptions): Promise<PromptSk
   const result: PromptSkill[] = [];
   for (const name of options.names) {
     const skill = options.store.skill(name);
-    const from = await sourceDir(options.workDir, name, options.store);
+    // The folder of an override skill can be a link, and the filter below leaves out links.
+    const from = await realpath(await sourceDir(options.workDir, name, options.store));
     const to = join(base, name);
     const scripts = join(from, 'scripts');
     const keepScripts = options.toolProfile === 'edit-build';

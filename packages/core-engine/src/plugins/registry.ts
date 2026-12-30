@@ -98,7 +98,7 @@ function overrides(config: RegistryConfig): { map: Map<string, ItemSource>; file
   ];
   for (const [kind, dir] of dirs) {
     if (dir === undefined) continue;
-    for (const item of listItems(dir, kind)) {
+    for (const item of listItems(dir, kind, true)) {
       map.set(itemKey(kind, item.id), { kind, id: item.id, file: item.file, origin: 'override' });
       files.push(item.file);
     }

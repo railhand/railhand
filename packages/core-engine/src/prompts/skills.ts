@@ -1,5 +1,5 @@
 import { errorMessage } from '@railhand/core-api';
-import { cp, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -113,19 +113,21 @@ async function syncOne(options: SkillSyncOptions, name: string, known: SkillsJso
     result.unchanged.push(name);
     return entry;
   }
-  const links = await findLinks(skill.dir);
+  // The folder of an override skill can be a link. `gitleaks dir` does not follow it, and `cp` would copy the link only.
+  const source = await realpath(skill.dir);
+  const links = await findLinks(source);
   if (links.length > 0) {
     result.errors.push({ code: 'skill-invalid', message: `The skill ${name} (${skill.dir}) has a symbolic link (${links.join(', ')}). A skill folder may have only regular files` });
     return undefined;
   }
-  const scan = await options.scan(skill.dir);
+  const scan = await options.scan(source);
   if (!scan.clean) {
     result.errors.push({ code: 'skill-secret', message: `The skill ${name} (${skill.dir}) did not pass the secret scan: ${scan.message ?? 'not clean'}` });
     return undefined;
   }
   await rm(dest, { recursive: true, force: true });
   await mkdir(join(options.workDir, 'skills'), { recursive: true });
-  await cp(skill.dir, dest, { recursive: true });
+  await cp(source, dest, { recursive: true });
   result.copied.push(name);
   return entry;
 }
