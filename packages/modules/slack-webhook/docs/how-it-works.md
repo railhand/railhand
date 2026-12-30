@@ -105,7 +105,7 @@ A Slack post cannot be looked up. So a retry after a lost answer can show the sa
 
 ### Check
 
-`check()` is the function behind `railhand doctor`. It reads every variable that `slackWebhook.webhooks` names, each name once. It fails when a variable is empty or not set, or when its value is not an `https` URL. It sends no message and makes no network call. With no webhook in the config, it passes with a warning. See [Troubleshooting](troubleshooting.md#check-the-module).
+`check()` is the function behind `railhand doctor`. It reads every variable that `slackWebhook.webhooks` names, each name once. It fails when a variable is empty or not set, or when its value is not an `https` URL. It sends no message and makes no network call. With no webhook in the config, it passes with a warning. With entries but no `default`, it passes with a warning too, because `breaker` and `process-crash` have no project. See [Troubleshooting](troubleshooting.md#check-the-module).
 
 ## Files and data
 

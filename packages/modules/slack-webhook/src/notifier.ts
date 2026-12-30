@@ -11,6 +11,8 @@ const POST_TIMEOUT_MS = 10_000;
  */
 const POST_RETRIES = 1;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+/** The notifications `breaker` and `process-crash` are about the whole process, so no project entry gets them. */
+const NO_DEFAULT_WARNING = 'slackWebhook.webhooks has no default entry, so notifications without a project, such as breaker and process-crash, are not sent to Slack.';
 
 /** Options of `createSlackNotifier`. */
 export interface SlackNotifierOptions {
@@ -57,7 +59,7 @@ export class SlackWebhookNotifier implements Notifier {
     await this.post(url, slackText(n));
   }
 
-  /** Checks every named variable. It sends no message (AC-1603.3). */
+  /** Checks every named variable and warns when there is no `default` entry. It sends no message (AC-1603.3). */
   async checkWebhooks(): Promise<CheckResult> {
     const names = [...new Set(Object.values(this.webhooks))];
     if (names.length === 0) {
@@ -70,7 +72,10 @@ export class SlackWebhookNotifier implements Notifier {
       if (value === undefined) empty.push(name);
       else if (!isWebhookUrl(value)) invalid.push(name);
     }
-    if (empty.length === 0 && invalid.length === 0) return { ok: true, message: `slack-webhook: ${String(names.length)} webhook variable(s) are set` };
+    if (empty.length === 0 && invalid.length === 0) {
+      const warnings = Object.hasOwn(this.webhooks, DEFAULT_WEBHOOK) ? {} : { warnings: [NO_DEFAULT_WARNING] };
+      return { ok: true, message: `slack-webhook: ${String(names.length)} webhook variable(s) are set`, ...warnings };
+    }
     const problems = [
       ...(empty.length > 0 ? [`empty or not set: ${empty.join(', ')}`] : []),
       ...(invalid.length > 0 ? [`not an https URL (http only for a loopback host): ${invalid.join(', ')}`] : []),

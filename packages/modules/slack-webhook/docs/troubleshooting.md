@@ -21,6 +21,7 @@ These are the results. The lines come from a test run with a temporary home fold
 |---|---|
 | `slack-webhook: ok (slack-webhook: 2 webhook variable(s) are set)` | Every named variable has an `https` URL. The number is the count of different variables. |
 | `slack-webhook: ok (slack-webhook: no webhook is configured)` and the next line `warning: slackWebhook.webhooks is empty, so no Slack message is sent.` | The block has no entry. The check passes, but the module sends nothing. |
+| `slack-webhook: ok (slack-webhook: 1 webhook variable(s) are set)` and the next line `warning: slackWebhook.webhooks has no default entry, so notifications without a project, such as breaker and process-crash, are not sent to Slack.` | All entries are for projects. Add `default` to get the messages about the whole process. |
 | `slack-webhook: FAILED (slack-webhook: empty or not set: SLACK_WEBHOOK_URL, SLACK_WEBHOOK_PROJ)` | These variables are not set in this terminal, or they are empty. |
 | `slack-webhook: FAILED (slack-webhook: not an https URL (http only for a loopback host): SLACK_WEBHOOK_URL)` | The value is not an `https` URL. The check never prints the value. |
 

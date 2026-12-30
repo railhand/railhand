@@ -83,6 +83,17 @@ describe('slack-webhook check', () => {
     assert.equal(server.requests.length, 0);
   });
 
+  test('FR-1603 check warns when there is no default entry', async (t) => {
+    const server = await startFakeHttp([], t);
+    const ctx = await slackContext({ SLACK_PROJ: hookUrl(server) });
+    const config = provider.configSchema.parse({ slackWebhook: { webhooks: { PROJ: 'SLACK_PROJ' } } });
+    const result = await provider.check(await provider.create(config, ctx));
+    assert.equal(result.ok, true);
+    assert.equal(result.warnings?.length, 1);
+    assert.match(result.warnings.join(), /default.*breaker.*process-crash/);
+    assert.equal(server.requests.length, 0);
+  });
+
   test('FR-1603 check fails when a value is not a URL and does not show the value', async () => {
     const ctx = await slackContext({ SLACK_DEFAULT: 'SECRETPART not a url' });
     const config = provider.configSchema.parse({ slackWebhook: { webhooks: { default: 'SLACK_DEFAULT' } } });

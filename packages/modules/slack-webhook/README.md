@@ -54,7 +54,7 @@ export SLACK_WEBHOOK_URL=<your webhook URL>
 export SLACK_WEBHOOK_PROJ=<webhook URL for PROJ>
 ```
 
-With no entry in `webhooks`, the module sends nothing. All keys, errors and limits are in [Configuration reference](#configuration-reference) and the sections after it.
+The notifications `breaker` and `process-crash` have no project, so only `default` gets them. With no entry in `webhooks`, the module sends nothing. All keys, errors and limits are in [Configuration reference](#configuration-reference) and the sections after it.
 
 ## Make changes
 
@@ -133,7 +133,7 @@ The webhook URL is a secret (FR-203). The config names only the variable. The mo
 
 ## `doctor`
 
-`railhand doctor` runs `check()`. It reads every named variable and fails when one is empty or not set, or when the value is not an `https` URL (or an `http` URL of a loopback host). The message names the variable, never the value. `check()` sends no message (AC-1603.3). With no webhook in the config it passes with a warning.
+`railhand doctor` runs `check()`. It reads every named variable and fails when one is empty or not set, or when the value is not an `https` URL (or an `http` URL of a loopback host). The message names the variable, never the value. `check()` sends no message (AC-1603.3). With no webhook in the config it passes with a warning. With entries but no `default` it also passes with a warning.
 
 ## Limits per system
 
