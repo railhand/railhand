@@ -60,3 +60,10 @@ test('TC-1107 an older copy does not undo the file hashes that the tracker wrote
   assert.equal(loaded.handled.fileHashes['story.md'], 'new');
   assert.equal(loaded.handled.fileMtimes?.['story.md'], 5);
 });
+
+test('status.md of a reviewed story names the place of the review result', async (t) => {
+  const { runtime, dir } = await makeFixture(t);
+  await runtime.state.save(buildStoryRecord({ key: 'TASK-0001', state: 'REVIEWED' }));
+  const status = await read(dir, 'stories/TASK-0001/status.md');
+  assert.match(status, /Who acts next: jdoe: read the review on the pull request or in messages\//);
+});
