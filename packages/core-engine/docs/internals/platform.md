@@ -67,7 +67,7 @@ Legend: purple is a person, blue is the core, yellow is a file and teal is a com
 - Queued commands are `check`, `start`, `review`, `resume`, `cancel`, `knowledge refresh` and `knowledge clear`.
 - Read-only commands never take the lock. They are `lead status`, `knowledge show`, `config show`, `config schema`, `best-practices status`, `plugin list`, `doctor` and `health`.
 
-A request file is named `<UTC time>-<8 hex>.json` without colons, so it is valid on Windows. `serve` wakes a tick on a change in `requests/` and also reads the folder at each tick. It handles each file once, in name order. A file that is already in `done/` is only removed, so a crash never runs a request twice.
+A request file is named `<UTC time>-<8 hex>.json` without colons, so it is valid on Windows. `serve` wakes a tick on a change in `requests/` and also reads the folder at each tick. A file event can be lost, so the watch also reads the folder every second for a new file. It handles each file once, in name order. A file that is already in `done/` is only removed, so a crash never runs a request twice.
 
 ## Logs and masking
 
