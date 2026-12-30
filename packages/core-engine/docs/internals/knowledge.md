@@ -93,6 +93,8 @@ The knowledge step saves `knowledgeVersions` in the story record once. Later uni
 
 `createSourceGit` in `source-git.ts` clones the default branch once. Later it runs `git fetch --prune`, `git checkout -f -B`, `git reset --hard` and `git clean -fd`. All calls use `safeGit`. It lists only regular files. A symlink or a submodule is never an input, and a file is read only after an `lstat` check.
 
+The clone is only a cache. When a `git` call fails because of a lock file that a killed process left, the clone is deleted and made again. A new clone also removes the temporary folders of this clone that a killed process left.
+
 The source clone is separate from the part checkouts. The plan prompts read it, and `repositories.md` names it as the target repository folder. The engine never calls the locator for the target repository, so no second shallow clone of it is made.
 
 ## Best practices
