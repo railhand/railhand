@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AgentRunInput, ModuleContext, ToolProfile } from '@railhand/core-api';
+import type { AgentRunInput, LocalModelTarget, ModuleContext, ToolProfile } from '@railhand/core-api';
 import { buildArgs, type ArgsConfig } from './args.ts';
 import { VERSION_TIMEOUT_MS } from './runner.ts';
 
@@ -12,7 +12,17 @@ const UNKNOWN_FLAG = /unknown option|unexpected argument|unrecognized (option|ar
 
 const PROFILES: readonly ToolProfile[] = ['read-only', 'edit-build', 'web-research'];
 
-/** One input that makes `buildArgs` write every flag that it can write. The values are only samples. */
+/** A sample local model. A run with it writes other flags than a cloud run, for example `--disallowedTools`. */
+const SAMPLE_TARGET: LocalModelTarget = {
+  provider: 'openai-compatible',
+  baseUrl: 'http://127.0.0.1:1',
+  contextWindow: 1,
+  maxOutputTokens: 1,
+  inputModalities: ['text'],
+  laterSystem: false,
+};
+
+/** One cloud input. With a second input for a local model, `buildArgs` writes every flag that it can write. The values are only samples. */
 function sampleInput(toolProfile: ToolProfile): AgentRunInput {
   return {
     unit: { id: 'check:flags:1', promptId: 'check', round: 1 },
@@ -36,7 +46,8 @@ function sampleInput(toolProfile: ToolProfile): AgentRunInput {
 export function flagsOf(config: ArgsConfig): string[] {
   const flags = new Set<string>();
   for (const profile of PROFILES) {
-    for (const arg of buildArgs(sampleInput(profile), config)) {
+    const cloud = sampleInput(profile);
+    for (const arg of [...buildArgs(cloud, config), ...buildArgs({ ...cloud, localModel: SAMPLE_TARGET }, config)]) {
       if (/^--?[A-Za-z]/.test(arg)) flags.add(arg.split('=')[0] ?? arg);
     }
   }

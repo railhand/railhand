@@ -76,6 +76,14 @@ test('TC-1316 a flag that the CLI does not know is a warning, and a version numb
   assert.match(result.warnings[0] ?? '', /--max-turns, --brand-new|--brand-new, --max-turns/);
 });
 
+test('TC-1316 an unknown --disallowedTools of a run with a local model is a warning', async (t) => {
+  const { check } = await createInstance(t, {}, { fake: { unknownFlags: ['--disallowedTools'] } });
+  const result = await check();
+  assert.equal(result.ok, true);
+  assert.equal(result.warnings?.length, 1);
+  assert.match(result.warnings[0] ?? '', /--disallowedTools/);
+});
+
 test('TC-1316 a CLI that knows every flag gives no warning, and the probes use no prompt', async (t) => {
   const probesTo = join(await tempDir(t), 'probes.txt');
   const { check } = await createInstance(t, {}, { fake: { probesTo } });
@@ -96,4 +104,26 @@ test('TC-1316 a missing binary gives the problem and no flag warning', async () 
   const result = await provider.check(await provider.create(config, ctx));
   assert.equal(result.ok, false);
   assert.equal(result.warnings, undefined);
+});
+
+test('doctor warns when authEnv names a variable that claude does not read', async (t) => {
+  const { check } = await createInstance(t, { authEnv: 'TEAM_CLAUDE_KEY' }, { mode: 'service', secrets: { TEAM_CLAUDE_KEY: 'sk-test' } });
+  const result = await check();
+  assert.equal(result.ok, true);
+  assert.equal(result.warnings?.length, 1);
+  assert.match(result.warnings[0] ?? '', /TEAM_CLAUDE_KEY.*ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_AUTH_TOKEN/);
+  for (const authEnv of ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_AUTH_TOKEN']) {
+    const known = await createInstance(t, { authEnv });
+    assert.equal((await known.check()).warnings, undefined, authEnv);
+  }
+});
+
+test('a claude --version that fails makes doctor fail with the exit code', async (t) => {
+  const { check, setup } = await createInstance(t, {}, { fake: { versionExitCode: 3 } });
+  const result = await check();
+  assert.equal(result.ok, false);
+  assert.match(result.message, /"[^"]* --version" failed with exit code 3/);
+  const error = await expectOrchError(() => setup.runner.version());
+  assert.equal(error.kind, 'permanent');
+  assert.match(error.message, /exit code 3/);
 });
