@@ -136,3 +136,33 @@ test('TC-906 testModuleContext masks the secrets of the options, as the module c
   const ctx = await testModuleContext({ moduleId: 'demo', secrets: { TOKEN: 'tok-3f9a1c7e5b2d8a4f', EMPTY: '' } });
   assert.equal(ctx.mask?.('a tok-3f9a1c7e5b2d8a4f b'), 'a *** b');
 });
+
+/** Runs until a test ends it, but never longer than 30 s, so a broken `exec` cannot leave it behind. */
+const LONG_PROGRAM = 'setTimeout(() => undefined, 30000)';
+
+test('testModuleContext exec with timeoutMs ends when a grandchild holds stdout', async () => {
+  const ctx = await testModuleContext();
+  const script = `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(LONG_PROGRAM)}], { stdio: "inherit" }); ${LONG_PROGRAM}`;
+  const before = Date.now();
+  const result = await ctx.exec(process.execPath, ['-e', script], { timeoutMs: 1000 });
+  assert.equal(result.timedOut, true);
+  assert.ok(Date.now() - before < 20_000, 'the call waited for the grandchild');
+});
+
+test('testModuleContext exec stops a program that ignores SIGTERM and sets only stalled', { skip: process.platform === 'win32' && 'Windows has no SIGTERM, taskkill /F always stops the program' }, async () => {
+  const ctx = await testModuleContext();
+  const script = 'process.on("SIGTERM", () => undefined); setTimeout(() => undefined, 8000)';
+  // The time limit ends between the polite stop and the hard stop.
+  const result = await ctx.exec(process.execPath, ['-e', script], { stallMs: 1000, timeoutMs: 1200 });
+  assert.deepEqual({ exitCode: result.exitCode, timedOut: result.timedOut, stalled: result.stalled }, { exitCode: -1, timedOut: false, stalled: true });
+});
+
+test('testModuleContext exec without env finds node on PATH and passes no other variable', async (t) => {
+  process.env.TESTKIT_FAKE_TOKEN = 'not-a-real-token';
+  t.after(() => {
+    delete process.env.TESTKIT_FAKE_TOKEN;
+  });
+  const ctx = await testModuleContext();
+  const result = await ctx.exec('node', ['-e', 'process.stdout.write(process.env.TESTKIT_FAKE_TOKEN ?? "unset")']);
+  assert.deepEqual({ exitCode: result.exitCode, stdout: result.stdout }, { exitCode: 0, stdout: 'unset' });
+});

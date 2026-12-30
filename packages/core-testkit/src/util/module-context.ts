@@ -88,12 +88,33 @@ function stallWatch(ms: number | undefined, onStall: () => void, paused: () => b
   };
 }
 
+/** The variables that a program gets when the call gives no `env`. The core passes the same names (AC-812.4). */
+const DEFAULT_ENV_NAMES = [
+  'PATH', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'SystemRoot', 'ComSpec', 'PATHEXT', 'LANG', 'TERM',
+  'SystemDrive', 'windir', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'CLAUDE_CODE_GIT_BASH_PATH',
+];
+
+/** The env of a call without `env`: only the names above, so no secret of the test process reaches the program. */
+function defaultEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const name of DEFAULT_ENV_NAMES) {
+    const value = process.env[name];
+    if (value !== undefined) env[name] = value;
+  }
+  return env;
+}
+
+/**
+ * Runs a program like the `exec` of the core: without a shell, with a time limit, a stall limit and an abort signal.
+ * Each of the three stops the program and its children. Only one of `timedOut` and `stalled` can be true.
+ */
 function exec(command: string, args: string[], options: ExecOptions = {}): Promise<ExecResult> {
   if (options.signal?.aborted === true) return Promise.resolve({ exitCode: -1, stdout: '', stderr: '', timedOut: false, stalled: false });
   return new Promise((resolve, reject) => {
-    const env = options.env ?? {};
+    const env = options.env ?? defaultEnv();
     const plan = testSpawnPlan(resolveTestCommand(command, env), args, env);
-    const child = spawn(plan.file, plan.args, { cwd: options.cwd, env, windowsVerbatimArguments: plan.windowsVerbatimArguments, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    // `detached` makes the program the leader of a process group, so `killTestChild` can also stop its children.
+    const child = spawn(plan.file, plan.args, { cwd: options.cwd, env, detached: process.platform !== 'win32', windowsVerbatimArguments: plan.windowsVerbatimArguments, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     let timedOut = false;
@@ -102,12 +123,16 @@ function exec(command: string, args: string[], options: ExecOptions = {}): Promi
       killTestChild(child);
     };
     const watch = stallWatch(options.stallMs, () => {
+      if (timedOut) return;
       stalled = true;
+      clearTimeout(timer);
       stop();
     }, options.stallPaused);
     watch.touch();
     const timer = options.timeoutMs === undefined ? undefined : setTimeout(() => {
+      if (stalled) return;
       timedOut = true;
+      watch.clear();
       stop();
     }, options.timeoutMs);
     options.signal?.addEventListener('abort', stop, { once: true });
