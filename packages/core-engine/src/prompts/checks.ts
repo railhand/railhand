@@ -138,6 +138,7 @@ function reviewPromptErrors(check: ReviewCheckNeed, prompt: RawPrompt): Errors {
   return errors;
 }
 
+/** The problems of each plugin review check, with its role and its prompt (AC-604.2). */
 function reviewCheckErrors(store: FilePromptStore, checks: readonly ReviewCheckNeed[]): Errors {
   const errors: Errors = [];
   for (const check of checks) {
