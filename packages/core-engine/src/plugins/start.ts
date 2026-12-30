@@ -2,14 +2,14 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { z } from 'zod';
 import { SHARED_CORE_KEYS } from '../config/core-schema.ts';
-import { finishConfig, loadConfig, loadCoreStage } from '../config/load.ts';
+import { finishConfig, loadConfig, loadCoreStage, mergePreset } from '../config/load.ts';
 import { nodeFileReader } from '../config/node-files.ts';
 import { expandConfigPath } from '../config/paths.ts';
 import { shapeOf } from '../config/schema-walk.ts';
 import type { ConfigError, FileReader, LoadConfigInput, LoadedConfig, ModuleSchemas, Result } from '../config/types.ts';
 import { fail, formatConfigErrors, ok } from '../config/types.ts';
 import { loadPlugins } from './load.ts';
-import { buildRegistry } from './registry.ts';
+import { buildRegistry, sortPlugins } from './registry.ts';
 import type { Registry } from './registry.ts';
 import type { LoadedPlugin, StartError } from './types.ts';
 
@@ -89,26 +89,31 @@ export function presetFiles(plugins: readonly LoadedPlugin[]): Record<string, st
 
 /**
  * The start in the order of AC-202.4: arguments, file, environment, check of core keys, load of the
- * plugins, presets by ID, registry, environment of module blocks and roles, check of the full config.
+ * plugins, presets by ID (with a second check of the core keys), registry, environment of module blocks and roles, check of the
+ * full config.
  * The error value is a list of lines for the user. The exit code is 2.
  */
 export async function prepareStart(options: PrepareStartOptions): Promise<Result<PreparedStart, string[]>> {
   const base: LoadConfigInput = { args: options.args, env: options.env, platform: options.platform, home: options.home, files: options.files ?? nodeFileReader, modules: {} };
   const stage = loadCoreStage(base);
   if (!stage.ok) return fail(formatConfigErrors(stage.error).split('\n'));
-  const { core } = stage.value;
   const expand = (path: string): string => expandConfigPath(path, options.platform, options.home);
-  const pluginsDir = expand(core.plugins.dir);
+  const pluginsDir = expand(stage.value.core.plugins.dir);
   const loadOptions = { pluginsDir, ...(options.distributionDir === undefined ? {} : { distributionDir: options.distributionDir }), ...(options.coreZodVersion === undefined ? {} : { coreZodVersion: options.coreZodVersion }) };
   const found = await loadPlugins(loadOptions);
   if (found.errors.length > 0) return fail(formatErrors(found.errors));
+  const presets = presetFiles(sortPlugins(found.plugins));
+  // The preset comes before the registry, because it can set `prompts` and `skills`.
+  const presetErrors = mergePreset(stage.value, base, presets);
+  if (presetErrors.length > 0) return fail(formatConfigErrors(presetErrors).split('\n'));
+  const { core } = stage.value;
   const overrideDir = core.prompts.overrideDir === undefined ? undefined : expand(core.prompts.overrideDir);
   const skillsDir = core.skills.overrideDir === undefined ? undefined : expand(core.skills.overrideDir);
   const built = buildRegistry(found.plugins, { prompts: { pack: core.prompts.pack, overrideDir }, skills: { overrideDir: skillsDir } });
   if (!built.ok) return fail(formatErrors(built.error));
   const { blocks, errors } = moduleBlocks(built.value.plugins);
   if (errors.length > 0) return fail(formatErrors(errors));
-  const modules: ModuleSchemas = { blocks, presets: presetFiles(built.value.plugins), roleIds: built.value.ids('role') };
+  const modules: ModuleSchemas = { blocks, presets, roleIds: built.value.ids('role') };
   const config = finishConfig(stage.value, { ...base, modules });
   if (!config.ok) return fail(formatConfigErrors(config.error).split('\n'));
   return ok({ loaded: config.value, registry: built.value, plugins: built.value.plugins, recheck: recheckOf(base, modules) });

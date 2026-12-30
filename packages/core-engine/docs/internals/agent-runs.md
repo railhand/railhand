@@ -61,7 +61,7 @@ The prompts, roles and skills are files of the prompt pack. No prompt text is in
 - The file of an item comes from `registry.lookup`: the override folder first, then a replacing plugin, then the pack.
 - `renderPromptDocument` (`prompts/render.ts`) writes `prompt.md`. The parts are the role charter, the prompt body, a notice that input is untrusted, extra context, a hint from the Team Lead, the list of files and the skills.
 - `resolveRole` (`prompts/roles.ts`) picks the model and the effort. The first non-empty value of `roles.<id>`, the role file and `agent.*` wins. The word `default` ends the search and passes nothing.
-- `syncSkills` (`prompts/skills.ts`) copies the skills to `<workDir>/skills/` and checks them. Each skill needs a `name` and a `description`, at most 500 lines, and a clean `gitleaks dir` scan.
+- `syncSkills` (`prompts/skills.ts`) copies the skills to `<workDir>/skills/` and checks them. Each skill needs a `name` and a `description`, at most 500 lines, and a clean `gitleaks dir` scan. A command that only reads, such as `lead status` or `run-once --dry-run`, skips this step.
 - `checkPrompts` (`prompts/checks.ts`) is the start check. It finds duplicates, unknown roles, skills and output schemas, wrong variables, and a review prompt that has the same role as the prompt it reviews.
 
 ## The protections

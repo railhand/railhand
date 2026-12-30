@@ -22,6 +22,7 @@ import type { ConfigError, LoadedConfig, Result } from '../config/types.ts';
 import { formatConfigError } from '../config/types.ts';
 import type { Masker } from '../log/mask.ts';
 import { maskValue } from '../log/mask.ts';
+import { KeyedMutex } from '../work/keyed-mutex.ts';
 import type { ConfigOverlay } from '../plugins/start.ts';
 import type { SettingsAuditEvent } from './audit.ts';
 import { callProvider, checkView, draftError } from './call.ts';
@@ -275,11 +276,13 @@ async function currentDeps(deps: SettingsHostDeps): Promise<{ ok: true; deps: Se
 }
 
 /**
- * The settings part of the control API (FR-214, FR-215). It has no state between calls (D-77). Each call checks the section, the action
+ * The settings part of the control API (FR-214, FR-215). It keeps no data between calls (D-77). Each call checks the section, the action
  * and the draft, calls the provider with a time limit, checks the answer and masks every text. `run`, `generate` and `save` write an audit event.
- * Only `save` writes the config file, and only in the mode `local` (FR-216).
+ * Only `save` writes the config file, and only in the mode `local` (FR-216). The `save` calls run one after the other, so the
+ * check of the file hash of the second one sees the write of the first one (AC-216.2).
  */
 export function createSettingsHost(deps: SettingsHostDeps): SettingsControl {
+  const saves = new KeyedMutex();
   const find = (id: string): RegisteredSection | undefined => deps.sections.find((section) => section.provider.id === id);
   const masked = <T>(value: T): T => maskValue(value, deps.masker);
   const audited = async <R extends { ok: boolean }>(user: AuthUser, section: string, action: string, work: () => Promise<{ result: R; paths: string[] }>): Promise<R> => {
@@ -335,10 +338,12 @@ export function createSettingsHost(deps: SettingsHostDeps): SettingsControl {
     async save(sectionId, draft, fileHash, user) {
       const section = find(sectionId);
       if (section === undefined) return saveFailure({ code: 'unknown-section', message: `There is no settings section "${sectionId}"` });
-      return audited(user, sectionId, 'save', async () => {
-        const current = await currentDeps(deps);
-        return current.ok ? saveOf(current.deps, section, draft, fileHash) : { result: saveFailure(current.error), paths: [] };
-      });
+      return saves.run(deps.loaded.configPath, () =>
+        audited(user, sectionId, 'save', async () => {
+          const current = await currentDeps(deps);
+          return current.ok ? saveOf(current.deps, section, draft, fileHash) : { result: saveFailure(current.error), paths: [] };
+        }),
+      );
     },
   };
 }

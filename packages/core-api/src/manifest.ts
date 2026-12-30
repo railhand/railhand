@@ -27,6 +27,10 @@ export type ManifestKind = (typeof MANIFEST_KINDS)[number];
 
 const Name = z.string().min(1);
 
+/** A prompt, role or skill name becomes a file or folder name, so it cannot be a path such as `..` or `../x`. */
+const ITEM_NAME = '[A-Za-z0-9][A-Za-z0-9._-]*';
+const ItemName = z.string().regex(new RegExp(`^${ITEM_NAME}$`), 'Expected a name of letters, digits, ".", "_" or "-" that starts with a letter or a digit');
+
 const AdapterEntrySchema = withKeyPaths(z.object({ port: PortNameSchema, id: Name }));
 
 /** An extra AI review that a plugin adds. It can only add findings. */
@@ -46,9 +50,9 @@ export type ReviewCheck = z.infer<typeof ReviewCheckSchema>;
 const ProvidesSchema = withKeyPaths(
   z.object({
     adapters: z.array(AdapterEntrySchema).default([]),
-    prompts: z.array(Name).default([]),
-    roles: z.array(Name).default([]),
-    skills: z.array(Name).default([]),
+    prompts: z.array(ItemName).default([]),
+    roles: z.array(ItemName).default([]),
+    skills: z.array(ItemName).default([]),
     reviewChecks: z.array(ReviewCheckSchema).default([]),
     commands: z.array(Name).default([]),
   }),
@@ -69,7 +73,7 @@ export const ManifestSchema = withKeyPaths(
     configKeys: z.array(Name).default([]),
     provides: ProvidesSchema.default(EMPTY_PROVIDES),
     /** For example `prompt:write-spec`, `role:quality-engineer`, `skill:code-smells`. */
-    replaces: z.array(z.string().regex(/^(prompt|role|skill):[A-Za-z0-9][A-Za-z0-9._-]*$/, 'Expected prompt:<id>, role:<id> or skill:<name>')).default([]),
+    replaces: z.array(z.string().regex(new RegExp(`^(prompt|role|skill):${ITEM_NAME}$`), 'Expected prompt:<id>, role:<id> or skill:<name>')).default([]),
   }),
 ).superRefine((manifest, ctx) => {
   if (manifest.kind !== 'module') return;

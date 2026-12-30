@@ -185,3 +185,18 @@ test('TC-223 an override prompt with a broken header names the YAML problem and 
   assert.match(errors[0].message, /review-spec\.md/);
   assert.match(errors[0].message, /YAML/i);
 });
+
+test('TC-223 the outputSchema check reads a header with a BOM and with spaces after --- like the prompt store', async (t) => {
+  const root = await tempDir(t);
+  await packFolder(root);
+  const same = `${await tempDir(t)}/override`;
+  await write(`${same}/review-spec.md`, `\uFEFF---  \noutputSchema: findings\n---\t\nmine\n`);
+  const accepted = await build(root, same);
+  assert.deepEqual(accepted.errors, []);
+  await write(`${root}/pack/prompts/spec/write-spec.md`, `\uFEFF${prompt('spec', 'pack')}`);
+  const other = `${await tempDir(t)}/override`;
+  await write(`${other}/write-spec.md`, `\uFEFF${prompt('plan')}`);
+  const { errors } = await build(root, other);
+  assert.deepEqual(errors.map((error) => error.code), ['item-schema']);
+  assert.match(errors[0]?.message ?? '', /plan instead of spec/);
+});

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { StoryRecord } from '@railhand/core-api';
-import { buildStartRequest } from '@railhand/core-testkit';
+import { buildStartRequest, tempDir } from '@railhand/core-testkit';
 import { QUEUED_MESSAGE } from '../../src/work/requests.ts';
 import { ensureWorkDir } from '../../src/work/layout.ts';
 import { acquireLock } from '../../src/work/lock.ts';
@@ -46,6 +47,27 @@ test('TC-805 with a lock that a live process holds, resume only writes a request
   for (const command of [['check'], ['cancel', 'TASK-0001'], ['knowledge', 'refresh', 'repo-a'], ['knowledge', 'clear', 'repo-a']]) {
     assert.equal((await cli.run(command, ALIVE)).io.lines[0], QUEUED_MESSAGE, command.join(' '));
   }
+});
+
+test('TC-805 a queued start of a relative file holds the absolute path', async (t) => {
+  const cli = await makeCli(t);
+  await holdLock(cli, 424242);
+  const folder = await tempDir(t);
+  await writeFile(join(folder, 'story.md'), 'A story\n');
+  const before = process.cwd();
+  process.chdir(folder);
+  let expected: string;
+  try {
+    expected = join(process.cwd(), 'story.md');
+    assert.equal((await cli.run(['start', 'story.md'], ALIVE)).code, 0);
+    assert.equal((await cli.run(['start', 'TASK-0001'], ALIVE)).code, 0);
+  } finally {
+    // The temp folder cannot be removed on Windows while it is the current folder.
+    process.chdir(before);
+  }
+  const names = (await readdir(cli.paths.requestsDir)).filter((name) => name.endsWith('.json'));
+  const requests = await Promise.all(names.map(async (name) => JSON.parse(await readFile(join(cli.paths.requestsDir, name), 'utf8')) as { args: string[] }));
+  assert.deepEqual(requests.map((request) => request.args[0]).sort(), [expected, 'TASK-0001'].sort());
 });
 
 test('TC-806 lead status and the other read commands run while a live process holds the lock and leave it alone', async (t) => {
@@ -148,6 +170,25 @@ test('TC-821 SIGINT ends serve with exit code 130', async (t) => {
   await until(() => exists(cli.paths.heartbeatFile));
   cli.proc.emit('SIGINT');
   assert.equal((await done).code, 130);
+});
+
+test('TC-821 serve calls exit after the 20 s limit when a unit ignores the stop', async (t) => {
+  const cli = await makeCli(t);
+  await addStory(cli, readyRecord('ANALYZING', { key: 'TASK-0001' }));
+  cli.knowledge.queuePrepare({ status: 'ready', versions: {} });
+  let running = false;
+  cli.services.units = { run: () => new Promise<never>(() => { running = true; }) };
+  let code: number | undefined;
+  void cli.run(['serve']).then((result) => { code = result.code; });
+  // The unit runs and the first tick is over: `serve` sleeps until the next poll.
+  await until(() => Promise.resolve(running && cli.clock.pendingSleeps() === 1));
+  cli.proc.emit('SIGTERM');
+  await until(() => Promise.resolve(cli.clock.pendingSleeps() === 1));
+  cli.clock.advance(20_000);
+  await until(() => Promise.resolve(code !== undefined));
+  assert.equal(code, 0);
+  assert.deepEqual(cli.proc.exitCodes, [0], 'the process ends, because the unit keeps Node.js alive');
+  assert.equal(await exists(cli.paths.lockFile), false);
 });
 
 test('TC-221 a failed module check stops serve with exit code 2 and run-once still runs', async (t) => {

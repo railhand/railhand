@@ -187,7 +187,7 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 
 - An unknown key is reported with its own path. `z.strictObject` of `zod` 4 reports it at the parent path, so `ManifestSchema` checks the keys first (`src/strict.ts`) and then parses the known keys.
 - Only `kind` and `coreApi` are always required. A `module` also needs `id` and at least one entry in `modes`. The other fields have empty defaults, so a pack can have a very short manifest.
-- `provides.prompts`, `roles`, `skills` and `commands` are lists of names (IDs). `provides.reviewChecks` are objects. `replaces` entries look like `prompt:<id>`, `role:<id>` or `skill:<name>`. `provides.adapters[].port` is one of `PORT_NAMES`.
+- `provides.prompts`, `roles`, `skills` and `commands` are lists of names (IDs). A prompt, role or skill name has only letters, digits, `.`, `_` and `-`, and starts with a letter or a digit, because it becomes a file or folder name. `provides.reviewChecks` are objects. `replaces` entries look like `prompt:<id>`, `role:<id>` or `skill:<name>`. `provides.adapters[].port` is one of `PORT_NAMES`.
 - `ModuleProviderSchema` allows extra keys and checks `configSchema` by its `safeParse` method, so a `zod` schema of another copy of `zod` passes. The plugin loader checks the `zod` major version.
 
 **Output schemas.**

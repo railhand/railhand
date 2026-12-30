@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readdir, truncate, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
+import { OrchError } from '@railhand/core-api';
 import type { AuthUser } from '@railhand/core-api';
 import { buildStartRequest } from '@railhand/core-testkit';
 import { createControlApi } from '../../src/engine/control.ts';
@@ -53,6 +54,33 @@ test('the login ID local is the configured user only in local mode', async (t) =
   assert.equal(await service.currentTrackerUser(LOCAL), undefined);
   const local = createControlApi(h.orch, { mode: 'local' });
   assert.equal((await local.currentTrackerUser(LOCAL))?.id, 'jdoe-id');
+  await h.orch.stop();
+});
+
+test('addIssue fails when the account lookup fails, so no wrong owner is saved for the story', async (t) => {
+  const h = await makeEngine(t, { config: { user: { name: 'jdoe' } } });
+  await h.tracker.acceptStart(buildStartRequest({ key: 'TASK-0952', title: 'x', owner: 'colleague' }));
+  const down = (): Promise<never> => Promise.reject(new OrchError('transient', 'HTTP 503 from the tracker', { system: 'jira' }));
+  Object.assign(h.tracker, { findUserByEmail: down, currentUser: down });
+  const una: AuthUser = { id: 'oidc-7', name: 'Una', email: 'una@yourcompany.example', groups: [] };
+  const control = createControlApi(h.orch);
+  await assert.rejects(() => control.addIssue('TASK-0952', una), (error: unknown) => error instanceof OrchError && error.kind === 'transient' && error.message.includes('HTTP 503'));
+  await assert.rejects(() => control.addIssue('TASK-0952', LOCAL), /HTTP 503/);
+  assert.deepEqual(await requestFiles(h), []);
+  // The list filter of the page only finds nothing.
+  assert.equal(await control.currentTrackerUser(una), undefined);
+  assert.equal(await control.currentTrackerUser(LOCAL), undefined);
+  await h.orch.stop();
+});
+
+test('addIssue keeps the fallback owner when the tracker refuses the account lookup for good', async (t) => {
+  const h = await makeEngine(t, { config: { user: { name: 'jdoe' } } });
+  await h.tracker.acceptStart(buildStartRequest({ key: 'TASK-0953', title: 'x', owner: 'colleague' }));
+  const refused = (): Promise<never> => Promise.reject(new OrchError('permanent', 'HTTP 403 from the tracker', { system: 'jira' }));
+  Object.assign(h.tracker, { findUserByEmail: refused, currentUser: refused });
+  const una: AuthUser = { id: 'oidc-7', name: 'Una', email: 'una@yourcompany.example', groups: [] };
+  await createControlApi(h.orch).addIssue('TASK-0953', una);
+  assert.equal((await requestFiles(h)).length, 1);
   await h.orch.stop();
 });
 

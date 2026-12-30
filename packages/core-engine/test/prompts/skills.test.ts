@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { tempDir } from '@railhand/core-testkit';
 import { gitleaksScan, skillsJsonPath, syncSkills } from '../../src/prompts/skills.ts';
 import type { SkillScan } from '../../src/prompts/skills.ts';
 import { snapshotEnv } from '../../src/runs/sandbox.ts';
+import { FilePromptStore } from '../../src/prompts/store.ts';
 import { basePackFiles, makeStore, skillFile } from './helpers.ts';
 
 const clean: SkillScan = () => Promise.resolve({ clean: true });
@@ -85,6 +86,24 @@ test('TC-614 a skill that fails the secret scan is an error and is not copied', 
   assert.match(secret.message, /code-smells .*secret scan: gitleaks found a secret/);
   assert.deepEqual(result.copied, []);
   assert.equal(await stat(join(workDir, 'skills', 'code-smells')).catch(() => undefined), undefined);
+});
+
+test('TC-614 a skill name that leaves the skills folder is an error and nothing in the work folder is deleted', async (t) => {
+  // The manifest check refuses such a name. This store stands for any other way a name could reach the copy.
+  const pack = await tempDir(t);
+  await writeFile(join(pack, 'SKILL.md'), skillFile(basename(pack)));
+  const store = await FilePromptStore.load({
+    ids: (kind) => (kind === 'skill' ? ['..'] : []),
+    lookup: (kind, id) => ({ kind, id, file: join(pack, 'SKILL.md'), origin: 'pack' }),
+    duplicates: () => [],
+    packOf: () => ({ name: '@test/prompts', version: '1.0.0' }),
+  });
+  const workDir = await tempDir(t);
+  await writeFile(join(workDir, 'marker.txt'), 'keep me');
+  const result = await syncSkills({ workDir, store, names: ['..'], scan: clean });
+  assert.deepEqual(result.errors.map((entry) => entry.code), ['skill-invalid']);
+  assert.deepEqual(result.copied, []);
+  assert.equal(await readFile(join(workDir, 'marker.txt'), 'utf8'), 'keep me');
 });
 
 async function fakeGitleaks(t: Parameters<typeof tempDir>[0], exitCode: number): Promise<Record<string, string>> {

@@ -126,7 +126,7 @@ A prompt tells the agent what to do. A role is the setup of one agent run. A ski
      overrideDir: ~/.railhand/skills
    ```
 
-   Copy the file of the prompt from the pack, for example `write-spec.md`, into the folder. The name of the file is the ID of the prompt. A skill is a folder with the name of the skill and a `SKILL.md` file inside. The file in your folder wins over the pack.
+   Copy the file of the prompt from the pack, for example `write-spec.md`, into the folder. The name of the file is the ID of the prompt. A skill is a folder with the name of the skill and a `SKILL.md` file inside. The file in your folder wins over the pack. A prompt file can be in a sub-folder of any depth, so keep no other `.md` files in the prompt folder. A file or a folder can also be a link, for example to your dotfiles. Folders that start with `.` are not read.
 2. **Keep the header of the file.** The start stops when a prompt uses a variable that is not in its `variables` list, or when its `role` or `outputSchema` is unknown. Do not rename a variable. Change only the text.
 3. **Change a role with the config.** There is no folder for roles. Use the key `roles.<role id>`:
 
@@ -169,7 +169,7 @@ A review check is an extra AI review in Gate 6. It can only add findings. It can
 }
 ```
 
-The check runs when at least one changed file matches `appliesTo`. Its role must not be `developer`. The package also holds the prompt file with the ID `review-security-rules`. Install the package with `railhand plugin add`, or put it in a sub-folder of `plugins.dir`.
+The check runs when at least one changed file matches `appliesTo`. Its role must not be `developer`. The package also holds the prompt file with the ID `review-security-rules`. The prompt must have the output schema `findings` and may use only the variables `specPart`, `diff`, `gateResults`, `reviewTarget`, `repoKnowledge`, `leadHint` and `extraContext`. The start stops when the prompt is missing or breaks one of these rules. Install the package with `railhand plugin add`, or put it in a sub-folder of `plugins.dir`.
 
 A plugin can also replace a prompt, a role or a skill of the pack with the key `replaces` in its manifest, for example `prompt:write-spec`. The replacing prompt must keep the `outputSchema` of the original. A change by a plugin applies to all who install it. A change in an override folder applies to you only.
 

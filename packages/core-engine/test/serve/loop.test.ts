@@ -130,6 +130,35 @@ test('TC-821 a stop that does not end is cut after 20 seconds and the lock is st
   assert.ok(h.events.includes('release'));
 });
 
+test('TC-821 SIGTERM during a tick that does not end releases the lock after 20 seconds', async () => {
+  let cut = false;
+  const h = harness({ onStopCut: () => { cut = true; } }, { tick: () => new Promise<unknown>(() => undefined) });
+  const done = runServe(h.deps);
+  await until(() => h.signals.listenerCount('SIGTERM') === 1);
+  h.signals.emit('SIGTERM');
+  await until(() => h.clock.pendingSleeps() === 1);
+  h.clock.advance(20_000);
+  assert.equal(await done, 0);
+  assert.equal(cut, true, 'the caller learns that work still runs');
+  assert.ok(h.events.includes('release'));
+  assert.equal(h.events.includes('heartbeat'), false, 'no write after the release');
+});
+
+test('TC-821 a tick that ends after the limit writes nothing after the release of the lock', async () => {
+  let endTick: () => void = () => undefined;
+  const tick = (): Promise<void> => new Promise<void>((resolve) => { endTick = resolve; });
+  const h = harness({}, { tick });
+  const done = runServe(h.deps);
+  await until(() => h.signals.listenerCount('SIGTERM') === 1);
+  h.signals.emit('SIGTERM');
+  await until(() => h.clock.pendingSleeps() === 1);
+  h.clock.advance(20_000);
+  await done;
+  endTick();
+  for (let turn = 0; turn < 20; turn += 1) await nextTurn();
+  assert.equal(h.events.includes('heartbeat'), false);
+});
+
 test('a tick that fails is logged, the heartbeat is still written and the loop goes on', async () => {
   let calls = 0;
   const tick = (): Promise<unknown> => {

@@ -1,4 +1,4 @@
-import { OrchError, errorMessage } from '@railhand/core-api';
+import { OrchError, errorMessage, isOrchError } from '@railhand/core-api';
 import type {
   AddIssueResult,
   AuthUser,
@@ -23,7 +23,6 @@ import type { FailureFilter, LoggedFailure } from './control-failures.ts';
 import { checkStoryFile, parseIssueInput, plainError } from './control-input.ts';
 import { summaryOf } from './control-stories.ts';
 import type { Orchestrator } from './orchestrator.ts';
-import { configuredTrackerUser } from './tracker-user.ts';
 import { processStatus } from './control-status.ts';
 import type { ModuleCheckInfo } from './control-status.ts';
 
@@ -164,9 +163,9 @@ class EngineControl implements ControlApi {
    * In local mode only the configured user is tracked, so a person with another tracker account gets an error (D-40).
    */
   async #ownerOf(user: AuthUser): Promise<string> {
-    const found = await this.currentTrackerUser(user);
+    const found = await this.#ownerAccount(user);
     if (this.#mode !== 'local') return found?.id ?? user.id;
-    if (found !== undefined && found.id !== (await this.currentTrackerUser({ id: LOCAL_USER_ID, name: '', groups: [] }))?.id) {
+    if (found !== undefined && found.id !== (await this.#ownerAccount({ id: LOCAL_USER_ID, name: '', groups: [] }))?.id) {
       throw plainError('In local mode only the configured user can add a story. Use the service mode for more people');
     }
     return found?.id ?? this.#orch.engine.core.user.name ?? user.id;
@@ -176,12 +175,32 @@ class EngineControl implements ControlApi {
     return this.#options.mode ?? this.#orch.engine.options.mode;
   }
 
-  async currentTrackerUser(user: AuthUser): Promise<TrackerUser | undefined> {
-    const { adapters } = this.#orch.engine;
-    if (user.email === undefined) return user.id === LOCAL_USER_ID && this.#mode === 'local' ? configuredTrackerUser(adapters.tracker) : undefined;
+  /**
+   * The tracker account for the owner of a new story. A `permanent` refusal, for example a missing right, counts as no
+   * account. Every other failure is thrown, else a short tracker problem would save a wrong owner for ever.
+   */
+  async #ownerAccount(user: AuthUser): Promise<TrackerUser | undefined> {
+    try {
+      return await this.#trackerUserOf(user);
+    } catch (error) {
+      if (isOrchError(error) && error.kind === 'permanent') return undefined;
+      throw error;
+    }
+  }
+
+  /** The tracker account for the list filter of the page. A lookup that fails counts as no account. */
+  currentTrackerUser(user: AuthUser): Promise<TrackerUser | undefined> {
+    return this.#trackerUserOf(user).catch(() => undefined);
+  }
+
+  /** The tracker account of the user, or `undefined` when the tracker has none. It rejects when the tracker cannot tell. */
+  async #trackerUserOf(user: AuthUser): Promise<TrackerUser | undefined> {
+    const { tracker } = this.#orch.engine.adapters;
+    // The local user of the login `none` has no e-mail. It is the configured person of the tracker (AC-213.2).
+    if (user.email === undefined) return user.id === LOCAL_USER_ID && this.#mode === 'local' ? tracker.currentUser?.() : undefined;
     const { email } = user;
     if (this.#trackerUsers.has(email)) return this.#trackerUsers.get(email);
-    const found = await adapters.tracker.findUserByEmail(email).catch(() => undefined);
+    const found = await tracker.findUserByEmail(email);
     if (found !== undefined) this.#trackerUsers.set(email, found);
     return found;
   }

@@ -54,9 +54,12 @@ function withBlockSource(errors: ConfigError[], sources: Sources): ConfigError[]
   return errors.map((error) => (error.source === undefined && error.path.startsWith('localModel.') ? { ...error, source: block } : error));
 }
 
-/** Step 4 of AC-202.4: the check of the core keys, and the rule that `localModel` is not allowed in the mode `github-actions` (AC-217.3). */
-function checkCoreKeys(tree: Tree, sources: Sources): Result<CoreConfig, ConfigError[]> {
-  const checked = CoreConfigSchema.safeParse(tree);
+/**
+ * Step 4 of AC-202.4: the check of the core keys of a merged tree, and the rule that `localModel` is not allowed in the mode
+ * `github-actions` (AC-217.3). It runs again after a preset ID is merged.
+ */
+export function checkCoreKeys(merged: Tree, sources: Sources): Result<CoreConfig, ConfigError[]> {
+  const checked = CoreConfigSchema.safeParse(coreOnly(merged));
   if (!checked.success) return fail(withBlockSource(issuesToErrors(checked.error.issues, 4, sources), sources));
   if (checked.data.mode === 'github-actions' && checked.data.localModel !== undefined) {
     return fail([{ step: 4, path: 'localModel', message: LOCAL_MODEL_IN_ACTIONS, source: sources.get('localModel.provider') ?? 'default' }]);
@@ -93,7 +96,7 @@ export function loadCoreStage(input: LoadConfigInput): Result<CoreStage, ConfigE
   if (args.mode !== undefined) {
     mergeLayer(stage.merged, { mode: args.mode }, 'argument', stage.sources);
   }
-  const checked = checkCoreKeys(coreOnly(stage.merged), stage.sources);
+  const checked = checkCoreKeys(stage.merged, stage.sources);
   if (!checked.ok) return fail(checked.error);
   return ok({ ...stage, core: checked.value });
 }

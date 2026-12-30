@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import type { Orchestrator } from '../engine/orchestrator.ts';
 import { isFile } from '../engine/requests.ts';
 import { expandHome } from '../platform/paths.ts';
@@ -31,7 +32,8 @@ async function cleanStories(ctx: CliContext, runtime: Runtime, key: string | und
   return report.failed ? 1 : 0;
 }
 
-async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: string[]): Promise<number> {
+/** Does the work of a queued command in this process. `signal` aborts at SIGINT or SIGTERM. */
+async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: string[], signal: AbortSignal): Promise<number> {
   const orch: Orchestrator = runtime.orch;
   const [first = ''] = args;
   switch (name) {
@@ -51,8 +53,17 @@ async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: st
       return cleanStories(ctx, runtime, args[0]);
     case 'knowledge refresh':
     case 'knowledge clear':
-      return orch.knowledge([name.slice('knowledge '.length), ...args], ctx.io);
+      return orch.knowledge([name.slice('knowledge '.length), ...args], ctx.io, signal);
   }
+}
+
+/**
+ * The argument of `start` as the request file keeps it. It can be a file, and `serve` reads the request later, maybe from another
+ * current folder. So `~` is replaced (a shell of Windows keeps it, AC-806.5) and a file gets its full path. A key stays as it is.
+ */
+async function startArgument(ctx: CliContext, word: string): Promise<string> {
+  const path = expandHome(word, { platform: ctx.platform, home: ctx.home });
+  return (await isFile(path)) ? resolve(path) : path;
 }
 
 /**
@@ -61,8 +72,7 @@ async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: st
  */
 export function queuedHandler(name: QueuedName): Handler {
   return async (ctx, words) => {
-    // The argument of `start` can be a file. A shell of Windows keeps `~`, and `serve` can read the request later (AC-806.5).
-    const args = name === 'start' ? words.map((word) => expandHome(word, { platform: ctx.platform, home: ctx.home })) : words;
+    const args = name === 'start' ? await Promise.all(words.map((word) => startArgument(ctx, word))) : words;
     const prepared = await prepareOrReport(ctx);
     if (prepared === undefined) return 2;
     const { config } = prepared.loaded;
@@ -75,7 +85,7 @@ export function queuedHandler(name: QueuedName): Handler {
       clock: ctx.clock,
       pid: ctx.pid,
       ...(ctx.isAlive === undefined ? {} : { isAlive: ctx.isAlive }),
-      act: async ({ staleFrom }) => withRuntime(ctx, { command: 'run-once', logToOutput: false, localModel: await mayStartAgent(name, args), ...(staleFrom === undefined ? {} : { staleFrom }) }, (runtime) => act(ctx, runtime, name, args)),
+      act: async ({ staleFrom }) => withRuntime(ctx, { command: 'run-once', logToOutput: false, localModel: await mayStartAgent(name, args), ...(staleFrom === undefined ? {} : { staleFrom }) }, (runtime, _prepared, signal) => act(ctx, runtime, name, args, signal)),
     });
     if (outcome.outcome === 'queued') {
       ctx.io.out(QUEUED_MESSAGE);

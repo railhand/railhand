@@ -6,7 +6,7 @@ import type { Sources, Tree } from './merge.ts';
 import { mergeLayer } from './merge.ts';
 import { expandPathValues } from './paths.ts';
 import { readPreset } from './presets.ts';
-import { loadCoreStage } from './load-core.ts';
+import { checkCoreKeys, loadCoreStage } from './load-core.ts';
 import type { CoreStage } from './load-core.ts';
 import { describeLines } from './sources.ts';
 import type { Config, ConfigError, LoadConfigInput, LoadedConfig, ModuleSchemas, Result } from './types.ts';
@@ -24,11 +24,16 @@ export function buildFullSchema(blocks: Record<string, z.ZodType> = {}): z.ZodOb
   return z.strictObject(shape);
 }
 
-function applyPreset(stage: CoreStage, input: LoadConfigInput, modules: ModuleSchemas): ConfigError | undefined {
-  if (stage.pendingPresetId === undefined) return undefined;
-  const ctx = { files: input.files, platform: input.platform, home: input.home, step: 6, presets: modules.presets ?? {} };
+/**
+ * Step 6 of AC-202.4: merges the preset that the file names by ID, below the values of the file. Then the core keys are checked
+ * again, so `stage.core` has the values of the preset for the registry and for the core rules. It changes `stage`, and a second
+ * call does nothing. `presets` is preset ID to file. It returns the errors.
+ */
+export function mergePreset(stage: CoreStage, input: LoadConfigInput, presets: Record<string, string>): ConfigError[] {
+  if (stage.pendingPresetId === undefined) return [];
+  const ctx = { files: input.files, platform: input.platform, home: input.home, step: 6, presets };
   const preset = readPreset(stage.pendingPresetId, ctx);
-  if (!preset.ok) return preset.error;
+  if (!preset.ok) return [preset.error];
   const merged: Tree = preset.value.merged;
   const sources: Sources = preset.value.sources;
   mergeLayer(merged, stage.merged, '', new Map());
@@ -36,7 +41,11 @@ function applyPreset(stage: CoreStage, input: LoadConfigInput, modules: ModuleSc
   stage.merged = merged;
   stage.sources = sources;
   stage.configFiles.push(...preset.value.files);
-  return undefined;
+  delete stage.pendingPresetId;
+  const checked = checkCoreKeys(merged, sources);
+  if (!checked.ok) return checked.error;
+  stage.core = checked.value;
+  return [];
 }
 
 function applyDeferredEnv(stage: CoreStage, input: LoadConfigInput, schema: z.ZodType, modules: ModuleSchemas): ConfigError[] {
@@ -62,8 +71,8 @@ function checkRoles(config: Record<string, unknown>, roleIds: string[] | undefin
 /** Steps 6 to 9 of AC-202.4, after the plugins are loaded and the registry is built. */
 export function finishConfig(stage: CoreStage, input: LoadConfigInput): Result<LoadedConfig, ConfigError[]> {
   const modules = input.modules;
-  const presetError = applyPreset(stage, input, modules);
-  if (presetError !== undefined) return fail([presetError]);
+  const presetErrors = mergePreset(stage, input, modules.presets ?? {});
+  if (presetErrors.length > 0) return fail(presetErrors);
   const schema = buildFullSchema(modules.blocks);
   const envErrors = applyDeferredEnv(stage, input, schema, modules);
   if (envErrors.length > 0) return fail(envErrors);

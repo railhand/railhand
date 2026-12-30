@@ -36,6 +36,8 @@ export interface BestPracticesCommandDeps {
   libraryDir?: string;
   /** Prints the changes of a folder. Default: `git diff` in that folder. */
   gitDiff?: (dir: string) => Promise<string>;
+  /** Aborted at SIGINT or SIGTERM. It stops the agent run, and no other technology starts. */
+  signal?: AbortSignal;
 }
 
 const DAY_MS = 86_400_000;
@@ -180,6 +182,7 @@ async function askAgent(deps: BestPracticesCommandDeps, provider: Provider, tech
     round: 1,
     variables: { technology, versionLine: line, currentFile: (await readOwn(`${line}.md`)) ?? 'The file does not exist yet.' },
     contextFiles: context,
+    ...(deps.signal === undefined ? {} : { signal: deps.signal }),
   });
 }
 
@@ -224,6 +227,13 @@ function updateRefusal(deps: BestPracticesCommandDeps): string | undefined {
   return undefined;
 }
 
+/** The newest version line of a technology in the library, or `undefined` when the library does not have it. */
+async function newestLine(provider: Provider, refs: LibraryFileRef[], technology: string): Promise<string | undefined> {
+  const indexRef = refs.find((ref) => ref.technology === technology && ref.file === 'index.md');
+  const index = indexRef === undefined ? undefined : parseIndex((await provider.read(indexRef)) ?? '');
+  return index?.lines.at(-1);
+}
+
 async function update(deps: BestPracticesCommandDeps, args: string[], io: CommandIo): Promise<number> {
   const parsed = parseUpdateArgs(args);
   const refusal = updateRefusal(deps);
@@ -239,9 +249,8 @@ async function update(deps: BestPracticesCommandDeps, args: string[], io: Comman
   const names = parsed.all ? [...new Set(refs.map((ref) => ref.technology))].sort() : [parsed.technology ?? ''];
   let code = 0;
   for (const technology of names) {
-    const indexRef = refs.find((ref) => ref.technology === technology && ref.file === 'index.md');
-    const index = indexRef === undefined ? undefined : parseIndex((await deps.provider.read(indexRef)) ?? '');
-    const line = parsed.version ?? index?.lines.at(-1);
+    if (deps.signal?.aborted === true) break;
+    const line = parsed.version ?? (await newestLine(deps.provider, refs, technology));
     if (line === undefined) {
       io.err(`${technology} is not in the library yet. Give the version line with --version`);
       return 2;

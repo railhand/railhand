@@ -269,6 +269,13 @@ test('applyChanges works on an empty text and refuses a path through a list', ()
   assert.throws(() => applyChanges('a: [unclosed\n', [change(['a'], 1)]));
 });
 
+test('applyChanges refuses a path through a YAML alias, because the other keys of the alias would be lost', () => {
+  const text = 'jira:\n  projects:\n    PAY: &project\n      workflow: { story: { DONE: Closed } }\n    SHOP: *project\n';
+  assert.throws(() => applyChanges(text, [{ path: ['jira', 'projects', 'SHOP', 'workflow'], value: { story: {} } }]), /goes through the YAML alias jira\.projects\.SHOP/);
+  // A change of the alias itself replaces the whole block on purpose.
+  assert.match(applyChanges(text, [{ path: ['jira', 'projects', 'SHOP'], value: {} }]).text, /SHOP: \{\}/);
+});
+
 test('blockYaml nests the value from the top key with indent 2 and no line width limit', () => {
   assert.equal(blockYaml(['a', 'b'], { c: 'x'.repeat(100) + ' ' + 'y'.repeat(100) }), `a:\n  b:\n    c: ${'x'.repeat(100)} ${'y'.repeat(100)}\n`);
   assert.equal(blockYaml(['a'], ['x', 'y']), 'a:\n  - x\n  - y\n');

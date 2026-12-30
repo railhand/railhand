@@ -222,9 +222,9 @@ export class Orchestrator {
     return [...new Set([...tracked, ...(await newStartKeys(this.engine, only))])];
   }
 
-  /** Runs one `knowledge` command with the shared service (`refresh`, `show`, `clear`). */
-  knowledge(args: string[], io: CommandIo): Promise<number> {
-    return knowledgeCommand(args, this.knowledgeDeps(), io);
+  /** Runs one `knowledge` command with the shared service (`refresh`, `show`, `clear`). `signal` stops the agent runs of `refresh`. */
+  knowledge(args: string[], io: CommandIo, signal?: AbortSignal): Promise<number> {
+    return knowledgeCommand(args, { ...this.knowledgeDeps(), ...(signal === undefined ? {} : { signal }) }, io);
   }
 
   /** Runs a tick after the ones that were queued before. */

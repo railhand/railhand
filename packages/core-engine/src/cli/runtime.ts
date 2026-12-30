@@ -98,7 +98,7 @@ export function contextFactory(ctx: Pick<CliContext, 'clock' | 'env' | 'platform
 }
 
 /** Steps 4 and 5 of AC-218.1. A failed probe or a start error is printed and gives the exit code 2. */
-async function probeLocalModelOf(ctx: CliContext, prepared: PreparedStart, config: Config, started: StartedModules): Promise<{ probe: LocalModelProbe } | { code: number } | undefined> {
+async function probeLocalModelOf(ctx: CliContext, prepared: PreparedStart, config: Config, started: StartedModules, signal: AbortSignal | undefined): Promise<{ probe: LocalModelProbe } | { code: number } | undefined> {
   const seam = ctx.orchestrator ?? {};
   const result = await startLocalModel({
     config,
@@ -108,6 +108,7 @@ async function probeLocalModelOf(ctx: CliContext, prepared: PreparedStart, confi
     masker: ctx.masker,
     platform: ctx.platform,
     ...(seam.promptStore === undefined ? {} : { promptStore: seam.promptStore }),
+    ...(signal === undefined ? {} : { signal }),
   });
   if (result === undefined) return undefined;
   const problems = 'error' in result.outcome ? [result.outcome.error] : result.errors.map((error) => error.message);
@@ -118,7 +119,7 @@ async function probeLocalModelOf(ctx: CliContext, prepared: PreparedStart, confi
 /** The probe of the local server, when the command asks for it. A dry run and the setup mode never probe (AC-218.1). */
 function probeStep(ctx: CliContext, prepared: PreparedStart, config: Config, started: StartedModules, options: BootOptions): Promise<{ probe: LocalModelProbe } | { code: number } | undefined> {
   const wanted = options.localModel === true && options.dryRun !== true && options.setup !== true;
-  return wanted ? probeLocalModelOf(ctx, prepared, config, started) : Promise.resolve(undefined);
+  return wanted ? probeLocalModelOf(ctx, prepared, config, started, options.signal) : Promise.resolve(undefined);
 }
 
 /** Options of `bootRuntime`. */
@@ -128,12 +129,37 @@ export interface BootOptions {
   /** True when the logger also writes to the output. Short commands keep the output clean and use the log file only. */
   logToOutput: boolean;
   dryRun?: boolean;
+  /** The command only reads (AC-802.4). */
+  readOnly?: boolean;
   /** Setup mode (AC-815.1): a failed `check()` of a module is printed as `warning: Module <id>: <message>` and the start goes on. */
   setup?: boolean;
   /** The lock of a process that crashed, taken over by this command. The crash is recorded after the start (AC-802.2). */
   staleFrom?: LockInfo;
   /** Probe the local server and check the models of the roles when the config has `localModel` (steps 4 and 5 of AC-218.1). */
   localModel?: boolean;
+  /** Aborts at SIGINT or SIGTERM during the start. It stops the programs and calls of the modules and the probe. */
+  signal?: AbortSignal;
+}
+
+/** Creates the modules of the config and prints their start problems. In setup mode a failed `check()` is a warning. */
+async function modulesOf(ctx: CliContext, prepared: PreparedStart, config: Config, logger: Logger, options: BootOptions): Promise<StartedModules | { code: number }> {
+  const started = await startModules({
+    config,
+    registry: prepared.registry,
+    command: options.command,
+    platform: ctx.platform,
+    createContext: contextFactory(ctx, config, logger, ctx.masker, options.signal),
+    ...(options.setup === true ? { tolerateCheck: true } : {}),
+  });
+  // A check that the stop signal ended is not a start problem, so nothing is printed.
+  if (options.signal?.aborted === true) return { code: 1 };
+  if (options.setup === true) {
+    // A module that did not start is already a start problem below. Only a failed check() is a warning.
+    const warned = started.checks.filter((entry) => !entry.ok && started.errors.every((error) => error.package !== entry.packageName));
+    for (const check of warned) ctx.io.err(`warning: Module ${check.moduleId}: ${check.message}`);
+  }
+  for (const error of started.errors) ctx.io.err(`Start problem: ${error.message}`);
+  return started.errors.length > 0 ? { code: 2 } : started;
 }
 
 /**
@@ -149,21 +175,8 @@ export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, conf
     file: workPaths(config.workDir).logFile,
     stdout: options.logToOutput ? (line) => { ctx.io.out(line.replace(/\n$/, '')); } : false,
   });
-  const started = await startModules({
-    config,
-    registry: prepared.registry,
-    command: options.command,
-    platform: ctx.platform,
-    createContext: contextFactory(ctx, config, logger, masker),
-    ...(options.setup === true ? { tolerateCheck: true } : {}),
-  });
-  if (options.setup === true) {
-    // A module that did not start is already a start problem below. Only a failed check() is a warning.
-    const warned = started.checks.filter((entry) => !entry.ok && started.errors.every((error) => error.package !== entry.packageName));
-    for (const check of warned) ctx.io.err(`warning: Module ${check.moduleId}: ${check.message}`);
-  }
-  for (const error of started.errors) ctx.io.err(`Start problem: ${error.message}`);
-  if (started.errors.length > 0) return { code: 2 };
+  const started = await modulesOf(ctx, prepared, config, logger, options);
+  if ('code' in started) return started;
   const seam = ctx.orchestrator ?? {};
   const local = await probeStep(ctx, prepared, config, started, options);
   if (local !== undefined && 'code' in local) return local;
@@ -180,13 +193,17 @@ export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, conf
     ...(ctx.stdout === undefined ? {} : { stdout: ctx.stdout }),
     ...(local === undefined ? {} : { localModel: local.probe }),
     ...(options.dryRun === true ? { dryRun: true, out: (line: string) => { ctx.io.out(line); } } : {}),
+    ...(options.readOnly === true ? { readOnly: true } : {}),
     ...seam,
   });
   return { config, orch, started, logger, masker, ...(local === undefined ? {} : { localModel: local.probe }) };
 }
 
-/** Checks the start, boots the orchestrator, runs `work` and stops all units at the end. SIGINT and SIGTERM stop the units (AC-801.2). */
-export async function withRuntime(ctx: CliContext, options: BootOptions, work: (runtime: Runtime, prepared: PreparedStart) => Promise<number>): Promise<number> {
+/**
+ * Checks the start, boots the orchestrator, runs `work` and stops all units at the end. SIGINT and SIGTERM stop the units (AC-801.2).
+ * `work` must give its `signal` to an agent run that it starts itself, because the stop of the units does not know such a run.
+ */
+export async function withRuntime(ctx: CliContext, options: BootOptions, work: (runtime: Runtime, prepared: PreparedStart, signal: AbortSignal) => Promise<number>): Promise<number> {
   const prepared = await prepareOrReport(ctx);
   if (prepared === undefined) return 2;
   const checked = checkStart(ctx, prepared);
@@ -197,7 +214,7 @@ export async function withRuntime(ctx: CliContext, options: BootOptions, work: (
     if (options.staleFrom !== undefined) await runtime.orch.recordStaleLock(options.staleFrom);
     return await withStopSignal(ctx.proc, (signal) => {
       signal.addEventListener('abort', () => void runtime.orch.stop().catch(() => undefined), { once: true });
-      return work(runtime, prepared);
+      return work(runtime, prepared, signal);
     });
   } finally {
     await runtime.orch.stop();

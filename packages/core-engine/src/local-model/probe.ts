@@ -57,7 +57,8 @@ function createRequester(config: LocalModelConfig, deps: ProbeDeps): Requester {
   return async (path) => {
     const timeout = AbortSignal.timeout(deps.timeoutMs ?? PROBE_TIMEOUT_MS);
     try {
-      return await fetch(`${baseUrl}${path}`, { method: 'GET', headers, signal: AbortSignal.any([deps.signal, timeout]) });
+      // A followed redirect would send the header `x-api-key` to another server, so a redirect is an error answer.
+      return await fetch(`${baseUrl}${path}`, { method: 'GET', headers, redirect: 'manual', signal: AbortSignal.any([deps.signal, timeout]) });
     } catch (error) {
       if (deps.signal.aborted) throw error;
       const hint = provider === 'splash' ? ' For example: splash serve --model <Hugging Face repo ID>' : '';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startFakeHttp, type FakeHttpRoute } from '@railhand/core-testkit';
 import { probeLocalModel } from '../../src/local-model/probe.ts';
-import { block, probe, probeError, server, splashRoutes, SPLASH_MODELS } from './probe-helpers.ts';
+import { block, probe, probeError, server, splashRoutes, SPLASH_MODELS, SPLASH_STATUS } from './probe-helpers.ts';
 
 test('TC-255 the probe reads Splash below a path prefix with 3 GET requests and both auth headers', async (t) => {
   const models = { data: [...SPLASH_MODELS.data, { id: 'local-model-1', owned_by: 'splash', context_length: 40960 }] };
@@ -177,8 +177,22 @@ test('TC-259 an empty key variable stops the probe without a request', async (t)
 
 test('TC-257 an abort signal during /status rejects instead of finishing the probe', async (t) => {
   const controller = new AbortController();
-  const fake = await startFakeHttp(splashRoutes('', { delayMs: 2000 }), t);
+  // The signal aborts when the /status request arrives, so it is always during /status and the answer can be short.
+  const status = { reply: () => { controller.abort(); return { json: SPLASH_STATUS, delayMs: 100 }; } };
+  const fake = await startFakeHttp(splashRoutes('', status), t);
   const running = probeLocalModel(block({ provider: 'splash', baseUrl: fake.url }), { signal: controller.signal });
-  setTimeout(() => { controller.abort(); }, 50);
   await assert.rejects(running, (error: unknown) => error instanceof Error && error.name === 'AbortError');
+  assert.equal(fake.requestsTo('GET', '/status').length, 1);
 });
+
+for (const path of ['/health', '/v1/models']) {
+  test(`the probe follows no redirect of ${path}, so the key never goes to another server`, async (t) => {
+    const other = await server(t, splashRoutes());
+    const routes = splashRoutes();
+    routes.unshift({ method: 'GET', path, status: 302, headers: { location: `${other.url}${path}` } });
+    const fake = await server(t, routes);
+    const config = block({ provider: 'splash', baseUrl: fake.url, apiKeyEnv: 'SPLASH_API_KEY' });
+    assert.equal(await probeError(config, { apiKey: 'test-key-1' }), `The local model server at ${fake.url} answered HTTP 302 for GET ${path}`);
+    assert.equal(other.requests.length, 0);
+  });
+}

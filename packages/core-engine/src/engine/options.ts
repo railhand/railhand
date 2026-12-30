@@ -23,6 +23,8 @@ export interface OrchestratorOptions {
   platform?: NodeJS.Platform;
   /** Print each action as one JSON line and write nothing (AC-301.3). */
   dryRun?: boolean;
+  /** The command only reads, so the skills are not copied into the work folder (AC-802.4). A dry run does not copy them either. */
+  readOnly?: boolean;
   /** Where the dry run prints. Default `process.stdout`. */
   out?: (line: string) => void;
   /** Where the console notifier writes. Default `process.stdout`. */

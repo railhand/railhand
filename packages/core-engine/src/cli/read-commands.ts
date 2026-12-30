@@ -95,7 +95,7 @@ export const knowledgeHandler: Handler = async (ctx, args) => {
  * each tick, when the lock of the work folder is held. Without it the output says what is missing.
  */
 export const leadHandler: Handler = (ctx) =>
-  withRuntime(ctx, { command: 'run-once', logToOutput: false }, (runtime) => {
+  withRuntime(ctx, { command: 'run-once', logToOutput: false, readOnly: true }, (runtime) => {
     const { engine } = runtime.orch;
     const live = { workDir: engine.core.workDir, clock: ctx.clock, pollSeconds: pollSecondsOf(engine.core) };
     return leadStatusCommand(['status'], { clock: ctx.clock, cfg: engine.leadCfg, load: async () => mergeLiveStatus(await runtime.orch.leadStatus(), live) }, ctx.io);
@@ -105,7 +105,7 @@ export const leadHandler: Handler = (ctx) =>
 export function bestPracticesHandler(sub: 'status' | 'update'): Handler {
   return (ctx, args) => {
     const flags = [...(ctx.flags.version === undefined ? [] : ['--version', ctx.flags.version]), ...(ctx.flags.all ? ['--all'] : [])];
-    return withRuntime(ctx, { command: 'run-once', logToOutput: false }, (runtime) => withTempBase(ctx.tmpDir, (baseDir) => bestPracticesCommand([sub, ...args, ...flags], bestPracticesDeps(ctx, runtime, baseDir), ctx.io)));
+    return withRuntime(ctx, { command: 'run-once', logToOutput: false, readOnly: sub === 'status' }, (runtime, _prepared, signal) => withTempBase(ctx.tmpDir, (baseDir) => bestPracticesCommand([sub, ...args, ...flags], bestPracticesDeps(ctx, runtime, baseDir, signal), ctx.io)));
   };
 }
 

@@ -2,6 +2,7 @@ import type { StartError } from '../plugins/types.ts';
 import { FORBIDDEN_CHECK_ROLE, REVIEW_PAIRS } from './roles.ts';
 import type { RoleOverride } from './roles.ts';
 import type { FilePromptStore } from './store.ts';
+import type { RawPrompt } from './files.ts';
 import { KNOWN_VARIABLES, usedVariables } from './variables.ts';
 
 /** The 21 prompts of the core (prompt-pack section 3.1). The code knows the IDs only. */
@@ -118,18 +119,37 @@ function pairErrors(store: FilePromptStore): Errors {
 /** The output schema that a review check prompt must have. Another schema would give no findings and a passed gate. */
 const REVIEW_CHECK_SCHEMA = 'findings';
 
-function checkRoleErrors(store: FilePromptStore, checks: NonNullable<PromptNeeds['reviewChecks']>): Errors {
+/** The variables that Gate 6 and a review request give to a review run. Another variable makes the run fail in the gate. */
+const REVIEW_CHECK_VARIABLES: readonly string[] = ['specPart', 'diff', 'gateResults', 'reviewTarget', 'repoKnowledge', 'leadHint', 'extraContext'];
+
+type ReviewCheckNeed = NonNullable<PromptNeeds['reviewChecks']>[number];
+
+/** The problems of the prompt of a review check. Each one would break Gate 6 at run time (AC-603.3, AC-607.2). */
+function reviewPromptErrors(check: ReviewCheckNeed, prompt: RawPrompt): Errors {
+  const errors: Errors = [];
+  const where = `The review check ${check.id} uses the prompt ${check.prompt}`;
+  if (prompt.outputSchema !== REVIEW_CHECK_SCHEMA) {
+    errors.push(error('review-check-schema', `${where}, which has the output schema ${prompt.outputSchema}. A review check needs the output schema ${REVIEW_CHECK_SCHEMA}`));
+  }
+  const unknown = prompt.variables.filter((name) => !REVIEW_CHECK_VARIABLES.includes(name));
+  if (unknown.length > 0) {
+    errors.push(error('review-check-variable', `${where}, which lists the variable ${unknown.join(', ')}. A review check gets only ${REVIEW_CHECK_VARIABLES.join(', ')}`));
+  }
+  return errors;
+}
+
+/** The problems of each plugin review check, with its role and its prompt (AC-604.2). */
+function reviewCheckErrors(store: FilePromptStore, checks: readonly ReviewCheckNeed[]): Errors {
   const errors: Errors = [];
   for (const check of checks) {
-    const promptRole = store.raw(check.prompt)?.role;
-    if (check.role === FORBIDDEN_CHECK_ROLE || promptRole === FORBIDDEN_CHECK_ROLE) {
+    const prompt = store.raw(check.prompt);
+    if (check.role === FORBIDDEN_CHECK_ROLE || prompt?.role === FORBIDDEN_CHECK_ROLE) {
       errors.push(error('review-check-role', `The review check ${check.id} has the role ${FORBIDDEN_CHECK_ROLE}. A review check needs another role`));
     }
     if (!store.has('role', check.role)) errors.push(error('review-check-role', `The review check ${check.id} uses the unknown role ${check.role}`));
-    const schema = store.raw(check.prompt)?.outputSchema;
-    if (schema !== undefined && schema !== REVIEW_CHECK_SCHEMA) {
-      errors.push(error('review-check-schema', `The review check ${check.id} uses the prompt ${check.prompt}, which has the output schema ${schema}. A review check needs the output schema ${REVIEW_CHECK_SCHEMA}`));
-    }
+    if (!store.has('prompt', check.prompt)) errors.push(error('review-check-prompt', `The review check ${check.id} uses the prompt ${check.prompt}, which no pack or plugin gives`));
+    // A prompt file that cannot be read is already an error of `fileProblems`.
+    else if (prompt !== undefined) errors.push(...reviewPromptErrors(check, prompt));
   }
   return errors;
 }
@@ -146,6 +166,6 @@ export function checkPrompts(store: FilePromptStore, needs: PromptNeeds, schemas
     if (pack.coreApi !== needs.coreApi) errors.push(error('pack-core-api', `The pack ${pack.name} needs coreApi ${String(pack.coreApi)}, but this core has ${String(needs.coreApi)}`));
   }
   errors.push(...variableErrors(store), ...referenceErrors(store, schemas), ...pairErrors(store));
-  errors.push(...configErrors(store, needs.roles ?? {}), ...checkRoleErrors(store, needs.reviewChecks ?? []));
+  errors.push(...configErrors(store, needs.roles ?? {}), ...reviewCheckErrors(store, needs.reviewChecks ?? []));
   return errors;
 }

@@ -112,3 +112,14 @@ test('TC-103 a complete provider passes and wrong members fail with their path',
   assert.deepEqual(issuePaths(bad).sort(), ['check', 'configSchema', 'create', 'id']);
   assert.equal(ModuleProviderSchema.safeParse(null).success, false);
 });
+
+test('a prompt, role or skill name in provides cannot be a path, because it becomes a file or folder name', () => {
+  for (const name of ['..', '.', '../x', 'a/b', 'a\\b', '.hidden', '']) {
+    for (const list of ['prompts', 'roles', 'skills']) {
+      const provides = { ...CONTENT_PACK.provides, [list]: [name] };
+      assert.deepEqual(issuePaths(ManifestSchema.safeParse({ ...CONTENT_PACK, provides })), [`provides.${list}.0`], `${list}: ${name}`);
+    }
+  }
+  const provides = { ...CONTENT_PACK.provides, prompts: ['write-spec'], roles: ['quality_engineer'], skills: ['Java.21'] };
+  assert.equal(ManifestSchema.safeParse({ ...CONTENT_PACK, provides }).success, true);
+});
