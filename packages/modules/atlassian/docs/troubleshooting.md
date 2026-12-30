@@ -74,6 +74,7 @@ Find the text that you see in the first column. The messages come from the modul
 | `HTTP 404 from https://...` | `atlassian.siteUrl`, a project key or `confluence.basePageId` is wrong, or the account cannot see it | Check the three values in the browser |
 | `HTTP 429 from https://...` | Jira or Confluence limits the rate of calls | Wait. The core repeats the call, and the engine tries the action again later. |
 | `The status "X" (state S) does not exist for the issue type T.` | The status map names a status that the workflow of the project does not have for this issue type | Add the status in Jira, or map the state to another status in `jira.workflow`, or use `""` for no change |
+| `warning: jira.workflow.story has the key "X", which is not a state, so it has no effect.` | A typo or the wrong map. The keys of `story` are story states and the keys of `subTask` are part states, in capital letters. | Fix or remove the key. See [the default status map](configuration.md#the-default-status-map). |
 | `The user has no permission "Create attachments" in the project PAY.` and the same for `"Link issues"` | The account lacks the right in this project | Ask the project administrator for the right |
 | `The project PAY has no sub-task issue type named "Sub-task" (jira.subTask.issueType).` | The issue type name differs in your project | Set `jira.subTask.issueType` to the real name |
 | `The project PAY has no story issue type.` | The project has only sub-tasks and epics | Use a project with a story type such as `Story` |

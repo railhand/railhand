@@ -454,7 +454,7 @@ confluence:                                       # the DocsStore and `check()` 
   mermaidMacro: ""                                 # empty: a code macro with language mermaid. Else the macro name of a Confluence app
 ```
 
-The default status map is the one of the spec (section 3.1). A state that is not in the map does not change the status (`SPEC_REVIEW`, `CANCELLED` and `DONE` of a story, and `REBASING` of a part). The order of the layers is: defaults, then `jira.workflow`, then `jira.projects.<KEY>.workflow` for the keys of that project only.
+The default status map is the one of the spec (section 3.1). A state that is not in the map does not change the status (`SPEC_REVIEW`, `CANCELLED` and `DONE` of a story, and `REBASING` of a part). The order of the layers is: defaults, then `jira.workflow`, then `jira.projects.<KEY>.workflow` for the keys of that project only. In `transitionFields` the status names ignore case, so `done` in a project replaces `Done` of all projects.
 
 A key that ends with `Env` holds the name of an environment variable. The name must match `^[A-Z][A-Z0-9_]*$` (capital letters, digits and `_`, starting with a letter).
 
@@ -482,7 +482,7 @@ The notifier `jira-mention` is on whenever `modules.tracker` is `atlassian` (AC-
 
 ## `doctor`
 
-`railhand doctor` and the start of `serve` call `check()`. It runs `GET /rest/api/3/myself` and prints the user. When `confluence.basePageId` is set, it reads that page with `expand=space`, prints the space key and checks that the three names of `confluence.status` exist in the space (`GET /wiki/rest/api/space/<key>/state`, names without case). A missing name makes the check fail. For each project key under `jira.projects` it runs the workflow check of `check-workflow`. A missing status or right makes the check fail. Without any project in `jira.projects` it only warns that no workflow was checked and names `railhand atlassian check-workflow <project>`. `run-once` does not run the check.
+`railhand doctor` and the start of `serve` call `check()`. It runs `GET /rest/api/3/myself` and prints the user. When `confluence.basePageId` is set, it reads that page with `expand=space`, prints the space key and checks that the three names of `confluence.status` exist in the space (`GET /wiki/rest/api/space/<key>/state`, names without case). A missing name makes the check fail. For each project key under `jira.projects` it runs the workflow check of `check-workflow`. A missing status or right makes the check fail. Without any project in `jira.projects` it only warns that no workflow was checked and names `railhand atlassian check-workflow <project>`. It also warns about each key of `workflow.story` and `workflow.subTask` that is not a state, for example a typo, because such a key has no effect. `run-once` does not run the check.
 
 `railhand atlassian check-workflow <project>` checks one project. It reads `GET /rest/api/3/project/<key>/statuses` and `GET /rest/api/3/mypermissions` and prints `ERROR:` lines for each mapped status that is missing for an issue type of the project (all issue types except sub-tasks and `Epic` for stories, the type of `jira.subTask.issueType` for sub-tasks) and for a missing right. Exit code 0: ready, 1: errors, 2: wrong call. A missing `Needs Refinement` or answered status is only a warning, because the labels `ai-needs-refinement` and `ai-refined` replace them. With `confluence.basePageId` the command also checks the three Confluence status names and prints an `ERROR:` line for each missing name.
 

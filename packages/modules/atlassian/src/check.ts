@@ -1,8 +1,26 @@
 import type { CheckResult } from '@railhand/core-api';
+import type { JiraConfig } from './config.ts';
 import { baseSpace } from './confluence/pages.ts';
 import { checkStatusNames } from './confluence/states.ts';
 import { checkWorkflow } from './jira/workflow-check.ts';
 import type { JiraSession } from './jira/session.ts';
+import { PART_STATES, STORY_STATES } from './settings/states.ts';
+
+/** One warning for each key of a status map that is not a state, for example a typo. Such a key has no effect. */
+function unknownStateWarnings(config: JiraConfig): string[] {
+  const projects = Object.entries(config.projects).map(([key, project]) => ({ path: `jira.projects.${key}.workflow`, block: project.workflow }));
+  return [{ path: 'jira.workflow', block: config.workflow }, ...projects].flatMap(({ path, block }) => {
+    const maps: [string, Record<string, string>, readonly string[]][] = [
+      ['story', block.story, STORY_STATES],
+      ['subTask', block.subTask, PART_STATES],
+    ];
+    return maps.flatMap(([name, map, states]) =>
+      Object.keys(map)
+        .filter((key) => !states.includes(key))
+        .map((key) => `${path}.${name} has the key "${key}", which is not a state, so it has no effect.`),
+    );
+  });
+}
 
 /**
  * The read-only check of the module (AC-1809.4, AC-1803.3): `GET /rest/api/3/myself`, the Confluence space of
@@ -19,7 +37,7 @@ export async function checkSite(session: JiraSession): Promise<CheckResult> {
     parts.push(`Confluence space ${space.key} (base page ${basePageId})`);
     errors.push(...(await checkStatusNames(session, space.key)));
   }
-  const warnings: string[] = [];
+  const warnings = unknownStateWarnings(session.jira);
   const projects = Object.keys(session.jira.projects);
   for (const project of projects) {
     const report = await checkWorkflow(session, project);
