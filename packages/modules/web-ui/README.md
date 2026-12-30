@@ -201,7 +201,7 @@ The config key list of the module is `web`. A config without the `web` block mak
 | A button gives 403 | The `Origin` or the CSRF token is wrong. Reload the page. A proxy that changes the `Origin` header breaks this. |
 | `EADDRINUSE` | Another program uses the port. Change `web.port`. |
 | No settings sections are available | Settings come from selected modules, not from `web-ui`. To see Jira workflow settings, replace `modules.tracker` with `atlassian`, add the block `atlassian` (`siteUrl`, `auth`) and restart `railhand serve`. Do not add a second `modules` block. The stories then come from Jira and not from your Markdown files. See [local-atlassian.yaml](../../cli/examples/config/local-atlassian.yaml). |
-| The page says "The orchestrator does not answer" | A call to the core failed. The last data stays visible and is marked as old. |
+| The page says "The orchestrator does not answer" | A call to the core failed. The last data of that call stays visible and is marked as old. The other calls still update the page, so the kill switch keeps working. |
 | After a restart the page asks for a login | In local mode the key is random for each process. Set `sessionSecretEnv` to keep sessions. |
 
 ## Examples
