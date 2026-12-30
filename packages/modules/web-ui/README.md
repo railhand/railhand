@@ -187,7 +187,7 @@ The config key list of the module is `web`. A config without the `web` block mak
 - A JSON body can have at most 64 KB (413 above). A request has 30 seconds to end (503 after that).
 - At most 200 failure records are sent.
 - The page keeps the last 100 notifications in memory. They are lost at a restart.
-- A session cookie holds the user (ID, name and email cut to 200 characters, at most 20 groups). The groups are dropped when the user data is over 2800 bytes, so the cookie stays under 4096 bytes.
+- A session cookie holds the user (ID, name and email cut to 200 characters). With `web.roles` it holds only the groups that give the role, at most one admin group and one operator group, with their full names. So the role does not depend on the number or the order of the groups. Without `web.roles` it holds at most 20 groups, each cut to 100 characters. The groups are dropped when the user data is over 2800 bytes, so the cookie stays under 4096 bytes.
 - The login of a session is not shared between processes. Use one process or the same `sessionSecretEnv` everywhere. A logout is remembered in memory only, so after a restart a copy of an old cookie works again until it expires.
 
 ## Troubleshooting

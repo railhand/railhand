@@ -75,7 +75,8 @@ export class WebUiServer implements WebUi {
   #build(control: ControlApi, auth: AuthProvider, files: Map<string, StaticFile>, origins: Origins): Server {
     const { web, mode, clock, logger, notifier, secret } = this.#options;
     const key = Buffer.from(secret ?? randomBytes(32));
-    const sessions = new SessionManager({ key, clock, hours: web.sessionHours, secure: mode !== 'local' });
+    const roles = web.roles === undefined ? {} : { roles: web.roles };
+    const sessions = new SessionManager({ key, clock, hours: web.sessionHours, secure: mode !== 'local', ...roles });
     return makeServer({
       control,
       auth,
@@ -87,7 +88,7 @@ export class WebUiServer implements WebUi {
       logger,
       ...(this.#options.mask === undefined ? {} : { mask: this.#options.mask }),
       clock,
-      ...(web.roles === undefined ? {} : { roles: web.roles }),
+      ...roles,
       ...(web.trustedProxies === undefined ? {} : { trustedProxies: web.trustedProxies }),
       ...(this.#options.requestTimeoutMs === undefined ? {} : { requestTimeoutMs: this.#options.requestTimeoutMs }),
     });

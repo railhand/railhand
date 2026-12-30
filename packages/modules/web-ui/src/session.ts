@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AuthUser, Clock } from '@railhand/core-api';
+import type { WebBlock } from './config.ts';
 
 // The cookie is base64url of this JSON (4/3 larger) plus signature and attributes, and must stay under 4096 bytes.
 const MAX_PAYLOAD_BYTES = 2800;
@@ -83,6 +84,13 @@ export interface SessionOptions {
   hours: number;
   /** Service mode: `Secure` cookies with the `__Host-` prefix. */
   secure: boolean;
+  /** The `web.roles` block. When it is set, a session keeps only the groups that give the role. */
+  roles?: WebBlock['roles'];
+}
+
+/** The groups that decide the role: one admin group and one operator group of the user, with their full names. */
+function roleGroups(groups: readonly string[], roles: NonNullable<WebBlock['roles']>): string[] {
+  return [roles.admin, roles.operator].flatMap((names) => groups.find((group) => names.includes(group)) ?? []);
 }
 
 /** Makes and checks the signed cookies of the session and of a login in progress (AC-1702.1). */
@@ -115,9 +123,14 @@ export class SessionManager {
     return { session, setCookie: `${this.sessionCookie}=${token}; ${this.#attributes('Strict', seconds)}` };
   }
 
-  /** A user as small as possible for a cookie: groups are cut when the cookie would be too big. */
+  /**
+   * A user as small as possible for a cookie. Only the role reads the groups, so with `web.roles` only the groups
+   * that give the role stay. A cut list would lose a role group that is far down or has a long name.
+   * Without roles the list is cut. Groups are dropped when the cookie would be too big.
+   */
   #limited(user: AuthUser): AuthUser {
-    const groups = user.groups.slice(0, MAX_GROUPS).map((group) => group.slice(0, 100));
+    const { roles } = this.#options;
+    const groups = roles === undefined ? user.groups.slice(0, MAX_GROUPS).map((group) => group.slice(0, 100)) : roleGroups(user.groups, roles);
     const cut = (text: string): string => text.slice(0, MAX_FIELD_CHARS);
     const copy: AuthUser = { id: cut(user.id), name: cut(user.name), groups, ...(user.email === undefined ? {} : { email: cut(user.email) }) };
     return Buffer.byteLength(JSON.stringify(copy)) > MAX_PAYLOAD_BYTES ? { ...copy, groups: [] } : copy;

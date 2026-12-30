@@ -193,7 +193,7 @@ Every answer comes from the control API, which masks secrets before the module s
 | Input of "Add issue" | 2000 characters, no control character |
 | Failure list | 200 records. `since` is 1 to 8760 hours |
 | Notifications | the last 100, each text at most 300 characters |
-| Session | `web.sessionHours`, up to 720. The user has at most 20 groups and 200 characters for each text |
+| Session | `web.sessionHours`, up to 720. The ID, name and e-mail of the user have at most 200 characters. With `web.roles` the session keeps only the groups that give the role. Without it, at most 20 groups |
 | Login in progress | 10 minutes |
 | Call of a settings provider | 25 seconds, set by the engine |
 
