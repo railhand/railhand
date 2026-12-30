@@ -131,3 +131,15 @@ test('resume resets the spec loop that was blocked before the limit', () => {
   const state = must(decide(record, obsWith({}, { signals: [{ kind: 'resume' }] }), cfg, NOW), 'set-state');
   assert.deepEqual(state.patch?.counters, { specFixRounds: 0 });
 });
+
+test('a resolve-conflicts run with a planProblem blocks the part and does not continue the rebase', () => {
+  const planProblem = { reason: 'the default branch removed the class that the plan changes', missing: ['PriceService'] };
+  const conflict = partRebase(1, ['docs/api.md'], 1);
+  const actions = decide(rebasing(1), obsWith({}, { outcomes: [conflict, partUnit(1, 'resolve-conflicts', { ...result, planProblem })] }), cfg, NOW);
+  assert.equal(find(actions, 'rebase'), undefined);
+  const blocked = must(actions, 'set-part-state');
+  assert.equal(blocked.to, 'BLOCKED');
+  assert.equal(blocked.stateBefore, 'REBASING');
+  assert.match(blocked.reason, /removed the class that the plan changes.*PriceService.*docs\/api\.md/su);
+  assert.equal(blocked.handle?.length, 3, 'both outcomes and the state that the rebase came from');
+});

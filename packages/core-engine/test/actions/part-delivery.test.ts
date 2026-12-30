@@ -653,3 +653,15 @@ test('a continue with markers in a conflicted file returns the file and commits 
   assert.equal(await gitOut(h, 'rev-parse', 'HEAD'), head);
   assert.match(await gitOut(h, 'status', '--porcelain'), /^UU README\.md|^AA README\.md/);
 });
+
+test('a rebase that a blocked part left open, with unresolved files, starts again after a resume', async (t) => {
+  const h = await pushed(t, 'README.md', 'mine\n');
+  await pushToDefault(h, 'README.md', 'theirs\n');
+  await h.executor.execute([{ kind: 'rebase', storyKey: KEY, part: 1, step: 'start', round: 1 }]);
+  // The actions of `resume` for a part in REBASING: the checkout of the pushed branch, then a new start.
+  const report = await h.executor.execute([{ kind: 'create-checkout', storyKey: KEY, part: 1, from: 'branch' }, { kind: 'rebase', storyKey: KEY, part: 1, step: 'start', round: 2 }]);
+  assert.deepEqual(report.failedStories, []);
+  const outcome = (await readOutcomes(h.paths.storyDir(KEY))).at(-1);
+  assert.equal(outcome?.step, 'rebase');
+  assert.deepEqual(outcome.conflicts, ['README.md']);
+});
