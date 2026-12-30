@@ -23,6 +23,7 @@ import { checkStartKey, handleRequest, reviewCommand, SignalBox, signalCommand, 
 import type { RequestDeps } from './requests.ts';
 import { leadStatusData } from './status.ts';
 import { withoutBusyCheckouts } from './tick.ts';
+import { runQueuedKnowledge } from './queued-knowledge.ts';
 import { pollErrorOf, TickRunner } from './tick-run.ts';
 import { runLaunchedUnit } from './unit-run.ts';
 import type { Prepared, StartsResult, TickReport, TickShared } from './tick-run.ts';
@@ -83,7 +84,7 @@ export class Orchestrator {
       clock: engine.options.clock,
       signals: this.#shared.signals,
       extraStarts: this.#shared.extraStarts,
-      knowledge: (args, io) => knowledgeCommand(args, this.knowledgeDeps(), io),
+      knowledge: (args, io) => runQueuedKnowledge(engine, args, this.knowledgeDeps(), io, this.#stopping),
       // A request is handled inside a tick, so it calls the service directly and does not wait for the chain.
       cleanup: (key, user) => cleanupReport(this.#cleanup, key, user),
       onCheck: () => {
@@ -205,6 +206,7 @@ export class Orchestrator {
       config: engine.core,
       clock: engine.options.clock,
       owner,
+      mutex: engine.mutex,
       resolveRepo: async (name) => {
         const repository = engine.names.repositoryOf(name);
         return repository === undefined ? undefined : engine.sources.knowledgeRepo(repository);

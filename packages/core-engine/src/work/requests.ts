@@ -63,6 +63,9 @@ async function exists(path: string): Promise<boolean> {
   return stat(path).then(() => true, () => false);
 }
 
+/** A handler throws it when a request cannot run yet. The file stays in `requests/`, and a later tick handles it. */
+export class RequestLater extends Error {}
+
 /**
  * Handles each valid request file once, in name order (AC-802.5). A handled file moves to `requests/done/`
  * with the result, a bad file or a failed handler moves to `requests/failed/` with the reason.
@@ -91,6 +94,7 @@ export async function drainRequests(
       await atomicWrite(doneFile, JSON.stringify({ schemaVersion: 1, request, result: result ?? null, handledAt }));
       results.push({ name, status: 'done' });
     } catch (error) {
+      if (error instanceof RequestLater) continue;
       const reason = masker.mask(errorMessage(error));
       await atomicWrite(join(paths.requestsFailedDir, name), JSON.stringify({ schemaVersion: 1, raw: masker.mask(raw), reason, failedAt: handledAt }));
       results.push({ name, status: 'failed' });

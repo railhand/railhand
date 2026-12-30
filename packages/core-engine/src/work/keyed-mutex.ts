@@ -5,6 +5,11 @@
 export class KeyedMutex {
   private readonly tails = new Map<string, Promise<void>>();
 
+  /** True while a task of the key runs or waits. */
+  isBusy(key: string): boolean {
+    return this.tails.has(key);
+  }
+
   /** Runs `task` when all earlier tasks of the same key have ended. A failed task does not block the next one. */
   async run<T>(key: string, task: () => Promise<T>): Promise<T> {
     const previous = this.tails.get(key) ?? Promise.resolve();
