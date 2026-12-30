@@ -125,7 +125,7 @@ A variable `RAILHAND__<PATH>` sets a config key. Use two underscores between lev
 
 All these forms were tested with `railhand config show`. The variable of a profile uses an underscore, and it matches the key with a dash. For example `READ_ONLY` matches `read-only`. A name of a profile that does not exist stops with `No config key matches this variable`. An environment variable wins over the config file. Run `railhand config show` to see each value and its source, for example `claudeCode.command: /usr/local/bin/claude  # env:RAILHAND__CLAUDE_CODE__COMMAND`.
 
-The credential itself is a different kind of variable. The config only names it, and you choose the name. These two names are the ones that the module expects:
+The credential itself is a different kind of variable. The config only names it. The module passes the variable under its own name, so use a name that `claude` reads. With another name, `railhand doctor` gives a warning, and `claude` does not see the credential unless a wrapper reads it. These are the usual names, and `claude` also reads `ANTHROPIC_AUTH_TOKEN`:
 
 | Variable | Holds |
 |---|---|

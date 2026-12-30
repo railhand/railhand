@@ -38,7 +38,7 @@ function main(stdin) {
 
 if (args[0] === '--version') {
   process.stdout.write((config.version === undefined ? '2.1.0 (Claude Code)' : config.version) + '\n');
-  process.exit(0);
+  process.exit(config.versionExitCode === undefined ? 0 : config.versionExitCode);
 } else {
   let stdin = '';
   process.stdin.setEncoding('utf8');

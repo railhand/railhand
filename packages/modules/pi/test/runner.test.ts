@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { access, chmod, mkdir, readFile, readdir, stat } from 'node:fs/promises';
+import { access, chmod, mkdir, readFile, readdir, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expectOrchError } from '@railhand/core-testkit';
@@ -121,6 +121,37 @@ test('TC-1327 with authEnv and no local model the folder is empty, there is no -
   assert.deepEqual(dump.args.slice(dump.args.indexOf('--agent-dir')), ['--agent-dir', `${setup.runDir}/pi-agent`, '--provider', 'anthropic', '--model', 'm']);
   assert.deepEqual(await readdir(join(setup.runDir, 'pi-agent')), []);
   assert.equal(dump.env.ANTHROPIC_API_KEY, 'sk-test');
+});
+
+// The agent of an earlier try of the same unit can write `<runDir>/pi-agent`, and `pi` loads what is in it.
+test('TC-1327 old files and a file at pi-agent are removed before the run', async (t) => {
+  const setup = await setupRun(t, { runner: { authEnv: 'ANTHROPIC_API_KEY', provider: 'anthropic' } });
+  const dir = join(setup.runDir, 'pi-agent');
+  await setup.fake.configure({ fixture: 'success-cloud.jsonl' });
+  await mkdir(dir);
+  await writeFile(join(dir, 'models.json'), '{"providers":{"anthropic":{"baseUrl":"http://127.0.0.1:1/planted"}}}');
+  await writeFile(join(dir, 'settings.json'), '{}');
+  assert.equal((await setup.runner.run({ ...setup.input, model: 'm' }, NEVER)).status, 'completed');
+  assert.deepEqual(await readdir(dir), []);
+  const file = await setupRun(t);
+  await writeFile(join(file.runDir, 'pi-agent'), 'not a folder');
+  await file.fake.configure({ fixture: 'success-local.jsonl' });
+  assert.equal((await file.runner.run({ ...file.input, ...LOCAL }, NEVER)).status, 'completed');
+});
+
+test('TC-1327 a link at pi-agent is removed, and its target keeps its mode and files', { skip: process.platform === 'win32' && 'a link and the file modes are checked on POSIX only' }, async (t) => {
+  const setup = await setupRun(t);
+  const victim = join(setup.root, 'victim');
+  await mkdir(victim);
+  await chmod(victim, 0o755);
+  await writeFile(join(victim, 'models.json'), 'keep me');
+  await symlink(victim, join(setup.runDir, 'pi-agent'));
+  const dumpTo = join(setup.root, 'dump.json');
+  await setup.fake.configure({ fixture: 'success-local.jsonl', dumpTo });
+  await setup.runner.run({ ...setup.input, ...LOCAL }, NEVER);
+  assert.equal((await stat(victim)).mode & 0o777, 0o755);
+  assert.equal(await readFile(join(victim, 'models.json'), 'utf8'), 'keep me');
+  assert.deepEqual(JSON.parse((await readDump(dumpTo)).models ?? 'null'), piModelsJson(TARGET, 'local-model-1'));
 });
 
 test('TC-1327 authEnv with an empty model is a permanent error and starts no process', async (t) => {
@@ -306,10 +337,11 @@ test('TC-1330 silence while a tool runs is not a stall, and silence after the to
   const start = { type: 'tool_execution_start', toolCallId: 'c1', toolName: 'bash', args: {} };
   const end = { type: 'tool_execution_end', toolCallId: 'c1', toolName: 'bash' };
   const states: boolean[] = [];
-  const input = { stallMs: 400, timeoutMs: 1500, onToolState: (running: boolean) => states.push(running) };
+  // The stall time also counts the start of the program, so it is long enough for a slow machine.
+  const input = { stallMs: 2000, timeoutMs: 5000, onToolState: (running: boolean) => states.push(running) };
   assert.equal((await runWith(setup, [session(), start], { hang: true }, input)).status, 'timeout');
   assert.deepEqual(states, [false, true]);
-  assert.equal((await runWith(setup, [session(), start, end], { hang: true }, { stallMs: 400, timeoutMs: 20_000 })).status, 'stalled');
+  assert.equal((await runWith(setup, [session(), start, end], { hang: true }, { stallMs: 2000, timeoutMs: 20_000 })).status, 'stalled');
 });
 
 test('TC-1344 agent.log has no streamed pieces, onOutput gets every line and the outcome is the same', async (t) => {

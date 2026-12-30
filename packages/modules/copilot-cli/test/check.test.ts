@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tempDir } from '@railhand/core-testkit';
+import { expectOrchError, tempDir } from '@railhand/core-testkit';
 import provider from '../src/index.ts';
 import { FIXTURES } from './helpers/fake-copilot.ts';
 import { makeContext, setupRun } from './helpers/setup.ts';
@@ -47,7 +47,17 @@ test('TC-1311 the config block is strict and has defaults', () => {
   assert.throws(() => provider.configSchema.parse({ copilotCli: { authEnv: 'X' } }));
 });
 
-test('TC-1311 the module has no cost report and only the local mode', async () => {
+test('TC-1311 a version call that fails makes doctor fail and version() throw a permanent error', async (t) => {
+  const result = await (await createCheck(t, { fake: { versionExitCode: 3 } }))();
+  assert.equal(result.ok, false);
+  assert.match(result.message, /--version" failed with exit code 3/);
+  const setup = await setupRun(t, { fake: { versionExitCode: 3 } });
+  const error = await expectOrchError(() => setup.runner.version());
+  assert.equal(error.kind, 'permanent');
+  assert.match(error.message, /exit code 3/);
+});
+
+test('TC-1311 the module has only the local mode', async () => {
   const manifest = JSON.parse(await readFile(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { railhand: { modes: string[] } };
   assert.deepEqual(manifest.railhand.modes, ['local']);
 });

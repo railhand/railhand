@@ -12,6 +12,7 @@ Agent module for `railhand` that runs tasks with the Cursor command line program
 - Finds the program: it tries `agent` first and then `cursor-agent`.
 - Reads the event stream and reports an outcome to the engine: completed, failed, crashed, timeout or stalled.
 - Supports a model choice. Each run starts a new session.
+- Does not start a review request whose checkout has hooks. See [Review requests and hooks](#review-requests-and-hooks).
 - Checks the setup with `railhand doctor`: it starts the program with `--version`. It never warns about a version.
 - Works in `local` mode only. It cannot limit the tools of the agent, because the CLI runs with `--force`. The engine guards read-only runs instead.
 
@@ -52,6 +53,7 @@ Code is in `src/`. The main files:
 - `index.ts` (provider and exports), `runner.ts` (process and outcome), `config.ts`
 - `args.ts` (builds the argument list, pure), `stream.ts` (reads the event lines, pure), `outcome.ts` (outcome rules, pure)
 - `command.ts` (finds `agent` or `cursor-agent`), `check.ts` (`doctor`), `flags.ts` (the free flag check of `doctor`)
+- `untrusted.ts` (refuses a review request whose checkout has hooks)
 - `test/helpers/` (a fake CLI program), `test/fixtures/<cli version>/` (event streams)
 
 Write the test first. Start the test name with its test case ID, see the root [AGENTS.md](../../../AGENTS.md). Tests never start the real Cursor CLI. The rules for this package are in [AGENTS.md](AGENTS.md).
@@ -150,12 +152,26 @@ It does not check the login, because that needs a real model call.
 - An agent can call the real `git`. The engine guards against this (D-29).
 - Windows: a `.cmd` file works, because the engine `exec` helper runs it through `cmd.exe`.
 
+## Review requests and hooks
+
+A review request works in the checkout of a pull request of another person. The Cursor CLI runs the hooks of that checkout as shell commands on your computer, without a question. So the module stops such a run with an error of kind `permanent`, before any process starts, when the checkout has hooks:
+
+- `.cursor/hooks.json` exists, also as a link, or
+- `.claude/settings.json` or `.claude/settings.local.json` has the key `hooks`, is a link, or cannot be read or parsed.
+
+A repository that only has permissions or other keys in these settings files is reviewed as before. The rule also applies when the hooks were in the repository before the pull request. Where the file system ignores the case of names (the default on macOS and Windows), a name such as `.Cursor/Hooks.json` counts too.
+
+To review such a pull request, use another agent module: set `modules.agent` to `pi` or `claude-code` and run `railhand resume <key>`. You can also review it by hand.
+
+The list of hook files comes from reading the code of the CLI 2026.12.10 and 2026.12.14. No real run with a hook was made. The module does not check the rules, the MCP servers or the plugin settings of the checkout.
+
 ## Troubleshooting
 
+- Error kind `permanent` with `The checkout of the review request has hooks in ...`: see [Review requests and hooks](#review-requests-and-hooks).
 - `cannot start the Cursor CLI`: install the CLI so that `agent` or `cursor-agent` is on `PATH`, or set `cursorCli.command` to an absolute path.
 - Error kind `permanent` with a login text: run `agent login` once. A wrong API key gives the text `The provided API key is invalid.`
 - Error kind `permanent` with `Cursor CLI model problem: Cannot use this model: <name>. Available models: ...`: the model of `agent.model` or of a role is not known to the CLI. Use a name from the list in the message, or `auto`.
-- Error kind `transient`: the service answered with a status 429 or 5xx, or with a rate limit text. The engine retries by its rules.
+- Error kind `transient`: the service answered with a status 429 or 5xx, the text names a rate limit or a network problem, or the `--version` call did not answer in time. The engine retries by its rules.
 - Outcome `crashed`: the CLI ended with a non-zero code and no result event. Read `agent.log` in the run directory.
 - Outcome `failed` with "ended without a result event": the stream stopped early. Read `agent.log`.
 
@@ -174,16 +190,16 @@ const outcome = await runner.run(input, signal);
 The spec leaves these details open. Each one was chosen as the simplest solution that changes no contract, test or gate.
 
 - **Runner options.** `createCursorCliRunner({ ctx, command?, extraEnv?, extraArgs?, authPatterns?, transientPatterns? })`. The runner needs the `exec` helper (FR-1307.1), so it takes the module context `ctx`. It uses `ctx.exec`, `ctx.clock` and `ctx.error` only. The config block sets `command`, `extraArgs`, `authPatterns` and `transientPatterns`. `extraEnv` is only for code that wraps the runner.
-- **Finding the program.** Before the first run, the runner calls `<command> --version`. WHEN the command is the default `agent` and it cannot start, the runner tries `cursor-agent`. The found name is kept for the next runs. A command set in the config has no fallback.
+- **Finding the program.** Before the first run, the runner calls `<command> --version`. WHEN the command is the default `agent` and it cannot start, the runner tries `cursor-agent`. The found name is kept for the next runs. A command set in the config has no fallback. A call that does not answer within 20 seconds gives an error of kind `transient`, because a new try can work.
 - **Prompt on stdin.** `agent -p` without a prompt argument reads the prompt from stdin. The recorded runs show the prompt text in the `user` event, but the files do not store how it was given. If the CLI does not read stdin, the call must change to pass the prompt as the last argument.
 - **Stream events used.** `system` with subtype `init` (`session_id`, `model`), `tool_call` with subtype `started` (counted) and `result` (`subtype`, `is_error`, `result` text, `session_id`). Other events are ignored. The session ID of `init` wins over the one of `result`.
 - **No waiting outcome.** `--force` runs in headless mode without permission questions, so the module has no `waiting-for-input` outcome. The stall limit stops a hanging CLI (outcome `stalled`).
-- **Errors.** A result with `is_error` or a non-zero exit gives kind `permanent` for a login text (`Not logged in`, `Authentication required`, `agent login`, `The provided API key is invalid`, status 401 or 403), kind `permanent` for the text `Cannot use this model`, kind `transient` for a rate limit text or a status 429 or 5xx, and else outcome `failed` (result) or `crashed` (no result). The texts of `cursorCli.authPatterns` and `cursorCli.transientPatterns` are added. The model text is checked first, then the login text, then the transient text. Exit code 0 without a result event gives `failed`.
+- **Errors.** A result with `is_error` or a non-zero exit gives kind `permanent` for a login text (`Not logged in`, `Authentication required`, `agent login`, `The provided API key is invalid`, status 401 or 403), kind `permanent` for the text `Cannot use this model`, kind `transient` for a rate limit text, a network text (for example `ECONNREFUSED`, `ENOTFOUND` or `fetch failed`, as in `claude-code` and `pi`) or a status 429 or 5xx, and else outcome `failed` (result) or `crashed` (no result). A number counts as a status only when the text names it as one, for example `status code 429`, `HTTP 503` or `API Error: 502`. The texts of `cursorCli.authPatterns` and `cursorCli.transientPatterns` are added. The model text is checked first, then the login text, then the transient text. Exit code 0 without a result event gives `failed`.
 - **Last stderr lines (AC-1303.3).** On a non-zero exit without a result, the module keeps the last three lines of stderr, without color codes, and checks them for these texts. The CLI writes its message over two lines. A wrong `--api-key` gave exit code 1, nothing on stdout and two lines on stderr: a yellow warning `The provided API key is invalid.` and `Please check you have the right key, create a new one, or authenticate without it.` A wrong `--model` gave exit code 1 and `Cannot use this model: <name>. Available models: ...`. Both were recorded with the CLI 2026.12.10 and both give a `permanent` error.
 - **`agent.log`** is opened in the run directory when the run starts. The module appends each stdout and stderr line at once, so a run that is killed keeps its log.
 - **`version()` and `check()`** pass no `env` to `exec`, because they have no run input. The `exec` helper must find the program on `PATH` with its own default environment. A run passes the run environment to the probe.
 - **Fixture folders.** `test/fixtures/2026.12.10-878bda3/` and `2026.11.22-e9042b2/` are real recordings. `2025.10.02-handwritten/` is hand written from the public docs, its version name is a placeholder, and it stays for the error cases that were not recorded (D-26).
-- **Review requests.** `AgentRunInput.untrustedCheckout` is not used, because the module knows no documented option of the Cursor CLI that ignores the rules or settings of the workspace. A review request with this module still loads rules from the checkout of the pull request.
+- **Review requests.** `AgentRunInput.untrustedCheckout` is used for one thing: a checkout with hooks is refused (see [Review requests and hooks](#review-requests-and-hooks)). The module knows no documented option of the Cursor CLI that ignores the rules or settings of the workspace. So a review request of a checkout without hooks still loads rules from the checkout of the pull request.
 - **Fake CLI for tests.** `test/helpers/fake-cli.mjs` prints fixture lines. The helper `fake-cursor.ts` installs it as `agent`, `cursor-agent` (POSIX, with a shebang) or a `.cmd` file (Windows). The tests use the `exec` of `testModuleContext` from `core-testkit`, which supports `signal`, `onLine` and `stallMs`.
 
 ## Recording the fixtures (human gate)
@@ -199,7 +215,7 @@ These facts were checked with the real CLI:
 - A wrong `--api-key` and a wrong `--model` give exit code 1, as described in the chosen details above.
 - The program starts with an empty environment, so `check()` works without `env`.
 
-These facts are not checked: a real 429 or 5xx answer was not seen, and an edit run with real tools in 2026.12.10 was not recorded. The program updates itself often, so the versions change.
+These facts are not checked: a real 429 or 5xx answer and a real network error were not seen, and an edit run with real tools in 2026.12.10 was not recorded. The program updates itself often, so the versions change.
 
 The hand-written folder `2025.10.02-handwritten` stays for the error cases that were not recorded. For a new CLI version, a person must:
 

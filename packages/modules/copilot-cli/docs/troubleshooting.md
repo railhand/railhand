@@ -23,7 +23,7 @@ These are the results:
 | `copilot-cli: FAILED (cannot start the copilot command "copilot": Cannot start copilot: not found on PATH. Install the GitHub Copilot CLI or set copilotCli.command)` | The program is not on `PATH`, or the path in `copilotCli.command` is wrong. |
 | `copilot-cli: FAILED ("copilot --version" failed with exit code 1)` | The program started, but the version call failed. The number is the exit code. |
 
-The check never prints a warning. It has no list of supported versions, because the CLI changes often. When a check fails, `railhand doctor` ends with exit code 1, and `railhand serve` does not start.
+The check prints a warning for each flag that the CLI does not know. It has no list of supported versions, because the CLI changes often, and it never warns about a version. When a check fails, `railhand doctor` ends with exit code 1, and `railhand serve` does not start.
 
 The check starts the program without any environment variable of your shell. The `copilot` 1.0.122 program starts with an empty environment, so the check works. A wrapper script that needs `node` from your `PATH` may still fail with a code such as 127, although `copilot --version` works in your terminal.
 
@@ -35,7 +35,7 @@ copilot --version
 
 ## Common problems
 
-The `agent.log` file of a run holds the full output of the program. It is in the run folder `<story or part folder>/logs/agents/<unit id>/`. Read it first for any run problem. The cost is in the file `copilot-usage.json` of the same folder. When the cost is missing or partial, the log has one line with the text "AI credits".
+The `agent.log` file of a run holds the full output of the program. It is in the run folder `<story or part folder>/logs/agents/<unit id>/`. Read it first for any run problem. The CLI writes the cost to the file `copilot-usage.json` in the same folder. The module reads this file and then removes it. When the cost is missing or partial, the log has one line with the text "AI credits".
 
 | Problem | Message or sign | Cause | Fix |
 |---|---|---|---|
@@ -54,7 +54,7 @@ The `agent.log` file of a run holds the full output of the program. It is in the
 | Token variable not seen | The login fails, although the variable is set in your shell | The engine gives the program only a short list of variables. The CLI reads `COPILOT_GITHUB_TOKEN`, then `GH_TOKEN`, then `GITHUB_TOKEN`. | Use `copilot login`. Or name the variable in `agent.buildCredentials`. A login by variable alone was not tested. A wrong `COPILOT_GITHUB_TOKEN` did not fail, because the CLI kept its stored login. |
 | A new login text | A login problem that has another text, and the run is `failed` | A new CLI version or a wrapper prints a text that the module does not know. | Add a pattern to `copilotCli.authPatterns`, for example `["please sign in again"]`. |
 | A new busy text | A short problem of the service is `failed` and not retried | The service prints a text that the module does not know. | Add a pattern to `copilotCli.transientPatterns`. |
-| API limit or server error | `Copilot API error 429: ...` or `Copilot API error 5xx: ...`, error kind `transient` | The Copilot service is busy, or your quota is used. | Wait. The Team Lead retries after a wait, up to `teamLead.maxTransientRetries` times. |
+| API limit, server or network error | `Copilot API error 429: ...`, `Copilot API error 5xx: ...` or `Copilot API error: ...`, error kind `transient` | The Copilot service is busy, your quota is used, or the network is down. | Wait. The Team Lead retries after a wait, up to `teamLead.maxTransientRetries` times. |
 | The agent asks a question | Outcome `waiting-for-input` with the question text | The agent asked a person. The module stops the process at once. | Read `agent.log`. Change the prompt, the role or the task, and start the work again. |
 | A permission has no answer | `waiting-for-input` with `permission request for shell: <command>` | The agent needed a tool that no flag allows, and `--no-ask-user` stops the question. | Read `agent.log`. Add a rule with `copilotCli.extraArgs`, for example `["--allow-tool", "shell(git status)"]`. The rule syntax was not checked. |
 | Denied tool | `completed` with `tools denied by the CLI: shell`. In `agent.log` the event `tool.execution_complete` has `success: false` and the text `Permission to run this tool was denied due to the following rules` | The agent tried a tool that a rule of the profile denies, for example `--deny-tool shell`. The CLI refused it and the run ended with exit code 0. A run without questions has no permission events. | None, if the result is good. For a code task the profile is `edit-build`, which allows all tools. To allow a command, set `copilotCli.toolFlags`. |
@@ -67,7 +67,7 @@ The `agent.log` file of a run holds the full output of the program. It is in the
 | No output | `stalled`, `no output for too long` | The program printed nothing for `agent.stallMinutes` minutes. | Raise `agent.stallMinutes`, or read `agent.log` for a hung tool. |
 | Run too long | `timeout`, `time limit reached` | The run was longer than `agent.timeoutMinutes`. | Raise `agent.timeoutMinutes`, or split the task. |
 | The cost of a run is large | No message | The module cannot enforce `agent.maxTurns`. The cost limit is at least 30 credits (0.30 USD), and the behavior of the CLI at the limit was not checked. | Lower `agent.timeoutMinutes`. Check the usage of your Copilot license in GitHub. |
-| The log has a line "AI credits are not reported" or "AI credits are partial" | A line in `agent.log` | The usage file is missing (for example after a stop), has no number, or has a status other than `complete`. A plan on the old billing may give no credits. | None. The cost of this run counts too low in `limits.maxStoryCostUsd`. |
+| The log has a line "AI credits are not reported" or "AI credits are partial" | A line in `agent.log` | The usage file is missing (for example after a stop), is not a regular file, has no number, or has a status other than `complete`. A plan on the old billing may give no credits. | None. The cost of this run counts too low in `limits.maxStoryCostUsd`. |
 | A skill is not used | The agent ignores a skill of the run | The module cannot check that the CLI loaded the skills. This page did not check `COPILOT_SKILLS_DIRS` with the real CLI. | Read `agent.log` for the skill names. Check the skill load by hand with the real CLI. |
 | A review request loads rules of the checkout | The agent follows instruction files of the pull request | The module ignores `untrustedCheckout` (decision D-56). This is a known residual risk. | Review only pull requests that you trust, or use `claude-code` for reviews. |
 | The log has a warning | `agent.log cannot be written` | The disk is full, or the run folder is not writable. | Free disk space or fix the rights. The run goes on without the log. |

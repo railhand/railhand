@@ -60,3 +60,7 @@ test('TC-2310 the rule about localModel and the DeepSeek API is written on one p
   const rule = 'In `service` and `github-actions` modes without a local model';
   assert.ok(!(await page('docs/configuration.md')).includes(rule), 'the table of the modes is the only place');
 });
+
+test('the isolation rule of how-it-works says when the settings of the user apply', async () => {
+  assert.match(await line('docs/how-it-works.md', '- **Isolation.**'), /`pi\.authEnv`/);
+});

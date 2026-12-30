@@ -166,6 +166,7 @@ These facts are not checked with a real `claude`: a bug story, the provider `ant
 
 - fails when the program cannot start,
 - fails in `github-actions` and `service` mode when `authEnv` is not set or its variable is empty,
+- warns when `authEnv` names a variable other than `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_AUTH_TOKEN`, because `claude` does not read it,
 - reports the version and never warns about it (AC-1302.2),
 - warns for each flag that this CLI does not know (AC-1307.6). For each flag of `buildArgs` and `claudeCode.extraArgs` it runs `claude -p <flag>` with an empty input. A known flag gives an error about a missing prompt or value, an unknown flag gives "unknown option". The call starts no model run and costs nothing. The result stays `ok`. The check finds a flag that the CLI removed, also a hidden one like `--max-turns`.
 

@@ -44,7 +44,7 @@ function main(stdin) {
 
 if (args[0] === '--version') {
   process.stdout.write((config.version === undefined ? "GitHub Copilot CLI 1.1.3.\nRun 'copilot update' to check for updates." : config.version) + '\n');
-  process.exit(0);
+  process.exit(config.versionExitCode === undefined ? 0 : config.versionExitCode);
 } else {
   let stdin = '';
   process.stdin.setEncoding('utf8');

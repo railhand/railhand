@@ -26,6 +26,15 @@ function asString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/**
+ * The HTTP error status that a text names as a status, for example `status code 429`, `HTTP 503` or `API Error: 502`.
+ * Only punctuation, spaces and the word `code` may stand before the number, so `line 512` does not count.
+ */
+export function httpStatusOf(text: string): number | undefined {
+  const status = /\b(?:status|error|http)(?:[ _-]?code)?(?:\/\d(?:\.\d)?)?[\s:="']*([45]\d\d)\b/i.exec(text)?.[1];
+  return status === undefined ? undefined : Number(status);
+}
+
 /** Reads the stream line by line. The same class serves the live checks of the runner and `parseStream`. */
 export class StreamParser {
   private readonly state: StreamSummary = { hasResult: false, toolCalls: 0, badLines: 0 };
@@ -85,8 +94,8 @@ export class StreamParser {
     const text = asString(event.result);
     if (text === undefined) return;
     this.state.resultText = text;
-    const status = /\b(?:status|error|http)\D{0,12}(\d{3})\b/i.exec(text)?.[1];
-    if (status !== undefined) this.state.apiStatus = Number(status);
+    const status = httpStatusOf(text);
+    if (status !== undefined) this.state.apiStatus = status;
   }
 }
 

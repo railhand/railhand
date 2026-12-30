@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expectOrchError } from '@railhand/core-testkit';
 import { createCursorCliRunner } from '../src/index.ts';
-import { baseEnv } from './helpers/fake-cursor.ts';
+import { baseEnv, installFakeCursor } from './helpers/fake-cursor.ts';
 import { NEVER, setupRun } from './helpers/setup.ts';
 
 interface Dump {
@@ -59,8 +59,10 @@ test('TC-1307 without agent on PATH the module uses cursor-agent', async (t) => 
 
 test('TC-1307 a configured command has no fallback and a missing program is an error', async (t) => {
   const setup = await setupRun(t, { runner: { command: 'no-such-cursor-agent' } });
+  // A working `cursor-agent` is on PATH, so a wrong fallback would start it and the run would not fail.
+  await installFakeCursor(dirname(setup.fake.command), { name: 'cursor-agent', fixture: 'success.jsonl' });
   const env = { ...baseEnv(), PATH: dirname(setup.fake.command) };
-  await assert.rejects(setup.runner.run({ ...setup.input, env }, NEVER));
+  await assert.rejects(setup.runner.run({ ...setup.input, env }, NEVER), /no-such-cursor-agent/);
 });
 
 test('TC-1307 capabilities have no skills and no cost report', async (t) => {
@@ -91,6 +93,15 @@ test('TC-1310 the CLI sees only the given env and extraEnv of the wrapper', asyn
 test('TC-1307 an edit run completes', async (t) => {
   const setup = await setupRun(t, { fake: { fixture: 'edit-run.jsonl' }, input: { toolProfile: 'edit-build' } });
   assert.equal((await setup.runner.run(setup.input, NEVER)).status, 'completed');
+});
+
+test('a --version probe that times out is transient, so the Team Lead tries again', async (t) => {
+  const setup = await setupRun(t);
+  const ctx = { ...setup.ctx, exec: () => Promise.resolve({ exitCode: -1, stdout: '', stderr: '', timedOut: true }) };
+  const runner = createCursorCliRunner({ ctx, command: setup.fake.command });
+  const error = await expectOrchError(() => runner.run(setup.input, NEVER));
+  assert.equal(error.kind, 'transient');
+  assert.match(error.message, /--version" did not answer in time/);
 });
 
 test('TC-1307 a failing --version is a permanent error', async (t) => {

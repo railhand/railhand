@@ -7,6 +7,7 @@ import { parseVersion, resolveCommand } from './command.ts';
 import { DEFAULT_COMMAND } from './config.ts';
 import { decideOutcome, maskFinished } from './outcome.ts';
 import { StreamParser } from './stream.ts';
+import { refuseHooks } from './untrusted.ts';
 
 /** What the runner uses of the module context. */
 export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask'>;
@@ -84,6 +85,8 @@ export function createCursorCliRunner(options: CursorCliRunnerOptions): AgentRun
   let resolved: string | undefined;
   const find = async (env?: Record<string, string>): Promise<{ command: string; stdout: string }> => {
     const found = await resolveCommand(ctx, resolved ?? configured, env);
+    // A busy computer or a CLI that updates itself can answer late. A new try can work, so this is not a permanent problem.
+    if (found.result.timedOut) throw ctx.error('transient', `"${found.command} --version" did not answer in time`);
     if (found.result.exitCode !== 0) {
       throw ctx.error('permanent', `"${found.command} --version" failed with exit code ${String(found.result.exitCode)}`, { stderr: (ctx.mask?.(found.result.stderr) ?? found.result.stderr).slice(0, 300) });
     }
@@ -96,6 +99,8 @@ export function createCursorCliRunner(options: CursorCliRunnerOptions): AgentRun
       return parseVersion((await find()).stdout);
     },
     async run(input, signal): Promise<AgentRunOutcome> {
+      // This check comes before the first program, also before the `--version` probe.
+      if (input.untrustedCheckout === true) await refuseHooks(ctx, input.cwd);
       const command = resolved ?? (await find({ ...input.env, ...options.extraEnv })).command;
       return runOnce(options, command, input, signal);
     },

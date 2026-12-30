@@ -39,7 +39,7 @@ Legend: green is the module, yellow is files and logs, pink is the `pi` run, red
 
 1. The engine gives the module the run directory, the prompt file, the checkout folder, the model, the limits and a short environment. For a local model it also gives the target of the server.
 2. The module checks the input. It starts no process for a run that cannot work.
-3. The module makes the folder `<run directory>/pi-agent` when the run needs it. For a local model it writes `models.json` there.
+3. The module makes an empty folder `<run directory>/pi-agent` when the run needs it. For a local model it writes `models.json` there.
 4. The module starts `pi` in the checkout. It sends the prompt on standard input.
 5. Each line of output goes to the engine and to the parser. It also goes to `agent.log`, except the streamed pieces of the types `message_update` and `tool_execution_update`. The module hides secrets in each line before it writes it to the file. After the run, the engine hides secrets in the whole file again.
 6. When the process ends, the module maps the facts to a result. The engine then reads `result.json` that the agent wrote, and runs its own checks.
@@ -95,7 +95,7 @@ The function `decideOutcome` checks the facts of the finished process in this or
 | the module stopped the process at the cost limit | outcome `crashed`, `Reached the cost limit of N USD` |
 | the signal of the engine was aborted, or `agent_settled` says `aborted` | outcome `crashed` |
 | exit code 0, `agent_end`, an assistant message and a last stop reason that is not `error` or `aborted` | outcome `completed` |
-| an error text with 429 or a 5xx status, a network text (for example `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `UND_ERR_SOCKET`, `fetch failed`, `socket hang up`, `request timed out`), or a text of `pi.transientPatterns` | error of kind `transient` |
+| an error text with 429 or a 5xx status, a network text (for example `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `UND_ERR_SOCKET`, `fetch failed`, `socket hang up`, `request timed out`), or a text of `pi.transientPatterns` | error of kind `transient`. A text that starts with `429` or holds `HTTP 429` also has the status 429, so the other units of `pi` wait too. |
 | an error text with 401 or 403, or a text of `pi.authPatterns` | error of kind `permanent` |
 | another error text | outcome `failed` when `agent_end` came, else `crashed` |
 
@@ -113,14 +113,14 @@ The module writes three kinds of files and keeps no data of its own.
 |---|---|---|
 | `<run directory>/prompt.md` | Engine | The prompt. The module reads it and sends it unchanged. |
 | `<run directory>/agent.log` | Module | The lines that `pi` wrote to standard output and standard error, without the streamed pieces. A later line holds the full text, so the log shows finished messages and tool calls. |
-| `<run directory>/pi-agent/` | Module | A private folder (mode 700) for a local model or for `pi.authEnv`. For a local model it holds `models.json`. |
+| `<run directory>/pi-agent/` | Module | A private folder (mode 700) for a local model or for `pi.authEnv`. The module removes what was at this path before each run, also a link. For a local model it then holds `models.json`. |
 | `<run directory>/result.json` | The agent | The answer of the agent. The engine reads and checks it. |
 
 The module writes nothing outside the run directory.
 
 ## Limits and safety
 
-- **Isolation.** `pi` loads no extension, no MCP server, no skill of your user, no context file and no project setting. A user setting or a file of the checkout cannot change the run.
+- **Isolation.** `pi` loads no extension, no MCP server, no skill of your user, no context file and no project setting. A file of the checkout cannot change the run. With a local model or with `pi.authEnv`, a setting of your user cannot change it either. In `local` mode without both, `pi` uses your own agent folder, so your user settings apply. See [Configuration](configuration.md#what-pi-reads-with-piauthenv).
 - **Tools.** A read-only run has no `bash` and no `edit`. The engine also guards read-only runs and reverts a changed checkout. The folder `pi-agent` is allowed in a read-only run.
 - **No web search.** `pi` has no such tool, so a run with the profile `web-research` does not start.
 - **Turn limit.** The module stops the process when a turn would start after `agent.maxTurns` turns. A run that ends in exactly `agent.maxTurns` turns is completed.

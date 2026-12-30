@@ -80,7 +80,7 @@ Warning: each real agent run uses your Copilot license and may use premium reque
 
 ## What was checked
 
-The tests use output that was recorded with the real CLI. The newest recording was made on 2026-12-12 with `copilot` 1.0.122. The runs were small. The older recording is 1.0.115, and it used Copilot Free. The table shows the facts and their sources.
+The tests use output that was recorded with the real CLI. The newest recordings were made on 2026-12-13 with `copilot` 1.0.125 and on 2026-12-12 with 1.0.122. The runs were small. The older recording is 1.0.115, and it used Copilot Free. The table shows the facts and their sources.
 
 | Fact | Source | Checked with a real CLI |
 |---|---|---|

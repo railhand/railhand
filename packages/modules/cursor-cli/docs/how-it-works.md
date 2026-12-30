@@ -11,6 +11,7 @@ Figure: the path of one agent run through the module `cursor-cli`.
 ```mermaid
 flowchart TB
   A[engine calls run]:::core --> B[read prompt.md]:::module
+  A -->|review request, the checkout has hooks| X
   B --> C[find the program with --version]:::module
   C -->|not found or exit code not 0| X[error of kind permanent]:::blocked
   C --> D[start agent -p in the checkout]:::agent
@@ -31,10 +32,11 @@ flowchart TB
 Legend: blue is the engine, green is the module, pink is the Cursor CLI run, yellow is a file, red is an error or a stop and teal is success.
 
 1. The engine gives the module the run directory, the prompt file, the checkout folder, the model, the time limits and a short environment.
-2. The module reads `prompt.md` and finds the program. See [Functions](#functions).
-3. The module starts the CLI in the checkout. It sends the prompt on standard input.
-4. Each line of output goes to `agent.log`, to the engine and to the parser.
-5. When the process ends, the module maps the facts to a result. The engine then reads `result.json` that the agent wrote, and runs its own checks.
+2. For a review request, the module first checks the checkout for hooks. With hooks, it stops here with an error of kind `permanent`. See [Limits and safety](#limits-and-safety).
+3. The module reads `prompt.md` and finds the program. See [Functions](#functions).
+4. The module starts the CLI in the checkout. It sends the prompt on standard input.
+5. Each line of output goes to `agent.log`, to the engine and to the parser.
+6. When the process ends, the module maps the facts to a result. The engine then reads `result.json` that the agent wrote, and runs its own checks.
 
 ## Functions
 
@@ -42,7 +44,7 @@ The module has no commands and no notifier. It has one adapter with two methods 
 
 ### Find the program
 
-Before the first run, the module runs `<command> --version` with a time limit of 20 seconds. When the command is the default `agent` and it cannot start, the module runs `cursor-agent --version`. The name that works is kept for the next runs. A command that you set in `cursorCli.command` has no fallback. A `--version` that ends with an exit code other than 0 gives an error of kind `permanent`.
+Before the first run, the module runs `<command> --version` with a time limit of 20 seconds. When the command is the default `agent` and it cannot start, the module runs `cursor-agent --version`. The name that works is kept for the next runs. A command that you set in `cursorCli.command` has no fallback. A `--version` that ends with an exit code other than 0 gives an error of kind `permanent`. A call that does not answer within 20 seconds gives an error of kind `transient`.
 
 The method `version()` does the same and returns the version text, for example `2026.12.10-878bda3`. It takes the first group that looks like a date version or a number version. When the text has none, the whole text is the version.
 
@@ -84,14 +86,14 @@ The function `decideOutcome` checks the facts of the finished process in this or
 | the signal of the engine was aborted | outcome `failed`, message `the run was stopped` |
 | a `result` event with `is_error` and the text `Cannot use this model` | error of kind `permanent`, message `Cursor CLI model problem: ...` |
 | a `result` event with `is_error` and a login text, a text of `cursorCli.authPatterns` or status 401 or 403 | error of kind `permanent`, message `Cursor CLI login problem: ...` |
-| a `result` event with `is_error` and a rate limit text, a text of `cursorCli.transientPatterns` or status 429 or 5xx | error of kind `transient`, message `Cursor CLI service error: ...` |
+| a `result` event with `is_error` and a rate limit text, a network text (for example `ECONNREFUSED` or `fetch failed`), a text of `cursorCli.transientPatterns` or status 429 or 5xx | error of kind `transient`, message `Cursor CLI service error: ...` |
 | a `result` event with `is_error` and another text | outcome `failed`, message `<subtype>: <text>` |
 | a `result` event and exit code 0 | outcome `completed` |
-| a non-zero exit code and one of the texts above in the last three lines of stderr | error of kind `permanent` or `transient` |
+| a non-zero exit code and one of the texts or statuses above in the last three lines of stderr | error of kind `permanent` or `transient` |
 | a non-zero exit code and other stderr lines | outcome `crashed`, message `the Cursor CLI exited with exit code N: <last lines>` |
 | exit code 0 and no `result` event | outcome `failed`, message `the Cursor CLI ended without a result event` |
 
-The texts of the messages are cut to 300 characters. An outcome has no cost and no turn count, because the CLI reports none.
+A number counts as an HTTP status only when the text names it as one, for example `status code 429`, `HTTP 503` or `API Error: 502`. So `line 512` is not a status. The texts of the messages are cut to 300 characters. An outcome has no cost and no turn count, because the CLI reports none.
 
 The module keeps the last three lines of stderr, without color codes, and joins them with a space. The CLI writes some messages over two lines. These two cases were recorded with the real CLI 2026.12.10. Both end with exit code 1 and write nothing to stdout.
 
@@ -108,13 +110,14 @@ The check of `railhand doctor` runs `--version` with the same rules as above. It
 
 ## Files and data
 
-The module writes one file. It reads one file. It keeps no data of its own and writes nothing to `dataDir`.
+The module writes one file. It reads the prompt and, for a review request, the settings files of the checkout. It keeps no data of its own and writes nothing to `dataDir`.
 
 | Path | Written by | What it is |
 |---|---|---|
 | `<run directory>/prompt.md` | Engine | The prompt, with the list of skills. The module reads it and sends it unchanged. |
 | `<run directory>/agent.log` | Module | Each line that the CLI wrote to standard output and standard error. |
 | `<run directory>/result.json` | The agent | The answer of the agent. The engine reads and checks it. The module does not touch it. |
+| `<checkout>/.claude/settings.json`, `settings.local.json` | The repository | Read only for a review request, to find hooks. |
 
 The run directory of a story is below `<workDir>/stories/<KEY>/logs/agents/`. The default `workDir` is `~/.railhand/work`. See the [troubleshooting page of the guide](../../../core-engine/docs/guide/troubleshooting.md#where-are-the-logs).
 
@@ -131,7 +134,7 @@ The module creates `agent.log` empty at the start of a run. It appends each line
 - **No secret.** The module reads no `process.env` and stores no login. The CLI gets only the environment of the engine, without names that look like secrets.
 - **No shell.** The module starts the program with an argument list and never builds a command text.
 - **Skills.** The CLI has no skills folder. The engine lists the skills in `prompt.md`.
-- **Review requests.** For a review request, the engine sets `untrustedCheckout`. This module does not use that field, because no option of the Cursor CLI is known that ignores the rules of the workspace. The CLI can still load rules from the checkout of the pull request. This is a residual risk (D-56). The module `claude-code` does better here. See the [README of claude-code](../../claude-code/README.md).
+- **Review requests.** For a review request, the engine sets `untrustedCheckout`. The CLI runs the hooks of the checkout as shell commands, so the module refuses a checkout with hooks before any process starts. The [README](../README.md#review-requests-and-hooks) has the exact rule and the way out. No option of the Cursor CLI is known that ignores the rules of the workspace, so the CLI can still load rules from the checkout of the pull request. This is a residual risk (D-56). The module `claude-code` does better here. See the [README of claude-code](../../claude-code/README.md).
 - **Real `git`.** An agent can call the real `git`. The engine guards this with its own rules (D-29, D-37).
 
 ### What was checked
@@ -144,7 +147,7 @@ The Cursor CLI changes often, so this list is honest about the sources of each f
 | Recorded output of the real CLI 2026.12.10-878bda3 (one small run with the cheapest model, in `test/fixtures/2026.12.10-878bda3/`) | A good run with exit code 0 and a final `result` event with `is_error` false. The version text. |
 | The real stderr of the same CLI (in `test/real-runs.test.ts`) | A wrong `--api-key` and a wrong `--model` give exit code 1 and the texts above. An unknown option gives exit code 1. The program starts with an empty environment. |
 | Fixtures written by hand from the public docs (`test/fixtures/2025.10.02-handwritten/`) | The error texts for a status 503 and a stream without a `result` event. The CLI was never seen to print them. |
-| Not checked with a real CLI | a rate limit text, a real 429 or 5xx answer, an edit run with real tools in 2026.12.10, a `.cmd` file on Windows, newer CLI versions and the loading of rules during a review request. |
+| Not checked with a real CLI | a rate limit text, a network error text, a real 429 or 5xx answer, an edit run with real tools in 2026.12.10, a `.cmd` file on Windows, newer CLI versions and the loading of rules during a review request. |
 
 A test never starts the real CLI. The tests use a fake program that prints the fixture lines.
 
