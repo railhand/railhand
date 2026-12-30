@@ -146,7 +146,8 @@ export async function closeSubtask(ctx: ExecContext, action: CloseSubtaskAction)
   const env = await partFolder(ctx, action.storyKey, action.part);
   const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'tracker', target: env.subTaskKey, action: 'close-subtask', idempotencyKey: action.idempotencyKey };
   await externalWrite(ctx, event, () => ctx.ports.tracker.closeSubTask(env.subTaskKey));
-  await ctx.update(action.storyKey, (record) => {
+  // The sub-task is closed now, so an open status write of the part must not run any more.
+  await statusWritten(ctx, action.storyKey, env.subTaskKey, (record) => {
     findPart(record, action.part).removed = true;
   });
 }

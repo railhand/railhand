@@ -107,3 +107,12 @@ test('a used resume request does not resume a part that blocked after it', async
   const { actions } = await h.tick(KEY);
   assert.ok(!actions.some((action) => action.kind === 'set-part-state' && action.reason === 'resume'));
 });
+
+test('a removed sub-task keeps no open status write, so a later sync cannot reopen it', async (t) => {
+  const h = await setupStory(t, 'IMPLEMENTING', [partOf(1, { state: 'CODING' })]);
+  failStatus(h);
+  await h.executor.execute([{ kind: 'set-part-state', storyKey: KEY, part: 1, to: 'BLOCKED', stateBefore: 'CODING', reason: 'the gates failed', idempotencyKey: 'p1' }]);
+  await h.executor.execute([{ kind: 'close-subtask', storyKey: KEY, part: 1, idempotencyKey: 'c1' }]);
+  assert.deepEqual((await h.record(KEY)).due, []);
+  assert.deepEqual(h.executor.openStatusStories(), []);
+});
