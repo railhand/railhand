@@ -35,7 +35,7 @@ copilot --version
 
 ## Common problems
 
-The `agent.log` file of a run holds the full output of the program. It is in the run folder `<story or part folder>/logs/agents/<unit id>/`. Read it first for any run problem. The cost is in the file `copilot-usage.json` of the same folder. When the cost is missing or partial, the log has one line with the text "AI credits".
+The `agent.log` file of a run holds the full output of the program. It is in the run folder `<story or part folder>/logs/agents/<unit id>/`. Read it first for any run problem. The CLI writes the cost to the file `copilot-usage.json` in the same folder. The module reads this file and then removes it. When the cost is missing or partial, the log has one line with the text "AI credits".
 
 | Problem | Message or sign | Cause | Fix |
 |---|---|---|---|

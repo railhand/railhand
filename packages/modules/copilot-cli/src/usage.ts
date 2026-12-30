@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 
 /** The file name of the usage statistics in the run folder. The CLI writes it at the end of a run (`--usage-output-file`). */
 export const USAGE_FILE = 'copilot-usage.json';
@@ -20,6 +20,11 @@ export interface Usage {
 /** The path of the usage file of a run. */
 export function usagePath(runDir: string): string {
   return `${runDir.replace(/[\\/]+$/, '')}/${USAGE_FILE}`;
+}
+
+/** Removes the usage file of a run folder. A missing file is no problem, and a link is removed and not its target. */
+export async function removeUsage(runDir: string): Promise<void> {
+  await rm(usagePath(runDir), { recursive: true, force: true });
 }
 
 /** The value of `--max-ai-credits` for a cost limit in USD (AC-1304.7). */

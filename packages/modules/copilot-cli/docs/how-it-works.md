@@ -125,17 +125,18 @@ Every outcome has the log file and, when the CLI gave them, the session ID and t
 
 ## Files and data
 
-The module has no `dataDir` and writes no file except one.
+The module has no `dataDir`. In the run folder it writes `agent.log`, and it removes the usage file of the CLI.
 
 | File | Who writes it | Where |
 |---|---|---|
 | `agent.log` | the module | the run folder `<story or part folder>/logs/agents/<unit id>/` |
 | `prompt.md`, `context/`, `output-schema.json`, `skills/` | the engine | the same run folder |
 | `result.json` | the agent | the same run folder |
+| `copilot-usage.json` | the `copilot` program | the same run folder. The module reads it and removes it. |
 
 The module creates `agent.log` empty at the start and adds each line at once. So you can read it while the run goes on, and it stays after a stop. A write error is logged as a warning, and the run goes on. The module masks secrets in each line before it writes the line. So a killed orchestrator leaves no plain token in the file. After the run, the engine masks the whole file again, also a secret of more than one line.
 
-The module keeps nothing in memory between runs. It reads no environment variable of its own and no file.
+The module keeps nothing in memory between runs. It reads no environment variable of its own. The only file that it reads is `copilot-usage.json`.
 
 ## Limits and safety
 

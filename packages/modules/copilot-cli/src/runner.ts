@@ -5,7 +5,7 @@ import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, Mo
 import { buildArgs, SKILLS_DIR, skillsEnv } from './args.ts';
 import { decideOutcome, maskFinished } from './outcome.ts';
 import { StreamParser } from './stream.ts';
-import { readUsage } from './usage.ts';
+import { readUsage, removeUsage } from './usage.ts';
 
 /** What the runner uses of the module context. */
 export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask'>;
@@ -107,6 +107,8 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
   const logFile = join(input.runDir, 'agent.log');
   const args = buildArgs(input, { ...(options.extraArgs === undefined ? {} : { extraArgs: options.extraArgs }), ...(options.toolFlags === undefined ? {} : { toolFlags: options.toolFlags }) });
   const parser = new StreamParser();
+  // A new try uses the same run folder. A usage file of an earlier try would give its cost to this run.
+  await removeUsage(input.runDir);
   const log = await openLog(ctx, logFile);
   const recentErrors: string[] = [];
   const stopEarly = new AbortController();
@@ -144,5 +146,7 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
     return { ...decision.outcome, ...cost, logFile };
   } finally {
     await log.close();
+    // The read-only guard of the engine refuses a new file in the run folder. A failed removal keeps the result of the run, and the guard then names the file.
+    await removeUsage(input.runDir).catch(() => undefined);
   }
 }
