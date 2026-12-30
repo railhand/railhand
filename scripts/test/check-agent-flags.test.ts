@@ -116,6 +116,30 @@ test('TC-1316 checkAgentFlags asks for a build when the cli is not built', async
   assert.ok(lines.some((line) => line.includes('npm run build')));
 });
 
+/** A stand-in for the built cli. `doctor` warns about each word of `extraArgs` only when `detects` is true. */
+function fakeCli(detects: boolean): string {
+  return [
+    "const config = JSON.parse(require('node:fs').readFileSync(process.argv[process.argv.indexOf('--config') + 1], 'utf8'));",
+    "const block = config.claudeCode ?? config.cursorCli ?? config.copilotCli ?? {};",
+    "console.log('Module checks:');",
+    "console.log('  ' + config.modules.agent + ': ok (ready)');",
+    `if (${String(detects)}) for (const flag of block.extraArgs ?? []) console.log('    warning: This CLI does not know the flag ' + flag + '.');`,
+  ].join('\n');
+}
+
+test('TC-1316 main passes when doctor knows all flags and still reports a flag that does not exist', async (t) => {
+  const root = await makeTree(t, { 'packages/cli/dist/bin.js': fakeCli(true) });
+  const lines: string[] = [];
+  assert.equal(await main(root, [], (line) => lines.push(line)), 0, lines.join('\n'));
+});
+
+test('TC-1316 main fails when doctor cannot report a flag that does not exist', async (t) => {
+  const root = await makeTree(t, { 'packages/cli/dist/bin.js': fakeCli(false) });
+  const lines: string[] = [];
+  assert.equal(await main(root, [], (line) => lines.push(line)), 1);
+  for (const agent of AGENTS) assert.ok(lines.some((line) => line.startsWith(`FAIL: ${agent}: doctor did not report the flag --railhand-flag-canary`)), agent);
+});
+
 test('TC-1316 main refuses an unknown agent name', async () => {
   const lines: string[] = [];
   assert.equal(await main('/nonexistent', ['no-such-agent'], (line) => lines.push(line)), 2);
