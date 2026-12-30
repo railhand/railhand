@@ -63,7 +63,7 @@ Run `npm run build` first for all three.
 
 | Script | Command | What it does |
 |---|---|---|
-| `scrub-fixture.ts` | `npm run scrub-fixture -- [--check] <file or folder>...` | AC-1307.3 and TC-1312. Replaces tokens, email addresses and home folders in recorded fixtures with placeholders. Rewrites files in place. With `--check` it only reports |
+| `scrub-fixture.ts` | `npm run scrub-fixture -- [--check] <file or folder>...` | AC-1307.3 and TC-1312. Replaces tokens, email addresses and home folders in recorded fixtures with placeholders, also the user name in an encoded project path such as `-Users-jdoe-project`. Rewrites files in place. With `--check` it only reports |
 | `release-versions.ts` | `npm pkg get version --workspaces --json \| node scripts/release-versions.ts <tag>` | FR-1004. The version check of the `guard` job of the release. Exit code 1 when a package has another version than the tag, or when npm gave no list. It reads the list of npm 11 and of npm 12, and needs no `npm ci` |
 | `publish-missing.ts` | `node scripts/publish-missing.ts --tag <dist-tag>` | AC-1004.2 and TC-1009. Used by the release job when `npm publish --workspaces` fails. Publishes with provenance each public workspace package whose version is not on the registry yet. Needs `npm run build` and the publish rights of the release job |
 | `bundle-deps.ts` | `node scripts/bundle-deps.ts` | AC-1004.3 and TC-1010. Copies each bundled dependency of a workspace package into the `node_modules` folder of that package. Without it npm leaves the dependency out of the package without an error. Used by the release job before the publish |

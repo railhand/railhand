@@ -94,3 +94,25 @@ test('scrub-fixture replaces a Slack webhook URL, an npm token and a Basic autho
   assert.equal(out.count, 3);
   assert.equal(scrubText(out.text).count, 0);
 });
+
+test('TC-1312 scrub-fixture replaces the user name in the encoded project path of a recording', () => {
+  const line = '{"cwd":"/Users/jdoe/scratch/x","memory_paths":{"auto":"/Users/jdoe/.claude/projects/-Users-jdoe-scratch-x/memory/"}}';
+  const out = scrubText(line);
+  assert.equal(out.text, '{"cwd":"/Users/user/scratch/x","memory_paths":{"auto":"/Users/user/.claude/projects/-Users-user-scratch-x/memory/"}}');
+  assert.equal(out.count, 3);
+  assert.equal(scrubText(out.text).count, 0);
+});
+
+test('TC-1312 scrub-fixture replaces an encoded user name with other characters as a whole, for Linux and Windows too', () => {
+  const lines = [
+    'cwd /home/jdoe/x, also /home/jdoe.x/y',
+    'linux -home-jdoe-x-y and -home-jdoe-x',
+    'C:\\\\Users\\\\Jane_Roe\\\\x saved in C--Users-Jane-Roe-x',
+    'a folder -home-jdoex-y of another name stays',
+  ].join('\n');
+  const out = scrubText(lines);
+  assert.equal(
+    out.text,
+    ['cwd /home/user/x, also /home/user/y', 'linux -home-user-y and -home-user', 'C:\\\\Users\\\\user\\\\x saved in C--Users-user-x', 'a folder -home-jdoex-y of another name stays'].join('\n'),
+  );
+});
