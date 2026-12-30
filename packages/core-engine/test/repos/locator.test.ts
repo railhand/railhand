@@ -163,3 +163,29 @@ test('TC-822 a clone of the orchestrator is never taken for a repository of the 
   const alone = new RepositoryLocator({ cloneRoot, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: CONFIG });
   assert.equal(await alone.locate('lib', { targetPath: join(cloneRoot, '.knowledge', 'app') }), undefined);
 });
+
+test('TC-822 a failed pull or fetch keeps the repository, reads the last fetched origin and logs a warning', async (t) => {
+  const f = await fixture(t);
+  // A local commit on `main` and another one on the remote: `git pull --ff-only` fails.
+  const other = join(f.root, 'other-clone');
+  await runGit(['clone', f.remote, other]);
+  await writeFile(join(other, 'README.md'), 'from the remote\n');
+  await runGit(['commit', '-am', 'remote work'], { cwd: other });
+  await runGit(['push', 'origin', 'main'], { cwd: other });
+  await writeFile(join(f.related, 'local.txt'), 'local work\n');
+  await runGit(['add', '.'], { cwd: f.related });
+  await runGit(['commit', '-m', 'local work'], { cwd: f.related });
+  const lines: string[] = [];
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), logger: logger(lines), hosts: [], config: CONFIG });
+  const diverged = await locator.locate('lib', { targetPath: f.target });
+  assert.ok(diverged !== undefined);
+  assert.equal(diverged.readFromRemote, true);
+  assert.equal(await locator.readFile(diverged, 'README.md'), 'from the remote\n');
+  assert.equal(await readFile(join(f.related, 'README.md'), 'utf8').then((text) => text.replaceAll('\r\n', '\n')), 'one\n');
+  // The remote is gone and the branch is another one: `git fetch` fails.
+  await runGit(['checkout', '-b', 'feature'], { cwd: f.related });
+  await runGit(['remote', 'set-url', 'origin', join(f.root, 'moved.git')], { cwd: f.related });
+  const offline = await locator.locate('lib', { targetPath: f.target });
+  assert.equal(offline?.readFromRemote, true);
+  assert.equal(lines.filter((line) => line.startsWith('warn:The related repository could not be updated')).length, 2);
+});
