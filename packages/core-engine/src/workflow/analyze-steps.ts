@@ -66,7 +66,9 @@ function gatePassed(ctx: StepContext, review: RequirementsReview, handle: string
   const kind = storyKindOf(ctx, review);
   const changes: RecordPatch = { ...(record.repository === repository ? {} : { repository }), ...(kind === record.kind ? {} : { kind }) };
   const patch = Object.keys(changes).length === 0 ? undefined : changes;
-  const analysed = review.targetRepository === repository ? review : { ...review, targetRepository: repository };
+  // `requirements.md` names the kind that Gate 1 checks, so the spec writer writes the sections of that kind (AC-319.1).
+  // A `pr-fix` story never gets here, and a review has no such kind.
+  const analysed = { ...review, targetRepository: repository, ...(kind === 'pr-fix' ? {} : { kind }) };
   return [
     { kind: 'write-requirements', storyKey: record.key, review: analysed },
     setState(ctx, 'SPEC_DRAFTING', 'requirements are clear, Gate 0 passed', { handle, ...(patch === undefined ? {} : { patch }) }),

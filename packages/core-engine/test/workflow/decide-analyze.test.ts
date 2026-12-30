@@ -155,3 +155,11 @@ test('TC-2318 a story after Gate 0 with an SSH URL as repository asks Q-REPOSITO
   assert.equal(must(actions, 'set-state').stateBefore, 'SPEC_DRAFTING');
   assert.equal(find(actions, 'prepare-knowledge'), undefined);
 });
+
+test('requirements.md names the story kind that Gate 1 checks, also when the analysis says another kind', () => {
+  const outcome = unitDone('analyze-requirements', review({ kind: 'feature' }));
+  const obs = buildObs({ outcomes: [outcome], issue: { text: 'It fails.', isFinal: false, type: 'Bug' } });
+  const actions = decide(readyRecord('ANALYZING', { kind: 'feature' }), obs, cfg, NOW);
+  assert.equal(must(actions, 'set-state').patch?.kind, 'bug');
+  assert.equal(must(actions, 'write-requirements').review.kind, 'bug');
+});
