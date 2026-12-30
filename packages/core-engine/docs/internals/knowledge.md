@@ -68,7 +68,7 @@ An agent writes the text of a knowledge file, so the engine checks it before it 
 3. A file that fails the checks is not saved. The old file stays, and the log tells the reason.
 
 A `profile.md` of an agent is also checked as the engine reads it. Its front matter must be valid YAML with values of the right type, for example a text in `env` and in each command. Else it is not saved.
-4. The old version moves to `history/` so that a running story can read the version it started with.
+4. A copy of the old version goes to `history/` so that a running story can read the version it started with. The new text then replaces the file in one step, so the file is never missing. A best-practices file of a technology that left the profile moves to `history/`.
 
 ## The profile gate and the approval
 

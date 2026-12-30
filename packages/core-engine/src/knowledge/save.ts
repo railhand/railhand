@@ -109,7 +109,7 @@ export function checkCoreContent(ctx: KnowledgeContext, kind: CoreKind, content:
 
 /**
  * Saves the new content of a core file (AC-505, AC-507.3): sets the owned front matter, runs the checks,
- * moves the old file to `history/` and writes the new one atomically. When a check fails nothing is written.
+ * copies the old file to `history/` and writes the new one atomically over it. When a check fails nothing is written.
  */
 export async function saveCoreFile(ctx: KnowledgeContext, store: KnowledgeStore, kind: CoreKind, content: string, previous: KnowledgeFile | undefined): Promise<SaveResult> {
   const { text, now } = coreText(ctx, kind, content, previous);
@@ -118,7 +118,7 @@ export async function saveCoreFile(ctx: KnowledgeContext, store: KnowledgeStore,
   if (unreadable.length > 0) return { ok: false, message: `${name} was not saved: ${unreadable.join('. ')}` };
   const findings = await checkBeforeSave(text, kind, ctx.options.config.knowledge.maxFileKb, ctx.scan);
   if (findings.length > 0) return { ok: false, message: `${name} was not saved: ${describeFindings(findings)}` };
-  if (previous !== undefined) await store.archive(name, now);
+  if (previous !== undefined) await store.copyToHistory(name, now);
   await store.write(name, text);
   return { ok: true, updated: now };
 }

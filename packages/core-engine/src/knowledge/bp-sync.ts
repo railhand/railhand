@@ -132,7 +132,7 @@ async function mergeOne(ctx: KnowledgeContext, store: KnowledgeStore, refs: read
     ctx.warnings.push(message);
     return;
   }
-  if (existing !== undefined) await store.archive(name, now);
+  if (existing !== undefined) await store.copyToHistory(name, now);
   await store.write(name, text);
   if (!chosen.exact) await notifyMissing(ctx, tech, chosen.line);
 }

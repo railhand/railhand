@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CoreConfigSchema } from '../../src/config/core-schema.ts';
+import { KnowledgeStore } from '../../src/knowledge/files.ts';
 import { knowledgeDirOf } from '../../src/knowledge/kinds.ts';
-import { approveAndPrepare, knowledge, makeRig, profileText, REPO, rulesText, STORY } from './service-helpers.ts';
+import { atomicWrite } from '../../src/platform/files.ts';
+import { approveAndPrepare, knowledge, libraryFile, makeRig, profileText, REPO, rulesText, STORY } from './service-helpers.ts';
 import type { Rig } from './service-helpers.ts';
 import type { RefreshCall } from '../../src/knowledge/types.ts';
 
@@ -156,4 +158,34 @@ test('the refresh of an unreadable profile gets the reason for its repair run', 
   assert.match(problems[0]?.join() ?? '', /profile\.md has no valid front matter/);
   assert.match(problems[1]?.join() ?? '', /env\.CI/);
   assert.match(problems[2]?.join() ?? '', /commands\.lint/);
+});
+
+/** Makes the write of one knowledge file fail, like a kill between the history step and the write of a save. */
+function failWriteOf(t: Parameters<typeof makeRig>[0], file: string): void {
+  t.mock.method(KnowledgeStore.prototype, 'write', async function (this: KnowledgeStore, name: string, text: string) {
+    if (name === file) throw new Error('killed before the write');
+    await atomicWrite(this.path(name), text);
+  });
+}
+
+test('a save that stops after the history step keeps the current file', async (t) => {
+  const rig = await readyRig(t);
+  rig.clock.advance(8 * 86_400_000);
+  rig.units.refreshQueue = standardsChange('The new rule text.');
+  failWriteOf(t, 'standards.md');
+  await assert.rejects(rig.service.prepare(REPO, STORY), /killed before the write/);
+  assert.match(await readFile(join(dirOf(rig.root), 'standards.md'), 'utf8'), /The rule text\./);
+  assert.ok((await readdir(join(dirOf(rig.root), 'history'))).includes('standards-2026-10-28T10-00-00Z.md'));
+});
+
+test('a best-practices save that stops after the history step keeps the current file', async (t) => {
+  const rig = await readyRig(t);
+  const file = join(dirOf(rig.root), 'best-practices', 'spring-boot.md');
+  const before = await readFile(file, 'utf8');
+  rig.provider.files.set('spring-boot/common.md', libraryFile('2026-10-05', '### BP-SPRING-001 A newer rule\nText.\n'));
+  failWriteOf(t, 'best-practices/spring-boot.md');
+  const result = await rig.service.prepare(REPO, STORY);
+  assert.equal(result.status, 'ready');
+  assert.match(result.warnings.join('\n'), /killed before the write/);
+  assert.equal(await readFile(file, 'utf8'), before);
 });
