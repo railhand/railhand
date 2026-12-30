@@ -176,7 +176,7 @@ async function undo(gitDir: string, { path, before, exists }: Change): Promise<{
     const done = await restore(gitDir, path, before);
     return { text: `.git/${path} was ${what}${done ? ' and restored' : ' and could not be restored'}`, done };
   } catch (error) {
-    return { text: `.git/${path} was ${what} and could not be restored: ${errorMessage(error)}`, done: false };
+    return { text: `.git/${path} was ${what} and could not be ${before === undefined ? 'removed' : 'restored'}: ${errorMessage(error)}`, done: false };
   }
 }
 
@@ -202,10 +202,14 @@ export async function checkGitState(state: GitState): Promise<string[]> {
   const now = await readEntries(state.gitDir);
   const problems = now.unreadable.map((path) => `.git/${path} cannot be read`);
   let safe = problems.length === 0;
+  const stuck: string[] = [];
   for (const change of changesOf(state.entries, now)) {
+    // A new link that could not be removed would lead a restore below it to the target of the link.
+    if (stuck.some((path) => change.path.startsWith(`${path}/`))) continue;
     const undone = await undo(state.gitDir, change);
     problems.push(undone.text);
     safe &&= undone.done;
+    if (!undone.done && change.before === undefined) stuck.push(change.path);
   }
   problems.sort();
   if (!safe) throw unsafe(`The git settings of the checkout are not safe, do not use it again: ${dirname(state.gitDir)}`, problems);

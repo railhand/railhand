@@ -278,3 +278,26 @@ test('a mark that a file had before the run stays', async (t) => {
   assert.deepEqual(await checkGitState(state), []);
   assert.equal(await gitOut(kit.checkout, 'ls-files', '-v', 'src/A.kt'), 'S src/A.kt');
 });
+
+test('a new link that cannot be removed does not lead a restore to another folder', { skip: noModes }, async (t) => {
+  const kit = await makeRunner(t);
+  await gitCheckout(kit.checkout);
+  const modules = join(kit.checkout, '.git', 'modules');
+  await mkdir(join(modules, 'lib'), { recursive: true });
+  await writeFile(join(modules, 'lib', 'config'), '[core]\n');
+  const state = await snapshotGitState(kit.checkout);
+  assert.ok(state !== undefined);
+  const outside = join(kit.workDir, 'outside');
+  await mkdir(outside, { recursive: true });
+  await writeFile(join(outside, 'config'), 'keep\n');
+  await rm(join(modules, 'lib'), { recursive: true });
+  await symlink(outside, join(modules, 'lib'));
+  await chmod(modules, 0o500);
+  // The mode is set back here, because the temp folder is removed before any later `t.after` hook.
+  try {
+    await assert.rejects(checkGitState(state), isPermanent);
+    assert.equal(await readFile(join(outside, 'config'), 'utf8'), 'keep\n');
+  } finally {
+    await chmod(modules, 0o755);
+  }
+});
