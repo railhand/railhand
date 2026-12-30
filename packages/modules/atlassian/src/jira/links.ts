@@ -30,7 +30,8 @@ export async function setBlockedBy(session: JiraSession, key: string, blockedBy:
   for (const blocker of ours) {
     const id = existing.get(blocker);
     if (id !== undefined && !blockedBy.includes(blocker)) {
-      await session.client.json('jira', 'DELETE', `/rest/api/3/issueLink/${encodeURIComponent(id)}`);
+      // HTTP 404 means that the link is gone already, for example after a repeated DELETE whose first answer was lost.
+      await session.client.jsonOrUndefined('jira', 'DELETE', `/rest/api/3/issueLink/${encodeURIComponent(id)}`);
       next.delete(blocker);
     }
   }

@@ -2,7 +2,7 @@ import type { ConfigChange } from '@railhand/core-api';
 import type { JiraConfig } from '../config.ts';
 import type { JiraStatus } from '../jira/workflow.ts';
 import { INHERIT, NONE, configValueOf } from './choices.ts';
-import { blockOf, blockPath, type TransitionRow, type WorkflowDraft } from './draft.ts';
+import { blockOf, blockPath, fieldKey, type TransitionRow, type WorkflowDraft } from './draft.ts';
 import { PART_STATES, STORY_STATES } from './states.ts';
 
 /** The block of the scope as it goes into the config (AC-1811.12). Keys of an empty map are left out. */
@@ -43,12 +43,16 @@ export function typedValue(row: TransitionRow): string | number | boolean | unde
   return row.value;
 }
 
-/** The values of `transitionFields` that are a list or an object. They are copied unchanged (AC-1811.13). */
-function keptFields(config: JiraConfig, scope: string): Record<string, Record<string, unknown>> {
+/**
+ * The values of `transitionFields` that have no row: a list, an object or `null` (which clears a field). They are copied
+ * unchanged (AC-1811.13), but only when the file owns them.
+ */
+function keptFields(config: JiraConfig, model: WorkflowDraft): Record<string, Record<string, unknown>> {
   const kept: Record<string, Record<string, unknown>> = {};
-  for (const [status, fields] of Object.entries(blockOf(config, scope)?.transitionFields ?? {})) {
+  const outside = new Set(model.outside.fields);
+  for (const [status, fields] of Object.entries(blockOf(config, model.scope)?.transitionFields ?? {})) {
     for (const [field, value] of Object.entries(fields)) {
-      if (typeof value !== 'object' || value === null) continue;
+      if (typeof value !== 'object' || outside.has(fieldKey(status, field))) continue;
       (kept[status] ??= {})[field] = structuredClone(value);
     }
   }
@@ -56,7 +60,7 @@ function keptFields(config: JiraConfig, scope: string): Record<string, Record<st
 }
 
 function transitionFieldsOf(model: WorkflowDraft, config: JiraConfig, statuses: readonly JiraStatus[], existing: ReadonlySet<string>): Record<string, Record<string, unknown>> {
-  const result = keptFields(config, model.scope);
+  const result = keptFields(config, model);
   for (const row of model.transitionFields) {
     const status = configValueOf(row.status, statuses, existing);
     const value = typedValue(row);

@@ -31,3 +31,19 @@ test('check() has no attachment warning when the account may delete its own atta
   const result = await provider.check(made.instance);
   assert.equal(result.warnings?.some((entry) => entry.includes('delete')), false);
 });
+
+test('check() warns about each key of a status map that is not a state, and stays ok', async (t) => {
+  const jira = {
+    workflow: { story: { HUMAN_REVIW: 'Done', HUMAN_REVIEW: 'Done' }, subTask: { coding: 'Done' } },
+    projects: { PAY: { workflow: { story: { CODING: '' }, subTask: { CODING: '' } } } },
+  };
+  const made = await makeOnFake(t, new FakeJira(), { config: { jira } });
+  const result = await provider.check(made.instance);
+  assert.equal(result.ok, true);
+  const warnings = (result.warnings ?? []).filter((entry) => entry.includes('is not a state'));
+  assert.deepEqual(warnings.map((entry) => entry.split(', which')[0]), [
+    'jira.workflow.story has the key "HUMAN_REVIW"',
+    'jira.workflow.subTask has the key "coding"',
+    'jira.projects.PAY.workflow.story has the key "CODING"',
+  ]);
+});

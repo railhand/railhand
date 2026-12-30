@@ -83,3 +83,29 @@ test('TC-1810 a comment with a long text is posted below the Jira limit and keep
   assert.ok(textOf(body).length < 32_767);
   assert.equal(textOf(content[content.length - 1] ?? { type: 'x' }), 'railhand:PAY-1:blocked-1');
 });
+
+/** All nodes of a document, the root included. */
+function allNodes(node: AdfNode): AdfNode[] {
+  return [node, ...(node.content ?? []).flatMap(allNodes)];
+}
+
+test('TC-1811 a task list with empty lines between the items shows each box once', () => {
+  const adf = markdownToAdf('- [ ] a\n\n- [x] b');
+  assert.deepEqual(allNodes(adf).filter((node) => node.type === 'paragraph').map(textOf), ['[ ] a', '[x] b']);
+});
+
+test('TC-1811 a table with an empty cell inside a list item gives no empty text node', () => {
+  const adf = markdownToAdf('- | |\n  |-|\n  | |');
+  assert.deepEqual(allNodes(adf).filter((node) => node.type === 'text' && node.text === ''), []);
+});
+
+test('TC-1811 a list item that starts with a nested list gets an empty paragraph first', () => {
+  const adf = markdownToAdf('- - nested first');
+  const item = adf.content[0]?.content?.[0];
+  assert.deepEqual(item?.content?.map((node) => node.type), ['paragraph', 'bulletList']);
+});
+
+test('TC-1811 a linked image keeps only the outer link', () => {
+  const adf = markdownToAdf('[![build](https://img.yourcompany.example/b.svg)](https://ci.yourcompany.example/run)');
+  assert.deepEqual(allNodes(adf).filter((node) => node.type === 'text').map((node) => [node.text, node.marks]), [['build', [{ type: 'link', attrs: { href: 'https://ci.yourcompany.example/run' } }]]]);
+});

@@ -22,6 +22,8 @@ export interface Outside {
   final?: string[];
   /** The variable that gives a key, by the key (`story.REVIEWED`, `subTask.DONE`, `answered` or `final`). A variable wins over the file (D-75). */
   variables: Record<string, string>;
+  /** The entries of `transitionFields` that the file does not own, as `fieldKey`. They get no row and are not written. */
+  fields?: string[];
 }
 
 /**
@@ -95,10 +97,33 @@ function ownedMap(
   return { own, outside };
 }
 
-function rowsOfBlock(block: WorkflowConfig): TransitionRow[] {
+/** One entry of `transitionFields` (a status and a field) as one text. */
+export function fieldKey(status: string, field: string): string {
+  return JSON.stringify([status, field]);
+}
+
+/** True when the config file gives this value. For a map it is enough that the file gives one part of it. */
+function fileGives(sourceOf: SourceOf, path: readonly string[], value: unknown): boolean {
+  const isMap = typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length > 0;
+  if (!isMap) return owned(sourceOf, path);
+  return Object.entries(value).some(([key, child]) => fileGives(sourceOf, [...path, key], child));
+}
+
+/** The entries of `transitionFields` that a preset, a variable or an argument gives, so the file does not own them (AC-1811.5). */
+function outsideFields(block: WorkflowConfig, base: string[], sourceOf: SourceOf): string[] {
+  return Object.entries(block.transitionFields).flatMap(([status, fields]) =>
+    Object.entries(fields)
+      .filter(([field, value]) => !fileGives(sourceOf, [...base, 'transitionFields', status, field], value))
+      .map(([field]) => fieldKey(status, field)),
+  );
+}
+
+/** One row for each text, number and boolean of `transitionFields`, without the entries in `skip`. */
+function rowsOfBlock(block: WorkflowConfig, skip: ReadonlySet<string>): TransitionRow[] {
   const rows: TransitionRow[] = [];
   for (const [status, fields] of Object.entries(block.transitionFields)) {
     for (const [field, value] of Object.entries(fields)) {
+      if (skip.has(fieldKey(status, field))) continue;
       if (typeof value === 'string') rows.push({ status: textChoice(status), field, type: 'text', value });
       else if (typeof value === 'number') rows.push({ status: textChoice(status), field, type: 'number', value: String(value) });
       else if (typeof value === 'boolean') rows.push({ status: textChoice(status), field, type: 'boolean', value: String(value) });
@@ -143,7 +168,8 @@ export function draftFromConfig(config: JiraConfig, scope: string, referenceProj
   const variables: Record<string, string> = {};
   const story = ownedMap(block.story, [...base, 'story'], sourceOf, variables);
   const subTask = ownedMap(block.subTask, [...base, 'subTask'], sourceOf, variables);
-  const outside: Outside = { story: story.outside, subTask: subTask.outside, variables };
+  const fields = outsideFields(block, base, sourceOf);
+  const outside: Outside = { story: story.outside, subTask: subTask.outside, variables, fields };
   const lists = listKeys(block, base, sourceOf, outside);
   return {
     ...model,
@@ -152,7 +178,7 @@ export function draftFromConfig(config: JiraConfig, scope: string, referenceProj
     answered: lists.answered,
     finalInherit: lists.finalInherit,
     final: (lists.final ?? effectiveFinal).map(textChoice),
-    transitionFields: rowsOfBlock(block),
+    transitionFields: rowsOfBlock(block, new Set(fields)),
     outside,
   };
 }

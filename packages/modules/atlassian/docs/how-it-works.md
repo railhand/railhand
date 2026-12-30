@@ -63,7 +63,7 @@ These methods find stories and read what people change.
 - Find new stories. The method `findStarts` searches with the JQL `labels = "railhand" ORDER BY created DESC`. An issue is a start when it has no property `railhand`, or when its property has no record yet. The owner is the person who added the label. When the change log has no such entry, the owner is the reporter, else `unknown`.
 - Accept a story. The method `acceptStart` writes the property with the owner. From then on the issue is a tracked story.
 - Poll for changes. The method `listChanged` runs one query for each poll. It uses the time of the last good poll minus 5 minutes, in the time zone of your Jira user. The first poll has no time filter. A changed sub-task gives the key of its story.
-- Read an issue. The method `readIssue` reads the title, the text, the comments, the links, the attachments, the labels and the priority. A type of `jira.bugIssueTypes` gives the kind `bug`. The priority is the position in the Jira priority list from 1 to 5, and a missing priority is 3.
+- Read an issue. The method `readIssue` reads the title, the text, the comments, the links, the attachments, the labels and the priority. It does not list the module's own file `state-history.json`. A type of `jira.bugIssueTypes` gives the kind `bug`. The priority is the position in the Jira priority list from 1 to 5, and a missing priority is 3.
 - Read signals. The method `readSignals` compares the Jira status with the expected one. It reads the status in this order: `Needs Refinement` gives `needs-refinement`, the answered status gives `answered`, `BLOCKED` gives `pause` and a status of `jira.workflow.final` gives `final`. Any other change is only logged.
 - Find a person. The method `findUserByEmail` takes only an active account of the type `atlassian`. The method `currentUser` gives the account of `atlassian.userEmail`, else the user of the credentials.
 - Change the status. The method `setStatus` is explained in the next part.
@@ -80,14 +80,14 @@ A value is a status name or a status ID. The name ignores case. An empty value `
 4. It sends the transition once. It adds the fields of `jira.workflow.transitionFields` for the target status, for example `resolution`. The values of `resolution` and `priority` go as `{ name }`, and other values go as you wrote them.
 5. When no transition leads straight to the target, it fails with a permanent error that starts with `BLOCKED:` and names both statuses. The engine then blocks the story or the part.
 
-When `NEEDS_REFINEMENT` maps to a status that the project does not have, the module adds the label `ai-needs-refinement` instead. A person who replaces it with `ai-refined` gives the signal `answered`. Any later `setStatus` of the story removes both labels.
+When `NEEDS_REFINEMENT` maps to `""` or to a status that the project does not have, the module adds the label `ai-needs-refinement` instead. A person who replaces it with `ai-refined` gives the signal `answered`. The label `ai-refined` also gives `answered` when the project has no answered status. Any later `setStatus` of the story to another state removes both labels.
 
 ### State in issue properties
 
 The `StateStore` keeps the record of a story in the Jira issue property `railhand`, so no database is needed.
 
 - Save. The method `save` writes the record with the last 20 history entries. It adds 1 to `revision`. With more than 20 entries it first uploads the full history as the attachment `state-history.json`.
-- Load. The method `load` reads the property. When the history is longer than the entries in the property, it reads the attachment with the highest ID. A missing attachment gives a warning and the last entries only.
+- Load. The method `load` reads the property. When the history is longer than the entries in the property, it reads the attachment with the highest ID. A copy with content that does not fit the record is skipped, and the next older copy is read. A missing attachment gives a warning and the last entries only. A failed download, for example HTTP 503, fails the load, and the engine tries again later.
 - List. The method `listActive` searches for the label and reads the property of each issue. It skips stories in `DONE` or `CANCELLED`.
 
 ### Question rounds as comments

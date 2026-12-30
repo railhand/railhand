@@ -61,10 +61,31 @@ export class AtlassianClient {
     return this.ctx.http.request(await this.url(product, path, options.query), await this.init(method, options));
   }
 
+  /**
+   * Waits for the body of an answer. `ctx.http` maps only the errors up to the answer headers, so a connection that
+   * drops or a time limit that ends during the body is mapped here to a `transient` error. A call that the caller
+   * stopped with its signal stays stopped.
+   */
+  private async readBody<T>(read: Promise<T>, path: string, signal?: AbortSignal): Promise<T> {
+    try {
+      return await read;
+    } catch (error) {
+      if (signal?.aborted === true) throw error;
+      throw this.ctx.error('transient', `The answer of the server to ${path} did not arrive in full: ${(error as Error).message}`);
+    }
+  }
+
   /** One call with a JSON answer. An empty answer (status 204) gives `undefined`. */
   async json<T>(product: Product, method: string, path: string, options: CallOptions = {}): Promise<T> {
-    const text = await (await this.call(product, method, path, options)).text();
-    return (text === '' ? undefined : JSON.parse(text)) as T;
+    const response = await this.call(product, method, path, options);
+    const text = await this.readBody(response.text(), path, options.signal);
+    if (text === '') return undefined as T;
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      // The parse error quotes the body, for example a login page of a proxy, so it is not passed on.
+      throw this.ctx.error('permanent', `The answer of the server to ${path} is not valid JSON. Check atlassian.siteUrl and any proxy.`);
+    }
   }
 
   /** Like `json`, but a 404 answer gives `undefined`. */
@@ -92,6 +113,6 @@ export class AtlassianClient {
   /** Downloads a file of Jira (an attachment) as bytes. */
   async download(path: string): Promise<Uint8Array> {
     const response = await this.call('jira', 'GET', path, { headers: { accept: '*/*' } });
-    return new Uint8Array(await response.arrayBuffer());
+    return new Uint8Array(await this.readBody(response.arrayBuffer(), path));
   }
 }

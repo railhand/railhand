@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { CommandIo, ExecOptions, ExecResult } from '@railhand/core-api';
 import { tokenFilePath } from '../src/auth/oauth2-3lo.ts';
 import { makeLoginCommand, type LoginOptions } from '../src/commands/login.ts';
@@ -237,4 +238,24 @@ test('a login that works never writes a token or the client secret to ctx.logs, 
   });
   assert.equal(run.code, 0, run.err);
   assert.doesNotMatch(JSON.stringify(rig.ctx.logs) + run.out + run.err, /access-1|refresh-1|secret-1/);
+});
+
+test('the command ends when the browser closes the connection before the token answer', { timeout: 20_000 }, async (t) => {
+  const rig = await makeRig(t);
+  rig.server.addRoute({ method: 'POST', path: '/slow/token', delayMs: 300, json: { access_token: 'access-1', expires_in: 3600, refresh_token: 'refresh-1' } });
+  const run = await login(rig, {
+    endpoints: { ...rig.endpoints, token: `${rig.server.url}/slow/token` },
+    openBrowser: async (url) => {
+      const target = redirectUrl(url, { code: 'code-1', state: stateOf(url) });
+      const socket = connect(Number(target.port), '127.0.0.1', () => {
+        socket.write(`GET ${target.pathname}${target.search} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n`);
+      });
+      socket.on('error', () => undefined);
+      // The tab is closed while the login asks for the tokens.
+      while (rig.server.requestsTo('POST', '/slow/token').length === 0) await delay(10);
+      socket.destroy();
+    },
+  });
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /Logged in/);
 });

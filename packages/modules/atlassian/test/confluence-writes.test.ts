@@ -124,3 +124,19 @@ test('a page title is cut at 255 characters', async (t) => {
   assert.ok(titles.some((title) => title.startsWith('PAY-1: long long')));
   assert.ok(titles.some((title) => title.startsWith('PAY-1 part 01: xxx')));
 });
+
+test('a heading with a very long run of spaces does not slow down the publish', { timeout: 30_000 }, async (t) => {
+  const fake = new FakeConfluence();
+  const { docs } = await setup(t, fake);
+  const started = Date.now();
+  await docs.publishSpec(KEY, buildSpecFiles({ index: `# a${' '.repeat(5000)}b\n\nText.\n` }));
+  assert.ok(Date.now() - started < 10_000);
+  assert.ok(fake.made().some((page) => page.title.startsWith('PAY-1: a ')));
+});
+
+test('the title of the root page is not taken from a line of a code block', async (t) => {
+  const fake = new FakeConfluence();
+  const { docs } = await setup(t, fake);
+  await docs.publishSpec(KEY, buildSpecFiles({ index: '```sh\n# install the tool\n```\n\n#\n\n## Discount endpoint ##\n' }));
+  assert.ok(fake.byTitle('PAY-1: Discount endpoint'), fake.made().map((page) => page.title).join(', '));
+});

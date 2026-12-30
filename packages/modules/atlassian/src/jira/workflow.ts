@@ -42,13 +42,22 @@ export interface ResolvedWorkflow {
   transitionFields: Record<string, Record<string, unknown>>;
 }
 
+/**
+ * The `transitionFields` of two layers. Status names ignore letter case (AC-1803.1), so a status of `layer` replaces
+ * the same status of `base` also when it is written in another case.
+ */
+function mergeFields(base: ResolvedWorkflow['transitionFields'], layer: ResolvedWorkflow['transitionFields']): ResolvedWorkflow['transitionFields'] {
+  const replaced = new Set(Object.keys(layer).map((status) => status.toLowerCase()));
+  return { ...Object.fromEntries(Object.entries(base).filter(([status]) => !replaced.has(status.toLowerCase()))), ...layer };
+}
+
 function mergeLayer(base: ResolvedWorkflow, layer: WorkflowConfig): ResolvedWorkflow {
   return {
     story: { ...base.story, ...layer.story },
     subTask: { ...base.subTask, ...layer.subTask },
     answered: layer.answered ?? base.answered,
     final: layer.final ?? base.final,
-    transitionFields: { ...base.transitionFields, ...layer.transitionFields },
+    transitionFields: mergeFields(base.transitionFields, layer.transitionFields),
   };
 }
 

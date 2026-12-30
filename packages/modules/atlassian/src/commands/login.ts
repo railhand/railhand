@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { finished } from 'node:stream';
 import type { CommandIo, ModuleCommand, ModuleContext } from '@railhand/core-api';
 import { findCloudId } from '../auth/api-token.ts';
 import {
@@ -79,12 +80,17 @@ interface CallbackServer {
   sent: Promise<void>[];
 }
 
+/**
+ * Sends the answer page. It resolves when the page was sent or when the browser closed the connection before. The
+ * callback of `res.end` never runs for a closed connection, so it cannot be used here.
+ */
 function send(res: ServerResponse, status: number, message: string): Promise<void> {
   return new Promise<void>((resolve) => {
-    res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end(`${message}\n`, () => {
+    finished(res, () => {
       resolve();
     });
+    res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end(`${message}\n`);
   });
 }
 

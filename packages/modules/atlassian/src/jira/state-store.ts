@@ -8,20 +8,44 @@ import type { JiraSession } from './session.ts';
 const TERMINAL = new Set(['DONE', 'CANCELLED']);
 
 /**
- * Reads the full history from the attachment `state-history.json`. `undefined` when it is missing or not valid.
- * Old copies can stay after a failed delete, so the copy with the highest ID is the newest. History only grows,
- * so a copy that is longer than `total` (the property write failed after the upload) is cut to `total`.
+ * Reads one copy of `state-history.json` and gives the record with this history. `undefined` when the file is gone
+ * (HTTP 404) or its content does not fit the record. Every other error of the download is thrown, so a short outage
+ * never looks like a missing history. A missing history would make the next `save` delete the good copies.
  */
-async function readHistory(session: JiraSession, key: string, total: number): Promise<StoryRecord['history'] | undefined> {
-  const copies = (await readFields(session, key, 'attachment')).fields.attachment?.filter((entry) => entry.filename === HISTORY_FILE) ?? [];
-  const file = copies.sort((a, b) => Number(b.id) - Number(a.id))[0];
-  if (file === undefined) return undefined;
+async function readCopy(session: JiraSession, record: StoryRecord, id: string, total: number): Promise<StoryRecord | undefined> {
+  let bytes: Uint8Array;
   try {
-    const parsed: unknown = JSON.parse(new TextDecoder().decode(await session.client.download(`/rest/api/3/attachment/content/${encodeURIComponent(file.id)}`)));
-    return Array.isArray(parsed) && parsed.length >= total ? (parsed.slice(0, total) as StoryRecord['history']) : undefined;
+    bytes = await session.client.download(`/rest/api/3/attachment/content/${encodeURIComponent(id)}`);
+  } catch (error) {
+    if (session.ctx.isOrchError(error) && error.httpStatus === 404) return undefined;
+    throw error;
+  }
+  let history: unknown;
+  try {
+    history = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return undefined;
   }
+  if (!Array.isArray(history) || history.length < total) return undefined;
+  // Every person who may attach a file can upload one with this name, so the entries are checked like the property.
+  const full = session.ctx.records.parseStoryRecord({ ...record, history: history.slice(0, total) });
+  return full instanceof Error ? undefined : full;
+}
+
+/**
+ * Reads the record with the full history from the newest valid copy of `state-history.json`. `undefined` when there
+ * is none. Old copies can stay after a failed delete, so the copy with the highest ID is the newest. History only
+ * grows, so a copy that is longer than `total` (the property write failed after the upload) is cut to `total`.
+ */
+async function readFullRecord(session: JiraSession, key: string, record: StoryRecord, total: number): Promise<StoryRecord | undefined> {
+  const attachments = (await readFields(session, key, 'attachment')).fields.attachment ?? [];
+  const copies = attachments.filter((entry) => entry.filename === HISTORY_FILE).sort((a, b) => Number(b.id) - Number(a.id));
+  for (const file of copies) {
+    const full = await readCopy(session, record, file.id, total);
+    if (full !== undefined) return full;
+    session.ctx.logger.warn('A copy of the history attachment cannot be used', { key, id: file.id });
+  }
+  return undefined;
 }
 
 /** The `StateStore` of Jira Cloud (adapter `jira`): the record is the issue property `railhand` (FR-1802). */
@@ -41,13 +65,14 @@ export class JiraStateStore implements StateStore {
     const parsed = this.session.ctx.records.parseStoryRecord(property.record);
     if (parsed instanceof Error) throw parsed;
     const total = property.historyTotal ?? parsed.history.length;
+    let loaded = parsed;
     if (total > parsed.history.length) {
-      const full = await readHistory(this.session, key, total);
+      const full = await readFullRecord(this.session, key, parsed, total);
       if (full === undefined) this.session.ctx.logger.warn('The history attachment is missing or not valid, so only the last entries are loaded', { key, total });
-      else parsed.history = full;
+      else loaded = full;
     }
-    this.written.set(key, parsed.history.length);
-    return parsed;
+    this.written.set(key, loaded.history.length);
+    return loaded;
   }
 
   /**

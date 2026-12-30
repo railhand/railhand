@@ -134,3 +134,15 @@ test('TC-1803 an unknown userEmail is a permanent error', async (t) => {
   const { tracker } = await makeOnFake(t, new FakeJira(), { config: { userEmail: 'nobody@yourcompany.example' } });
   await assert.rejects(tracker.listChanged(undefined), (error: Error & { kind?: string }) => error.kind === 'permanent' && error.message.includes('nobody@yourcompany.example'));
 });
+
+test('TC-1801 the user who added the label is found on page 2 of the change log', async (t) => {
+  const fake = new FakeJira();
+  fake.pageSize = 2;
+  fake.addStart('PAY-1').changelog = [
+    { author: 'jdoe', from: '', to: 'bugfix' },
+    { author: 'jdoe', from: 'bugfix', to: 'bugfix urgent' },
+    { author: 'alex', from: 'bugfix urgent', to: 'bugfix urgent railhand' },
+  ];
+  const { tracker } = await makeOnFake(t, fake, { mode: 'service' });
+  assert.equal((await tracker.findStarts())[0]?.owner, 'alex');
+});

@@ -12,6 +12,18 @@ function applyMarks(value: string, node: AdfNode): string {
   return result;
 }
 
+function stringAttr(node: AdfNode, name: string): string {
+  const value = node.attrs?.[name];
+  return typeof value === 'string' ? value : '';
+}
+
+/** A `date` node as its day in UTC, `YYYY-MM-DD`. Its `timestamp` is in milliseconds. Without a usable one it is empty. */
+function dateText(node: AdfNode): string {
+  const timestamp = stringAttr(node, 'timestamp');
+  const day = new Date(timestamp === '' ? Number.NaN : Number(timestamp));
+  return Number.isNaN(day.getTime()) ? '' : day.toISOString().slice(0, 10);
+}
+
 function inline(node: AdfNode): string {
   switch (node.type) {
     case 'text':
@@ -21,9 +33,14 @@ function inline(node: AdfNode): string {
     case 'mention':
       return typeof node.attrs?.text === 'string' ? node.attrs.text : '@user';
     case 'inlineCard':
-      return typeof node.attrs?.url === 'string' ? node.attrs.url : '';
+    case 'blockCard':
+    case 'embedCard':
+      return stringAttr(node, 'url');
+    case 'date':
+      return dateText(node);
     case 'emoji':
-      return typeof node.attrs?.text === 'string' ? node.attrs.text : '';
+    case 'status':
+      return stringAttr(node, 'text');
     default:
       return (node.content ?? []).map(inline).join('');
   }
@@ -36,6 +53,15 @@ function listLines(node: AdfNode, indent: string): string[] {
     const parts = (item.content ?? []).map((child) => block(child, `${indent}  `).trimEnd());
     const [head = '', ...rest] = parts;
     return [`${indent}${bullet} ${head.trimStart()}`, ...rest.filter((part) => part !== '')];
+  });
+}
+
+/** A task list as `- [ ]` and `- [x]` lines. ADF puts a nested task list into the list itself and not into an item. */
+function taskLines(node: AdfNode, indent: string): string[] {
+  return (node.content ?? []).flatMap((item) => {
+    if (item.type === 'taskList') return taskLines(item, `${indent}  `);
+    const box = item.attrs?.state === 'DONE' ? '[x]' : '[ ]';
+    return [`${indent}- ${box} ${(item.content ?? []).map(inline).join('')}`];
   });
 }
 
@@ -52,12 +78,8 @@ function numberAttr(node: AdfNode, name: string, fallback: number): number {
   return typeof value === 'number' ? value : fallback;
 }
 
-function stringAttr(node: AdfNode, name: string): string {
-  const value = node.attrs?.[name];
-  return typeof value === 'string' ? value : '';
-}
-
-const INLINE_TYPES = new Set(['text', 'mention', 'inlineCard']);
+/** The types that give their own text when they are not inside a paragraph. A card can stand alone as a block. */
+const INLINE_TYPES = new Set(['text', 'mention', 'inlineCard', 'blockCard', 'embedCard']);
 
 function block(node: AdfNode, indent: string): string {
   const children = node.content ?? [];
@@ -69,6 +91,8 @@ function block(node: AdfNode, indent: string): string {
     case 'bulletList':
     case 'orderedList':
       return listLines(node, indent).join('\n');
+    case 'taskList':
+      return taskLines(node, indent).join('\n');
     case 'codeBlock':
       return `\`\`\`${stringAttr(node, 'language')}\n${children.map(inline).join('')}\n\`\`\``;
     case 'blockquote':

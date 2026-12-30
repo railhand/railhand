@@ -50,6 +50,17 @@ function transitions(fake: FakeJira, issue: FakeIssue): object {
   return { transitions: names.map((name) => ({ id: `t-${STATUSES[name] ?? '0'}`, name: `Go to ${name}`, to: { id: STATUSES[name] ?? '0', name } })) };
 }
 
+function changelogPage(fake: FakeJira, issue: FakeIssue, startAt: number): object {
+  const entries = issue.changelog ?? [{ author: issue.changelogAdder ?? fake.accountId, from: '', to: 'railhand' }];
+  const values = entries.slice(startAt, startAt + fake.pageSize).map((entry, index) => ({
+    id: String(startAt + index + 1),
+    author: { accountId: entry.author },
+    created: '2026-10-28T09:30:00.000+0100',
+    items: [{ field: 'labels', fromString: entry.from, toString: entry.to }],
+  }));
+  return { startAt, maxResults: fake.pageSize, total: entries.length, isLast: startAt + values.length >= entries.length, values };
+}
+
 export function jiraIssueRoutes(fake: FakeJira): FakeHttpRoute[] {
   const withIssue = (build: (issue: FakeIssue, request: RecordedRequest) => ReturnType<typeof ok>) => (request: RecordedRequest) => {
     const issue = fake.issueOf(request);
@@ -63,7 +74,7 @@ export function jiraIssueRoutes(fake: FakeJira): FakeHttpRoute[] {
     {
       method: 'GET',
       path: `${BASE}/issue/:key/changelog`,
-      reply: withIssue((issue) => ok({ startAt: 0, maxResults: 100, total: 1, isLast: true, values: [{ id: '1', author: { accountId: issue.changelogAdder ?? fake.accountId }, created: '2026-10-28T09:30:00.000+0100', items: [{ field: 'labels', fromString: '', toString: 'railhand' }] }] })),
+      reply: withIssue((issue, request) => ok(changelogPage(fake, issue, Number(request.query.startAt ?? 0)))),
     },
     { method: 'GET', path: `${BASE}/issue/:key/remotelink`, reply: withIssue(() => ok([])) },
     { method: 'GET', path: `${BASE}/issue/:key/transitions`, reply: withIssue((issue) => ok(transitions(fake, issue))) },
@@ -96,7 +107,10 @@ function fakeCommentsAndFiles(fake: FakeJira, withIssue: (build: (issue: FakeIss
     {
       method: 'GET',
       path: `${BASE}/issue/:key/comment`,
-      reply: withIssue((issue, request) => ok({ startAt: Number(request.query.startAt ?? 0), total: issue.comments.length, comments: issue.comments.slice(Number(request.query.startAt ?? 0)) })),
+      reply: withIssue((issue, request) => {
+        const startAt = Number(request.query.startAt ?? 0);
+        return ok({ startAt, maxResults: fake.pageSize, total: issue.comments.length, comments: issue.comments.slice(startAt, startAt + fake.pageSize) });
+      }),
     },
     {
       method: 'POST',
