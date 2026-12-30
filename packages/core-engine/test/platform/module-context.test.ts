@@ -311,7 +311,7 @@ test('TC-832 a connection that drops or stalls in the body is a transient error 
   const ctx = await createModuleContext('github', (await rig(t)).deps);
   for (const how of ['drop', 'stall'] as const) {
     const server = await brokenBody(t, 2, how);
-    const init = how === 'stall' ? { timeoutMs: 500 } : {};
+    const init = how === 'stall' ? { timeoutMs: 1000 } : {};
     assert.deepEqual(await ctx.http.json(`${server.url}/json`, init), { ok: true }, how);
     assert.equal(await ctx.http.text(`${server.url}/text`, init), '{"ok":true}', how);
     const response = await ctx.http.request(`${server.url}/request`, init);
