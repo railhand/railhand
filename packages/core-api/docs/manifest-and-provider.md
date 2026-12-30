@@ -54,7 +54,7 @@ The keys of `provides` are:
 | Key | Content |
 |---|---|
 | `adapters` | A list of objects `{ port, id }`. The `port` is one of the names in `PORT_NAMES`. |
-| `prompts`, `roles`, `skills` | Lists of names. |
+| `prompts`, `roles`, `skills` | Lists of names. A name becomes a file or folder name, so it has only letters, digits, `.`, `_` and `-`, and starts with a letter or a digit. |
 | `reviewChecks` | A list of objects with `id`, `description`, `prompt`, `role` and `appliesTo`. The key `appliesTo` is a list of globs and the default is `["**/*"]`. A review check can only add findings. |
 | `commands` | A list of command names. |
 

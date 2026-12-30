@@ -96,8 +96,15 @@ function invalidSkillErrors(options: SkillSyncOptions, names: readonly string[])
     .flatMap((problem) => problem.errors.map((text) => ({ code: 'skill-invalid', message: `The skill ${problem.id} (${problem.file}): ${text}` })));
 }
 
+/** A skill name is one folder below `<workDir>/skills/`. A name such as `..` would delete and replace another folder. */
+const SKILL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
 /** Checks one skill and copies it when it is new or changed. Returns the `skills.json` entry, or `undefined` when it has an error. */
 async function syncOne(options: SkillSyncOptions, name: string, known: SkillsJson, result: SkillSyncResult): Promise<SkillsJson['skills'][string] | undefined> {
+  if (!SKILL_NAME.test(name)) {
+    result.errors.push({ code: 'skill-invalid', message: `The skill name "${name}" is not valid. Use letters, digits, ".", "_" or "-" and start with a letter or a digit` });
+    return undefined;
+  }
   const skill = options.store.skill(name);
   const dest = join(options.workDir, 'skills', name);
   const pack = options.store.packOf('skill', name);
