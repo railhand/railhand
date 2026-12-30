@@ -1,3 +1,4 @@
+import { isOrchError } from '@railhand/core-api';
 import { programPath, timeoutMs } from '../gates/tools.ts';
 import { exec } from '../platform/exec.ts';
 import { buildAgentEnv } from '../runs/sandbox.ts';
@@ -26,14 +27,23 @@ export function commandEnv(ctx: KnowledgeContext, profile: Profile): Record<stri
   return buildAgentEnv(base, { profileEnv, ...ctx.options.envAllow });
 }
 
+/** The exit code of a program that cannot start, as a shell gives it. */
+const CANNOT_START_EXIT = 127;
+
 /**
  * Runs one profile command in `source/`. It refuses a profile that is not approved (D-27, AC-512.2).
  * `key` names the command in `timeouts` of the profile, so the check gives it the same time as the gates do.
+ * A program that cannot start, for example a wrong name, is a failed command, so `fix-profile` gets the reason (AC-504.3).
  */
 export async function runProfileCommand(ctx: KnowledgeContext, profile: Profile, key: string, argv: string[]): Promise<CommandResult> {
   await assertApproved(ctx.dir, profile);
   const run = ctx.options.runCommand ?? defaultCommandRunner;
-  return run(argv, { cwd: ctx.sourceDir, env: commandEnv(ctx, profile), timeoutMs: timeoutMs(profile, key), ...(ctx.signal === undefined ? {} : { signal: ctx.signal }) });
+  try {
+    return await run(argv, { cwd: ctx.sourceDir, env: commandEnv(ctx, profile), timeoutMs: timeoutMs(profile, key), ...(ctx.signal === undefined ? {} : { signal: ctx.signal }) });
+  } catch (error) {
+    if (!isOrchError(error) || error.system !== 'exec') throw error;
+    return { exitCode: CANNOT_START_EXIT, output: error.message, timedOut: false };
+  }
 }
 
 /** The last lines of the output of a failed command, masked, for `fix-profile` (AC-504.3). */

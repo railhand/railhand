@@ -79,7 +79,7 @@ The profile has the commands that the gates run. The commands come from an agent
 1. It checks the grammar of each command. The parser is `parseCommand` in `profile.ts`, and it is the only parser.
 2. It asks for approval when the hash of the commands, the `env` and the `tools` is new. This returns `needs-approval`.
 3. It runs the tool checks. For a profile that is not verified yet, it then runs `commands.install` (when the profile has it) and `fullCheck` once. Then the profile gets `verified: true`.
-4. A grammar problem, or a failed `install` or `fullCheck`, starts the agent run `fix-profile`, at most two rounds. A new profile needs a new approval. A timeout or a stop of a command blocks without a fix round.
+4. A grammar problem, or a failed `install` or `fullCheck`, starts the agent run `fix-profile`, at most two rounds. A program that cannot start, for example a wrong name, counts as a failed command. A new profile needs a new approval. A timeout or a stop of a command blocks without a fix round.
 
 The question ID of the approval holds the first 16 characters of the hash. `answer` accepts "approve" only when the ID names the hash of the profile now. The word `approve` must be the whole line, or be followed by one of `.,!:`. A text such as "approve?" or "approve the lint only" is not an approval. The answer "change" with lines like `fullCheck: mvn -B verify` writes the commands into `profile.md`, and asks again.
 
