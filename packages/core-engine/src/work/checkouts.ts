@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModuleLogger } from '@railhand/core-api';
 import { errorMessage, OrchError } from '@railhand/core-api';
@@ -70,6 +70,23 @@ async function assertSameCheckout(dir: string, options: CreateCheckoutOptions): 
   throw new OrchError('permanent', `The folder ${dir} cannot be used. ${reason}. Railhand does not delete it. Move or remove the folder, then resume.`, { system: 'work' });
 }
 
+/** A new temp folder name next to the checkouts, for a clone that is made or a checkout that is deleted. */
+function tempFolderOf(checkoutsDir: string, subTaskKey: string): string {
+  return join(checkoutsDir, `.${subTaskKey}.${randomBytes(4).toString('hex')}.tmp`);
+}
+
+/**
+ * Removes the temp folders of a sub-task that a killed run left: a half made clone, or a checkout that was being deleted. One part
+ * has one unit at a time, so no run uses them now. A folder that cannot be removed is left for a later call.
+ */
+async function removeLeftovers(checkoutsDir: string, subTaskKey: string): Promise<void> {
+  const prefix = `.${subTaskKey}.`;
+  const names = await readdir(checkoutsDir).catch(() => [] as string[]);
+  for (const name of names.filter((entry) => entry.startsWith(prefix) && /^[0-9a-f]{8}\.tmp$/.test(entry.slice(prefix.length)))) {
+    await rm(join(checkoutsDir, name), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => undefined);
+  }
+}
+
 /**
  * Makes a full clone (not a worktree) in `<checkouts folder>/<sub-task key>/` (AC-803.2, AC-803.7).
  * The clone is made in a temp folder and renamed, so a crash never leaves a half checkout under the final name.
@@ -80,13 +97,14 @@ async function assertSameCheckout(dir: string, options: CreateCheckoutOptions): 
 export async function createCheckout(options: CreateCheckoutOptions): Promise<CheckoutResult> {
   const paths = workPaths(options.workDir, options.checkoutsDir);
   const dir = paths.checkoutDir(options.subTaskKey);
+  await removeLeftovers(paths.checkoutsDir, options.subTaskKey);
   if (await isDir(join(dir, '.git'))) {
     await assertSameCheckout(dir, options);
     return { dir, created: false };
   }
   await rm(dir, { recursive: true, force: true });
   await mkdir(paths.checkoutsDir, { recursive: true });
-  const temp = join(paths.checkoutsDir, `.${options.subTaskKey}.${randomBytes(4).toString('hex')}.tmp`);
+  const temp = tempFolderOf(paths.checkoutsDir, options.subTaskKey);
   const git = (args: string[], cwd?: string, network = false): Promise<string> => {
     const env = options.env === undefined ? undefined : network ? options.env : localGitEnv(options.env);
     return safeGit(args, { ...(cwd === undefined ? {} : { cwd }), ...(env === undefined ? {} : { env }) });
@@ -140,13 +158,18 @@ async function keepReason(dir: string, env?: Record<string, string>): Promise<st
  * Otherwise it keeps the folder and logs a warning. A missing checkout is not an error.
  */
 export async function releaseCheckout(options: ReleaseCheckoutOptions): Promise<ReleaseResult> {
-  const dir = workPaths(options.workDir, options.checkoutsDir).checkoutDir(options.subTaskKey);
+  const paths = workPaths(options.workDir, options.checkoutsDir);
+  const dir = paths.checkoutDir(options.subTaskKey);
+  await removeLeftovers(paths.checkoutsDir, options.subTaskKey);
   if (!(await isDir(dir))) return { removed: false, reason: 'missing' };
   const reason = (options.branch === undefined ? undefined : await wrongBranch(dir, options.branch, options.env).catch(() => undefined)) ?? (await keepReason(dir, options.env));
   if (reason !== undefined) {
     options.logger.warn('Checkout kept', { subTaskKey: options.subTaskKey, dir, reason });
     return { removed: false, reason };
   }
-  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  // The folder leaves its name first, so a kill during a long delete leaves no half checkout under that name.
+  const gone = tempFolderOf(paths.checkoutsDir, options.subTaskKey);
+  await renameWithRetry(dir, gone);
+  await rm(gone, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   return { removed: true };
 }
