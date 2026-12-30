@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { NULL_DEVICE, runGit, tempDir } from '@railhand/core-testkit';
 import { createLogger } from '../../src/log/logger.ts';
@@ -172,4 +172,21 @@ test('TC-867 releaseCheckout keeps a checkout that is on another branch than the
   assert.match(kept.reason ?? '', /branch main and not on ai\/part/);
   assert.equal((await stat(dir)).isDirectory(), true);
   assert.equal((await releaseCheckout({ ...release, branch: 'main' })).removed, true);
+});
+
+test('a temp clone that an earlier run left is removed by the next checkout and by the release of the checkout', async (t) => {
+  const { local } = await makeRepos(t);
+  const workDir = await tempDir(t);
+  const root = workPaths(workDir).checkoutsDir;
+  const leave = async (name: string): Promise<void> => {
+    await mkdir(join(root, name, '.git'), { recursive: true });
+    await writeFile(join(root, name, '.git', 'config'), 'half a clone\n');
+  };
+  const left = ['.TASK-0001-01.0a1b2c3d.tmp', '.TASK-0001-02.0a1b2c3d.tmp'];
+  for (const name of left) await leave(name);
+  await createCheckout({ workDir, subTaskKey: 'TASK-0001-01', sourceUrl: local, remoteUrl: REAL_URL, env: GIT_ENV });
+  assert.deepEqual((await readdir(root)).sort(), ['.TASK-0001-02.0a1b2c3d.tmp', 'TASK-0001-01']);
+  await leave(left[0] ?? '');
+  await releaseCheckout({ workDir, subTaskKey: 'TASK-0001-01', logger: captureLogger([]), env: GIT_ENV });
+  assert.ok(!(await readdir(root)).includes('.TASK-0001-01.0a1b2c3d.tmp'));
 });

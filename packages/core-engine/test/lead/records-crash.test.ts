@@ -152,3 +152,8 @@ test('TC-724 a secret that the 500 character cut of a failure message divides is
   const messages = (await readRunLog(paths.processLog)).map((event) => event.message);
   assert.deepEqual(messages, [`${'x '.repeat(245)}***`, `${'x '.repeat(245)}***`]);
 });
+
+test('a unit-start without unit-end is a running unit', () => {
+  const events = [{ kind: 'unit-start', unit: 'TASK-0001:knowledge:1' }, { kind: 'unit-start', unit: 'TASK-0001-01:gates-fix:1' }, { kind: 'unit-end', unit: 'TASK-0001:knowledge:1' }];
+  assert.deepEqual(runningUnitsOf(events), ['TASK-0001-01:gates-fix:1']);
+});

@@ -9,9 +9,12 @@ const FINAL_STATES: ReadonlySet<string> = new Set(['DONE', 'CANCELLED']);
 /** The signals that request files gave, until a tick has used them (`resume` and `cancel` of `railhand`). */
 export class SignalBox {
   readonly #signals = new Map<string, Signal[]>();
+  readonly #stories = new Map<string, string>();
 
-  add(key: string, signal: Signal): void {
+  /** Keeps a signal for a story key or a sub-task key. `storyKey` is the story of that key. */
+  add(key: string, signal: Signal, storyKey: string = key): void {
     this.#signals.set(key, [...(this.#signals.get(key) ?? []), signal]);
+    this.#stories.set(key, storyKey);
   }
 
   /** The signals of a key. They stay until `clear`. */
@@ -19,8 +22,14 @@ export class SignalBox {
     return [...(this.#signals.get(key) ?? [])];
   }
 
+  /** The story of a key that has signals. */
+  storyOf(key: string): string {
+    return this.#stories.get(key) ?? key;
+  }
+
   clear(key: string): void {
     this.#signals.delete(key);
+    this.#stories.delete(key);
   }
 
   keys(): string[] {
@@ -113,7 +122,7 @@ export async function signalCommand(deps: RequestDeps, kind: 'resume' | 'cancel'
   if (kind === 'resume' && target.partState !== undefined && FINAL_STATES.has(target.partState)) {
     throw usageError(`${key} is already ${target.partState} and cannot be ${verb}`);
   }
-  deps.signals.add(key, { kind, at: deps.clock.now().toISOString(), detail: 'command' });
+  deps.signals.add(key, { kind, at: deps.clock.now().toISOString(), detail: 'command' }, target.record.key);
   return `${kind} of ${key} saved for the next tick`;
 }
 
@@ -121,7 +130,8 @@ async function findSignalTarget(deps: RequestDeps, key: string): Promise<SignalT
   const direct = await deps.state.load(key);
   if (direct !== undefined) return { record: direct };
   for (const storyKey of await deps.state.listActive()) {
-    const record = await deps.state.load(storyKey);
+    // The tick logs a story that cannot be loaded. It must not stop the search in the other stories.
+    const record = await deps.state.load(storyKey).catch(() => undefined);
     const part = record?.parts.find((entry) => entry.subTaskKey === key);
     if (record !== undefined && part !== undefined) return { record, partState: part.state };
   }

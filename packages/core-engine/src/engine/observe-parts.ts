@@ -53,7 +53,8 @@ export async function observeParts(deps: PartObserveDeps, record: StoryRecord): 
     const subTaskKey = subTaskKeyOf(record.key, part);
     const dir = deps.paths.subTaskDir(record.key, subTaskKey);
     const delivery = await readDelivery(dir);
-    const tasks = await readJsonFile(join(dir, 'tasks.json'), z.array(PlanTaskSchema)).catch(() => undefined);
+    // A missing file gives no plan. A broken one is an error, so it is never taken for a part without a plan (D-49).
+    const tasks = await readJsonFile(join(dir, 'tasks.json'), z.array(PlanTaskSchema));
     const plan = await readOptional(join(dir, 'plan.md'));
     const tracked = part.subTaskKey === undefined ? [] : await deps.tracker.readSignals(subTaskKey, part.expected ?? { status: '', labels: [] }).catch(() => [] as Signal[]);
     result[part.number] = {

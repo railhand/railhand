@@ -7,7 +7,9 @@ import { afterBaseCheck, checkAfterReview, checkBase, checksLeft, needsBaseCheck
 import { deliver } from './delivery-steps.ts';
 import { isHandled, partMarker, stagePrompt } from './ids.ts';
 import { blockPart, lastOf, nextRound, nextUnitId, partContext, partUnit, pendingPartIds, setPart, subTaskOf } from './part-helpers.ts';
+import { planProblemFailure, planProblemMarker } from './plan-problem.ts';
 import type { PartContext } from './part-helpers.ts';
+import { decideWaitingPrFix } from './pr-steps.ts';
 import { findingsText } from './spec-docs.ts';
 import { blocking } from './step-helpers.ts';
 import type { GatesDone, Outcome, RebaseDone, UnitDone } from './types.ts';
@@ -49,12 +51,10 @@ function afterCodeUnit(pc: PartContext, outcome: UnitDone): Action[] {
   const { record, part } = pc;
   const parsed = AgentResultSchema.safeParse(outcome.result);
   if (!parsed.success) return [{ kind: 'log', storyKey: record.key, event: 'invalid-result', details: { unit: outcome.id, issues: parsed.error.issues.length } }];
-  const { planProblem } = parsed.data;
-  if (planProblem !== undefined) {
-    const reported = partMarker(record.key, 'plan-problem', part.number);
-    const id = `${reported}:${outcome.id}`;
+  const failure = planProblemFailure(outcome, { storyKey: record.key, partNumber: part.number, state: part.state, time: pc.now.toISOString() });
+  if (failure !== undefined) {
+    const id = planProblemMarker(record.key, part.number, outcome.id);
     if (isHandled(record, id)) return [];
-    const failure = { storyKey: record.key, partNumber: part.number, unitId: outcome.id, step: outcome.promptId, state: part.state, kind: 'agent' as const, message: planProblem.reason, planProblem, time: pc.now.toISOString() };
     return [{ kind: 'report-failure', failure }, { kind: 'update-record', storyKey: record.key, handle: [id] }];
   }
   const to = part.state === 'CODING' || part.state === 'FIXING' ? [setPart(pc, 'GATES', part.state === 'CODING' ? 'coding ended' : 'the fix ended')] : [];
@@ -218,7 +218,7 @@ export function decideCode(pc: PartContext): Action[] {
   const last = lastOf(pc);
   if (last === undefined) {
     if (pc.part.state === 'CODING') return [{ kind: 'create-checkout', storyKey: pc.record.key, part: pc.part.number, from: pc.part.pr === undefined ? 'default' : 'branch' }, partUnit(pc, 'implement-part')];
-    return [gatesRun(pc, 'fix')];
+    return decideWaitingPrFix(pc) ?? [gatesRun(pc, 'fix')];
   }
   if (!last.ok) return [];
   if (last.step === 'unit') return afterUnit(pc, last);

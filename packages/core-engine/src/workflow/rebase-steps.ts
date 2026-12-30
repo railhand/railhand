@@ -1,8 +1,9 @@
+import { AgentResultSchema } from '@railhand/core-api';
 import type { Action } from './actions.ts';
 import { decideCode } from './code-steps.ts';
 import { blockPart, lastOf, nextRound, partUnit } from './part-helpers.ts';
 import type { PartContext } from './part-helpers.ts';
-import type { RebaseDone } from './types.ts';
+import type { RebaseDone, UnitDone } from './types.ts';
 
 function rebaseStep(pc: PartContext, step: 'start' | 'continue'): Action {
   return { kind: 'rebase', storyKey: pc.record.key, part: pc.part.number, step, round: nextRound(pc, 'rebase') };
@@ -25,6 +26,20 @@ function afterRebase(pc: PartContext, outcome: RebaseDone): Action[] {
 }
 
 /**
+ * A resolve run can say that both sides cannot be met together (`planProblem`). Then the rebase must not continue, because the
+ * continue would commit files that are not resolved. The part is blocked, and a `resume` starts the rebase again (AC-316.2).
+ * The rebase has no arc back to `PLANNING`, so the Team Lead is not asked for a `replan`.
+ */
+function afterResolve(pc: PartContext, outcome: UnitDone): Action[] {
+  const parsed = AgentResultSchema.safeParse(outcome.result);
+  const problem = parsed.success ? parsed.data.planProblem : undefined;
+  if (problem === undefined) return [rebaseStep(pc, 'continue')];
+  const missing = problem.missing.length === 0 ? '' : `\nMissing: ${problem.missing.join(', ')}`;
+  const files = new Set(pc.outcomes.flatMap((entry) => (entry.step === 'rebase' ? entry.conflicts : [])));
+  return blockPart(pc, `The conflicts of the rebase cannot be resolved with the plan: ${problem.reason}${missing}\nFiles with conflicts:\n${[...files].map((file) => `- ${file}`).join('\n')}`);
+}
+
+/**
  * The rule of the part state `REBASING` (FR-316). The steps are: rebase, resolve the conflicts with the agent, continue the rebase,
  * then the gates. The gates and their fix rounds use the rule of the code states, and the part keeps the state `REBASING` until it is pushed.
  */
@@ -33,6 +48,6 @@ export function decideRebasing(pc: PartContext): Action[] {
   if (last === undefined) return [{ kind: 'create-checkout', storyKey: pc.record.key, part: pc.part.number, from: pc.part.pr === undefined ? 'default' : 'branch' }, rebaseStep(pc, 'start')];
   if (!last.ok) return [];
   if (last.step === 'rebase') return afterRebase(pc, last);
-  if (last.step === 'unit' && last.promptId === 'resolve-conflicts') return [rebaseStep(pc, 'continue')];
+  if (last.step === 'unit' && last.promptId === 'resolve-conflicts') return afterResolve(pc, last);
   return decideCode(pc);
 }

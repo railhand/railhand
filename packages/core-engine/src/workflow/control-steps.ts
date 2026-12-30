@@ -1,8 +1,9 @@
 import type { Question } from '@railhand/core-api';
 import type { Action } from './actions.ts';
-import { partMarker } from './ids.ts';
+import { partMarker, subTaskKeyOf } from './ids.ts';
 import { partContext, pendingPartIds, setPart } from './part-helpers.ts';
 import { resumePart } from './resume.ts';
+import { mayResume } from './status-sync.ts';
 import { askRound, pendingIds, setState } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 
@@ -22,7 +23,8 @@ function has(ctx: StepContext, kind: string): boolean {
 }
 
 /**
- * `cancel` (AC-318.1): stop the runs of the parts, then the story. Open pull requests get one comment and stay open.
+ * `cancel` (AC-318.1): stop the runs of the parts, then the story. Open pull requests get one comment and stay open. The comment is
+ * best effort, so a locked conversation or a code host that is down does not stop the cancel.
  * The remote branches stay. Local checkouts are removed only when their work is safe on the remote (AC-803.3). Then `CANCELLED`.
  */
 function cancel(ctx: StepContext): Action[] {
@@ -32,7 +34,7 @@ function cancel(ctx: StepContext): Action[] {
   for (const part of parts) {
     const pr = ctx.obs.parts?.[part.number]?.pr;
     if (part.pr !== undefined && pr?.state !== 'closed') {
-      actions.push({ kind: 'post-pr-comment', storyKey: record.key, part: part.number, body: 'Stopped by cancel.', idempotencyKey: partMarker(record.key, 'cancel-comment', part.number) });
+      actions.push({ kind: 'post-pr-comment', storyKey: record.key, part: part.number, body: 'Stopped by cancel.', bestEffort: true, idempotencyKey: partMarker(record.key, 'cancel-comment', part.number) });
     }
   }
   for (const part of parts) actions.push({ kind: 'remove-checkout', storyKey: record.key, part: part.number });
@@ -44,14 +46,19 @@ function cancel(ctx: StepContext): Action[] {
   return actions;
 }
 
-/** `resume` of a blocked story and of its blocked parts (AC-318.2). The counter of the loop that blocked is set to 0. */
+/**
+ * `resume` of a blocked story and of its blocked parts (AC-318.2). The counter of the loop that blocked is set to 0. The Team Lead
+ * can block the spec loop before its limit, when it makes no progress, so that loop starts again from 0 too.
+ */
 function resume(ctx: StepContext): Action[] {
   const { record, cfg } = ctx;
-  const actions: Action[] = record.parts.filter((part) => part.state === 'BLOCKED').flatMap((part) => resumePart(partContext(ctx, part)));
-  if (record.state === 'BLOCKED') {
+  const allowed = (issueKey: string): boolean => mayResume(record, issueKey, ctx.obs.signals);
+  const blocked = record.parts.filter((part) => part.state === 'BLOCKED' && allowed(subTaskKeyOf(record.key, part)));
+  const actions: Action[] = blocked.flatMap((part) => resumePart(partContext(ctx, part)));
+  if (record.state === 'BLOCKED' && allowed(record.key)) {
     const counters = {
       ...(record.counters.refinementRounds >= cfg.limits.maxRefinementRounds ? { refinementRounds: 0 } : {}),
-      ...(record.counters.specFixRounds >= cfg.limits.maxFixRounds ? { specFixRounds: 0 } : {}),
+      ...(record.counters.specFixRounds > 0 ? { specFixRounds: 0 } : {}),
     };
     actions.push(setState(ctx, record.stateBefore ?? 'ANALYZING', 'resume', { patch: { counters } }));
   }

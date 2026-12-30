@@ -1,15 +1,14 @@
 import { errorMessage } from '@railhand/core-api';
 import type { StoryRecord, TrackerUser } from '@railhand/core-api';
 import type { ExecContext } from '../actions/context.ts';
-import { pendingOutcomes, readOutcomes } from '../actions/outcomes.ts';
 import { setPartState } from '../actions/part-handlers.ts';
 import { notifyPeople, postMessage } from '../actions/tracker-actions.ts';
 import { setState } from '../actions/record-actions.ts';
 import { marker, partMarker } from '../workflow/ids.ts';
-import { returnMarkerOf } from '../workflow/part-helpers.ts';
+import { resumeEpoch, returnMarkerOf } from '../workflow/part-helpers.ts';
 import { advisorBudgetReason } from './advisor-budget.ts';
 import { buildIncident, reviewAdvice } from './advisor.ts';
-import { markApplied, saveDecision } from './apply-decision.ts';
+import { markApplied, pendingIdsOf, saveDecision } from './apply-decision.ts';
 import { countersFor } from './failures.ts';
 import { failureId, updateFailureRecord } from './records.ts';
 import { buildBlockReport } from './report.ts';
@@ -22,12 +21,16 @@ function ownerOf(record: StoryRecord): TrackerUser {
   return { id: record.owner, name: record.owner };
 }
 
-/** The failure for a block that has none, so the block has a failure record too (AC-706.1). */
+/**
+ * The failure for a block that has none, so the block has a failure record too (AC-706.1). A block of a part does not change the
+ * history of the story, so the ID has the part and the number of its resumes. Else a second block would be taken for the first one.
+ */
 function syntheticFailure(record: StoryRecord, action: BlockLeadAction, time: string): Failure {
   const crashLoop = action.rule === 'LEAD-RESTART-LIMIT';
+  const part = action.partNumber === undefined ? '' : `:part-${String(action.partNumber)}-${String(resumeEpoch(record, action.partNumber))}`;
   return {
     storyKey: record.key,
-    unitId: `${record.key}:${action.rule}:${String(record.history.length)}`,
+    unitId: `${record.key}:${action.rule}${part}:${String(record.history.length)}`,
     step: action.rule,
     state: record.state,
     kind: 'permanent',
@@ -51,18 +54,14 @@ async function advisorReport(ctx: ExecContext, record: StoryRecord, failure: Fai
   const incident = buildIncident(failure, { counters, story: after, cfg: lead.cfg, mask: (text) => lead.mask(text) });
   try {
     const decision = await adviseTracked(ctx, record.key, { ...incident, allowedActions: ['block'] });
+    // A stopped run gives no text, so the template writes the report.
+    if (decision === undefined) return undefined;
     const checked = reviewAdvice({ ...decision, action: 'block' }, failure, counters, lead.cfg, ctx.clock.now());
     return checked.decision.report.trim() === '' ? undefined : checked.decision.report;
   } catch (error) {
     ctx.options.logger?.warn('Advisor failed to write the report', { storyKey: record.key, error: errorMessage(error) });
     return undefined;
   }
-}
-
-async function pendingIdsOf(ctx: ExecContext, record: StoryRecord, partNumber: number | undefined, unitId: string | undefined): Promise<string[]> {
-  const all = await readOutcomes(ctx.paths.storyDir(record.key));
-  const pending = pendingOutcomes(all, record).filter((outcome) => partNumber === undefined || outcome.partNumber === partNumber);
-  return [...new Set([...pending.map((outcome) => outcome.id), ...(unitId === undefined ? [] : [unitId])])];
 }
 
 async function blockPart(ctx: ExecContext, record: StoryRecord, partNumber: number, ids: string[], reason: string): Promise<void> {
@@ -118,7 +117,16 @@ export async function applyBlock(ctx: ExecContext, action: BlockLeadAction): Pro
   else await blockPart(ctx, record, action.partNumber, ids, action.reason);
   await updateFailureRecord(ctx.runLog(record.key), failureId(failure.unitId), 'blocked', { decision: 'block', reason: action.reason, report });
   await ctx.runLog(record.key).append({ kind: 'blocked', storyKey: record.key, rule: action.rule, reason: action.reason, ...(action.partNumber === undefined ? {} : { part: action.partNumber }) });
+  if (action.rule === 'LEAD-RESTART-LIMIT') await forgetRestarts(ctx, record.key, action.inputs.unit);
   await markApplied(ctx, record.key, failure.unitId);
+}
+
+/** Starts the restart count of the blocked unit again. Else each `resume` would block at once, while the process still knows the unit. */
+async function forgetRestarts(ctx: ExecContext, storyKey: string, unit: unknown): Promise<void> {
+  if (typeof unit !== 'string') return;
+  await ctx.update(storyKey, (record) => {
+    Reflect.deleteProperty(record.counters.restarts, unit);
+  });
 }
 
 async function blockStory(ctx: ExecContext, record: StoryRecord, action: BlockLeadAction, ids: string[]): Promise<void> {

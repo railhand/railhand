@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { CheckRun, PrFile } from '@railhand/core-api';
+import type { CheckRun, PrFile, Severity } from '@railhand/core-api';
 import { z } from 'zod';
 import { atomicWrite } from '../platform/files.ts';
 import type { GateReport } from '../engine/services.ts';
@@ -85,4 +85,24 @@ export async function addPosted(storyDir: string, fingerprints: readonly string[
   const all = await readPosted(storyDir);
   for (const fingerprint of fingerprints) all.add(fingerprint);
   await atomicWrite(join(reviewDir(storyDir), 'posted.json'), JSON.stringify([...all].sort()));
+}
+
+/** What a review posts. It is saved before the post, so a repeat after a kill reports the same numbers (AC-320.7). */
+export interface PendingReview {
+  /** The idempotency key of the write. */
+  key: string;
+  counts: Record<Severity, number>;
+  skippedPosted: number;
+  fingerprints: string[];
+}
+
+/** Saves what the next review posts. */
+export async function writePendingReview(storyDir: string, pending: PendingReview): Promise<void> {
+  await atomicWrite(join(reviewDir(storyDir), 'pending.json'), JSON.stringify(pending));
+}
+
+/** The saved numbers of the review with this key. */
+export async function readPendingReview(storyDir: string, key: string): Promise<PendingReview | undefined> {
+  const pending = await readJsonFile(join(reviewDir(storyDir), 'pending.json'), jsonObject<PendingReview>());
+  return pending?.key === key ? pending : undefined;
 }

@@ -31,12 +31,19 @@ export interface LeadRuntime {
   place: { mode: RunMode; tracker: string };
 }
 
-/** Runs one advisor call as a stoppable unit of the story. */
-export async function adviseTracked(ctx: ExecContext, storyKey: string, incident: Incident): Promise<LeadDecision> {
+/**
+ * Runs one advisor call as a stoppable unit of the story. It gives `undefined` when the run was stopped (the kill switch, `cancel`
+ * or the end of the process), because a stopped run is no answer and no failure of the advisor (AC-703.7).
+ */
+export async function adviseTracked(ctx: ExecContext, storyKey: string, incident: Incident): Promise<LeadDecision | undefined> {
   const lead = leadOf(ctx);
   const run = lead.beginAdvice(storyKey);
   try {
-    return await lead.advisor.advise(incident, run.signal);
+    const decision = await lead.advisor.advise(incident, run.signal);
+    return run.signal.aborted ? undefined : decision;
+  } catch (error) {
+    if (run.signal.aborted) return undefined;
+    throw error;
   } finally {
     run.end();
   }

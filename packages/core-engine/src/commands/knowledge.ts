@@ -1,6 +1,6 @@
 import { mkdir, rename, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isOrchError } from '@railhand/core-api';
+import { errorMessage, isOrchError } from '@railhand/core-api';
 import type { Clock, CommandIo, TrackerUser } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
 import { KnowledgeStore, timeLabel } from '../knowledge/files.ts';
@@ -11,7 +11,8 @@ import { knownRepositories } from '../knowledge/repositories.ts';
 import type { KnowledgeService } from '../knowledge/service.ts';
 import { isDir } from '../platform/files.ts';
 import { CORE_KINDS } from '../knowledge/types.ts';
-import type { RepoRef } from '../knowledge/types.ts';
+import type { PrepareResult, RepoRef } from '../knowledge/types.ts';
+import type { KeyedMutex } from '../work/keyed-mutex.ts';
 
 /** What the `knowledge` commands need. `service` and `resolveRepo` are only used by `refresh`. */
 export interface KnowledgeCommandDeps {
@@ -23,7 +24,9 @@ export interface KnowledgeCommandDeps {
   resolveRepo?(name: string): Promise<RepoRef | undefined>;
   /** The person who gets the approval question. */
   owner: TrackerUser;
-  /** Aborted at SIGINT or SIGTERM. It stops the agent runs of `refresh`. */
+  /** The lock per repository that the knowledge step uses, so `clear` waits for a running step. */
+  mutex?: KeyedMutex;
+  /** Aborted at SIGINT, SIGTERM, a stop or the kill switch. It stops the agent runs of `refresh`. */
   signal?: AbortSignal;
 }
 
@@ -86,11 +89,18 @@ async function archiveJson(store: KnowledgeStore, name: string, now: string): Pr
   return true;
 }
 
+/** `clear` waits for a running knowledge step of the repository, else the step would write the old files again. */
+function clear(deps: KnowledgeCommandDeps, args: string[], io: CommandIo): Promise<number> {
+  const [repository] = args;
+  if (deps.mutex === undefined || repository === undefined) return clearFiles(deps, args, io);
+  return deps.mutex.run(repository, () => clearFiles(deps, args, io));
+}
+
 /**
  * Moves each file except `overrides.md` to `history/` (AC-510.1). The approval of the profile and the profile check state go too,
  * so after `clear` the owner approves the commands again (D-20).
  */
-async function clear(deps: KnowledgeCommandDeps, args: string[], io: CommandIo): Promise<number> {
+async function clearFiles(deps: KnowledgeCommandDeps, args: string[], io: CommandIo): Promise<number> {
   const repository = args[0];
   if (repository === undefined) {
     io.err('Usage: railhand knowledge clear <repository>');
@@ -117,6 +127,28 @@ async function clear(deps: KnowledgeCommandDeps, args: string[], io: CommandIo):
   return 0;
 }
 
+/** Runs the forced knowledge step of `refresh`. `undefined` when it failed or was stopped, after the reason was printed. */
+async function prepareNow(deps: KnowledgeCommandDeps, repo: RepoRef, name: string, io: CommandIo): Promise<PrepareResult | undefined> {
+  const { service, signal } = deps;
+  const stopped = (): boolean => signal?.aborted === true;
+  try {
+    // The key `knowledge-<repo>` is not a story, so a blocked reason must not tell a person to resume it.
+    const flags = { force: true, nextStep: `run again: railhand knowledge refresh ${name}`, ...(signal === undefined ? {} : { signal }) };
+    const result = await service?.prepare(repo, { key: `knowledge-${name}`, owner: deps.owner }, flags);
+    // A stopped run gives no result that counts.
+    if (!stopped()) return result;
+  } catch (error) {
+    // An abort can end in any error, so only a run that was not stopped reports it.
+    if (!stopped()) {
+      if (!isOrchError(error)) throw error;
+      io.err(errorMessage(error));
+      return undefined;
+    }
+  }
+  io.err(`The refresh of ${name} was stopped`);
+  return undefined;
+}
+
 async function refresh(deps: KnowledgeCommandDeps, args: string[], io: CommandIo): Promise<number> {
   const name = args[0];
   if (name === undefined) {
@@ -128,16 +160,8 @@ async function refresh(deps: KnowledgeCommandDeps, args: string[], io: CommandIo
     io.err(`The repository ${name} is not known`);
     return 2;
   }
-  let result;
-  try {
-    // The key `knowledge-<repo>` is not a story, so a blocked reason must not tell a person to resume it.
-    const stop = deps.signal === undefined ? {} : { signal: deps.signal };
-    result = await deps.service.prepare(repo, { key: `knowledge-${name}`, owner: deps.owner }, { force: true, nextStep: `run again: railhand knowledge refresh ${name}`, ...stop });
-  } catch (error) {
-    if (!isOrchError(error)) throw error;
-    io.err(error.message);
-    return 1;
-  }
+  const result = await prepareNow(deps, repo, name, io);
+  if (result === undefined) return 1;
   if (result.status === 'blocked') {
     io.err(`Blocked: ${result.reason}`);
     return 1;

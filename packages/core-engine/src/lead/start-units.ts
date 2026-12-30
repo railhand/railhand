@@ -1,7 +1,7 @@
 import { breakerAllows, withTestUnit } from './breaker.ts';
 import type { FailurePhase } from './decide-failures.ts';
 import { blockKey } from './decide-failures.ts';
-import { budgetCheck, budgetMarker, restartCheck } from './health.ts';
+import { budgetCheck, budgetMarker, costsMoney, restartCheck } from './health.ts';
 import { isStarved, orderReady } from './priority.ts';
 import type { BreakerState, LeadAction, LeadConfig, LeadSnapshot, LeadStory, ReadyUnit } from './types.ts';
 
@@ -56,6 +56,12 @@ interface LoopState {
   running: Set<string>;
   partsRunning: Map<string, Set<number>>;
   blockedHere: Set<string>;
+  /** The number of units of each story that cost money and run or start in this tick. */
+  paid: Map<string, number>;
+}
+
+function countPaid(paid: Map<string, number>, unit: Pick<ReadyUnit, 'storyKey' | 'agent' | 'local'>, cfg: LeadConfig): void {
+  if (costsMoney(unit, cfg)) paid.set(unit.storyKey, (paid.get(unit.storyKey) ?? 0) + 1);
 }
 
 function eligible(input: StartInput, state: LoopState, unit: ReadyUnit): LeadStory | undefined {
@@ -64,7 +70,8 @@ function eligible(input: StartInput, state: LoopState, unit: ReadyUnit): LeadSto
   if (state.blockedHere.has(blockKey(unit.storyKey)) || state.blockedHere.has(blockKey(unit.storyKey, unit.partNumber))) return undefined;
   if (waiting(story, unit, input.now, input.phase)) return undefined;
   const parts = state.partsRunning.get(unit.storyKey) ?? new Set<number>();
-  if (unit.partNumber !== undefined && !parts.has(unit.partNumber) && parts.size >= input.cfg.maxParallelParts) return undefined;
+  // One part has one checkout, so only one unit of a part runs at a time.
+  if (unit.partNumber !== undefined && (parts.has(unit.partNumber) || parts.size >= input.cfg.maxParallelParts)) return undefined;
   return story;
 }
 
@@ -82,6 +89,8 @@ function admit(input: StartInput, state: LoopState, story: LeadStory, unit: Read
     blockUnit(state, story, unit, 'LEAD-BUDGET', `budget: ${budget.reason}`, { costUsd: story.costUsd, agentMaxCostUsd: cfg.agentMaxCostUsd, maxStoryCostUsd: cfg.maxStoryCostUsd }, true);
     return false;
   }
+  // The unit fits alone, but not next to the units of the story that run now. It waits for them, with no block (AC-703.5).
+  if (budgetCheck(story, unit, cfg, state.paid.get(story.key) ?? 0).status === 'over') return false;
   const tests = closedSystems(unit, breakers);
   if (tests === undefined) return false;
   if (unit.orphan === true) {
@@ -107,13 +116,15 @@ function admit(input: StartInput, state: LoopState, story: LeadStory, unit: Read
 /** Fills the free slots with the ready units in the order of FR-707, and checks cost, restarts and breakers. */
 export function startActions(input: StartInput): LeadAction[] {
   const { snapshot, cfg, now } = input;
-  const state: LoopState = { out: [], running: new Set(snapshot.running.map((unit) => unit.id)), partsRunning: partsOf(snapshot), blockedHere: new Set() };
+  const state: LoopState = { out: [], running: new Set(snapshot.running.map((unit) => unit.id)), partsRunning: partsOf(snapshot), blockedHere: new Set(), paid: new Map() };
+  for (const unit of snapshot.running) countPaid(state.paid, unit, cfg);
   let slots = cfg.maxParallelRuns - snapshot.running.length;
   for (const unit of orderReady(snapshot.ready, now, cfg)) {
     if (slots <= 0) break;
     const story = eligible(input, state, unit);
     if (story === undefined || !admit(input, state, story, unit)) continue;
     state.out.push({ type: 'start', unit, ...(isStarved(unit, now, cfg) ? { rule: 'LEAD-STARVATION' as const } : {}) });
+    countPaid(state.paid, unit, cfg);
     if (unit.partNumber !== undefined) state.partsRunning.set(story.key, (state.partsRunning.get(story.key) ?? new Set<number>()).add(unit.partNumber));
     slots -= 1;
   }

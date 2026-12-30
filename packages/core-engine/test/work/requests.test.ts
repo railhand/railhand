@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -137,7 +138,30 @@ test('TC-807 watchRequests wakes the caller when a request file appears', async 
   let wake: () => void = () => undefined;
   const woken = new Promise<void>((resolve) => (wake = resolve));
   const stop = await watchRequests(workDir, wake);
+  // Also a test that fails or times out closes the watcher, else the test process would not end.
+  t.after(stop);
   await writeRequest(workDir, request('check', []));
   await woken;
-  stop();
+});
+
+test('watchRequests wakes the caller for a new request file that gave no file event', async (t) => {
+  const workDir = await tempDir(t);
+  let wakes = 0;
+  const woken = Promise.withResolvers<undefined>();
+  // The events of the system can be lost, so this watch reports nothing at all.
+  const silent = (): { close: () => void; on: () => undefined } => ({ close: () => undefined, on: () => undefined });
+  const stop = await watchRequests(
+    workDir,
+    () => {
+      wakes += 1;
+      woken.resolve(undefined);
+    },
+    { watch: silent, recheckMs: 10 },
+  );
+  t.after(stop);
+  await writeRequest(workDir, request('check', []));
+  assert.notEqual(await Promise.race([woken.promise.then(() => 'woken'), delay(2000, 'never', { ref: false })]), 'never');
+  // The same file does not wake the caller again, also when it stays because it waits for a later tick.
+  await delay(100);
+  assert.equal(wakes, 1);
 });

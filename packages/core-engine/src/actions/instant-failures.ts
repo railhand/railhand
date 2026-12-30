@@ -4,6 +4,7 @@ import { breakerAllows } from '../lead/breaker.ts';
 import { endTransientSeries } from '../lead/apply-decision.ts';
 import { unitFamily } from '../lead/failures.ts';
 import { failureId, openRecordRefs, updateFailureRecord } from '../lead/records.ts';
+import type { ExecutableLeadAction, Failure } from '../lead/types.ts';
 import { readRunLog } from '../log/run-log.ts';
 import type { Action, ActionKind } from '../workflow/actions.ts';
 import { partUnitId } from '../workflow/ids.ts';
@@ -51,6 +52,41 @@ export function nextTryId(record: StoryRecord | undefined, family: string): stri
   return `${family}:${String(Math.max(0, ...known.map((id) => tryOf(id, family))) + 1)}`;
 }
 
+/** The name of a Team Lead action for the waits in memory: its type and the failure, the part or the unit that it is for. */
+function leadHoldKey(storyKey: string, lead: ExecutableLeadAction): string {
+  const failed = 'failure' in lead ? lead.failure : undefined;
+  const subject = failed !== undefined ? failed.unitId : 'partNumber' in lead ? String(lead.partNumber) : 'unit' in lead ? lead.unit : '';
+  return `${storyKey}:lead:${lead.type}:${subject}`;
+}
+
+/** What tells one write of a family from the next one. A status write is the same write for the same state, also as a `sync`. */
+function targetOf(action: Action): string {
+  if (action.kind === 'set-state' || action.kind === 'set-part-state') return action.to;
+  return 'idempotencyKey' in action ? action.idempotencyKey : '';
+}
+
+/** The name of an action for the waits in memory, or `undefined` for an action that never waits there. The stop of a run never waits. */
+function holdKey(storyKey: string, action: Action): string | undefined {
+  if (action.kind === 'lead') return action.action.type === 'stop-run' ? undefined : leadHoldKey(storyKey, action.action);
+  if (!isTrackedAction(action)) return undefined;
+  return `${familyOf(storyKey, action)}|${targetOf(action)}`;
+}
+
+/** States of a story whose failures the Team Lead does not decide on. */
+const UNDECIDED_STATES = new Set(['BLOCKED', 'CANCELLED', 'DONE']);
+
+/**
+ * Makes a failed action wait in memory when no saved wait of the Team Lead will hold it, so it does not run again at once: an action
+ * of a story that the Team Lead does not decide on, any action while the kill switch is on, and an action of the Team Lead itself.
+ */
+export function holdUndecided(ctx: ExecContext, action: Action, storyKey: string, state: string | undefined, failure: Failure): void {
+  const lead = ctx.options.lead?.cfg;
+  const decided = action.kind !== 'lead' && lead?.killSwitch !== true && state !== undefined && !UNDECIDED_STATES.has(state);
+  const key = holdKey(storyKey, action);
+  if (key === undefined || decided) return;
+  ctx.holds.add(key, failure, ctx.clock.now(), lead?.maxWaitMinutes ?? 60);
+}
+
 /** Why an action does not run now, and the failed tries that this run answers. */
 export interface Hold {
   reason?: string;
@@ -60,6 +96,9 @@ export interface Hold {
 
 /** Checks the breaker of the system and the waits that the Team Lead saved for the action (AC-702.1, AC-703.6). */
 export async function checkHold(ctx: ExecContext, action: Action, storyKey: string): Promise<Hold> {
+  const key = holdKey(storyKey, action);
+  const held = key === undefined ? undefined : ctx.holds.until(key, ctx.clock.now());
+  if (held !== undefined) return { reason: `The action waits until ${held} after a failure`, released: [] };
   if (!isTrackedAction(action)) return { released: [] };
   const system = systemOf(action.kind);
   const state = system === undefined ? undefined : ctx.options.lead?.breakers.states().find((entry) => entry.system === system);
@@ -91,9 +130,12 @@ export async function releaseTries(ctx: ExecContext, storyKey: string, units: re
  * breaker that the system works.
  */
 export async function settleSuccess(ctx: ExecContext, action: Action, storyKey: string): Promise<void> {
+  const key = holdKey(storyKey, action);
+  if (key !== undefined) ctx.holds.clear(key);
   if (!isTrackedAction(action)) return;
   const system = systemOf(action.kind);
-  if (system !== undefined) ctx.options.lead?.breakers.noteSuccess(system);
+  // A best effort action ends well even when its write failed, so it says nothing about the system.
+  if (system !== undefined && !('bestEffort' in action)) ctx.options.lead?.breakers.noteSuccess(system);
   const record = await ctx.state.load(storyKey).catch(() => undefined);
   const family = familyOf(storyKey, action);
   if (record === undefined) return;

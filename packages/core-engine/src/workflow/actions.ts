@@ -94,6 +94,8 @@ export interface SetStateAction {
   /** IDs that are added to `handled.commentIds` in the same save (used outcomes and answered rounds). */
   handle?: string[];
   patch?: RecordPatch;
+  /** Only writes the tracker status of the state that the record has, after a write that failed. */
+  sync?: true;
   idempotencyKey: string;
 }
 

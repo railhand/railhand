@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { Finding, LastFailure, StoryRecord } from '@railhand/core-api';
 import type { RunLogEvent } from '../log/run-log.ts';
+import { planProblemFailure, planProblemMarker } from '../workflow/plan-problem.ts';
 import { blocking } from '../workflow/step-helpers.ts';
-import type { GatesDone, Outcome } from '../workflow/types.ts';
+import type { GatesDone, Outcome, ReviewGatesDone } from '../workflow/types.ts';
 import { unitFamily } from './failures.ts';
 import { openRecordRefs } from './records.ts';
 import type { Failure, FixLoop, LeadStory } from './types.ts';
@@ -75,10 +76,26 @@ export function lastResume(record: StoryRecord): string | undefined {
   return record.history.filter((entry) => entry.from === 'BLOCKED').at(-1)?.time;
 }
 
-function failuresOf(pending: readonly Outcome[], extra: readonly Failure[]): Failure[] {
+/** The plan problem of a pending outcome that the workflow reported already (AC-310.3). The `FailureSink` has it only for one tick. */
+function planProblemOf(record: StoryRecord, outcome: Outcome): Failure | undefined {
+  if (outcome.step !== 'unit' || !outcome.ok || outcome.partNumber === undefined) return undefined;
+  const { partNumber } = outcome;
+  if (!record.handled.commentIds.includes(planProblemMarker(record.key, partNumber, outcome.id))) return undefined;
+  const state = record.parts.find((part) => part.number === partNumber)?.state ?? record.state;
+  return planProblemFailure(outcome, { storyKey: record.key, partNumber, state, time: outcome.finishedAt });
+}
+
+/** The prompts of the plugin review checks of the newest review request (FR-607). */
+function pluginChecks(outcomes: readonly Outcome[]): Set<string> {
+  const planned = outcomes.filter((outcome): outcome is ReviewGatesDone => outcome.step === 'review-gates').at(-1)?.planned ?? [];
+  return new Set(planned.filter((entry) => entry.origin === 'plugin').map((entry) => entry.promptId));
+}
+
+function failuresOf(record: StoryRecord, pending: readonly Outcome[], extra: readonly Failure[]): Failure[] {
   const failures: Failure[] = [];
   for (const outcome of pending) {
-    if (!outcome.ok) failures.push(outcome.failure);
+    const failure = outcome.ok ? planProblemOf(record, outcome) : outcome.failure;
+    if (failure !== undefined) failures.push(failure);
   }
   for (const failure of extra) {
     if (!failures.some((known) => known.unitId === failure.unitId)) failures.push(failure);
@@ -100,6 +117,7 @@ export interface LeadStoryInput {
 
 /** Makes the Team Lead view of one story from its record, its outcomes and its run log. */
 export function leadStoryOf(record: StoryRecord, input: LeadStoryInput): LeadStory {
+  const plugins = pluginChecks(input.outcomes);
   const fixRounds: Record<string, number> = { story: record.counters.specFixRounds };
   const replans: Record<string, number> = {};
   const blockedParts: number[] = [];
@@ -122,7 +140,8 @@ export function leadStoryOf(record: StoryRecord, input: LeadStoryInput): LeadSto
     blockedParts,
     fixRounds,
     replans,
-    failures: failuresOf(input.pending, input.extraFailures ?? []),
+    // A failed plugin review check only adds a finding to the review and never changes what comes next (AC-607.2).
+    failures: failuresOf(record, input.pending, input.extraFailures ?? []).filter((failure) => failure.partNumber !== undefined || !plugins.has(failure.step)),
     loops: loopsOf(input.outcomes, lastResume(record), partResumes(input.events ?? [])),
     openRecords: openRecordRefs(input.events ?? []),
     succeeded: input.outcomes.filter((outcome) => outcome.ok).map((outcome) => ({ family: unitFamily(outcome.id), time: outcome.finishedAt })),

@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import type { StoryRecord } from '@railhand/core-api';
 import type { ContextFile, UnitInput } from '../runs/types.ts';
 import type { RunUnitAction } from '../workflow/actions.ts';
@@ -7,12 +6,11 @@ import type { ExecContext } from './context.ts';
 import { readGateReport, readPlanFiles } from './delivery.ts';
 import { diffText, gitContext } from './git.ts';
 import { findPart, partEnv } from './part-env.ts';
-import { partContextFiles } from './part-context.ts';
+import { partContextFiles, storyContextFiles } from './part-context.ts';
 import { sourceCloneOf } from './source-clone.ts';
 import { readSpec } from './spec-files.ts';
 import { readKnowledge } from './unit-inputs.ts';
 import { subTaskKeyOf } from '../workflow/ids.ts';
-import { readTextOr } from './json-file.ts';
 import { previousRunNote } from './previous-run.ts';
 
 /** The prompts that need the diff of the part. */
@@ -60,11 +58,7 @@ export async function buildPartUnitInput(ctx: ExecContext, record: StoryRecord, 
   const files = await readPlanFiles(baseDir);
   const knowledge = await readKnowledge(ctx, record);
   const previousRun = await previousRunNote(ctx, record.key, { promptId: action.promptId, partNumber: part.number }, ctx.paths.checkoutDir(subTaskKey));
-  const named: [string, string][] = [
-    ['requirements.md', await readTextOr(join(storyDir, 'requirements.md'), '')],
-    ['decisions.md', await readTextOr(join(storyDir, 'decisions.md'), '')],
-  ];
-  const contextFiles: ContextFile[] = [...named.filter(([, content]) => content.trim() !== '').map(([name, content]) => ({ name, content })), ...(await partContextFiles(ctx, record, part.number, action.promptId, baseDir))];
+  const contextFiles: ContextFile[] = [...(await storyContextFiles(storyDir)), ...(await partContextFiles(ctx, record, part.number, action.promptId, baseDir))];
   const variables: Record<string, string> = {
     specPart: specPart?.content ?? '',
     plan: files?.plan ?? '',

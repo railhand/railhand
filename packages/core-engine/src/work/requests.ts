@@ -63,6 +63,9 @@ async function exists(path: string): Promise<boolean> {
   return stat(path).then(() => true, () => false);
 }
 
+/** A handler throws it when a request cannot run yet. The file stays in `requests/`, and a later tick handles it. */
+export class RequestLater extends Error {}
+
 /**
  * Handles each valid request file once, in name order (AC-802.5). A handled file moves to `requests/done/`
  * with the result, a bad file or a failed handler moves to `requests/failed/` with the reason.
@@ -91,6 +94,7 @@ export async function drainRequests(
       await atomicWrite(doneFile, JSON.stringify({ schemaVersion: 1, request, result: result ?? null, handledAt }));
       results.push({ name, status: 'done' });
     } catch (error) {
+      if (error instanceof RequestLater) continue;
       const reason = masker.mask(errorMessage(error));
       await atomicWrite(join(paths.requestsFailedDir, name), JSON.stringify({ schemaVersion: 1, raw: masker.mask(raw), reason, failedAt: handledAt }));
       results.push({ name, status: 'failed' });
@@ -162,19 +166,43 @@ export async function dispatchCommand<T>(options: DispatchOptions<T>): Promise<D
   }
 }
 
+/** Test seams of `watchRequests`. */
+export interface WatchOptions {
+  /** Default `fs.watch`. */
+  watch?: (dir: string, listener: () => void) => { close: () => void; on: (event: 'error', listener: () => void) => unknown };
+  /** How often the folder is read for a new file, in milliseconds. */
+  recheckMs?: number;
+}
+
+const RECHECK_MS = 1000;
+
 /**
- * Calls `onChange` when something happens in `requests/`, so `serve` can wake a tick (AC-802.5).
- * The tick also reads the folder itself, so a missed event is not a problem.
- * Returns a function that stops the watch.
+ * Calls `onChange` when something happens in `requests/`, so `serve` can wake a tick (AC-802.5). The file events of the system can
+ * be lost, on macOS above all right after the watch starts. So the folder is also read every second, and a new request file calls
+ * `onChange` too. Else `serve` would see it only at its next poll. Returns a function that stops the watch.
  */
-export async function watchRequests(workDir: string, onChange: () => void): Promise<() => void> {
+export async function watchRequests(workDir: string, onChange: () => void, options: WatchOptions = {}): Promise<() => void> {
   const dir = workPaths(workDir).requestsDir;
   await mkdir(dir, { recursive: true });
-  const watcher = watch(dir, () => {
+  // The files that are here now are handled by the first tick. Read them before the watch starts, so no later file is in this list.
+  let known = new Set(await requestNames(dir));
+  const watcher = (options.watch ?? watch)(dir, () => {
     onChange();
   });
   watcher.on('error', () => undefined);
+  let stopped = false;
+  const recheck = setInterval(() => {
+    void requestNames(dir).then((names) => {
+      const added = names.some((name) => !known.has(name));
+      known = new Set(names);
+      if (added && !stopped) onChange();
+    });
+  }, options.recheckMs ?? RECHECK_MS);
+  // The watcher keeps the process running, not this timer.
+  recheck.unref();
   return () => {
+    stopped = true;
+    clearInterval(recheck);
     watcher.close();
   };
 }

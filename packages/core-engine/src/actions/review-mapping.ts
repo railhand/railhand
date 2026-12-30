@@ -30,6 +30,8 @@ export interface MappedReview {
   skipped: { belowSeverity: number; alreadyPosted: number };
   /** The number of published findings for each severity (inline and in the body). */
   counts: Record<Severity, number>;
+  /** The number of body findings that `fitToBody` left out, because the review body would be too long. */
+  leftOut?: number;
 }
 
 /** The settings of `mapFindings`. */
@@ -165,16 +167,44 @@ function placeOf(finding: Finding): string {
   return publishable(location.line === undefined ? location.path : `${location.path}:${String(location.line)}`);
 }
 
+/** The line of one finding in the body. */
+function bodyLine(entry: BodyFinding): string {
+  return `- ${findingText(entry.finding, entry.fingerprint).replaceAll('\n\n', ' ').replaceAll('\n', ' ')} (${placeOf(entry.finding)})`;
+}
+
 /** The body of the review: the counts, the findings that are not inline, and the check results. */
 export function renderReviewBody(mapped: MappedReview, extras: BodyExtras): string {
   const lines = [`AI review of this pull request: ${renderCounts(mapped.counts)}.`];
   if (mapped.inline.length > 0) lines.push('', `${String(mapped.inline.length)} findings are inline comments on the changed lines.`);
-  if (mapped.inBody.length > 0) {
-    lines.push('', '### Other findings', '');
-    for (const entry of mapped.inBody) lines.push(`- ${findingText(entry.finding, entry.fingerprint).replaceAll('\n\n', ' ').replaceAll('\n', ' ')} (${placeOf(entry.finding)})`);
-  }
+  if (mapped.inBody.length > 0) lines.push('', '### Other findings', '', ...mapped.inBody.map(bodyLine));
+  if (mapped.leftOut !== undefined) lines.push('', `${String(mapped.leftOut)} more findings did not fit into this review. A new review posts them.`);
   if (extras.noIssue === true) lines.push('', NO_ISSUE_BODY);
   if (extras.diffCut === true) lines.push('', DIFF_CUT_NOTE);
   if (extras.checks.trim() !== '') lines.push('', '### Checks', '', extras.checks.trim());
   return lines.join('\n');
+}
+
+/** GitHub refuses a review body over 65536 characters, and the `github` module cuts a body at 65000. */
+const MAX_BODY_CHARS = 65_000;
+
+/**
+ * Leaves out the body findings that do not fit into a review body, the least severe first. A finding that is left out is not counted
+ * and not saved as posted, so a later review posts it (AC-320.7). The inline comments are counted too, up to half of the limit,
+ * because the code host moves them into the body when it refuses one. `hidden` is the key that ends the body.
+ */
+export function fitToBody(mapped: MappedReview, extras: BodyExtras, hidden: string): MappedReview {
+  const inline = mapped.inline.reduce((sum, comment) => sum + comment.path.length + comment.body.length + 16, 0);
+  const rest = renderReviewBody({ ...mapped, inBody: [], leftOut: mapped.inBody.length }, extras);
+  // 24 characters are kept for the heading of the findings.
+  let room = MAX_BODY_CHARS - rest.length - hidden.length - Math.min(inline, MAX_BODY_CHARS / 2) - 24;
+  let fits = 0;
+  for (const entry of mapped.inBody) {
+    room -= bodyLine(entry).length + 1;
+    if (room < 0) break;
+    fits += 1;
+  }
+  if (fits === mapped.inBody.length) return mapped;
+  const counts = { ...mapped.counts };
+  for (const entry of mapped.inBody.slice(fits)) counts[entry.finding.severity] -= 1;
+  return { ...mapped, inBody: mapped.inBody.slice(0, fits), counts, leftOut: mapped.inBody.length - fits };
 }

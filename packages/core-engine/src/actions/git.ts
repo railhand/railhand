@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { lstat, readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { OrchError } from '@railhand/core-api';
 import { localGitEnv, safeGit } from '../platform/safe-git.ts';
@@ -33,15 +33,22 @@ export function unitTrailer(unitId: string): string {
   return `Railhand-Unit: ${unitId}`;
 }
 
-/** True when a commit with the trailer of the unit exists on the branch. */
-export async function hasUnitCommit(git: GitContext, unitId: string): Promise<boolean> {
-  const found = await run(git, ['log', '--format=%H', '-F', `--grep=${unitTrailer(unitId)}`, '-n', '1', 'HEAD']);
+/**
+ * True when a commit with the trailer of the unit is on the branch. With `base` only the commits that `base` does not have are
+ * searched. The default branch can have the same unit ID from an earlier story, for example of another `markdown` work folder.
+ */
+export async function hasUnitCommit(git: GitContext, unitId: string, base?: string): Promise<boolean> {
+  const range = base === undefined ? ['HEAD'] : ['HEAD', `^${base}`];
+  const found = await run(git, ['log', '--format=%H', '-F', `--grep=${unitTrailer(unitId)}`, '-n', '1', ...range]);
   return found.trim() !== '';
 }
 
-/** Stages everything and commits with the trailer. It does nothing when the unit has a commit already or nothing changed. Returns true when a commit was made. */
-export async function commitAll(git: GitContext, message: string, unitId: string): Promise<boolean> {
-  if (await hasUnitCommit(git, unitId)) return false;
+/**
+ * Stages everything and commits with the trailer. It does nothing when the unit has a commit already or nothing changed. Returns true
+ * when a commit was made. `base` is the default branch of the remote, so only the commits of the part are searched.
+ */
+export async function commitAll(git: GitContext, message: string, unitId: string, base?: string): Promise<boolean> {
+  if (await hasUnitCommit(git, unitId, base)) return false;
   await run(git, ['add', '--all']);
   const staged = await run(git, ['diff', '--cached', '--name-only']);
   if (staged.trim() === '') return false;
@@ -162,13 +169,34 @@ export async function assertPlainTodo(git: GitContext): Promise<void> {
   if (bad !== undefined) throw new OrchError('permanent', `The rebase todo list has a line that is not a plain pick: ${JSON.stringify(bad.slice(0, 80))}. The rebase is not continued.`, { system: 'git' });
 }
 
+/** True for a text with the start line and the end line of a conflict. */
+function hasConflictMarkers(text: string): boolean {
+  return /^<{7} /m.test(text) && /^>{7} /m.test(text);
+}
+
+/** The unmerged files that still have conflict markers, sorted. Only a regular file is read, because the agent can write the folder. */
+async function filesWithMarkers(git: GitContext): Promise<string[]> {
+  const names = (await run(git, ['diff', '--name-only', '--diff-filter=U', '-z'])).split('\0').filter((name) => name !== '');
+  const found: string[] = [];
+  for (const name of names) {
+    const path = join(git.cwd, name);
+    const regular = await lstat(path).then((entry) => entry.isFile(), () => false);
+    if (regular && hasConflictMarkers(await readFile(path, 'utf8'))) found.push(name);
+  }
+  return found.sort();
+}
+
 /**
  * Marks the resolved files, continues the rebase onto `base` and returns the files of the next conflict, empty when the rebase is done.
  * With no open rebase and `base` in the branch it is done already: the action runs again after a kill, or the agent ended the rebase.
+ * An unmerged file that still has conflict markers is not resolved. Then the rebase does not go on and these files are returned, so
+ * no marker is committed. This also holds for a next conflict that a killed process found and did not save.
  */
 export async function continueRebase(git: GitContext, base?: string): Promise<string[]> {
   if (base !== undefined && !(await rebaseInProgress(git)) && (await incomingCommits(git, base)) === '') return [];
   await assertPlainTodo(git);
+  const open = await filesWithMarkers(git);
+  if (open.length > 0) return open;
   await run(git, ['add', '--all']);
   try {
     await run(git, ['-c', 'core.editor=true', 'rebase', '--continue'], undefined, { GIT_EDITOR: 'true' });

@@ -55,7 +55,9 @@ These facts matter when you read `failures.ts` and `decide-failures.ts`:
 - A round limit gives `block`. The advisor then only writes the report.
 - A failed run of an agent unit counts as a round of its loop, unless its kind is `transient`. So three failed runs in a row reach `limits.maxFixRounds`.
 - A wait saves a due time in the story record, not a timer, so a restart keeps it.
-- HTTP 429 from an agent module makes every unit of that module wait.
+- HTTP 429 from an agent module makes every unit of that module wait, also a unit that becomes ready during the wait.
+- A plan problem of a fix or code unit is read again from its saved outcome until a decision uses it. So a restart or the kill switch does not lose it. A failed plugin review check gives no action, it only adds a finding to the review.
+- A failed action of a story that the Team Lead does not decide on (`BLOCKED`, `CANCELLED`, `DONE`), or with the kill switch on, waits in memory before it runs again. A failed Team Lead action waits there too.
 - The same failure again (same step, kind and message hash) blocks without a new advice call. Transient failures are the exception.
 - A failure stops only its own unit. Other parts and stories go on.
 
@@ -63,21 +65,21 @@ These facts matter when you read `failures.ts` and `decide-failures.ts`:
 
 The `agent` advisor (`lead/advisor.ts`) runs the prompt `lead-triage` with the `read-only` tool profile, no web search and no session. It gets an incident file with the story, the step, the masked log excerpt, the counters and the allowed actions.
 
-The allowed actions are `retry`, `retry-with-hint`, `replan`, `wait` and `block`. The function `checkAdvice` turns an action that is not allowed, or that the counters do not allow, into `block`. A failed advisor, a time out or an invalid result also gives `block`. The advisor is called at most `teamLead.maxAdviceCalls` times for each story. The advisor `none` turns every `ask` into `block`.
+The allowed actions are `retry`, `retry-with-hint`, `replan`, `wait` and `block`. The function `checkAdvice` turns an action that is not allowed, or that the counters do not allow, into `block`. A failed advisor, a time out or an invalid result also gives `block`. A run that the kill switch, `cancel` or the end of the process stopped gives no decision, and the next tick asks again. The advisor is called at most `teamLead.maxAdviceCalls` times for each story. The advisor `none` turns every `ask` into `block`.
 
 ## Health
 
 `lead/health.ts` and `lead/breaker.ts` hold the checks that guard the whole process.
 
-- **Orphan unit.** A unit that is in a working state while no process runs it is started again, and a restart is counted. After `limits.maxRestarts` cuts without a new saved state it is blocked with `LEAD-RESTART-LIMIT`.
+- **Orphan unit.** A unit that is in a working state while no process runs it is started again, and a restart is counted. After `limits.maxRestarts` cuts without a new saved state it is blocked with `LEAD-RESTART-LIMIT`, and the block starts the count again for a `resume`. The run log events `unit-start` and `unit-end` show the gate runs and knowledge steps that a kill cut.
 - **Waiting for input.** An agent outcome `waiting-for-input` blocks the unit at once, with `LEAD-INPUT`.
 - **No progress.** Two fix rounds in a row that do not lower the count of failed gates and serious findings, or a finding that comes back, end the loop with `LEAD-NO-PROGRESS`.
-- **Budget.** The Team Lead does not start an agent unit when the story cost plus `agent.maxCostUsd` is over `limits.maxStoryCostUsd`. It blocks the story with `LEAD-BUDGET`. Without a cost report the check is `NOT_VERIFIED`. Local runs report 0 cost and skip `LEAD-BUDGET`. In mixed mode (`localModel.roles`), cloud runs still add cost and enforce the story budget.
+- **Budget.** The Team Lead does not start an agent unit when the story cost plus `agent.maxCostUsd` is over `limits.maxStoryCostUsd`. It blocks the story with `LEAD-BUDGET`. The limits of the agent units of the story that run now count too. A unit that fits alone but not next to them waits, with no block. Without a cost report the check is `NOT_VERIFIED`. Local runs report 0 cost and skip `LEAD-BUDGET`. In mixed mode (`localModel.roles`), cloud runs still add cost and enforce the story budget.
 - **Circuit breaker.** `stepBreaker` is a pure function. After `teamLead.breaker.failures` transient failures in a row from one system, the breaker opens. It lets no new unit of that system start for `teamLead.breaker.cooldownMinutes`. Then it lets one test unit through. A success closes it. The state is kept in `<workDir>/breakers.json`.
 
 ## Priority
 
-`orderReady` in `lead/priority.ts` fills the free slots of `limits.maxParallelRuns` in this order:
+`orderReady` in `lead/priority.ts` fills the free slots of `limits.maxParallelRuns`. Only one unit of a part runs at a time, because a part has one checkout. The order is:
 
 1. A unit that has been ready for longer than `teamLead.maxReadyHours` runs first (`LEAD-STARVATION`).
 2. The tier: 1 fixes of open pull requests, 2 review requests, 3 coding, gates and fixes, 4 plans, 5 story spec, 6 analysis and knowledge.

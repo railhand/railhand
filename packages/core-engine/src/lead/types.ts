@@ -113,6 +113,8 @@ export interface RunningUnit {
   storyKey: string;
   partNumber?: number;
   agent: boolean;
+  /** True when this unit runs on a local model in mixed mode (AC-608.11). */
+  local?: boolean;
   needs: string[];
   /** UTC time. */
   startedAt?: string;

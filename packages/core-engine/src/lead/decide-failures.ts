@@ -28,7 +28,9 @@ function choiceOf(record: DecisionRecord): LeadChoice {
   };
 }
 
-function savedDecision(story: LeadStory, failure: Failure, record: DecisionRecord, now: Date, phase: FailurePhase): void {
+function savedDecision(story: LeadStory, failure: Failure, record: DecisionRecord, now: Date, phase: FailurePhase, ready: readonly ReadyUnit[]): void {
+  // While the wait of a 429 is not over, a unit that became ready after the failure waits too (AC-702.7).
+  if (record.action === 'wait' && record.waitUntil !== undefined && Date.parse(record.waitUntil) > now.getTime()) systemWaits(failure, record.waitUntil, ready, phase);
   const inputs = { unit: failure.unitId, saved: true };
   if (record.applied !== true) {
     if (record.action === 'block') {
@@ -78,11 +80,14 @@ function newFailure(story: LeadStory, failure: Failure, cfg: LeadConfig, now: Da
  */
 export function decideFailures(stories: readonly LeadStory[], ready: readonly ReadyUnit[], cfg: LeadConfig, now: Date): FailurePhase {
   const phase: FailurePhase = { actions: [], failuresBySystem: new Map(), blocked: new Set(), waits: new Map() };
+  // A unit that has a saved wait keeps it, so it gets no second one in each tick.
+  const held = new Set(stories.flatMap((story) => story.due.filter((entry) => Date.parse(entry.time) > now.getTime()).map((entry) => entry.unit)));
+  const free = ready.filter((unit) => !held.has(unit.id));
   for (const story of stories) {
     for (const failure of story.failures) {
       const record = story.decisions.find((decision) => decision.unit === failure.unitId);
       if (record === undefined) newFailure(story, failure, cfg, now, ready, phase);
-      else savedDecision(story, failure, record, now, phase);
+      else savedDecision(story, failure, record, now, phase, free);
     }
   }
   return phase;

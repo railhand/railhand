@@ -6,22 +6,26 @@ import { partMarker } from '../workflow/ids.ts';
 import { advisorBudgetReason } from './advisor-budget.ts';
 import { buildIncident, reviewAdvice } from './advisor.ts';
 import { applyBlock } from './apply-block.ts';
-import { consumeFailure, markApplied, saveDecision } from './apply-decision.ts';
+import { consumeFailure, markApplied, pendingIdsOf, saveDecision } from './apply-decision.ts';
 import { countersFor } from './failures.ts';
 import { failureId, updateFailureRecord } from './records.ts';
 import { adviseTracked, leadOf } from './runtime.ts';
 import { leadStoryOf } from './snapshot.ts';
 import type { AskLeadAction, Failure, LeadChoice, ReleaseLeadAction, ResolveLeadAction } from './types.ts';
 
-/** Sends the part back to `PLANNING` after a `replan` (AC-704.3). Only a part in `CODING` can be replanned. */
+/**
+ * Sends the part back to `PLANNING` after a `replan` (AC-704.3). All pending outcomes of the part are used, because they belong to the
+ * old plan. The same save uses the failed unit, so a second run after a kill does not count one more replan.
+ */
 async function replan(ctx: ExecContext, storyKey: string, failure: Failure): Promise<void> {
   const number = failure.partNumber;
   if (number === undefined) return;
   const record = await ctx.load(storyKey);
   const part = record.parts.find((candidate) => candidate.number === number);
-  if (part !== undefined) {
+  if (part !== undefined && !record.handled.commentIds.includes(failure.unitId)) {
     const patch = { counters: { replans: part.counters.replans + 1 } };
-    await setPartState(ctx, { kind: 'set-part-state', storyKey, part: number, to: 'PLANNING', reason: 'The Team Lead chose to replan', patch, idempotencyKey: partMarker(storyKey, 'state-replan', number, part.counters.replans + 1) });
+    const handle = await pendingIdsOf(ctx, record, number, failure.unitId);
+    await setPartState(ctx, { kind: 'set-part-state', storyKey, part: number, to: 'PLANNING', reason: 'The Team Lead chose to replan', patch, handle, idempotencyKey: partMarker(storyKey, 'state-replan', number, part.counters.replans + 1) });
   }
   await consumeFailure(ctx, storyKey, failure);
 }
@@ -66,21 +70,32 @@ export async function applyRelease(ctx: ExecContext, action: ReleaseLeadAction):
   await ctx.runLog(action.storyKey).append({ kind: 'lead-decision', storyKey: action.storyKey, unit: action.failure.unitId, rule: decision?.rule ?? 'LEAD-TRANSIENT', action: 'retry', reason: 'The wait is over.' });
 }
 
-async function askAdvisor(ctx: ExecContext, action: AskLeadAction): Promise<LeadChoice> {
+/** The choice after the advisor, or `undefined` when its run was stopped and nothing was decided. */
+async function askAdvisor(ctx: ExecContext, action: AskLeadAction): Promise<LeadChoice | undefined> {
   const lead = leadOf(ctx);
   const over = await advisorBudgetReason(ctx, action.storyKey);
   if (over !== undefined) return { rule: 'LEAD-BUDGET', action: 'block', reason: over };
+  // All failures of one tick were checked against the same count, so the limit is checked again before each call (AC-704.6).
+  const call = { left: false };
   const after = await ctx.update(action.storyKey, (record) => {
-    record.counters.adviceCalls += 1;
+    call.left = record.counters.adviceCalls < lead.cfg.maxAdviceCalls;
+    if (call.left) record.counters.adviceCalls += 1;
   });
+  if (!call.left) return { rule: 'LEAD-ADVICE-LIMIT', action: 'block', reason: `The advisor was asked ${String(after.counters.adviceCalls)} times for this story. Limit: ${String(lead.cfg.maxAdviceCalls)}.` };
   const counters = { ...countersFor(leadStoryOf(after, { outcomes: [], pending: [] }), action.failure), adviceCalls: after.counters.adviceCalls };
   const incident = buildIncident(action.failure, { counters, story: after, cfg: lead.cfg, mask: (text) => lead.mask(text) });
-  let decision: LeadDecision;
+  let decision: LeadDecision | undefined;
   try {
     decision = await adviseTracked(ctx, action.storyKey, incident);
   } catch (error) {
     const reason = `The advisor failed or gave no valid answer: ${errorMessage(error)}`;
     return { rule: 'LEAD-ADVISOR-FAILED', action: 'block', reason };
+  }
+  if (decision === undefined) {
+    await ctx.update(action.storyKey, (record) => {
+      record.counters.adviceCalls -= 1;
+    });
+    return undefined;
   }
   const reviewed = reviewAdvice(decision, action.failure, counters, lead.cfg, ctx.clock.now());
   const { decision: checked } = reviewed;
@@ -97,5 +112,7 @@ async function askAdvisor(ctx: ExecContext, action: AskLeadAction): Promise<Lead
 /** Asks the advisor, checks the advice with code, saves the result and runs it (FR-704). */
 export async function applyAsk(ctx: ExecContext, action: AskLeadAction): Promise<void> {
   const choice = await askAdvisor(ctx, action);
+  // The next tick has the failure again and asks again.
+  if (choice === undefined) return;
   await applyResolve(ctx, { type: 'resolve', storyKey: action.storyKey, failure: action.failure, choice, saved: false, inputs: action.inputs });
 }

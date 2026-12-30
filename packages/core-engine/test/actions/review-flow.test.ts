@@ -199,3 +199,21 @@ test('TC-338 a review that fails because the gate service cannot check a pull re
   assert.match(h.failures.failures.at(-1)?.message ?? '', /cannot check a pull request/);
   assert.equal((await h.record(KEY)).state, 'REVIEWING');
 });
+
+test('a resume of a reviewed story is used once: the request of the tracker is cleared, so no third review starts', async (t) => {
+  const { h } = await setup(t);
+  h.units.queue('analyze-requirements', ANALYSIS, ANALYSIS);
+  queueReviews(h, [appFinding('1', 'MEDIUM', 2)]);
+  await h.start(featureStart());
+  await until(h, (entry) => entry.state === 'REVIEWED');
+  // Like `request: resume` of a `markdown` story file: the signal stays until the tracker clears the request.
+  h.tracker.clearRequest = (key) => {
+    h.tracker.clearSignals(key);
+    return Promise.resolve();
+  };
+  queueReviews(h, []);
+  h.tracker.pushSignal(KEY, { kind: 'resume', at: h.clock.now().toISOString() });
+  await until(h, (entry) => entry.history.filter((item) => item.to === 'REVIEWED').length === 2);
+  assert.deepEqual((await h.tick(KEY)).actions, []);
+  assert.equal((await h.record(KEY)).state, 'REVIEWED');
+});

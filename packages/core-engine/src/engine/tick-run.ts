@@ -1,4 +1,4 @@
-import { errorMessage } from '@railhand/core-api';
+import { errorMessage, isOrchError } from '@railhand/core-api';
 import type { StartRequest, StoryRecord, TrackerUser } from '@railhand/core-api';
 import { isLocalRole } from '../local-model/config.ts';
 import { readRunLog } from '../log/run-log.ts';
@@ -73,6 +73,8 @@ export class TickRunner {
   readonly #engine: Engine;
   readonly #shared: TickShared;
   readonly #readySince = new Map<string, string>();
+  /** The queued start requests that failed. They are tried again only by a tick that polls, so a failure cannot make a loop. */
+  readonly #failedStarts = new WeakSet<StartRequest>();
   #trackerUser: TrackerUser | undefined;
 
   constructor(engine: Engine, shared: TickShared) {
@@ -100,13 +102,13 @@ export class TickRunner {
 
   /**
    * Handles the new start requests of the tracker and of the request files (AC-302.1). A failing `findStarts` is logged and
-   * returned, and the requests of the request files are still handled (AC-811.4).
+   * returned, and the requests of the request files are still handled (AC-811.4). A queued request stays until it is accepted
+   * or refused for good.
    */
   async handleStarts(poll: boolean, only?: string): Promise<StartsResult> {
-    const { adapters, workflow, executor, logger } = this.#engine;
+    const { adapters, logger } = this.#engine;
     const wanted = (request: StartRequest): boolean => only === undefined || request.key === only;
-    const extras = this.#shared.extraStarts.filter(wanted);
-    for (const request of extras) this.#shared.extraStarts.splice(this.#shared.extraStarts.indexOf(request), 1);
+    const queued = this.#shared.extraStarts.filter((request) => wanted(request) && (poll || !this.#failedStarts.has(request)));
     let found: StartRequest[] = [];
     let pollError: string | undefined;
     if (poll) {
@@ -117,24 +119,48 @@ export class TickRunner {
         logger.warn('The tracker poll findStarts failed', { error: pollError });
       }
     }
-    const requests = [...found, ...extras];
+    const requests = [...found, ...queued];
     if (requests.length > 0) this.#trackerUser ??= await configuredTrackerUser(adapters.tracker);
-    const actions: Action[] = [];
     for (const request of requests) {
-      const existing = request.key === undefined ? undefined : await adapters.state.load(request.key);
-      const issue = request.key === undefined ? undefined : await adapters.tracker.readIssue(request.key).catch(() => undefined);
-      actions.push(...decideStart({ request, ...(existing === undefined ? {} : { existing }), ...(issue === undefined ? {} : { issue }), ...(this.#trackerUser === undefined ? {} : { trackerUser: this.#trackerUser }) }, workflow));
+      const done = await this.#start(request);
+      if (!queued.includes(request)) continue;
+      if (done) this.#shared.extraStarts.splice(this.#shared.extraStarts.indexOf(request), 1);
+      else this.#failedStarts.add(request);
     }
-    await executor.execute(actions);
     return { handled: requests.length, ...(pollError === undefined ? {} : { pollError }) };
+  }
+
+  /**
+   * Decides one start request and runs the actions. It gives true when the request is done: accepted, refused, or failed with an
+   * error that a new try cannot repair. A request whose record or issue cannot be read is not decided, so a closed issue is never
+   * started (AC-302.3).
+   */
+  async #start(request: StartRequest): Promise<boolean> {
+    const { adapters, workflow, executor, logger, sink } = this.#engine;
+    const { key } = request;
+    let actions: Action[];
+    try {
+      const existing = key === undefined ? undefined : await adapters.state.load(key);
+      const issue = key === undefined ? undefined : await adapters.tracker.readIssue(key);
+      actions = decideStart({ request, ...(existing === undefined ? {} : { existing }), ...(issue === undefined ? {} : { issue }), ...(this.#trackerUser === undefined ? {} : { trackerUser: this.#trackerUser }) }, workflow);
+    } catch (error) {
+      logger.warn('A start request could not be read', { ref: request.ref, error: errorMessage(error) });
+      return isOrchError(error) && error.kind === 'permanent';
+    }
+    const report = await executor.execute(actions);
+    if (report.failedStories.length === 0) return true;
+    // The record is saved, so the story is accepted and goes on from its saved state.
+    if (key !== undefined && (await adapters.state.load(key).catch(() => undefined)) !== undefined) return true;
+    return sink.pending().some((failure) => failure.storyKey === (key ?? request.ref) && failure.kind === 'permanent');
   }
 
   /** Reads and decides one story. A story that cannot be read is skipped and logged. */
   async prepare(key: string, dry: boolean): Promise<Prepared | undefined> {
     const { adapters, paths, options, masker, names, workflow, logger } = this.#engine;
-    const record = await adapters.state.load(key);
-    if (record === undefined) return undefined;
     try {
+      // A record that cannot be loaded, for example of a newer schema version, stops only its own story (AC-702.6).
+      const record = await adapters.state.load(key);
+      if (record === undefined) return undefined;
       if (!dry) {
         await ensureStoryDir(this.#engine.core.workDir, key, { clock: options.clock, masker, known: true });
         if (record.repository !== undefined) await names.assign(record.repository);
@@ -152,8 +178,11 @@ export class TickRunner {
   async #leadStory(item: Prepared, failures: ReturnType<Engine['sink']['drain']>): Promise<LeadStory> {
     const { paths } = this.#engine;
     const events = await readRunLog(paths.runLog(item.record.key)).catch(() => []);
-    const extraFailures = failures.filter((failure) => failure.storyKey === item.record.key && !this.#shared.discarded.has(failure.unitId));
-    return leadStoryOf(item.record, { outcomes: item.outcomes, pending: item.obs.outcomes, extraFailures, events });
+    // A stopped unit is discarded. Its failure can be here while the unit still ends, so the signal of the unit is asked too.
+    const stopped = (unitId: string): boolean => this.#shared.discarded.has(unitId) || this.#engine.running.signalOf(unitId)?.aborted === true;
+    const extraFailures = failures.filter((failure) => failure.storyKey === item.record.key && !stopped(failure.unitId));
+    const pending = item.obs.outcomes.filter((outcome) => outcome.ok || !stopped(outcome.id));
+    return leadStoryOf(item.record, { outcomes: item.outcomes, pending, extraFailures, events });
   }
 
   #isLocalAction(action: UnitStart): boolean {

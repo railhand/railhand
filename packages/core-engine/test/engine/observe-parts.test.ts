@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { StoryRecord } from '@railhand/core-api';
@@ -6,6 +7,8 @@ import { buildStartRequest, FakeCodeHost, FakeDocsStore, FakeIssueTracker, runGi
 import { saveDelivery } from '../../src/actions/delivery.ts';
 import { observeStory } from '../../src/engine/observe.ts';
 import { observeParts } from '../../src/engine/observe-parts.ts';
+import { readOverridePaths } from '../../src/engine/override-paths.ts';
+import { knowledgeDirOf } from '../../src/knowledge/kinds.ts';
 import { workPaths } from '../../src/work/layout.ts';
 import { buildPartRecord, buildRecord } from '../builders.ts';
 
@@ -74,4 +77,23 @@ test('TC-868 the log of a failed CI check is masked before it goes to the workfl
   const mask = (text: string): string => text.replaceAll('tok-3f9a1c7e5b2d8a4f', '***');
   const observed = await observeParts({ paths: workPaths(root), tracker: new FakeIssueTracker(), codeHost: () => host, hostFacts, mask }, record);
   assert.deepEqual(observed[1]?.checkLogs, { c1: 'error: request with *** was refused' });
+});
+
+test('a broken tasks.json is an error that names the file, and never a part without a plan', async (t) => {
+  const paths = workPaths(await tempDir(t));
+  const record: StoryRecord = buildRecord('PLANNING', { parts: [buildPartRecord({ number: 1, subTaskKey: 'TASK-0001-01', state: 'PLAN_REVIEW' })] });
+  const dir = paths.subTaskDir(record.key, 'TASK-0001-01');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'plan.md'), '# Plan\n');
+  await writeFile(join(dir, 'tasks.json'), '[{"id":');
+  const deps = { paths, tracker: new FakeIssueTracker(), codeHost: () => undefined, hostFacts: () => ({ botReviewer: 'none' as const, reviewers: [], reviewerTeams: [] }), mask: (text: string) => text };
+  await assert.rejects(observeParts(deps, record), /tasks\.json is not valid JSON/);
+});
+
+test('an overrides.md that cannot be read is an error, so its protected paths are never dropped without a word', async (t) => {
+  const workDir = await tempDir(t);
+  assert.deepEqual(await readOverridePaths(workDir, 'sample'), []);
+  // A folder where the file should be: the read fails with an error that is not "not found".
+  await mkdir(join(knowledgeDirOf(workDir, 'sample'), 'overrides.md'), { recursive: true });
+  await assert.rejects(readOverridePaths(workDir, 'sample'), { code: 'EISDIR' });
 });

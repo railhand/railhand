@@ -1,7 +1,7 @@
 import { assertNever } from '@railhand/core-api';
 import type { StoryRecord } from '@railhand/core-api';
 import { tierOf } from '../lead/priority.ts';
-import type { ReadyUnit } from '../lead/types.ts';
+import type { ReadyUnit, RunningUnit } from '../lead/types.ts';
 import { formatUnitId } from '../runs/unit-id.ts';
 import type { Action, PrepareKnowledgeAction, RunCodeGatesAction, RunGatesAction, RunUnitAction } from '../workflow/actions.ts';
 import { partUnitId, stagePrompt } from '../workflow/ids.ts';
@@ -68,6 +68,14 @@ export function splitActions(actions: readonly Action[]): SplitActions {
     else result.instant.push(action);
   }
   return result;
+}
+
+/**
+ * The instant actions without the checkout of a part that has a running unit. That checkout belongs to the agent of the unit.
+ * A rule with no result yet asks for the checkout in each tick, and it would fetch and move the branch while the agent works.
+ */
+export function withoutBusyCheckouts(actions: readonly Action[], running: readonly RunningUnit[]): Action[] {
+  return actions.filter((action) => action.kind !== 'create-checkout' || !running.some((unit) => unit.storyKey === action.storyKey && unit.partNumber === action.part));
 }
 
 /** What the tick knows when it makes a `ReadyUnit`. */

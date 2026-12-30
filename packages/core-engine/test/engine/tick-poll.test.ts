@@ -71,3 +71,15 @@ test('a failing listChanged does not fail the tick and the next poll asks again 
   const calls = h.tracker.calls.of('listChanged').map((call) => call.args[0] as string | undefined);
   assert.deepEqual(calls, [undefined, '2026-10-28T10:00:00.000Z']);
 });
+
+test('a start that the poll recovers keeps the pull request URL of the issue links, so a pr-fix story has its repository', async (t) => {
+  const h = await makeEngine(t);
+  const url = 'https://github.yourcompany.example/yourcompany/sample/pull/1';
+  const key = await h.tracker.acceptStart(buildStartRequest({ title: 'Fix the review comments', owner: 'jdoe', kind: 'pr-fix' }));
+  const read = h.tracker.readIssue.bind(h.tracker);
+  h.tracker.readIssue = async (issueKey) => ({ ...(await read(issueKey)), links: [{ url, relation: 'pull request' }] });
+  await h.orch.tick();
+  await h.orch.stop();
+  const record = await h.state.load(key);
+  assert.deepEqual([record?.kind, record?.pullRequestUrl, record?.repository], ['pr-fix', url, 'github:yourcompany/sample']);
+});

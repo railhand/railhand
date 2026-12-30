@@ -24,7 +24,21 @@ export const CONTEXT_GROUPS: Readonly<Record<string, readonly ContextGroup[]>> =
   'fix-gate': ['specPart', 'plan', 'knowledge'],
   'handle-pr-comment': ['plan', 'knowledge'],
   'write-pr-description': ['plan', 'knowledge'],
+  'resolve-conflicts': ['knowledge'],
 };
+
+/**
+ * `requirements.md` and `decisions.md` of the story folder, for the units of a part and for Gate 6 (AC-2002.6). A file that the
+ * story does not have, or an empty one, is left out.
+ */
+export async function storyContextFiles(storyDir: string): Promise<ContextFile[]> {
+  const files: ContextFile[] = [];
+  for (const name of ['requirements.md', 'decisions.md']) {
+    const content = await readTextOr(join(storyDir, name), '');
+    if (content.trim() !== '') files.push({ name, content });
+  }
+  return files;
+}
 
 /** The knowledge files of the target repository as `knowledge/<name>` and `knowledge/best-practices/<name>`, at the versions that the story recorded (AC-501.2). A missing file is left out. */
 export async function knowledgeContextFiles(ctx: ExecContext, record: Pick<StoryRecord, 'key' | 'repository' | 'knowledgeVersions'>): Promise<ContextFile[]> {

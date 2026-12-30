@@ -23,6 +23,7 @@ export interface StoryOptions {
   trackerUrls?: Record<string, string>;
   checkoutsDir?: string;
   signalOf?: (unitId: string) => AbortSignal | undefined;
+  knowledgeMode?: 'pinned' | 'current';
 }
 
 /** A harness with a code host and a story in the given state with the given parts. */

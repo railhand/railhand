@@ -27,6 +27,8 @@ export interface SetPartStateAction {
   /** IDs that are added to `handled.commentIds` in the same save. */
   handle?: string[];
   patch?: PartPatch;
+  /** Only writes the tracker status of the state that the part has, after a write that failed. */
+  sync?: true;
   idempotencyKey: string;
 }
 
@@ -182,6 +184,8 @@ export interface PostPrCommentAction {
   storyKey: string;
   part: number;
   body: string;
+  /** A comment that must not stop the other actions: a failed post is only logged. */
+  bestEffort?: true;
   idempotencyKey: string;
 }
 

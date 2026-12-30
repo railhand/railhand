@@ -131,3 +131,24 @@ test('fix-spec gets the knowledge files that its prompt names', async (t) => {
   assert.ok(input !== undefined, 'fix-spec did not run');
   assert.ok(names(input).includes('knowledge/limitations.md') && names(input).includes('knowledge/best-practices/kotlin.md'), names(input).join(','));
 });
+
+test('Gate 6 of a part gets requirements.md and decisions.md of the story, as its prompt says', async (t) => {
+  const h = await setupStory(t, 'IMPLEMENTING', [partOf(1, { state: 'AI_REVIEW' })]);
+  await h.executor.execute([{ kind: 'write-spec-files', storyKey: KEY, spec: buildSpec() }, { kind: 'create-checkout', storyKey: KEY, part: 1, from: 'default' }]);
+  writeFileSync(join(h.paths.storyDir(KEY), 'requirements.md'), '# Requirements\n');
+  writeFileSync(join(h.paths.storyDir(KEY), 'decisions.md'), '# Decisions\n');
+  await h.executor.execute([{ kind: 'run-code-gates', storyKey: KEY, part: 1, stage: 'review', round: 1 }]);
+  const files = h.gates.codeRequests.at(-1)?.contextFiles ?? [];
+  assert.equal(files.find((file) => file.name === 'requirements.md')?.content, '# Requirements\n');
+  assert.equal(files.find((file) => file.name === 'decisions.md')?.content, '# Decisions\n');
+});
+
+test('resolve-conflicts gets the knowledge files that its prompt names', async (t) => {
+  const h = await setupStory(t, 'IMPLEMENTING', [partOf(1, { state: 'REBASING', stateBefore: 'PR_REVIEW' })], { knowledgeMode: 'current' });
+  knowledge(h);
+  await h.executor.execute([{ kind: 'create-checkout', storyKey: KEY, part: 1, from: 'default' }]);
+  h.units.queue('resolve-conflicts', RESULT);
+  await h.executor.execute([{ kind: 'run-unit', storyKey: KEY, promptId: 'resolve-conflicts', round: 1, partNumber: 1, variables: { conflictedFiles: 'README.md', newCommits: '' } }]);
+  const found = names(first(h, 'resolve-conflicts', 1));
+  assert.ok(found.includes('knowledge/profile.md') && found.includes('knowledge/limitations.md'), found.join(','));
+});
