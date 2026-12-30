@@ -12,6 +12,8 @@ export interface FakeCopilotOptions {
   fixture?: string;
   /** The text that `--version` prints. */
   version?: string;
+  /** The exit code of `--version`. */
+  versionExitCode?: number;
   exitCode?: number;
   /** Written as `result.json` into the `--add-dir` folder. */
   resultJson?: unknown;
