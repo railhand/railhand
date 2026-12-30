@@ -44,7 +44,7 @@ The module has no commands and no notifier. It has one adapter with two methods 
 
 ### Find the program
 
-Before the first run, the module runs `<command> --version` with a time limit of 20 seconds. When the command is the default `agent` and it cannot start, the module runs `cursor-agent --version`. The name that works is kept for the next runs. A command that you set in `cursorCli.command` has no fallback. A `--version` that ends with an exit code other than 0 gives an error of kind `permanent`.
+Before the first run, the module runs `<command> --version` with a time limit of 20 seconds. When the command is the default `agent` and it cannot start, the module runs `cursor-agent --version`. The name that works is kept for the next runs. A command that you set in `cursorCli.command` has no fallback. A `--version` that ends with an exit code other than 0 gives an error of kind `permanent`. A call that does not answer within 20 seconds gives an error of kind `transient`.
 
 The method `version()` does the same and returns the version text, for example `2026.12.10-878bda3`. It takes the first group that looks like a date version or a number version. When the text has none, the whole text is the version.
 
@@ -86,14 +86,14 @@ The function `decideOutcome` checks the facts of the finished process in this or
 | the signal of the engine was aborted | outcome `failed`, message `the run was stopped` |
 | a `result` event with `is_error` and the text `Cannot use this model` | error of kind `permanent`, message `Cursor CLI model problem: ...` |
 | a `result` event with `is_error` and a login text, a text of `cursorCli.authPatterns` or status 401 or 403 | error of kind `permanent`, message `Cursor CLI login problem: ...` |
-| a `result` event with `is_error` and a rate limit text, a text of `cursorCli.transientPatterns` or status 429 or 5xx | error of kind `transient`, message `Cursor CLI service error: ...` |
+| a `result` event with `is_error` and a rate limit text, a network text (for example `ECONNREFUSED` or `fetch failed`), a text of `cursorCli.transientPatterns` or status 429 or 5xx | error of kind `transient`, message `Cursor CLI service error: ...` |
 | a `result` event with `is_error` and another text | outcome `failed`, message `<subtype>: <text>` |
 | a `result` event and exit code 0 | outcome `completed` |
-| a non-zero exit code and one of the texts above in the last three lines of stderr | error of kind `permanent` or `transient` |
+| a non-zero exit code and one of the texts or statuses above in the last three lines of stderr | error of kind `permanent` or `transient` |
 | a non-zero exit code and other stderr lines | outcome `crashed`, message `the Cursor CLI exited with exit code N: <last lines>` |
 | exit code 0 and no `result` event | outcome `failed`, message `the Cursor CLI ended without a result event` |
 
-The texts of the messages are cut to 300 characters. An outcome has no cost and no turn count, because the CLI reports none.
+A number counts as an HTTP status only when the text names it as one, for example `status code 429`, `HTTP 503` or `API Error: 502`. So `line 512` is not a status. The texts of the messages are cut to 300 characters. An outcome has no cost and no turn count, because the CLI reports none.
 
 The module keeps the last three lines of stderr, without color codes, and joins them with a space. The CLI writes some messages over two lines. These two cases were recorded with the real CLI 2026.12.10. Both end with exit code 1 and write nothing to stdout.
 
@@ -147,7 +147,7 @@ The Cursor CLI changes often, so this list is honest about the sources of each f
 | Recorded output of the real CLI 2026.12.10-878bda3 (one small run with the cheapest model, in `test/fixtures/2026.12.10-878bda3/`) | A good run with exit code 0 and a final `result` event with `is_error` false. The version text. |
 | The real stderr of the same CLI (in `test/real-runs.test.ts`) | A wrong `--api-key` and a wrong `--model` give exit code 1 and the texts above. An unknown option gives exit code 1. The program starts with an empty environment. |
 | Fixtures written by hand from the public docs (`test/fixtures/2025.10.02-handwritten/`) | The error texts for a status 503 and a stream without a `result` event. The CLI was never seen to print them. |
-| Not checked with a real CLI | a rate limit text, a real 429 or 5xx answer, an edit run with real tools in 2026.12.10, a `.cmd` file on Windows, newer CLI versions and the loading of rules during a review request. |
+| Not checked with a real CLI | a rate limit text, a network error text, a real 429 or 5xx answer, an edit run with real tools in 2026.12.10, a `.cmd` file on Windows, newer CLI versions and the loading of rules during a review request. |
 
 A test never starts the real CLI. The tests use a fake program that prints the fixture lines.
 

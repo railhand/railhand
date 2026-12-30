@@ -1,5 +1,5 @@
 import type { AgentRunOutcome, ErrorKind, ModuleContext } from '@railhand/core-api';
-import type { StreamSummary } from './stream.ts';
+import { httpStatusOf, type StreamSummary } from './stream.ts';
 
 /** The facts of a finished process. */
 export interface Finished {
@@ -36,7 +36,9 @@ export type Decision = { outcome: Omit<AgentRunOutcome, 'logFile'> } | { error: 
 const AUTH_PATTERN = /not logged in|log ?in required|authentication (?:required|failed|error)|agent login|cursor-agent login|invalid api key|api key is invalid|unauthori[sz]ed/i;
 /** The CLI text for a model that does not exist (CLI 2026.12.10). Only a change of the config helps. */
 const MODEL_PATTERN = /cannot use this model/i;
-const TRANSIENT_PATTERN = /rate limit|too many requests|overloaded|temporarily unavailable|timed out|econnreset|etimedout/i;
+const TRANSIENT_PATTERN = /rate limit|too many requests|overloaded|temporarily unavailable|timed out/i;
+/** A network problem: the service cannot be reached or closed the connection. The same texts as in `claude-code` and `pi` (AC-1301.8). */
+const NETWORK_PATTERN = /\b(?:ECONNREFUSED|ECONNRESET|ECONNABORTED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|UND_ERR_(?:SOCKET|CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|CLOSED))\b|connection refused|unable to connect|can't reach the api|fetch failed|socket hang up|other side closed/i;
 
 function common(summary: StreamSummary): Pick<AgentRunOutcome, 'sessionId'> {
   return summary.sessionId === undefined ? {} : { sessionId: summary.sessionId };
@@ -50,7 +52,7 @@ function classifyText(text: string, status: number | undefined, rules: OutcomeRu
   if (status === 401 || status === 403 || AUTH_PATTERN.test(text) || rules.authPatterns.some((pattern) => pattern.test(text))) {
     return { kind: 'permanent', message: `Cursor CLI login problem: ${text.slice(0, 300)}`, details: status === undefined ? {} : { status } };
   }
-  if ((status !== undefined && (status === 429 || status >= 500)) || TRANSIENT_PATTERN.test(text) || rules.transientPatterns.some((pattern) => pattern.test(text))) {
+  if ((status !== undefined && (status === 429 || status >= 500)) || TRANSIENT_PATTERN.test(text) || NETWORK_PATTERN.test(text) || rules.transientPatterns.some((pattern) => pattern.test(text))) {
     return { kind: 'transient', message: `Cursor CLI service error: ${text.slice(0, 300)}`, details: status === undefined ? {} : { status } };
   }
   return undefined;
@@ -78,7 +80,7 @@ export function decideOutcome(done: Finished, rules: OutcomeRules = NO_RULES): D
   if (summary.hasResult && exitCode === 0) return { outcome: { status: 'completed', ...common(summary) } };
   if (exitCode !== 0) {
     const tail = done.lastErrorLine ?? '';
-    const error = classifyText(tail, undefined, rules);
+    const error = classifyText(tail, httpStatusOf(tail), rules);
     if (error !== undefined) return { error };
     return { outcome: { status: 'crashed', message: `the Cursor CLI exited with exit code ${String(exitCode)}${tail === '' ? '' : `: ${tail.slice(0, 200)}`}`, ...common(summary) } };
   }
