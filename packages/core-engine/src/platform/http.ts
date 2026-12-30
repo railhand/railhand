@@ -44,6 +44,9 @@ async function attemptOnce(url: string, init: HttpInit, deps: HttpDeps): Promise
   let response: Response;
   try {
     response = await fetch(url, { ...rest, signal });
+    // The whole body is read here, so a lost connection or a timeout in the body is retried too. The copy is read,
+    // so the caller gets the answer with its URL and headers, and reads the body from memory.
+    if (response.ok) await response.clone().arrayBuffer();
   } catch (error) {
     if (rest.signal?.aborted === true) throw error;
     return networkError(error, url, deps);
@@ -59,7 +62,8 @@ async function attemptOnce(url: string, init: HttpInit, deps: HttpDeps): Promise
 /**
  * The `ctx.http` of a module (AC-812.2): `fetch` with a timeout of 30 s. An error answer becomes an `OrchError` through
  * `errorFromHttp`. A `transient` error (also a network error or a timeout) is retried at most 3 times,
- * or `init.retries` times when it is set (`0` means no retry).
+ * or `init.retries` times when it is set (`0` means no retry). The body of an answer is read inside the call, so a
+ * connection that breaks in the body is a network error too.
  * The wait is `retryAfterMs` or 1 s, 2 s, 4 s. A `retryAfterMs` of more than 60 s is not waited for: the `OrchError` is thrown at once
  * with the full `retryAfterMs`. After the last retry the `OrchError` is thrown.
  * A call that the caller aborted is not retried.

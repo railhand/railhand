@@ -1,6 +1,9 @@
 import { test } from 'node:test';
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { delimiter, dirname, join } from 'node:path';
 import { OrchError } from '@railhand/core-api';
 import type { Clock } from '@railhand/core-api';
@@ -274,4 +277,56 @@ test('TC-868 the module context gives the mask of the core, so a module can mask
   r.masker.register('tok-3f9a1c7e5b2d8a4f');
   const ctx = await createModuleContext('github', r.deps);
   assert.equal(ctx.mask?.('a tok-3f9a1c7e5b2d8a4f b'), 'a *** b');
+});
+
+/**
+ * A TCP server that answers HTTP. For the first `failures` requests of each path it sends the headers and only a part of
+ * the body, then it drops the connection or stays silent. `node:http` is not allowed here.
+ */
+async function brokenBody(t: TestContext, failures: number, how: 'drop' | 'stall'): Promise<{ url: string; requests: Map<string, number> }> {
+  const requests = new Map<string, number>();
+  const sockets = new Set<Socket>();
+  const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on('error', () => undefined);
+    socket.on('data', (data) => {
+      const path = data.toString().split(' ')[1] ?? '';
+      const count = (requests.get(path) ?? 0) + 1;
+      requests.set(path, count);
+      const head = 'HTTP/1.1 200 OK\r\ncontent-length: 11\r\nconnection: close\r\n\r\n';
+      if (count > failures) socket.end(`${head}{"ok":true}`);
+      else if (how === 'drop') socket.end(`${head}{"ok"`);
+      else socket.write(`${head}{"ok"`);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    for (const socket of sockets) socket.destroy();
+    server.close();
+  });
+  return { url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`, requests };
+}
+
+test('TC-832 a connection that drops or stalls in the body is a transient error and is retried', async (t) => {
+  const ctx = await createModuleContext('github', (await rig(t)).deps);
+  for (const how of ['drop', 'stall'] as const) {
+    const server = await brokenBody(t, 2, how);
+    const init = how === 'stall' ? { timeoutMs: 500 } : {};
+    assert.deepEqual(await ctx.http.json(`${server.url}/json`, init), { ok: true }, how);
+    assert.equal(await ctx.http.text(`${server.url}/text`, init), '{"ok":true}', how);
+    const response = await ctx.http.request(`${server.url}/request`, init);
+    assert.deepEqual([response.url, await response.text()], [`${server.url}/request`, '{"ok":true}'], how);
+    assert.deepEqual([...server.requests.values()], [3, 3, 3], how);
+  }
+});
+
+test('TC-832 a complete answer that is not JSON is permanent, and a body that always breaks gives a transient error', async (t) => {
+  const r = await rig(t);
+  const ctx = await createModuleContext('github', r.deps);
+  const server = await brokenBody(t, 100, 'drop');
+  await assert.rejects(ctx.http.text(`${server.url}/always`), { name: 'OrchError', kind: 'transient' });
+  assert.equal(server.requests.get('/always'), 4);
+  const fake = await startFakeHttp([{ method: 'GET', path: '/html', status: 200, body: '<html>' }], t);
+  await assert.rejects(ctx.http.json(`${fake.url}/html`), { name: 'OrchError', kind: 'permanent', message: /is not valid JSON/ });
+  assert.equal(fake.requestsTo('GET', '/html').length, 1);
 });
