@@ -3,7 +3,8 @@ import { rootCertificates } from 'node:tls';
 import type { CheckResult, ModuleContext, ModuleInstance, ModuleProvider } from '@railhand/core-api';
 import { isLdapsUrl, LdapConfigSchema, type LdapBlock, type LdapConfig } from './config.ts';
 import type { ConnectSettings, LdapConnect } from './connection.ts';
-import { createLdaptsConnect } from './ldapts-client.ts';
+import { fillFilter } from './escape.ts';
+import { createLdaptsConnect, isReadableFilter } from './ldapts-client.ts';
 import { LdapAuthProvider } from './provider.ts';
 
 const instances = new WeakMap<ModuleInstance, LdapAuthProvider | undefined>();
@@ -20,6 +21,17 @@ async function readCa(block: LdapBlock, ctx: ModuleContext): Promise<string[] | 
   return [...rootCertificates, pem];
 }
 
+/** A filter that cannot be read fails at each login, so it stops the start. Fixed words stand for the user. */
+function checkFilters(block: LdapBlock, ctx: ModuleContext): void {
+  const values = { username: 'name', dn: 'cn=name' };
+  for (const key of ['userFilter', 'groupFilter'] as const) {
+    const filter = block[key];
+    if (filter !== undefined && !isReadableFilter(fillFilter(filter, values))) {
+      throw ctx.error('permanent', `ldap.${key} is not a valid LDAP filter. Check the parentheses, and that no space or line break stands between two parts`);
+    }
+  }
+}
+
 /** Makes the module provider. `connectorFor` is the seam for tests. The default one uses `ldapts`. */
 export function makeProvider(connectorFor: (settings: ConnectSettings) => LdapConnect = createLdaptsConnect): ModuleProvider<LdapConfig> {
   async function create(config: LdapConfig, ctx: ModuleContext): Promise<ModuleInstance> {
@@ -30,6 +42,7 @@ export function makeProvider(connectorFor: (settings: ConnectSettings) => LdapCo
       return instance;
     }
     if (!isLdapsUrl(block.url)) throw ctx.error('permanent', 'ldap.url must be an ldaps:// URL. Plain ldap:// is not allowed');
+    checkFilters(block, ctx);
     if ((await ctx.secrets.get(block.bindPasswordEnv)) === undefined) {
       throw ctx.error('permanent', `The environment variable ${block.bindPasswordEnv} (ldap.bindPasswordEnv) is not set`);
     }

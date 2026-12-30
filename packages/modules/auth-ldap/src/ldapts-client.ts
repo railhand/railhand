@@ -1,4 +1,4 @@
-import { Client, InvalidCredentialsError, SizeLimitExceededError } from 'ldapts';
+import { Client, FilterParser, InvalidCredentialsError, SizeLimitExceededError } from 'ldapts';
 import type { ClientOptions, Entry, SearchOptions, SearchResult } from 'ldapts';
 import { isLdapsUrl } from './config.ts';
 import { TooManyEntriesError, type ConnectSettings, type LdapConnect, type LdapConnection, type LdapEntry } from './connection.ts';
@@ -21,6 +21,19 @@ function toEntry(entry: Entry): LdapEntry {
     if (name !== 'dn') attributes[name] = texts(value);
   }
   return { dn: entry.dn, attributes };
+}
+
+/**
+ * True when `ldapts` can read the filter. Do not pass on the error of the parser: its text holds the whole filter,
+ * and a filled filter has the typed user name, which is sometimes a password that was typed in the wrong field.
+ */
+export function isReadableFilter(filter: string): boolean {
+  try {
+    FilterParser.parseString(filter);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The largest limit that the server gets as `sizeLimit`. The user search asks for 2 entries only. */
@@ -50,6 +63,7 @@ function connectionOf(client: LdaptsClient, timeoutMs: number): LdapConnection {
       }
     },
     async search(baseDn, filter, attributes, limit) {
+      if (!isReadableFilter(filter)) throw new Error('The search filter cannot be read');
       const options: SearchOptions = { scope: 'sub', filter, attributes, ...sizeOptions(limit), timeLimit: Math.ceil(timeoutMs / 1000), derefAliases: 'never' };
       let found: Entry[];
       try {

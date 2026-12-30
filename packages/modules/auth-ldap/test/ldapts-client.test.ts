@@ -143,3 +143,11 @@ test('the user search with its limit of 2 still gets a cut answer, so the filter
   const connection = await realConnection(t, [{ names: ['a', 'b'], code: 4 }]);
   assert.deepEqual(await namesOf(connection, 2), ['a', 'b']);
 });
+
+test('a filter that the library cannot read fails with a text without the filter and the typed name', async (t) => {
+  const connection = await realConnection(t, []);
+  await assert.rejects(connection.search('dc=x', '(&(objectClass=person) (uid=MyTypedSecret-99))', [], 2), (error: Error) => {
+    assert.equal(error.message, 'The search filter cannot be read');
+    return true;
+  });
+});
