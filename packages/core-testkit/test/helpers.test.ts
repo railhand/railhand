@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile, readdir, stat } from 'node:fs/promises';
+import { createServer as createNetServer } from 'node:net';
 import { join } from 'node:path';
 import { isOrchError } from '@railhand/core-api';
 import { blockExternalFetch, buildIncident, buildNotification, CallLog, runGit, startFakeHttp, testModuleContext } from '../src/index.ts';
@@ -109,7 +110,8 @@ test('TC-906 testModuleContext exec gives each line while the program runs and s
 
 test('testModuleContext exec stops a program that writes nothing for stallMs and keeps one that writes', async () => {
   const ctx = await testModuleContext();
-  const silent = await ctx.exec(process.execPath, ['-e', 'setTimeout(() => undefined, 30000)'], { stallMs: 1500, timeoutMs: 20_000 });
+  // A silent program stalls however slow the computer is, so this limit can be short. The busy program below needs a long one.
+  const silent = await ctx.exec(process.execPath, ['-e', 'setTimeout(() => undefined, 30000)'], { stallMs: 300, timeoutMs: 20_000 });
   assert.equal(silent.stalled, true);
   assert.equal(silent.timedOut, false);
   assert.notEqual(silent.exitCode, 0);
@@ -135,4 +137,75 @@ test('testModuleContext has isOrchError and fs.writeFileAtomic', async () => {
 test('TC-906 testModuleContext masks the secrets of the options, as the module context of the core does', async () => {
   const ctx = await testModuleContext({ moduleId: 'demo', secrets: { TOKEN: 'tok-3f9a1c7e5b2d8a4f', EMPTY: '' } });
   assert.equal(ctx.mask?.('a tok-3f9a1c7e5b2d8a4f b'), 'a *** b');
+});
+
+/** Runs until a test ends it, but never longer than 30 s, so a broken `exec` cannot leave it behind. */
+const LONG_PROGRAM = 'setTimeout(() => undefined, 30000)';
+
+test('testModuleContext exec with timeoutMs ends when a grandchild holds stdout', async () => {
+  const ctx = await testModuleContext();
+  const script = `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(LONG_PROGRAM)}], { stdio: "inherit" }); ${LONG_PROGRAM}`;
+  const before = Date.now();
+  const result = await ctx.exec(process.execPath, ['-e', script], { timeoutMs: 1000 });
+  assert.equal(result.timedOut, true);
+  assert.ok(Date.now() - before < 20_000, 'the call waited for the grandchild');
+});
+
+test('testModuleContext exec stops a program that ignores SIGTERM and sets only stalled', { skip: process.platform === 'win32' && 'Windows has no SIGTERM, taskkill /F always stops the program' }, async () => {
+  const ctx = await testModuleContext();
+  const script = 'process.on("SIGTERM", () => undefined); setTimeout(() => undefined, 8000)';
+  // The time limit ends between the polite stop and the hard stop.
+  const result = await ctx.exec(process.execPath, ['-e', script], { stallMs: 1000, timeoutMs: 1200 });
+  assert.deepEqual({ exitCode: result.exitCode, timedOut: result.timedOut, stalled: result.stalled }, { exitCode: -1, timedOut: false, stalled: true });
+});
+
+test('testModuleContext exec without env finds node on PATH and passes no other variable', async (t) => {
+  process.env.TESTKIT_FAKE_TOKEN = 'not-a-real-token';
+  t.after(() => {
+    delete process.env.TESTKIT_FAKE_TOKEN;
+  });
+  const ctx = await testModuleContext();
+  const result = await ctx.exec('node', ['-e', 'process.stdout.write(process.env.TESTKIT_FAKE_TOKEN ?? "unset")']);
+  assert.deepEqual({ exitCode: result.exitCode, stdout: result.stdout }, { exitCode: 0, stdout: 'unset' });
+});
+
+/** True for the error that the core gives for a failed HTTP call of the module `demo`. */
+const httpError =
+  (kind: 'transient' | 'permanent') =>
+  (error: unknown): boolean =>
+    isOrchError(error) && error.kind === kind && error.system === 'demo';
+
+test('testModuleContext http gives the errors of the core', async (t) => {
+  const server = await startFakeHttp(
+    [
+      { method: 'GET', path: '/not-json', body: '<html>' },
+      { method: 'GET', path: '/slow', delayMs: 500, json: {} },
+      { method: 'GET', path: '/denied', status: 401 },
+    ],
+    t,
+  );
+  // A server that ends each connection at once, so `fetch` fails as for a network error.
+  const broken = createNetServer((socket) => {
+    socket.destroy();
+  });
+  await new Promise<void>((resolve) => broken.listen(0, '127.0.0.1', resolve));
+  t.after(() => broken.close());
+  const address = broken.address();
+  const brokenUrl = `http://127.0.0.1:${String(typeof address === 'object' ? address?.port : '')}/x`;
+  const ctx = await testModuleContext({ moduleId: 'demo' });
+
+  await assert.rejects(ctx.http.json(brokenUrl), httpError('transient'));
+  await assert.rejects(ctx.http.json(`${server.url}/slow`, { timeoutMs: 50 }), httpError('transient'));
+  await assert.rejects(ctx.http.json(`${server.url}/slow`, { timeoutMs: 50, signal: new AbortController().signal }), httpError('transient'));
+  await assert.rejects(ctx.http.json(`${server.url}/not-json`), httpError('permanent'));
+  await assert.rejects(ctx.http.text(`${server.url}/denied?token=not-a-real-token#part`), { message: `HTTP 401 from ${server.url}/denied` });
+  await assert.rejects(ctx.http.text(`${server.url}/slow`, { signal: AbortSignal.abort() }), (error: unknown) => !isOrchError(error));
+});
+
+test('testModuleContext fs.writeFileAtomic takes writes to one file at the same time', async () => {
+  const ctx = await testModuleContext();
+  const file = join(ctx.dataDir, 'cache', 'token.json');
+  await Promise.all(Array.from({ length: 20 }, (_, index) => ctx.fs.writeFileAtomic(file, `write ${String(index)}`)));
+  assert.match(await readFile(file, 'utf8'), /^write \d+$/);
+  assert.deepEqual(await readdir(join(ctx.dataDir, 'cache')), ['token.json']);
 });

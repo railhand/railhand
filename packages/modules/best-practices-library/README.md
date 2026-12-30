@@ -120,7 +120,7 @@ None. The module reads and writes local files only.
 
 ## `doctor`
 
-`railhand doctor` runs `check()`. It fails with the path when `dir` does not exist or is not a folder, and it fails with the pack name when the pack package cannot be resolved. It writes nothing.
+`railhand doctor` runs `check()`. It fails with the path when `dir` does not exist or is not a folder, and it fails with the pack name when the pack package cannot be resolved. When `overrideDir` is set and is not a folder, it gives a warning, because no rule is replaced then. It writes nothing.
 
 ## Limits per system
 

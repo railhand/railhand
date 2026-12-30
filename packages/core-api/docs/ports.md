@@ -145,6 +145,7 @@ An `AgentRunner` runs one AI coding agent CLI. The engine gives it an `AgentRunI
 | `env` | The full allowed environment. The module never uses `process.env`. |
 | `untrustedCheckout?` | `true` when the checkout holds code of another person. The module must not load settings, rules or skills from it. |
 | `onOutput(line)` | Called for each output line, so the engine sees that the run is alive. |
+| `onToolState?(running)` | Tells the engine if a tool of the agent runs now. While one runs, the stall time does not count. Without this call, a long command that prints nothing can stop the run as stalled. |
 | `localModel?` | The local server of the run (`LocalModelTarget`). Set for every run when `localModel` has no `roles` list, or only for runs whose role is in `localModel.roles`. |
 
 The `status` of the outcome is `completed`, `failed`, `stalled`, `timeout`, `waiting-for-input` or `crashed`. The optional field `usage` has the tokens of the run (`inputTokens`, `outputTokens`, `cacheReadTokens?`, `cacheWriteTokens?`). A module sets it only when the CLI reports the numbers.

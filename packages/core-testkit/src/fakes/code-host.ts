@@ -227,10 +227,11 @@ export class FakeCodeHost implements CodeHost {
     this.calls.record('openDraftPullRequest', repo, input);
     return attempt(async () => {
       const stored = this.#repo(repo);
+      const headSha = (await branchSha(stored.bare, input.head)) ?? fakeSha(`${formatRepoRef(repo)}:${input.head}`);
+      // No `await` from here to `prs.set`, so calls at the same time cannot get the same number.
       const open = [...stored.prs.values()].find((pr) => pr.details.headBranch === input.head && pr.details.state === 'open');
       if (open !== undefined) throw new OrchError('permanent', `A pull request for ${input.head} already exists`, { system: SYSTEM, httpStatus: 422 });
       const number = stored.prs.size + 1;
-      const headSha = (await branchSha(stored.bare, input.head)) ?? fakeSha(`${formatRepoRef(repo)}:${input.head}`);
       const details: PullRequestDetails = {
         number,
         url: `${this.#baseUrl}/${repo.owner}/${repo.name}/pull/${String(number)}`,
@@ -292,8 +293,10 @@ export class FakeCodeHost implements CodeHost {
   latestBotReview(repo: RepoRef, n: number, afterIso: string): Promise<Review | undefined> {
     this.calls.record('latestBotReview', repo, n, afterIso);
     return attempt(() => {
-      const newer = this.#pr(repo, n).botReviews.filter((review) => review.submittedAt > afterIso);
-      return newer.sort((a, b) => a.submittedAt.localeCompare(b.submittedAt)).at(-1);
+      // Times are compared as times, not as texts: GitHub times have no milliseconds, the times of the engine have them.
+      const after = Date.parse(afterIso);
+      const newer = this.#pr(repo, n).botReviews.filter((review) => Date.parse(review.submittedAt) > after);
+      return newer.sort((a, b) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt)).at(-1);
     });
   }
 
@@ -323,7 +326,8 @@ export class FakeCodeHost implements CodeHost {
 
   readCheckLog(repo: RepoRef, check: CheckRun, maxLines: number): Promise<string> {
     this.calls.record('readCheckLog', repo, check, maxLines);
-    return attempt(() => (this.#checkLogs.get(check.id) ?? '').split('\n').slice(-maxLines).join('\n'));
+    // `slice(-0)` would give the whole log, so a limit of 0 is handled here.
+    return attempt(() => (maxLines <= 0 ? '' : (this.#checkLogs.get(check.id) ?? '').split('\n').slice(-maxLines).join('\n')));
   }
 
   listReviewThreads(repo: RepoRef, n: number): Promise<ReviewThread[]> {

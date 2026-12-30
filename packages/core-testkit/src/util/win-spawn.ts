@@ -59,10 +59,33 @@ export function testSpawnPlan(command: string, args: string[], env: Record<strin
   return { file: comSpec ?? 'cmd.exe', args: ['/d', '/s', '/c', `"${line}"`], windowsVerbatimArguments: true };
 }
 
-/** Stops a child and its children. On Windows `child.kill()` would leave the program that `cmd.exe` started. */
+/** Time between the polite stop and the hard stop on macOS and Linux. */
+const KILL_GRACE_MS = 500;
+
+/** Sends a signal to the process group that `pid` leads. Returns false when there is no such group. */
+function signalGroup(pid: number, signal: NodeJS.Signals): boolean {
+  try {
+    process.kill(-pid, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Stops a child and its children. On Windows `child.kill()` would leave the program that `cmd.exe` started.
+ * On macOS and Linux a child that was started with `detached: true` leads a process group. The group gets `SIGTERM`,
+ * and `SIGKILL` a short time later, so a grandchild or a program that ignores `SIGTERM` also ends.
+ * A child that leads no group only gets `child.kill()`.
+ */
 export function killTestChild(child: ChildProcess): void {
-  if (process.platform === 'win32' && child.pid !== undefined) {
-    spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('error', () => undefined);
+  const pid = child.pid;
+  if (process.platform === 'win32' && pid !== undefined) {
+    spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('error', () => undefined);
+    return;
+  }
+  if (pid !== undefined && signalGroup(pid, 'SIGTERM')) {
+    setTimeout(() => signalGroup(pid, 'SIGKILL'), KILL_GRACE_MS);
     return;
   }
   child.kill();

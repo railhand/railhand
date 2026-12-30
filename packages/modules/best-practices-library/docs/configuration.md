@@ -17,7 +17,7 @@ bestPracticesLibrary:
 markdown: { dir: ~/railhand }
 ```
 
-The folder `dir` must exist. The check of `railhand doctor` fails when it does not. Write a path with `~` and `/` on every system. `railhand` turns the path into the form of your system, so the same file works on Windows.
+The folder `dir` must exist. The check of `railhand doctor` fails when it does not. When `overrideDir` is not a folder, the check gives a warning and no rule is replaced. Write a path with `~` and `/` on every system. `railhand` turns the path into the form of your system, so the same file works on Windows.
 
 ## All keys
 

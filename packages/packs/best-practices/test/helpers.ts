@@ -41,6 +41,17 @@ export function packFiles(): PackFile[] {
   return result;
 }
 
+/** The heading lines of level 2 (`##`) or 3 (`###`) of a file body, without headings inside code fences. */
+export function headings(text: string, level: 2 | 3): string[] {
+  const body = parseDocument(text)?.body ?? text;
+  const start = `${'#'.repeat(level)} `;
+  let fenced = false;
+  return body.split('\n').filter((line) => {
+    if (line.startsWith('```')) fenced = !fenced;
+    return !fenced && line.startsWith(start);
+  });
+}
+
 /** The rule headings of a file body, without headings inside code fences: `[id, line text]`. */
 export function ruleHeadings(text: string): { id: string; block: string }[] {
   const body = parseDocument(text)?.body ?? text;

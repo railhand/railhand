@@ -68,14 +68,14 @@ A route is an object with a matcher and a reply. The first route that matches wi
 | Field | Meaning |
 |---|---|
 | `method` | An HTTP method such as `GET`, or `ANY` for all methods. |
-| `path` | An exact path, a pattern with `:name` parts and a last `*`, or a `RegExp`. The path has no query. All parts must match, so `/items` and `/items/` differ. |
+| `path` | An exact path, a pattern with `:name` parts and a last `*`, or a `RegExp`. The path has no query. All parts must match, so `/items` and `/items/` differ. A doubled slash also counts, so `//items` does not match `/items`. |
 | `query` | Query values that must be present. Other query values are allowed. |
 | `status` | The status code. The default is 200. |
 | `headers` | Reply headers. |
 | `json` | A JSON body. The content type is `application/json`, unless you set a `content-type` header. |
 | `body` | A text body. |
 | `fixture` | The path of a file whose content is the body. The content type is `application/json` for `.json` and plain text for other files. |
-| `delayMs` | Waits this long before the answer. |
+| `delayMs` | Waits this long before the answer. `close()` ends the wait. |
 | `sequence` | A list of replies. They answer in order and the last one repeats. |
 | `reply` | A function `(request) => reply` that makes the reply from the request. |
 

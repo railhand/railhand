@@ -74,7 +74,10 @@ function writeCases(): ContractCase<IssueTracker>[] {
       async run(tracker) {
         const key = await openStory(tracker);
         await tracker.postQuestions(key, buildQuestionRound(1));
+        const posted = (await tracker.readIssue(key)).comments.length;
+        // The engine repeats a write after a stopped process, so the second call must change nothing.
         await tracker.postQuestions(key, buildQuestionRound(1));
+        assert.equal((await tracker.readIssue(key)).comments.length, posted, 'the second postQuestions of a round must not add a comment');
         assert.equal(await tracker.readAnswers(key, 1), undefined);
       },
     },
@@ -98,7 +101,9 @@ function writeCases(): ContractCase<IssueTracker>[] {
         const first = await tracker.upsertSubTask(key, buildSubTaskInput(1));
         const second = await tracker.upsertSubTask(key, buildSubTaskInput(2, { dependsOn: [1] }));
         await tracker.setBlockedBy(second.key, [first.key]);
+        const linked = (await tracker.readIssue(second.key)).links.length;
         await tracker.setBlockedBy(second.key, [first.key]);
+        assert.equal((await tracker.readIssue(second.key)).links.length, linked, 'the second setBlockedBy must not add a link');
         await tracker.closeSubTask(first.key);
         await tracker.closeSubTask(first.key);
         assert.equal((await tracker.readIssue(first.key)).isFinal, true, 'a closed sub-task must have a final status');

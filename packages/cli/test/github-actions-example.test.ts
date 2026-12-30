@@ -373,3 +373,34 @@ test('TC-1006 the story folder is cached for each story, because the spec of a s
   assert.match(story.with?.key ?? '', /matrix\.key.*github\.run_id/);
   assert.match(story.with?.['restore-keys'] ?? '', /matrix\.key/);
 });
+
+test('TC-1003 a review only starts a run on the default branch, so no job works with a cache or the secrets in the scope of the pull request', () => {
+  // GitHub runs a `pull_request_review` workflow for the merge commit. A cache saved there is not seen by the scheduled runs.
+  assert.match(job('list-due').if ?? '', /github\.event_name != 'pull_request_review'/);
+  assert.equal(job('run').needs, 'list-due');
+  const review = job('after-review');
+  const condition = review.if ?? '';
+  assert.match(condition, /github\.event_name == 'pull_request_review'/);
+  assert.match(condition, /github\.event\.review\.user\.type != 'Bot'/, 'the own reviews of the orchestrator start no run');
+  assert.match(condition, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.deepEqual(review.permissions, { actions: 'write' });
+  assert.deepEqual(review.steps.map((step) => step.uses), [undefined]);
+  const start = review.steps[0];
+  assert.ok(start !== undefined);
+  assert.deepEqual(start.env, { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}', GH_REPO: '${{ github.repository }}' });
+  assert.equal(start.run?.trim(), 'gh workflow run railhand.yml');
+});
+
+test('TC-1003 the upload takes log files only, never a run folder with the prompts and the story text', () => {
+  const upload = stepsOf('run').find((step) => step.uses?.startsWith('actions/upload-artifact@') === true);
+  const paths = (upload?.with?.path ?? '').split('\n').filter((line) => line !== '');
+  assert.deepEqual(paths, ['${{ runner.temp }}/railhand/logs/', '${{ runner.temp }}/railhand/stories/*/logs/run-log.jsonl']);
+});
+
+test('TC-1003 the tools are installed before the build caches are restored, so a cache of an earlier story cannot reach the install', () => {
+  const steps = stepsOf('run');
+  const install = steps.findIndex((step) => (step.run ?? '').includes('npm install --global'));
+  const restore = steps.findIndex((step) => step.with?.path?.includes('~/.npm') === true);
+  assert.ok(install >= 0 && restore >= 0);
+  assert.ok(install < restore, 'the build caches hold ~/.npm, which the builds of earlier stories wrote');
+});

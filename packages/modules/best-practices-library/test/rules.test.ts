@@ -27,3 +27,10 @@ test('TC-1403 applyOverride keeps the library text when no rule matches or the o
   assert.equal(applyOverride(library, ''), library);
   assert.equal(applyOverride(library, '### BP-OTHER-001 x\ntext\n'), library);
 });
+
+test('TC-1403 an override file with a BOM still replaces the rule', () => {
+  const override = '\uFEFF### BP-KOTLIN-003 Prefer data classes\nCHANGED text.\n';
+  const result = applyOverride(libraryFile('2026-10-02', COMMON_BODY), override);
+  assert.ok(result.includes('CHANGED text.'));
+  assert.ok(!result.includes('\uFEFF'));
+});

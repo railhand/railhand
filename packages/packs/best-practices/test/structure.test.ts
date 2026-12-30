@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { parseDocument, parseIndex, versionLine } from '@railhand/core-engine';
-import { PACK_ROOT, TECHNOLOGIES, packFiles, ruleHeadings } from './helpers.ts';
+import { PACK_ROOT, TECHNOLOGIES, headings, packFiles, ruleHeadings } from './helpers.ts';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -96,3 +96,18 @@ test('TC-2101 every folder with an index.md is in the list TECHNOLOGIES, so no t
   const withIndex = readdirSync(PACK_ROOT).filter((name) => existsSync(join(PACK_ROOT, name, 'index.md')));
   assert.deepEqual(withIndex.sort(), TECHNOLOGIES.map((item) => item.folder).sort());
 });
+
+for (const { folder, tech } of TECHNOLOGIES) {
+  test(`TC-2101 ${folder}: each ### heading is a rule with the ID of its file, and the ## headings are Rules and Change log`, () => {
+    const index = parseIndex(read(folder, 'index.md'));
+    assert.ok(index);
+    for (const name of ['common', ...index.lines]) {
+      const text = read(folder, `${name}.md`);
+      const line = name === 'common' ? '' : `${name.replaceAll('.', '\\.')}-`;
+      // A heading with a mistyped ID is not seen as a rule, so the other checks would not look at it.
+      for (const heading of headings(text, 3)) assert.match(heading, new RegExp(`^### BP-${tech}-${line}\\d{3} `), `${name}.md`);
+      // The merge copies the rules only up to the next `##` heading.
+      assert.deepEqual(headings(text, 2), ['## Rules', '## Change log'], `${name}.md`);
+    }
+  });
+}

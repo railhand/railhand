@@ -12,9 +12,9 @@ The workflow installs `@railhand/cli` from the npm registry. The key `RAILHAND_V
 
 ## How the workflow works
 
-The workflow has three jobs. No `railhand` process stays alive between runs, so each run starts with an empty work folder.
+The workflow has four jobs. No `railhand` process stays alive between runs, so each run starts with an empty work folder.
 
-Figure: the three jobs of the workflow and the systems they use.
+Figure: the four jobs of the workflow and the systems they use.
 
 ```mermaid
 flowchart LR
@@ -27,6 +27,8 @@ flowchart LR
   R --> G[run log artifact]:::data
   W2[second schedule]:::external --> W[job watchdog]:::core
   W -->|starts the workflow again| S
+  V[review of a pull request]:::external --> AR[job after-review]:::core
+  AR -->|starts the workflow again| S
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef person fill:#EBDDFB,stroke:#7B3FC4,color:#1A1A1A
   classDef agent fill:#FFD9E6,stroke:#D6336C,color:#1A1A1A
@@ -44,9 +46,11 @@ Legend: blue is a job, purple is a person, pink is an agent run, gray is an outs
 | `schedule` with `*/10 * * * *` | The work run, every 10 minutes. |
 | `schedule` with `7,37 * * * *` | The watchdog. |
 | `workflow_dispatch` | A manual start with the inputs `issue` and `action`. |
-| `issue_comment` and `pull_request_review` | Optional. They make `railhand` react at once to a comment or a review. Delete them when a delay of ten minutes is fine. |
+| `issue_comment` and `pull_request_review` | Optional. They make `railhand` react at once to a comment or a review. Delete them when a delay of ten minutes is fine. A review only starts the job `after-review`. |
 
 The input `issue` is a story key such as `PAY-123`. The input `action` is `run` (default), `resume` or `cancel`. The actions `resume` and `cancel` need the input `issue`. A blocked story is resumed with `action: resume`, because no running process could read a request file.
+
+Warning: a manual `cancel` or `resume` can be dropped without a message. It waits while a job of the same story runs, and GitHub keeps only one waiting job for each story. A scheduled run can then replace your waiting job. Check in the list of runs that your manual run was not cancelled, and start it again when it was.
 
 The workflow never reads the text of a comment. It does not start for a comment or a review that a bot wrote, so the own comments of `railhand` make no loop.
 
@@ -66,9 +70,9 @@ This job has one matrix entry for each key. Each entry runs for one story.
 - It uses `concurrency: railhand-<key>` and `max-parallel: 1`. The number must equal `limits.maxParallelRuns` in your config.
 - It gets a GitHub App token with `actions/create-github-app-token`.
 - It restores three caches: the knowledge of the repositories, the folder of the story and the build caches (`~/.m2`, `~/.gradle`, `~/.npm`). The story folder holds the spec and the results of the units. A story in `SPEC_REVIEW` cannot go on without it.
-- It installs `@railhand/cli` and `@anthropic-ai/claude-code` with `--ignore-scripts`. Then it runs `install.cjs` of the agent package by hand, because `--ignore-scripts` skips the install of the native binary.
+- It installs `@railhand/cli` and `@anthropic-ai/claude-code` with `--ignore-scripts`. Then it runs `install.cjs` of the agent package by hand, because `--ignore-scripts` skips the install of the native binary. The install comes before the restore of the build caches. The cache of `~/.npm` was written by builds of earlier stories, so the install of the tools must not read it. Keep this order.
 - The step "Run railhand for one story" has a limit of 90 minutes. The job has 120, so the upload of the log still has time.
-- It always uploads the run log as an artifact for 14 days. When a story ends in a run, `railhand` deletes its agent logs before the upload. Set `cleanup.enabled: false` to keep them.
+- It always uploads the log files as an artifact for 14 days: the folder `logs/` and the file `run-log.jsonl` of each story. The run folders of the agents are not uploaded, because their prompts and context files hold the text of the story and are not masked. The cache of the story folder holds these private files too, so use this workflow in a private repository only.
 
 The last step depends on the input `action`:
 
@@ -77,6 +81,10 @@ railhand run-once --mode github-actions --issue "${ISSUE_KEY}"
 railhand resume "${ISSUE_KEY}" --mode github-actions
 railhand cancel "${ISSUE_KEY}" --mode github-actions
 ```
+
+### Job after-review
+
+GitHub runs the event `pull_request_review` for the merge commit of the pull request. A cache that such a run saves is visible only to that pull request, so the next scheduled run would not see the work. So this run does no work. The job `after-review` only starts the workflow again with `gh workflow run`, on the default branch. It runs only for a review of a person on a pull request of the same repository, and it needs no secret of your own.
 
 ### Job watchdog
 

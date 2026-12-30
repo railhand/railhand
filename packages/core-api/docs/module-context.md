@@ -105,6 +105,7 @@ The call `ctx.exec(command, args, options)` starts a program with an argument li
 | `input` | Text for the standard input. |
 | `timeoutMs` | A time limit. |
 | `stallMs` | Stops the program when it writes nothing to stdout or stderr for this time. |
+| `stallPaused` | A function that is asked when the stall time ends. While it returns `true`, the program is not stopped and the stall time starts again. |
 | `signal` | An `AbortSignal`. On abort or timeout the helper stops the whole process tree. |
 | `onLine` | Called for each complete output line with the line and the stream (`stdout` or `stderr`). |
 

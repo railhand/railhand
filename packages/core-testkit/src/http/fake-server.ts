@@ -46,7 +46,8 @@ function parseJson(text: string): unknown {
 }
 
 function toRequest(req: IncomingMessage, body: string): RecordedRequest {
-  const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+  // The target is appended as text. With a base URL, a target such as `//repos/x` would be read as a host and the path `/x`.
+  const url = new URL(`http://127.0.0.1${req.url ?? '/'}`);
   const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(req.headers)) {
     if (value !== undefined) headers[name] = Array.isArray(value) ? value.join(', ') : value;
@@ -62,8 +63,13 @@ function toRequest(req: IncomingMessage, body: string): RecordedRequest {
   };
 }
 
-async function send(res: ServerResponse, reply: FakeHttpReply): Promise<void> {
-  if (reply.delayMs !== undefined) await delay(reply.delayMs);
+/** Writes one reply. `closing` is aborted by `close()`, which ends the wait of a delayed reply. */
+async function send(res: ServerResponse, reply: FakeHttpReply, closing: AbortSignal): Promise<void> {
+  if (reply.delayMs !== undefined) {
+    const waited = await delay(reply.delayMs, true, { signal: closing }).catch(() => false);
+    // The connection is closed then, so there is nothing to answer.
+    if (!waited) return;
+  }
   const headers = { ...reply.headers };
   let content: Buffer | string = reply.body ?? '';
   const hasHeader = (name: string): boolean => Object.keys(headers).some((key) => key.toLowerCase() === name);
@@ -96,6 +102,7 @@ export async function startFakeHttp(routes: FakeHttpRoute[], t?: TestContext): P
   const counters = new WeakMap<FakeHttpRoute, number>();
   const requests: RecordedRequest[] = [];
   const unmatched: RecordedRequest[] = [];
+  const closing = new AbortController();
 
   const pick = (route: FakeHttpRoute, request: RecordedRequest): FakeHttpReply => {
     if (route.reply !== undefined) return route.reply(request);
@@ -112,11 +119,11 @@ export async function startFakeHttp(routes: FakeHttpRoute[], t?: TestContext): P
       const params = matchPath(route.path, request.path);
       if (params === undefined || !matchesRequest(route, request.method, request.query)) continue;
       request.params = params;
-      await send(res, pick(route, request));
+      await send(res, pick(route, request), closing.signal);
       return;
     }
     unmatched.push(request);
-    await send(res, { status: 404, json: { error: `Fake server has no route for ${request.method} ${request.path}` }, headers: { 'x-fake-http-unmatched': '1' } });
+    await send(res, { status: 404, json: { error: `Fake server has no route for ${request.method} ${request.path}` }, headers: { 'x-fake-http-unmatched': '1' } }, closing.signal);
   };
 
   const server: Server = createServer((req, res) => {
@@ -138,6 +145,7 @@ export async function startFakeHttp(routes: FakeHttpRoute[], t?: TestContext): P
   const close = async (): Promise<void> => {
     if (!closed) {
       closed = true;
+      closing.abort();
       server.closeAllConnections();
       await new Promise<void>((resolve) => {
         server.close(() => {

@@ -28,7 +28,11 @@ export interface AgentRunnerContractOptions {
   files?: Record<string, string>;
 }
 
-const RUN_STATUSES = ['completed', 'failed', 'stalled', 'timeout', 'waiting-for-input', 'crashed'];
+/**
+ * The statuses that the scripted run may end with. `crashed` is still here only because one contract run of the module `claude-code`
+ * has no recorded answer for a good run and so crashes. When that is corrected, only `completed` should stay.
+ */
+const SCRIPTED_STATUSES = ['completed', 'crashed'];
 
 /** Makes a snapshot of all files below `root`, except the folders in `skip`. The key is the relative path. */
 async function snapshot(root: string, skip: string[]): Promise<Record<string, string>> {
@@ -52,7 +56,7 @@ async function snapshot(root: string, skip: string[]): Promise<Record<string, st
  * The checks of the `AgentRunner` contract (FR-901). The runner must be set up for one scripted run
  * of the prompt ID in the options. The run may change files in `runDir` and `cwd` only.
  */
-function agentRunnerContractCases(options: AgentRunnerContractOptions = {}): ContractCase<AgentRunnerSubject>[] {
+export function agentRunnerContractCases(options: AgentRunnerContractOptions = {}): ContractCase<AgentRunnerSubject>[] {
   const input = (subject: AgentRunnerSubject, lines?: string[]): ReturnType<typeof buildAgentRunInput> =>
     buildAgentRunInput({
       runDir: subject.runDir,
@@ -78,12 +82,23 @@ function agentRunnerContractCases(options: AgentRunnerContractOptions = {}): Con
       },
     },
     {
-      name: 'a scripted run gives an outcome with a log file',
+      name: 'a scripted run runs to its end and has a log file',
       async run(subject) {
         const outcome = await subject.runner.run(input(subject), new AbortController().signal);
-        assert.ok(RUN_STATUSES.includes(outcome.status), `the status "${outcome.status}" is not valid`);
+        assert.ok(SCRIPTED_STATUSES.includes(outcome.status), `the scripted run must complete, but it gave "${outcome.status}" (${outcome.message ?? 'no message'})`);
         await access(outcome.logFile);
         assert.ok(outcome.costUsd === undefined || outcome.costUsd >= 0);
+      },
+    },
+    {
+      name: 'a run with an aborted signal does not complete',
+      async run(subject) {
+        // The run can reject or give another status, both are fine.
+        const status = await subject.runner.run(input(subject), AbortSignal.abort()).then(
+          (outcome) => outcome.status,
+          () => undefined,
+        );
+        assert.notEqual(status, 'completed', 'the run completed although its signal was already aborted');
       },
     },
     {

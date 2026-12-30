@@ -242,3 +242,43 @@ test('TC-901 FakeCodeHost threads, checks, reviews and search work from helpers'
   assert.equal(host.parseRepositoryUrl('b'), undefined);
   await assert.rejects(host.repoInfo({ ...repo, name: 'unknown' }), (e: unknown) => isOrchError(e) && e.httpStatus === 404);
 });
+
+test('TC-901 FakeCodeHost gives two pull requests that are opened at the same time two numbers', async () => {
+  const host = await FakeCodeHost.create({ dir: await tempDir(), repos: [REPO] });
+  const open = (head: string) => host.openDraftPullRequest(REPO, { title: head, body: '', head, base: 'main' });
+  const [first, second] = await Promise.all([open('ai/part-1'), open('ai/part-2')]);
+  // Which call gets which number is not fixed, but each number must belong to its own branch.
+  assert.deepEqual([first.number, second.number].sort(), [1, 2]);
+  for (const pr of [first, second]) assert.equal((await host.readPullRequest(REPO, pr.number)).headBranch, pr.headBranch);
+  const same = await Promise.allSettled([open('ai/part-3'), open('ai/part-3')]);
+  assert.deepEqual(same.map((result) => result.status).sort(), ['fulfilled', 'rejected']);
+});
+
+test('TC-901 FakeCodeHost compares review times as times and gives no log lines for a limit of 0, as the GitHub adapter does', async () => {
+  const host = await FakeCodeHost.create({ dir: await tempDir(), repos: [REPO] });
+  await host.openDraftPullRequest(REPO, { title: 'T', body: 'B', head: 'ai/part-1', base: 'main' });
+  const review = (id: string, submittedAt: string) => ({ id, author: 'bot', submittedAt, state: 'COMMENTED', body: '' });
+  // As texts, `12:00:00Z` sorts after `12:00:00.500Z`, but it is the earlier time.
+  host.addBotReview(REPO, 1, review('whole', '2026-10-28T12:00:00Z'));
+  assert.equal(await host.latestBotReview(REPO, 1, '2026-10-28T12:00:00.500Z'), undefined);
+  host.addBotReview(REPO, 1, review('half', '2026-10-28T12:00:00.500Z'));
+  assert.equal((await host.latestBotReview(REPO, 1, '2026-10-28T11:00:00Z'))?.id, 'half');
+
+  host.setCheckLog('k', 'a\nb\n');
+  const check = { id: 'k', name: 'build', status: 'completed', source: 'check-run' } as const;
+  assert.equal(await host.readCheckLog(REPO, check, 0), '');
+});
+
+test('TC-901 FakeIssueTracker keeps a story that is accepted again and cancels a closed sub-task, as the real trackers do', async () => {
+  const tracker = new FakeIssueTracker({ starts: [] });
+  const request = buildStartRequest({ key: 'JIRA-7' });
+  await tracker.acceptStart(request);
+  tracker.addComment('JIRA-7', 'An answer');
+  // The engine accepts a start again when the process stopped before the first save.
+  assert.equal(await tracker.acceptStart(request), 'JIRA-7');
+  assert.equal((await tracker.readIssue('JIRA-7')).comments.length, 1);
+  const sub = await tracker.upsertSubTask('JIRA-7', buildSubTaskInput(1));
+  await tracker.closeSubTask(sub.key);
+  const closed = await tracker.readIssue(sub.key);
+  assert.deepEqual([closed.status, closed.isFinal], ['CANCELLED', true]);
+});

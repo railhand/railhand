@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { join, normalize, sep } from 'node:path';
 import { test } from 'node:test';
-import type { IssueTracker, StoryRecord, SubTaskInput, SubTaskRef, TrackerMessage } from '@railhand/core-api';
+import type { AgentRunStatus, IssueTracker, QuestionRound, RepoLocator, StoryRecord, SubTaskInput, SubTaskRef, TrackerMessage } from '@railhand/core-api';
 import {
   FakeCodeHost,
   FakeIssueTracker,
@@ -12,6 +14,10 @@ import {
   type ContractCase,
   tempDir,
   codeHostContractCases,
+  repoLocatorContractCases,
+  agentRunnerContractCases,
+  type AgentRunnerSubject,
+  coverageReaderContractCases,
 } from '../src/index.ts';
 import { stubModule } from './stubs.ts';
 
@@ -127,4 +133,79 @@ test('TC-903 a valid config must pass the config schema', async () => {
 test('TC-902 contract cases can run against a tracker typed as the port only', async () => {
   const tracker: IssueTracker = new FakeIssueTracker();
   assert.ok((await tracker.findStarts()).length > 0);
+});
+
+test('TC-902 a locator that reads outside of the repository fails the contract', async () => {
+  const root = await tempDir();
+  const locator = (allowed: (path: string) => boolean): RepoLocator => ({
+    locate: (name) => Promise.resolve(name === 'sample' ? { name, path: join(root, 'sample'), origin: 'local' } : undefined),
+    readFile: (located, path) => (allowed(path) ? readFile(join(located.path, path), 'utf8') : Promise.reject(new Error('refused'))),
+  });
+  const outside = find(repoLocatorContractCases({ knownName: 'sample' }), 'outside the repository');
+  await assert.rejects(runContractCase(() => locator(() => true), outside), /Missing expected rejection/);
+  await runContractCase(() => locator((path) => !normalize(path).startsWith(`..${sep}`)), outside);
+  assert.deepEqual(await readdir(root), [], 'the contract removes its file');
+});
+
+/** A runner that writes its log and then gives the status that the signal and the test ask for. */
+async function fixedRunner(statusOf: (signal: AbortSignal) => AgentRunStatus): Promise<AgentRunnerSubject> {
+  const root = await tempDir();
+  return {
+    root,
+    runDir: root,
+    cwd: root,
+    runner: {
+      capabilities: { webSearch: false, model: false, skills: false, costReport: false },
+      version: () => Promise.resolve('1'),
+      async run(input, signal) {
+        const logFile = join(input.runDir, 'agent.log');
+        await writeFile(logFile, 'x');
+        return { status: statusOf(signal), logFile };
+      },
+    },
+  };
+}
+
+test('TC-902 a runner whose scripted run does not complete fails the contract', async () => {
+  const scripted = find(agentRunnerContractCases(), 'a scripted run runs to its end');
+  for (const status of ['failed', 'stalled', 'timeout', 'waiting-for-input'] as const) {
+    await assert.rejects(runContractCase(() => fixedRunner(() => status), scripted), /must complete/);
+  }
+  await runContractCase(() => fixedRunner(() => 'completed'), scripted);
+});
+
+test('TC-902 a runner that ignores an aborted signal fails the contract', async () => {
+  const aborted = find(agentRunnerContractCases(), 'aborted signal');
+  await assert.rejects(runContractCase(() => fixedRunner(() => 'completed'), aborted), /aborted/);
+  await runContractCase(() => fixedRunner((signal) => (signal.aborted ? 'failed' : 'completed')), aborted);
+});
+
+test('TC-902 a tracker that posts the questions again fails the contract', async () => {
+  class RepeatingTracker extends FakeIssueTracker {
+    override async postQuestions(key: string, round: QuestionRound): Promise<void> {
+      await super.postQuestions(key, round);
+      this.addComment(key, 'the same questions again');
+    }
+  }
+  const questions = find(issueTrackerContractCases(), 'postQuestions can run twice');
+  await assert.rejects(runContractCase(() => new RepeatingTracker(), questions), /must not add a comment/);
+  await runContractCase(() => new FakeIssueTracker(), questions);
+});
+
+test('TC-902 a tracker that adds the same link again fails the contract', async () => {
+  class LinkingTracker extends FakeIssueTracker {
+    readonly #links: string[] = [];
+    override async setBlockedBy(key: string, blockedBy: string[]): Promise<void> {
+      this.#links.push(...blockedBy);
+      await super.setBlockedBy(key, this.#links);
+    }
+  }
+  const links = find(issueTrackerContractCases(), 'setBlockedBy and closeSubTask');
+  await assert.rejects(runContractCase(() => new LinkingTracker(), links), /must not add a link/);
+  await runContractCase(() => new FakeIssueTracker(), links);
+});
+
+test('TC-902 a coverage reader that reads no files fails the contract', async () => {
+  const read = find(coverageReaderContractCases({ reportPath: 'report.xml' }), 'read gives a model');
+  await assert.rejects(runContractCase(() => ({ format: 'none', read: () => Promise.resolve({ files: [] }) }), read), /no file/);
 });

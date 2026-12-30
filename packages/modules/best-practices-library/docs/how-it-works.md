@@ -57,7 +57,7 @@ A file without a front matter, or with a YAML error, is still listed. It has no 
 
 ### Check the source
 
-The check of `railhand doctor` finds the source folder and tests that it is a folder. It does not read a file. See [Troubleshooting](troubleshooting.md#check-the-module) for the messages.
+The check of `railhand doctor` finds the source folder and tests that it is a folder. When `overrideDir` is set and is not a folder, the check gives a warning. It does not read a file. See [Troubleshooting](troubleshooting.md#check-the-module) for the messages.
 
 ### Commands of the core that use the module
 
@@ -73,10 +73,10 @@ Warning: `railhand best-practices update` starts a real agent run, so it can cos
 
 What `update` does, step by step:
 
-1. The command stops with exit code 2 when the mode is not `local`, the agent has no web search or no provider is set.
+1. The command stops with exit code 2 when the mode is not `local`, the agent has no web search, no provider is set or the source is read only.
 2. It reads `index.md`, `common.md` and the file of the version line through the module. So the text that the agent sees has your override rules.
 3. The agent returns new file texts. The command checks each file, and it writes nothing when one file fails.
-4. It writes each file with `write`. In a pack with no `dir`, this is where it stops with exit code 2.
+4. It writes each file with `write`.
 5. It prints `Written: <technology>/<file>.md` for each file. When `dir` is a Git repository, it also prints `git diff -- .` of the folder. A new file that Git does not track is not in that diff.
 
 ## Files and data

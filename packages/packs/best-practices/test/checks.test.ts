@@ -5,7 +5,7 @@ import { describe, test } from 'node:test';
 import { ManifestSchema } from '@railhand/core-api';
 import { checkKnowledgeFile, describeFindings, mergeBestPractices, parseIndex, versionLine } from '@railhand/core-engine';
 import type { CheckKind } from '@railhand/core-engine';
-import { PACK_ROOT, TECHNOLOGIES, packFiles } from './helpers.ts';
+import { PACK_ROOT, TECHNOLOGIES, packFiles, ruleHeadings } from './helpers.ts';
 
 const MAX_KB = 20;
 const SECRET_PATTERNS: readonly RegExp[] = [
@@ -45,6 +45,22 @@ describe('TC-2103 files of the pack pass the knowledge checks', () => {
       };
       const merged = mergeBestPractices(index, text('common.md'), text(`${latest}.md`), meta);
       assert.deepEqual(checkKnowledgeFile(merged, 'best-practices', MAX_KB), []);
+    });
+
+    test(`TC-2103 ${folder}: the merge of common.md and each line keeps every rule of both files`, () => {
+      const text = (name: string): string => readFileSync(join(PACK_ROOT, folder, name), 'utf8');
+      const ids = (content: string): string[] => ruleHeadings(content).map((rule) => rule.id);
+      const index = parseIndex(text('index.md'));
+      assert.ok(index);
+      for (const line of index.lines) {
+        const meta = {
+          type: 'repo-knowledge' as const, kind: 'best-practices' as const, repository: 'demo', created: '2026-10-29T00:00:00Z',
+          updated: '2026-10-29T00:00:00Z', validated: '2026-10-29T00:00:00Z', sourceCommit: 'abc', inputsHash: 'def',
+          technology: folder, technologyVersion: line, provider: 'library', libraryFiles: [`${folder}/common.md@x`, `${folder}/${line}.md@x`],
+        };
+        const merged = mergeBestPractices(index, text('common.md'), text(`${line}.md`), meta);
+        assert.deepEqual(ids(merged).sort(), [...ids(text('common.md')), ...ids(text(`${line}.md`))].sort(), `line ${line}`);
+      }
     });
 
     test(`TC-2103 ${folder}: every line of index.md is found by versionLine`, () => {

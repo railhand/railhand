@@ -80,6 +80,8 @@ A rule block starts with a heading of level 3, then the rule in full, then one `
 The pack tests require this:
 
 - Each ID matches the pattern of its file exactly.
+- Each `###` heading of a rule file is a rule heading with such an ID and a title.
+- The only `##` headings of a rule file are `## Rules` and `## Change log`.
 - An ID is unique in the whole pack. Never reuse the number of a removed rule.
 - A `common.md` has at least 8 rules. A line file has at least 3 rules.
 - Each rule has a line that starts with `Good:` and a line that starts with `Bad:`.

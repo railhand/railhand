@@ -119,3 +119,16 @@ test('errorCode gives the code string of a Node.js error and undefined for anyth
   assert.equal(errorCode('ENOENT'), undefined);
   assert.equal(errorCode({ code: 'EBUSY' }), undefined);
 });
+
+test('TC-107 a Retry-After that is no number of seconds and no HTTP date gives no delay', () => {
+  for (const value of ['-1', 'abc 5', '2001-01-01']) {
+    assert.equal(errorFromHttp(429, new Headers({ 'Retry-After': value }), NOW).retryAfterMs, undefined, value);
+  }
+  // With the rate limit headers the reset time counts.
+  const reset = String(Math.floor(NOW.getTime() / 1000) + 45);
+  const headers = new Headers({ 'Retry-After': '-1', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset });
+  assert.equal(errorFromHttp(429, headers, NOW).retryAfterMs, 45_000);
+  // The older HTTP date forms also start with the name of a weekday.
+  const long = new Headers({ 'Retry-After': 'Wednesday, 28-Oct-26 10:00:30 GMT' });
+  assert.equal(errorFromHttp(429, long, NOW).retryAfterMs, 30_000);
+});

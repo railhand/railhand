@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { errorFromHttp, isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
+import { setTimeout as delay } from 'node:timers/promises';
+import { errorCode, errorFromHttp, errorMessage, isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
 import type { Clock, ExecOptions, ExecResult, HttpInit, ModuleContext, ModuleLogger, RunMode } from '@railhand/core-api';
 import { DEFAULT_START_TIME, fixedClock } from './clock.ts';
 import { tempDir } from './temp.ts';
@@ -43,11 +45,49 @@ function makeLogger(logs: LogEntry[]): ModuleLogger {
   return { debug: log('debug'), info: log('info'), warn: log('warn'), error: log('error') };
 }
 
-async function request(url: string, init: HttpInit | undefined, clock: Clock, system: string): Promise<Response> {
+/** What the HTTP helpers of the test context need. */
+interface HttpDeps {
+  clock: Clock;
+  system: string;
+  mask(text: string): string;
+}
+
+/** The URL without query and fragment, so a token in the query never reaches an error message. */
+function safeUrl(url: string, deps: HttpDeps): string {
+  return deps.mask(url.split(/[?#]/)[0] ?? url);
+}
+
+/** The error that the core gives when `fetch` itself fails: a network error or a timeout. */
+function networkError(error: unknown, url: string, deps: HttpDeps): OrchError {
+  const cause = (error as { cause?: { message?: string } }).cause?.message;
+  const reason = cause === undefined ? errorMessage(error) : `${errorMessage(error)} (${cause})`;
+  return new OrchError('transient', `HTTP call to ${safeUrl(url, deps)} failed: ${deps.mask(reason)}`, { system: deps.system, cause: error });
+}
+
+/** One `fetch` with a time limit of 30 s. It gives the same errors as `ctx.http` of the core, but it never retries. */
+async function request(url: string, init: HttpInit | undefined, deps: HttpDeps): Promise<Response> {
   const { timeoutMs, ...rest } = init ?? {};
-  const response = await fetch(url, { ...rest, signal: rest.signal ?? AbortSignal.timeout(timeoutMs ?? 30_000) });
+  const timeout = AbortSignal.timeout(timeoutMs ?? 30_000);
+  let response: Response;
+  try {
+    response = await fetch(url, { ...rest, signal: rest.signal ? AbortSignal.any([rest.signal, timeout]) : timeout });
+  } catch (error) {
+    // An abort of the caller is not a failed call, so it stays as it is.
+    if (rest.signal?.aborted === true) throw error;
+    throw networkError(error, url, deps);
+  }
   if (response.ok) return response;
-  throw errorFromHttp(response.status, response.headers, clock.now(), { system, message: `HTTP ${String(response.status)} from ${url}` });
+  throw errorFromHttp(response.status, response.headers, deps.clock.now(), { system: deps.system, message: `HTTP ${String(response.status)} from ${safeUrl(url, deps)}` });
+}
+
+/** `ctx.http.json`: an answer that is not JSON is a `permanent` error, as in the core. */
+async function requestJson(url: string, init: HttpInit | undefined, deps: HttpDeps): Promise<unknown> {
+  const response = await request(url, init, deps);
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new OrchError('permanent', `The answer of ${safeUrl(url, deps)} is not valid JSON`, { system: deps.system, cause: error });
+  }
 }
 
 /** Gives each complete line of a stream to `onLine`. `flush` gives the last line that has no line break. */
@@ -88,12 +128,33 @@ function stallWatch(ms: number | undefined, onStall: () => void, paused: () => b
   };
 }
 
+/** The variables that a program gets when the call gives no `env`. The core passes the same names (AC-812.4). */
+const DEFAULT_ENV_NAMES = [
+  'PATH', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'SystemRoot', 'ComSpec', 'PATHEXT', 'LANG', 'TERM',
+  'SystemDrive', 'windir', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'CLAUDE_CODE_GIT_BASH_PATH',
+];
+
+/** The env of a call without `env`: only the names above, so no secret of the test process reaches the program. */
+function defaultEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const name of DEFAULT_ENV_NAMES) {
+    const value = process.env[name];
+    if (value !== undefined) env[name] = value;
+  }
+  return env;
+}
+
+/**
+ * Runs a program like the `exec` of the core: without a shell, with a time limit, a stall limit and an abort signal.
+ * Each of the three stops the program and its children. Only one of `timedOut` and `stalled` can be true.
+ */
 function exec(command: string, args: string[], options: ExecOptions = {}): Promise<ExecResult> {
   if (options.signal?.aborted === true) return Promise.resolve({ exitCode: -1, stdout: '', stderr: '', timedOut: false, stalled: false });
   return new Promise((resolve, reject) => {
-    const env = options.env ?? {};
+    const env = options.env ?? defaultEnv();
     const plan = testSpawnPlan(resolveTestCommand(command, env), args, env);
-    const child = spawn(plan.file, plan.args, { cwd: options.cwd, env, windowsVerbatimArguments: plan.windowsVerbatimArguments, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    // `detached` makes the program the leader of a process group, so `killTestChild` can also stop its children.
+    const child = spawn(plan.file, plan.args, { cwd: options.cwd, env, detached: process.platform !== 'win32', windowsVerbatimArguments: plan.windowsVerbatimArguments, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     let timedOut = false;
@@ -102,12 +163,16 @@ function exec(command: string, args: string[], options: ExecOptions = {}): Promi
       killTestChild(child);
     };
     const watch = stallWatch(options.stallMs, () => {
+      if (timedOut) return;
       stalled = true;
+      clearTimeout(timer);
       stop();
     }, options.stallPaused);
     watch.touch();
     const timer = options.timeoutMs === undefined ? undefined : setTimeout(() => {
+      if (stalled) return;
       timedOut = true;
+      watch.clear();
       stop();
     }, options.timeoutMs);
     options.signal?.addEventListener('abort', stop, { once: true });
@@ -145,13 +210,27 @@ function exec(command: string, args: string[], options: ExecOptions = {}): Promi
   });
 }
 
-/** Writes a temp file in the same folder and renames it. The test version has no fsync and no Windows retry. */
+/** Renames a file. Windows refuses it for a short time while another write replaces the same file, so it is tried again. */
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      if (attempt > 10 || !['EPERM', 'EBUSY'].includes(errorCode(error) ?? '')) throw error;
+      await delay(attempt * 10);
+    }
+  }
+}
+
+/** Writes a temp file in the same folder and renames it. The test version has no fsync. */
 async function writeFileAtomic(path: string, data: string | Uint8Array, options?: { mode?: number }): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  const temp = join(dirname(path), `.${basename(path)}.${String(process.pid)}.${String(Date.now())}.tmp`);
+  // A random name, so two writes at the same time never share a temp file.
+  const temp = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString('hex')}.tmp`);
   try {
     await writeFile(temp, typeof data === 'string' ? data.replaceAll('\r\n', '\n').replaceAll('\r', '\n') : data, options?.mode === undefined ? {} : { mode: options.mode });
-    await rename(temp, path);
+    await renameWithRetry(temp, path);
   } catch (error) {
     await rm(temp, { force: true });
     throw error;
@@ -170,18 +249,20 @@ export async function testModuleContext(options: TestModuleContextOptions = {}):
   const secrets = options.secrets ?? {};
   const dataDir = options.dataDir ?? (await tempDir());
   const home = options.home ?? join(dataDir, 'home');
+  const mask = (text: string): string => Object.values(secrets).filter((value) => value !== '').reduce((out, value) => out.replaceAll(value, '***'), text);
+  const deps: HttpDeps = { clock, system, mask };
   return {
     logs,
     mode: options.mode ?? 'local',
     logger: makeLogger(logs),
     http: {
-      request: (url, init) => request(url, init, clock, system),
-      text: async (url, init) => (await request(url, init, clock, system)).text(),
-      json: async <T>(url: string, init?: HttpInit) => (await (await request(url, init, clock, system)).json()) as T,
+      request: (url, init) => request(url, init, deps),
+      text: async (url, init) => (await request(url, init, deps)).text(),
+      json: async <T>(url: string, init?: HttpInit) => (await requestJson(url, init, deps)) as T,
     },
     secrets: { get: (name) => Promise.resolve(secrets[name] === '' ? undefined : secrets[name]) },
     clock,
-    mask: (text) => Object.values(secrets).filter((value) => value !== '').reduce((out, value) => out.replaceAll(value, '***'), text),
+    mask,
     error: (kind, message, details) => new OrchError(kind, message, { system, ...(details === undefined ? {} : { details }) }),
     isOrchError,
     fs: { writeFileAtomic },

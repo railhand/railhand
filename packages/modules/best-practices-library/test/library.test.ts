@@ -167,3 +167,40 @@ describe('TC-1405 BestPracticesProvider contract', () => {
 describe('TC-1405 module provider contract', () => {
   describeModuleProviderContract('best-practices-library', () => provider, { packageDir: PACKAGE_DIR });
 });
+
+test('TC-1404 check names the override folder, and warns when it is not a folder', async (t) => {
+  const packRoot = await makePack(t);
+  const overrideDir = await tempDir(t);
+  const found = await (await makeProvider({ mode: 'service', packRoot, overrideDir })).checkSource();
+  assert.equal(found.ok, true);
+  assert.ok(found.message.includes(overrideDir));
+  assert.equal(found.warnings, undefined);
+  await writeTree(overrideDir, { 'a-file.md': 'x' });
+  for (const wrong of [join(overrideDir, 'no-such-folder'), join(overrideDir, 'a-file.md')]) {
+    const result = await (await makeProvider({ mode: 'service', packRoot, overrideDir: wrong })).checkSource();
+    // The library is still usable, so the check does not stop the start.
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.warnings, [`The override folder ${wrong} is not a folder, so no rule is replaced`]);
+  }
+});
+
+test('TC-1402 in local mode without dir writable is false, write throws permanent and the pack does not change', async (t) => {
+  const packRoot = await makePack(t);
+  const library = await makeProvider({ packRoot });
+  assert.equal(library.writable, false);
+  const error = await expectOrchError(() => library.write({ technology: 'kotlin', file: 'common.md' }, 'x'));
+  assert.equal(error.kind, 'permanent');
+  assert.equal(await readFile(join(packRoot, 'kotlin', 'common.md'), 'utf8'), libraryFile('2026-10-02', COMMON_BODY));
+  assert.equal((await makeProvider({ dir: await tempDir(t) })).writable, true);
+  assert.equal((await makeProvider({ mode: 'service', dir: await tempDir(t) })).writable, false);
+});
+
+test('TC-1401 list gives the date of a file with a BOM or with spaces after ---', async (t) => {
+  const dir = await tempDir(t);
+  await writeTree(dir, {
+    'kotlin/bom.md': `\uFEFF${libraryFile('2026-10-02', '')}`,
+    'kotlin/spaces.md': '--- \r\nupdated: 2026-10-03\r\n---\t\r\ntext\r\n',
+  });
+  const library = await makeProvider({ dir });
+  assert.deepEqual((await library.list()).map((ref) => ref.updated), ['2026-10-02', '2026-10-03']);
+});
