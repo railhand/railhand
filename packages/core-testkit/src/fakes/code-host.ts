@@ -227,10 +227,11 @@ export class FakeCodeHost implements CodeHost {
     this.calls.record('openDraftPullRequest', repo, input);
     return attempt(async () => {
       const stored = this.#repo(repo);
+      const headSha = (await branchSha(stored.bare, input.head)) ?? fakeSha(`${formatRepoRef(repo)}:${input.head}`);
+      // No `await` from here to `prs.set`, so calls at the same time cannot get the same number.
       const open = [...stored.prs.values()].find((pr) => pr.details.headBranch === input.head && pr.details.state === 'open');
       if (open !== undefined) throw new OrchError('permanent', `A pull request for ${input.head} already exists`, { system: SYSTEM, httpStatus: 422 });
       const number = stored.prs.size + 1;
-      const headSha = (await branchSha(stored.bare, input.head)) ?? fakeSha(`${formatRepoRef(repo)}:${input.head}`);
       const details: PullRequestDetails = {
         number,
         url: `${this.#baseUrl}/${repo.owner}/${repo.name}/pull/${String(number)}`,

@@ -242,3 +242,14 @@ test('TC-901 FakeCodeHost threads, checks, reviews and search work from helpers'
   assert.equal(host.parseRepositoryUrl('b'), undefined);
   await assert.rejects(host.repoInfo({ ...repo, name: 'unknown' }), (e: unknown) => isOrchError(e) && e.httpStatus === 404);
 });
+
+test('TC-901 FakeCodeHost gives two pull requests that are opened at the same time two numbers', async () => {
+  const host = await FakeCodeHost.create({ dir: await tempDir(), repos: [REPO] });
+  const open = (head: string) => host.openDraftPullRequest(REPO, { title: head, body: '', head, base: 'main' });
+  const [first, second] = await Promise.all([open('ai/part-1'), open('ai/part-2')]);
+  // Which call gets which number is not fixed, but each number must belong to its own branch.
+  assert.deepEqual([first.number, second.number].sort(), [1, 2]);
+  for (const pr of [first, second]) assert.equal((await host.readPullRequest(REPO, pr.number)).headBranch, pr.headBranch);
+  const same = await Promise.allSettled([open('ai/part-3'), open('ai/part-3')]);
+  assert.deepEqual(same.map((result) => result.status).sort(), ['fulfilled', 'rejected']);
+});
