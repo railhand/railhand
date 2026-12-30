@@ -90,3 +90,28 @@ test('e2e-jvm.yml runs on pull requests to main and release.yml runs only for v 
   const release = await workflow('release.yml');
   assert.deepEqual(release.on, { push: { tags: ['v*'] } });
 });
+
+interface FlagJob {
+  needs?: string;
+  if?: string;
+  permissions?: Record<string, string>;
+  steps: { run?: string; uses?: string }[];
+}
+
+test('the nightly flag check installs the agent CLIs only in a job that cannot write issues', async () => {
+  const text = await readFile(join(REPO_ROOT, '.github', 'workflows', 'agent-cli-flags.yml'), 'utf8');
+  const { permissions, jobs } = parse(text) as { permissions: Record<string, string>; jobs: Record<string, FlagJob> };
+  assert.deepEqual(permissions, { contents: 'read' });
+  const installer = /npm (install|ci)\b|curl|wget|bash "/;
+  const writers = Object.values(jobs).filter((job) => job.permissions?.issues === 'write');
+  assert.equal(writers.length, 1, 'one job writes the issue');
+  const report = writers[0];
+  assert.ok(report);
+  // The job with the token runs on a new machine and takes nothing from the installers but a text.
+  assert.equal(report.needs, 'flags');
+  assert.equal(report.if, 'failure()');
+  assert.ok(report.steps.every((step) => step.uses === undefined && !installer.test(step.run ?? '')), 'the report job installs nothing');
+  assert.ok(report.steps.every((step) => !(step.run ?? '').includes('${{')), 'the log text reaches the script only as a variable');
+  assert.deepEqual(jobs.flags?.permissions, { contents: 'read' });
+  assert.ok(jobs.flags.steps.some((step) => installer.test(step.run ?? '')));
+});

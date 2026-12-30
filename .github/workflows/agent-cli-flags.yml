@@ -1,7 +1,7 @@
 # Nightly free check of the flags of the three agent CLIs (AC-1307.6).
 # It installs the newest `claude`, `agent` and `copilot`, and runs `railhand doctor` of this repository for each agent module.
 # `doctor` asks each CLI about each flag that the module can write. It starts no model, needs no login and uses no secret.
-# When a flag is gone, the job fails and opens an issue (or adds a comment to the open one).
+# When a flag is gone, the job fails and the job `report` opens an issue (or adds a comment to the open one).
 # The job is not part of the gates of a pull request. Run it by hand with "Run workflow" after a change of this file.
 name: agent-cli-flags
 
@@ -22,10 +22,11 @@ jobs:
     name: flags of the agent CLIs
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Only the last step uses the token, and only to write an issue.
+    # This job installs and runs the newest programs of other companies, so it cannot write anything.
     permissions:
       contents: read
-      issues: write
+    outputs:
+      log: ${{ steps.log-end.outputs.log }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -54,23 +55,46 @@ jobs:
           agent --version
           copilot --version
       - name: Check the flags
-        id: flags
         run: |
           set -o pipefail
           node scripts/check-agent-flags.ts 2>&1 | tee "${RUNNER_TEMP}/flags.log"
-      - name: Open or update an issue
+      - name: Keep the end of the log for the job report
+        id: log-end
         if: failure()
+        run: |
+          if [ -f "${RUNNER_TEMP}/flags.log" ]; then
+            delimiter="END_$(openssl rand -hex 16)"
+            {
+              echo "log<<${delimiter}"
+              tail -n 40 "${RUNNER_TEMP}/flags.log" | tail -c 20000
+              echo
+              echo "${delimiter}"
+            } >> "${GITHUB_OUTPUT}"
+          fi
+
+  report:
+    name: issue for a failed flag check
+    needs: flags
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # A new machine without a checkout and without an install. It uses only `gh` of the runner and the text of the job flags.
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update an issue
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FLAGS_LOG: ${{ needs.flags.outputs.log }}
         run: |
           title="The agent CLI flag check failed"
           {
             echo "The nightly check of the flags of the agent CLIs found a problem. Run: ${RUN_URL}"
             echo
-            if [ -f "${RUNNER_TEMP}/flags.log" ]; then
+            if [ -n "${FLAGS_LOG}" ]; then
               echo '```text'
-              tail -n 40 "${RUNNER_TEMP}/flags.log"
+              printf '%s\n' "${FLAGS_LOG}"
               echo '```'
             else
               echo "A step before the flag check failed. Read the log of the run."
