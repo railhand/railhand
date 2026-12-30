@@ -4,7 +4,7 @@ import { chmod, lstat, mkdir, readdir, readFile, readlink, rm, symlink, writeFil
 import { dirname, join } from 'node:path';
 import { errorCode, errorMessage, OrchError } from '@railhand/core-api';
 import { clearNewMarks, readMarkedFiles } from './index-marks.ts';
-import { isSharedClone, readRemoteRefs, restoreRemoteRefs } from './remote-refs.ts';
+import { readRemoteRefs, restoreRemoteRefs } from './remote-refs.ts';
 import type { RemoteRefs } from './remote-refs.ts';
 
 /**
@@ -18,7 +18,8 @@ import type { RemoteRefs } from './remote-refs.ts';
  */
 
 /** The parts of the git folder that the guard watches. */
-const WATCHED = ['config', 'config.worktree', 'commondir', 'hooks', 'info', 'modules', 'worktrees', 'rebase-merge', 'rebase-apply', 'sequencer'];
+// A file `.git/origin/<branch>` would take the place of the remote ref `origin/<branch>`.
+const WATCHED = ['config', 'config.worktree', 'commondir', 'hooks', 'info', 'modules', 'worktrees', 'rebase-merge', 'rebase-apply', 'sequencer', 'origin'];
 
 /** Under `modules/` and `worktrees/` only these files can make git run a program. The index changes in normal work. */
 const NESTED_SETTING = /\/(?:config|config\.worktree|commondir)$|\/(?:hooks|info)\//;
@@ -63,8 +64,7 @@ export interface GitState {
   entries: Map<string, Entry>;
   /** The files that are marked to hide their changes. */
   marked: ReadonlySet<string>;
-  /** Not set for a shared clone. */
-  refs?: RemoteRefs;
+  refs: RemoteRefs;
 }
 
 /** The error for a checkout that must not be used. `changes` has one text for each problem. */
@@ -131,7 +131,7 @@ export async function snapshotGitState(checkout: string): Promise<GitState | und
   const { entries, unreadable } = await readEntries(gitDir);
   if (unreadable.length > 0) throw unsafe(`The git settings of ${checkout} cannot be read: ${unreadable.join(', ')}`);
   const marked = await readMarkedFiles(checkout);
-  return { gitDir, entries, marked, ...(isSharedClone(checkout) ? {} : { refs: await readRemoteRefs(checkout) }) };
+  return { gitDir, entries, marked, refs: await readRemoteRefs(checkout) };
 }
 
 async function restore(gitDir: string, path: string, saved: Entry): Promise<boolean> {
@@ -184,7 +184,7 @@ async function undo(gitDir: string, { path, before, exists }: Change): Promise<{
 async function restoreRecords(state: GitState, problems: string[]): Promise<string[]> {
   const checkout = dirname(state.gitDir);
   try {
-    const refs = state.refs === undefined ? [] : await restoreRemoteRefs(checkout, state.refs);
+    const refs = await restoreRemoteRefs(checkout, state.refs);
     return [...refs, ...(await clearNewMarks(checkout, state.marked))];
   } catch (error) {
     throw unsafe(`The refs or the index of ${checkout} cannot be restored: ${errorMessage(error)}`, problems);

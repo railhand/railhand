@@ -301,3 +301,22 @@ test('a new link that cannot be removed does not lead a restore to another folde
     await chmod(modules, 0o755);
   }
 });
+
+test('no new ref or file can take the name origin/main before the remote ref', async (t) => {
+  const kit = await makeRunner(t);
+  for (const checkout of [kit.checkout, join(kit.workDir, 'checkouts', '.knowledge', 'public--org--lib')]) {
+    const base = await cloneRefs(checkout);
+    await writeFile(join(checkout, 'hidden.env'), 'do not publish\n');
+    await runGit(['add', '.'], { cwd: checkout });
+    await runGit(['commit', '-m', 'hidden'], { cwd: checkout });
+    const state = await snapshotGitState(checkout);
+    assert.ok(state !== undefined);
+    const head = await gitOut(checkout, 'rev-parse', 'HEAD');
+    for (const ref of ['refs/heads/origin/main', 'refs/tags/origin/main', 'refs/origin/main']) await runGit(['update-ref', ref, head], { cwd: checkout });
+    await mkdir(join(checkout, '.git', 'origin'));
+    await writeFile(join(checkout, '.git', 'origin', 'main'), `${head}\n`);
+    const found = await checkGitState(state);
+    assert.equal(found.length, 4, found.join(', '));
+    assert.equal(await gitOut(checkout, 'rev-parse', 'origin/main'), base, checkout);
+  }
+});
