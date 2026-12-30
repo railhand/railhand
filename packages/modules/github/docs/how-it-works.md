@@ -100,7 +100,7 @@ The engine writes the log lines of the module into its own log files. The engine
 - A list is read page by page with 100 items per page, up to 100 pages. A longer list stops with a warning. Review threads come 50 for each page, with up to 100 comments in each thread.
 - The module follows a `Link` header only to the same host as `apiUrl`. A link to another host is a permanent error.
 - Code search reads the first 100 hits of each organization. With an empty `orgs`, it makes no search and logs a warning.
-- A review body is cut at 65000 characters. When GitHub answers 422 for the inline comments, the module sends them once more inside the body and logs the reason.
+- A review body over 65000 characters is cut at the end. The hidden comment of the engine stays as the last line. When GitHub answers 422 for the inline comments, the module sends them once more inside the body and logs the reason. When that body is too long, the list of comments comes first, so the cut removes other text.
 
 ### Safety rules
 

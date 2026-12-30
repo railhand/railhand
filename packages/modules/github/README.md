@@ -154,7 +154,7 @@ Environment variables: `codeHosts` is a list, so only the whole list has a varia
 - Code search: about 10 requests per minute, only the first 100 hits of each org, and one request per org.
 - Pull request files: GitHub lists at most 3000 files. Binary and very large files have no `patch`.
 - Review threads: 50 threads per page, up to 100 comments per thread. Lists stop at 100 pages.
-- Review body: GitHub accepts 65536 characters. The module cuts the body made from inline comments at 65000.
+- Review body: GitHub accepts 65536 characters. The module cuts each longer review body to 65000. The hidden comment at the end of the body stays. When the body with the inline comments is too long, the list of inline comments comes first, so the cut removes other text.
 - Job logs: GitHub keeps them 90 days. A missing log gives an empty text.
 
 ## Troubleshooting

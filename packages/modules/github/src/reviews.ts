@@ -5,19 +5,47 @@ import type { ApiReview } from './types.ts';
 
 /** GitHub accepts at most 65536 characters in a review body. */
 const MAX_BODY = 65_000;
+const CUT_NOTE = '(The text was cut at the GitHub limit.)';
 
 interface ApiCreatedReview {
   html_url: string;
 }
 
+/** Joins the parts of a body with an empty line between them. An empty part is skipped. */
+function joinParts(...parts: string[]): string {
+  return parts.filter((part) => part !== '').join('\n\n');
+}
+
+/** Splits the hidden comment at the end of a body from the text. The engine finds a posted review by this comment. */
+function splitMarker(body: string): { text: string; marker: string } {
+  const text = body.trimEnd();
+  const start = text.lastIndexOf('<!--');
+  if (start < 0 || !text.endsWith('-->')) return { text, marker: '' };
+  return { text: text.slice(0, start).trimEnd(), marker: text.slice(start) };
+}
+
+/** A body that fits the GitHub limit. A longer body loses the end of its text, and the hidden comment stays at the end. */
+function fitBody(body: string): string {
+  if (body.length <= MAX_BODY) return body;
+  const { text, marker } = splitMarker(body);
+  let head = text.slice(0, MAX_BODY - joinParts(CUT_NOTE, marker).length - 2);
+  // A hidden comment that the cut left open would also hide the note after it.
+  const open = head.lastIndexOf('<!--');
+  if (open > head.lastIndexOf('-->')) head = head.slice(0, open);
+  return joinParts(head, CUT_NOTE, marker);
+}
+
+/** The body of the second call: the text of the review and the inline comments as a list. */
 function bodyWithComments(body: string, comments: ReviewComment[]): string {
-  const lines = comments.map((comment) => `- \`${comment.path}:${String(comment.line)}\`: ${comment.body}`);
-  const text = `${body}\n\n${lines.join('\n')}`;
-  return text.length <= MAX_BODY ? text : `${text.slice(0, MAX_BODY - 100)}\n\n(The text was cut at the GitHub limit.)`;
+  const list = comments.map((comment) => `- \`${comment.path}:${String(comment.line)}\`: ${comment.body}`).join('\n');
+  const { text, marker } = splitMarker(body);
+  const whole = joinParts(text, list, marker);
+  // In a body that is too long the list comes first, so the cut removes the text and not the inline comments.
+  return fitBody(whole.length <= MAX_BODY ? whole : joinParts(list, text, marker));
 }
 
 /**
- * Makes one review with the event `COMMENT` (AC-1208.1).
+ * Makes one review with the event `COMMENT` (AC-1208.1). A body over the GitHub limit is cut, because GitHub refuses it.
  * On a 422 (for example a line that is not in the diff) it tries once more with all
  * inline comments moved into the body, and logs the reason (AC-1208.2).
  */
@@ -28,7 +56,7 @@ export async function createReview(client: GithubClient, repo: RepoRef, n: numbe
     client.rest<ApiCreatedReview>('POST', path, { commit_id: commitId, body, event: 'COMMENT', comments }, 0);
   const inline = review.comments.map((comment) => ({ path: comment.path, line: comment.line, side: 'RIGHT', body: comment.body }));
   try {
-    return { url: (await send(review.body, inline)).html_url };
+    return { url: (await send(fitBody(review.body), inline)).html_url };
   } catch (error) {
     if (client.statusOf(error) !== 422 || review.comments.length === 0) throw error;
     client.ctx.logger.warn('GitHub answered 422 for the inline comments. Sending them in the review body.', {
