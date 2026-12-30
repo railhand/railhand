@@ -170,6 +170,22 @@ test('TC-246 a file that changes after the first read and before the write gives
   assert.equal(await readFile(h.file, 'utf8'), changed);
 });
 
+test('TC-246 of two Saves at the same time with the same hash one gives conflict and the other change stays', async (t) => {
+  const changesOf = (id: string, key: string, value: number) =>
+    fakeProvider(id, { configPaths: [`example.${key}`], changes: () => Promise.resolve({ changes: [{ path: ['example', key], value }], messages: [] }) });
+  const h = await harness(t, { yaml: 'user: { name: jdoe }\nexample:\n  max: 1\n  min: 1\n', sections: [changesOf('example.max', 'max', 100), changesOf('example.min', 'min', 200)] });
+  const hash = sha256(await readFile(h.file));
+  const save = h.host.save?.bind(h.host);
+  assert.ok(save, 'the host has a save call');
+  const [first, second] = await Promise.all([save('example.max', {}, hash, USER), save('example.min', {}, hash, USER)]);
+  assert.deepEqual([first.ok, second.ok].sort(), [false, true]);
+  const refused = first.ok ? second : first;
+  assert.ok(!refused.ok);
+  assert.equal(refused.error.code, 'conflict');
+  const text = await readFile(h.file, 'utf8');
+  assert.match(text, first.ok ? /max: 100\n {2}min: 1\n/ : /max: 1\n {2}min: 200\n/);
+});
+
 test('TC-247 Save changes only the block, keeps the comments and the other blocks, and writes one audit event', async (t) => {
   const h = await harness(t, { yaml: MAIN, sections: [jiraSection([{ path: PAY, value: NEW_FLOW }])] });
   const hash = (await opened(h)).fileHash ?? '';
