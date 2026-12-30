@@ -1,4 +1,4 @@
-import { mkdir, rename } from 'node:fs/promises';
+import { mkdir, rename, rmdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { StartRequest } from '@railhand/core-api';
 import { permanent, type Env } from './env.ts';
@@ -85,7 +85,11 @@ export async function acceptStart(env: Env, req: StartRequest): Promise<string> 
     if (result.start === undefined) throw permanent(env, `The inbox file ${basename(source)} is not ready to start`, { ref: req.ref });
     const key = await claimFolder(env);
     const target = join(env.layout.storyDir(key), 'story.md');
-    await rename(source, target);
+    await rename(source, target).catch(async (error: unknown) => {
+      // The new folder is still empty. When it stays, each failed try leaves one more folder and uses one more key.
+      await rmdir(env.layout.storyDir(key)).catch(() => undefined);
+      throw error;
+    });
     const raw = (await readRaw(target)) ?? '';
     await writeText(env.ctx, target, setFrontMatterValue(toLf(raw), 'key', key));
     env.cache.forget(source);

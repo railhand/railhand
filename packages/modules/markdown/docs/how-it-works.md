@@ -48,6 +48,8 @@ The method `findStarts` reads each `.md` file of `inbox/`. It returns a start re
 
 The method `acceptStart` takes one start request. It chooses the key (one more than the highest key in `stories/` and `archive/`), moves the file to `stories/<KEY>/story.md` and adds the key. When a request already has a key and the folder has a `story.md`, it returns the key and changes nothing. This helps after a crash.
 
+When the move of the file fails, the module removes the new folder again. A story folder without `story.md` and `state.json` can stay when the process stops at this moment. The poll and `BOARD.md` ignore such a folder.
+
 For a story of the type `pr-fix`, the pull request URL is the value of `pullRequest`. When it is empty, the module takes the first URL of the form `http(s)://<host>/<owner>/<name>/pull/<n>` from the text. Without a URL, the file stays in `inbox/`.
 
 ### Commands

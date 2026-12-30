@@ -5,6 +5,7 @@ import { renderAttention, renderBoard, type BoardRow, type ShownItem } from './o
 import type { Env, OverviewWriter } from './env.ts';
 import { listNames, writeText } from './files.ts';
 import { parseKey } from './layout.ts';
+import { isEmptyStory } from './person-files.ts';
 import { checkStoryFile } from './story-file.ts';
 import type { MarkdownStateStore } from './state-store.ts';
 import { latestRound } from './state-store.ts';
@@ -102,6 +103,7 @@ export class Overview implements OverviewWriter {
       const parsed = parseKey(key);
       if (parsed === undefined || parsed.part !== undefined) continue;
       const dir = this.env.layout.storyDir(key);
+      if (await isEmptyStory(dir)) continue;
       const record = await this.state.load(key).catch(() => undefined);
       const summary: Summary = { key, dir, title: await this.titleOf(dir, key) };
       if (record !== undefined) summary.record = record;

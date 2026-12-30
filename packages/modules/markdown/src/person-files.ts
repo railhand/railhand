@@ -1,10 +1,18 @@
 import { join } from 'node:path';
 import type { Loaded } from './doc-cache.ts';
-import { listNames } from './files.ts';
+import { listNames, statOrUndefined } from './files.ts';
 import { checkReviewFile, checkRoundFile, checkStoryFile } from './story-file.ts';
 
 export const STORY_FILE = 'story.md';
 export const REVIEW_FILE = 'spec-review.md';
+
+/**
+ * True for a story folder without `story.md` and without `state.json`. It holds no story.
+ * It stays when the process stops between the making of the folder and the move of the inbox file (`acceptStart`).
+ */
+export async function isEmptyStory(dir: string): Promise<boolean> {
+  return (await statOrUndefined(join(dir, STORY_FILE))) === undefined && (await statOrUndefined(join(dir, 'state.json'))) === undefined;
+}
 
 /** The files that a person writes in a story folder, as paths relative to the folder (AC-1107.2). */
 export async function personFiles(dir: string): Promise<string[]> {
