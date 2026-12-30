@@ -44,14 +44,17 @@ function cancel(ctx: StepContext): Action[] {
   return actions;
 }
 
-/** `resume` of a blocked story and of its blocked parts (AC-318.2). The counter of the loop that blocked is set to 0. */
+/**
+ * `resume` of a blocked story and of its blocked parts (AC-318.2). The counter of the loop that blocked is set to 0. The Team Lead
+ * can block the spec loop before its limit, when it makes no progress, so that loop starts again from 0 too.
+ */
 function resume(ctx: StepContext): Action[] {
   const { record, cfg } = ctx;
   const actions: Action[] = record.parts.filter((part) => part.state === 'BLOCKED').flatMap((part) => resumePart(partContext(ctx, part)));
   if (record.state === 'BLOCKED') {
     const counters = {
       ...(record.counters.refinementRounds >= cfg.limits.maxRefinementRounds ? { refinementRounds: 0 } : {}),
-      ...(record.counters.specFixRounds >= cfg.limits.maxFixRounds ? { specFixRounds: 0 } : {}),
+      ...(record.counters.specFixRounds > 0 ? { specFixRounds: 0 } : {}),
     };
     actions.push(setState(ctx, record.stateBefore ?? 'ANALYZING', 'resume', { patch: { counters } }));
   }

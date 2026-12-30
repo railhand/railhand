@@ -125,3 +125,9 @@ test('TC-335 resume of a blocked story returns to the state before and resets th
   assert.equal(state.to, 'SPEC_DRAFTING');
   assert.deepEqual(state.patch?.counters, { refinementRounds: 0, specFixRounds: 0 });
 });
+
+test('resume resets the spec loop that was blocked before the limit', () => {
+  const record = buildRecord('BLOCKED', { stateBefore: 'SPEC_DRAFTING', counters: { refinementRounds: 2, specFixRounds: 2, adviceCalls: 0, restarts: {}, transientRetries: {} } });
+  const state = must(decide(record, obsWith({}, { signals: [{ kind: 'resume' }] }), cfg, NOW), 'set-state');
+  assert.deepEqual(state.patch?.counters, { specFixRounds: 0 });
+});
