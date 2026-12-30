@@ -9,7 +9,7 @@ import { RUNNING_PART_STATES } from '../workflow/part-state.ts';
 import type { ExecContext } from './context.ts';
 import { gateReportFile, readGateReport, readPlanFiles, readPlanTasks } from './delivery.ts';
 import { findPart, partEnv } from './part-env.ts';
-import { knowledgeContextFiles, planContextFiles } from './part-context.ts';
+import { knowledgeContextFiles, planContextFiles, storyContextFiles } from './part-context.ts';
 import type { PartEnv } from './part-env.ts';
 import { saveGateOutcome } from './outcomes.ts';
 import { renderReport } from './pr-body.ts';
@@ -85,8 +85,14 @@ async function buildRequest(ctx: ExecContext, env: PartEnv, action: RunCodeGates
     others: await othersOf(ctx, env),
     specPart: spec?.parts.find((entry) => entry.number === action.part)?.content ?? '',
     repoKnowledge: knowledge.repoKnowledge,
-    ...(action.stage === 'review' ? { gateResults: await readGateReport(env.subTaskDir), contextFiles: [...(await planContextFiles(env.subTaskDir)), ...(await knowledgeContextFiles(ctx, env.record))] } : {}),
+    ...(action.stage === 'review' ? await reviewInputs(ctx, env) : {}),
   };
+}
+
+/** What Gate 6 gets besides the code: the results of the other gates, and the files that the review prompts name (AC-409.3, AC-2002.6). */
+async function reviewInputs(ctx: ExecContext, env: PartEnv): Promise<Pick<CodeGateRequest, 'gateResults' | 'contextFiles'>> {
+  const contextFiles = [...(await storyContextFiles(ctx.paths.storyDir(env.record.key))), ...(await planContextFiles(env.subTaskDir)), ...(await knowledgeContextFiles(ctx, env.record))];
+  return { gateResults: await readGateReport(env.subTaskDir), contextFiles };
 }
 
 /**
