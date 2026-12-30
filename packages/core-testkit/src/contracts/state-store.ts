@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { parseStoryRecord, type StateStore } from '@railhand/core-api';
-import { buildStoryRecord } from '../builders.ts';
+import { buildPartRecord, buildStoryRecord } from '../builders.ts';
 import { registerContract, type ContractCase, type Factory } from './shared.ts';
 
 /** The checks of the `StateStore` contract (FR-901). */
@@ -10,6 +10,15 @@ export function stateStoreContractCases(): ContractCase<StateStore>[] {
       name: 'load of an unknown key gives undefined',
       async run(store) {
         assert.equal(await store.load('TASK-9999'), undefined);
+      },
+    },
+    {
+      name: 'load of a sub-task key gives undefined',
+      async run(store) {
+        // A sub-task has no record of its own. The engine then searches the parts of the active stories.
+        await store.save(buildStoryRecord({ key: 'TASK-0104', parts: [buildPartRecord({ subTaskKey: 'TASK-0104-01' })] }));
+        assert.equal(await store.load('TASK-0104-01'), undefined);
+        assert.equal(await store.load('TASK-9999-01'), undefined);
       },
     },
     {

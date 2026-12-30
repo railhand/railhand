@@ -84,7 +84,7 @@ The method `upsertSubTask` writes `subtasks/<KEY>-NN.md` for one part of a story
 
 ### State
 
-The method `save` of the state store writes `state.json` and then `status.md`. It raises the revision by one and keeps the file hashes that the tracker wrote. The method `load` reads `state.json` and checks it with the schema of the engine. The method `listActive` lists the stories that are not `DONE` or `CANCELLED`. It skips a story whose `state.json` cannot be read and writes a warning to the log.
+The method `save` of the state store writes `state.json` and then `status.md`. It raises the revision by one and keeps the file hashes that the tracker wrote. The method `load` reads `state.json` and checks it with the schema of the engine. A sub-task has no record of its own, so `load` gives nothing for a key such as `TASK-0001-01`. The method `listActive` lists the stories that are not `DONE` or `CANCELLED`. It skips a story whose `state.json` cannot be read and writes a warning to the log.
 
 ### Spec and review
 
