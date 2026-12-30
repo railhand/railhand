@@ -120,7 +120,7 @@ The module maps groups in three steps.
 
 1. In the group search form, each found group gets a name. The name is the first value of `ldap.groupNameAttribute`, or the DN of the group when the attribute is empty. A name appears once.
 2. With `ldap.allowedGroups`, the user must be in one of these groups. The module compares the name and the DN, and it ignores the letter case. Else the answer is `Access denied`.
-3. The names go to `web-ui` as the field `groups` of the user. The module `web-ui` keeps at most 20 groups in the session and cuts each name to 100 characters.
+3. The names go to `web-ui` as the field `groups` of the user. With `web.roles`, `web-ui` keeps in the session only the groups that give the role, with their full names. Without it, it keeps at most 20 groups and cuts each name to 100 characters.
 
 The module `auth-ldap` has no roles. The roles come from `web.roles` of `web-ui`. A user is `admin` when one group name equals an entry of `web.roles.admin`. Else the user is `operator` when a name equals an entry of `web.roles.operator`. Else the user is `viewer`. The comparison is exact, so the letter case counts. Without the key `web.roles`, every logged-in user is `admin`. A viewer reads the page, an operator changes stories and an admin also uses the kill switch and the settings. In the AND form of `ldap.groupFilter` the user has no groups, so with `web.roles` set every user is a `viewer`. Use the group search form when you need `admin` or `operator`.
 

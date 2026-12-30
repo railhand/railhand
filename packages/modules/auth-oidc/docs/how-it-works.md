@@ -148,7 +148,7 @@ The module writes no file and does not use its `dataDir`. It keeps these things 
 
 The data of a login in progress is not in the module. It is in the cookie `aio_login` of the browser (`__Host-aio_login` in `service` mode). The cookie holds `state`, `nonce`, the code verifier and the start time. `web-ui` signs it but does not encrypt it. It is `HttpOnly` and `SameSite=Lax`, because the provider sends the browser back from another site. It lives for 10 minutes and the page removes it after the callback.
 
-The ID token and the client secret are never stored. The session cookie holds the user and, at most, 20 groups of 100 characters each. When the cookie would be too big, `web-ui` drops the groups.
+The ID token and the client secret are never stored. The session cookie holds the user. With `web.roles` it holds only the groups that give the role. Without it, it holds at most 20 groups of 100 characters each. When the cookie would be too big, `web-ui` drops the groups.
 
 The module writes these log lines through the logger of the engine. The engine hides secrets in them.
 
