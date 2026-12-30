@@ -79,12 +79,13 @@ function skillLines(doc: PromptDocument): string[] {
 /**
  * A copy of the variables where the closing form of each tag of the prompt (such as `</story>`) is written as `<\/story>`.
  * The prompt wraps untrusted text in such tags. A value that has the closing tag could make its own text look like part of the prompt.
+ * A model also reads `</story >` or `</story` with a line end as the closing tag, so these forms are changed too.
  */
 function closingTagsOff(body: string, vars: Readonly<Record<string, string>>): Record<string, string> {
-  const tags = [...body.matchAll(/<([a-z][a-z0-9-]*)>/g)].map((match) => match[1] ?? '');
+  const tags = [...body.matchAll(/<([A-Za-z][A-Za-z0-9_-]*)>/g)].map((match) => match[1] ?? '');
   if (tags.length === 0) return { ...vars };
-  const closing = new RegExp(`</(${[...new Set(tags)].join('|')})>`, 'gi');
-  return Object.fromEntries(Object.entries(vars).map(([name, value]) => [name, value.replace(closing, '<\\/$1>')]));
+  const closing = new RegExp(`</(${[...new Set(tags)].join('|')})(?=[\\s/>]|$)`, 'gi');
+  return Object.fromEntries(Object.entries(vars).map(([name, value]) => [name, value.replace(closing, '<\\/$1')]));
 }
 
 /**
