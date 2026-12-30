@@ -22,8 +22,9 @@ import { tempDir } from '../src/index.ts';
 /** A repository locator that knows one name and the files of that repository. */
 export function stubLocator(known: string, files: Record<string, string> = {}): RepoLocator {
   return {
-    locate(name) {
-      return Promise.resolve(name === known ? { name, path: `/work/${name}`, origin: 'local' as const } : undefined);
+    async locate(name) {
+      // A real temp folder, because the contract writes a file next to the repository.
+      return name === known ? { name, path: join(await tempDir(), name), origin: 'local' as const } : undefined;
     },
     readFile(_located, path) {
       const text = path.startsWith('/') || path.split('/').includes('..') ? undefined : files[path];

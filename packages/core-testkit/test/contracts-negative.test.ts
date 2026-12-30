@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { join, normalize, sep } from 'node:path';
 import { test } from 'node:test';
-import type { IssueTracker, StoryRecord, SubTaskInput, SubTaskRef, TrackerMessage } from '@railhand/core-api';
+import type { IssueTracker, RepoLocator, StoryRecord, SubTaskInput, SubTaskRef, TrackerMessage } from '@railhand/core-api';
 import {
   FakeCodeHost,
   FakeIssueTracker,
@@ -12,6 +14,7 @@ import {
   type ContractCase,
   tempDir,
   codeHostContractCases,
+  repoLocatorContractCases,
 } from '../src/index.ts';
 import { stubModule } from './stubs.ts';
 
@@ -127,4 +130,16 @@ test('TC-903 a valid config must pass the config schema', async () => {
 test('TC-902 contract cases can run against a tracker typed as the port only', async () => {
   const tracker: IssueTracker = new FakeIssueTracker();
   assert.ok((await tracker.findStarts()).length > 0);
+});
+
+test('TC-902 a locator that reads outside of the repository fails the contract', async () => {
+  const root = await tempDir();
+  const locator = (allowed: (path: string) => boolean): RepoLocator => ({
+    locate: (name) => Promise.resolve(name === 'sample' ? { name, path: join(root, 'sample'), origin: 'local' } : undefined),
+    readFile: (located, path) => (allowed(path) ? readFile(join(located.path, path), 'utf8') : Promise.reject(new Error('refused'))),
+  });
+  const outside = find(repoLocatorContractCases({ knownName: 'sample' }), 'outside the repository');
+  await assert.rejects(runContractCase(() => locator(() => true), outside), /Missing expected rejection/);
+  await runContractCase(() => locator((path) => !normalize(path).startsWith(`..${sep}`)), outside);
+  assert.deepEqual(await readdir(root), [], 'the contract removes its file');
 });
