@@ -5,6 +5,8 @@
 #   2. Job `run` has one matrix entry for each story key and runs `railhand run-once --issue <key>`.
 #   3. Job `watchdog` starts this workflow again when the last successful work run is older than 30 minutes.
 #      A work run is a run where the job `list-due` ended with success. The runs of the watchdog itself do not count.
+#   4. Job `after-review` starts this workflow again after a review of a pull request. A review run itself does no work,
+#      because GitHub runs it in the scope of the pull request, where a saved cache is not seen by the scheduled runs.
 #
 # Set up (all names are placeholders, change them for your organization):
 #   - Put your config at `.github/railhand.yaml`. Start from `examples/config/github-actions.yaml` of the package.
@@ -54,8 +56,10 @@ env:
 jobs:
   list-due:
     # The orchestrator writes comments and reviews with the App token. They must not start a new run (a loop).
+    # A review starts only the job after-review.
     if: >-
       github.event.schedule != '7,37 * * * *' &&
+      github.event_name != 'pull_request_review' &&
       github.event.comment.user.type != 'Bot' &&
       github.event.review.user.type != 'Bot'
     runs-on: ubuntu-latest
@@ -225,6 +229,23 @@ jobs:
             ${{ runner.temp }}/railhand/stories/*/logs/
           if-no-files-found: ignore
           retention-days: 14
+
+  after-review:
+    # A fork gets a read-only token, so only a review of a pull request of this repository starts a run.
+    if: >-
+      github.event_name == 'pull_request_review' &&
+      github.event.review.user.type != 'Bot' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start a run of the default branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run railhand.yml
 
   watchdog:
     if: github.event.schedule == '7,37 * * * *'

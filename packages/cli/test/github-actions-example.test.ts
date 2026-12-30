@@ -373,3 +373,18 @@ test('TC-1006 the story folder is cached for each story, because the spec of a s
   assert.match(story.with?.key ?? '', /matrix\.key.*github\.run_id/);
   assert.match(story.with?.['restore-keys'] ?? '', /matrix\.key/);
 });
+
+test('TC-1003 a review only starts a run on the default branch, so no job works with a cache or the secrets in the scope of the pull request', () => {
+  // GitHub runs a `pull_request_review` workflow for the merge commit. A cache saved there is not seen by the scheduled runs.
+  assert.match(job('list-due').if ?? '', /github\.event_name != 'pull_request_review'/);
+  assert.equal(job('run').needs, 'list-due');
+  const review = job('after-review');
+  const condition = review.if ?? '';
+  assert.match(condition, /github\.event_name == 'pull_request_review'/);
+  assert.match(condition, /github\.event\.review\.user\.type != 'Bot'/, 'the own reviews of the orchestrator start no run');
+  assert.match(condition, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.deepEqual(review.permissions, { actions: 'write' });
+  assert.deepEqual(review.steps.map((step) => step.uses), [undefined]);
+  assert.deepEqual(review.steps[0]?.env, { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}', GH_REPO: '${{ github.repository }}' });
+  assert.equal(review.steps[0]?.run?.trim(), 'gh workflow run railhand.yml');
+});

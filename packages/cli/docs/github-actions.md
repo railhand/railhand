@@ -12,9 +12,9 @@ The workflow installs `@railhand/cli` from the npm registry. The key `RAILHAND_V
 
 ## How the workflow works
 
-The workflow has three jobs. No `railhand` process stays alive between runs, so each run starts with an empty work folder.
+The workflow has four jobs. No `railhand` process stays alive between runs, so each run starts with an empty work folder.
 
-Figure: the three jobs of the workflow and the systems they use.
+Figure: the four jobs of the workflow and the systems they use.
 
 ```mermaid
 flowchart LR
@@ -27,6 +27,8 @@ flowchart LR
   R --> G[run log artifact]:::data
   W2[second schedule]:::external --> W[job watchdog]:::core
   W -->|starts the workflow again| S
+  V[review of a pull request]:::external --> AR[job after-review]:::core
+  AR -->|starts the workflow again| S
   classDef core fill:#DCE9FF,stroke:#3366CC,color:#1A1A1A
   classDef person fill:#EBDDFB,stroke:#7B3FC4,color:#1A1A1A
   classDef agent fill:#FFD9E6,stroke:#D6336C,color:#1A1A1A
@@ -44,7 +46,7 @@ Legend: blue is a job, purple is a person, pink is an agent run, gray is an outs
 | `schedule` with `*/10 * * * *` | The work run, every 10 minutes. |
 | `schedule` with `7,37 * * * *` | The watchdog. |
 | `workflow_dispatch` | A manual start with the inputs `issue` and `action`. |
-| `issue_comment` and `pull_request_review` | Optional. They make `railhand` react at once to a comment or a review. Delete them when a delay of ten minutes is fine. |
+| `issue_comment` and `pull_request_review` | Optional. They make `railhand` react at once to a comment or a review. Delete them when a delay of ten minutes is fine. A review only starts the job `after-review`. |
 
 The input `issue` is a story key such as `PAY-123`. The input `action` is `run` (default), `resume` or `cancel`. The actions `resume` and `cancel` need the input `issue`. A blocked story is resumed with `action: resume`, because no running process could read a request file.
 
@@ -77,6 +79,10 @@ railhand run-once --mode github-actions --issue "${ISSUE_KEY}"
 railhand resume "${ISSUE_KEY}" --mode github-actions
 railhand cancel "${ISSUE_KEY}" --mode github-actions
 ```
+
+### Job after-review
+
+GitHub runs the event `pull_request_review` for the merge commit of the pull request. A cache that such a run saves is visible only to that pull request, so the next scheduled run would not see the work. So this run does no work. The job `after-review` only starts the workflow again with `gh workflow run`, on the default branch. It runs only for a review of a person on a pull request of the same repository, and it needs no secret of your own.
 
 ### Job watchdog
 
