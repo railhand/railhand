@@ -22,7 +22,10 @@ const SAMPLE_TARGET: LocalModelTarget = {
   laterSystem: false,
 };
 
-/** One cloud input. With a second input for a local model, `buildArgs` writes every flag that it can write. The values are only samples. */
+/**
+ * The input of a cloud run. With this input and the same input for a local model, `buildArgs` writes every flag that it can
+ * write. The values are only samples.
+ */
 function sampleInput(toolProfile: ToolProfile): AgentRunInput {
   return {
     unit: { id: 'check:flags:1', promptId: 'check', round: 1 },

@@ -31,7 +31,7 @@ function asString(value: unknown): string | undefined {
  * Only punctuation, spaces and the word `code` may stand before the number, so `line 512` does not count.
  */
 export function httpStatusOf(text: string): number | undefined {
-  const status = /\b(?:status|error|http)(?:[ _-]?code)?(?:\/\d(?:\.\d)?)?["']?\s*[:=]?\s*([45]\d\d)\b/i.exec(text)?.[1];
+  const status = /\b(?:status|error|http)(?:[ _-]?code)?(?:\/\d(?:\.\d)?)?[\s:="']*([45]\d\d)\b/i.exec(text)?.[1];
   return status === undefined ? undefined : Number(status);
 }
 
