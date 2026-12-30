@@ -1,6 +1,6 @@
 ---
 id: write-spec
-version: 3
+version: 4
 description: Writes the story spec that a coding agent can implement without guessing
 role: architect
 skills: []
@@ -32,7 +32,7 @@ The context files of this run have `issue.md`, `comments.md`, `links.md`, the at
 `index` is the Markdown of the story spec. It starts with a "Review first" block that has: the test seams (see below), the out of scope list, the assumptions that matter most, and the parts with `Delivers:` lines, one line for each part. After it come the requirements, the traceability table and the mandatory sections.
 
 1. **IDs.** Requirements are `REQ-001`, criteria are `AC-001.1` (the requirement number and an index), test cases are `TC-001`. Every test case table has a `Covers` column with criterion IDs. Every criterion has a test case and every test case covers a criterion. A list item that starts with a `TC-` ID is a test case too, so it needs a criterion ID. Write the test cases in the table only, or put the criterion ID in each list item.
-2. **Criteria.** Write each acceptance criterion in EARS form with one `SHALL` and concrete values, such as numbers, status codes, field names and exact texts. Use no vague words such as fast, robust, as needed, scalable or user-friendly. Never write TBD, TODO or ???.
+2. **Criteria.** Write each acceptance criterion in EARS form with one `SHALL` and concrete values, such as numbers, status codes, field names and exact texts. Use no vague words such as `fast`, `robust`, `as needed`, `etc.`, `user-friendly`, `appropriate` or `scalable`. Never write TBD, TODO or ???.
 3. **Mandatory sections of the story kind.** Feature: `API Endpoints`, `Data Models`, `Error Handling`, `Test Scenarios`, `Acceptance Criteria`, `Out of Scope`. Bug: `Symptom`, `Root Cause`, `Fix`, `Verification`. Write them in `index` for the whole story and in each part for that part. Write each section as a Markdown heading with exactly this name, for example `## Verification`. A script looks for the heading, so a bold line or a changed name does not count. A section with no content says `Not applicable: <reason>` with a real reason.
 4. **Existing code.** Mark each class, endpoint, table, helper or test seam that the repository already has with the label `Existing (do not recreate)` and its path. Mark new things as new.
 5. **Test seams.** Prefer existing seams. Choose few test seams and choose high ones, where the behavior can be seen (see the skill `test-seams`). Each test case names its seam.

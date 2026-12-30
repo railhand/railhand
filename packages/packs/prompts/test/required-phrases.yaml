@@ -159,3 +159,7 @@
 
 # AC-509.1 the webflux line is the Spring Framework version (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: 'For `webflux` give the Spring Framework version: Spring Boot 3.5 uses 6.2, 4.0 and 4.1 use 7.0, and 4.2 uses 7.1' }
+
+# AC-402.3 the spec prompts name every default vague word of Gate 1 (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
+- { prompt: write-spec, ac: AC-2002.2, phrase: 'vague words such as `fast`, `robust`, `as needed`, `etc.`, `user-friendly`, `appropriate` or `scalable`' }
+- { prompt: fix-spec, ac: AC-2002.2, phrase: 'vague words such as `fast`, `robust`, `as needed`, `etc.`, `user-friendly`, `appropriate` or `scalable`' }

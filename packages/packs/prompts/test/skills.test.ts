@@ -96,3 +96,8 @@ test('TC-2006 vertical-slices gives the same dependsOn rule as the spec prompts'
   assert.ok(text.includes('Two parts that only change the same file get no dependency, because the orchestrator orders them itself.'));
   assert.ok(!text.includes('get a dependency too'));
 });
+
+test('TC-2006 ears-criteria names every default vague word of Gate 1', () => {
+  const text = read(join(PACK_ROOT, 'skills', 'ears-criteria', 'SKILL.md'));
+  assert.ok(text.includes('Do not write words such as fast, robust, as needed, etc., user-friendly, appropriate or scalable.'));
+});

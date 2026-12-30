@@ -9,7 +9,7 @@ EARS means Easy Approach to Requirements Syntax. It gives each requirement one c
 ## Rules
 
 - One criterion has exactly one `SHALL`. Two behaviors need two criteria.
-- Use concrete values: numbers, units, status codes, field names and exact texts. Do not write words such as fast, robust, as needed, user-friendly, appropriate or scalable.
+- Use concrete values: numbers, units, status codes, field names and exact texts. Do not write words such as fast, robust, as needed, etc., user-friendly, appropriate or scalable.
 - Name the actor in capital letters, for example `THE service SHALL`.
 - Give each criterion an ID such as `AC-001.1` that belongs to a requirement such as `REQ-001`.
 - Each criterion needs at least one test case that names it in the `Covers` column.
