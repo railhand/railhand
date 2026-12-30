@@ -132,9 +132,10 @@ export class TickRunner {
   /** Reads and decides one story. A story that cannot be read is skipped and logged. */
   async prepare(key: string, dry: boolean): Promise<Prepared | undefined> {
     const { adapters, paths, options, masker, names, workflow, logger } = this.#engine;
-    const record = await adapters.state.load(key);
-    if (record === undefined) return undefined;
     try {
+      // A record that cannot be loaded, for example of a newer schema version, stops only its own story (AC-702.6).
+      const record = await adapters.state.load(key);
+      if (record === undefined) return undefined;
       if (!dry) {
         await ensureStoryDir(this.#engine.core.workDir, key, { clock: options.clock, masker, known: true });
         if (record.repository !== undefined) await names.assign(record.repository);

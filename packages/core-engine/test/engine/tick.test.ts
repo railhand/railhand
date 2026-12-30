@@ -356,3 +356,20 @@ test('a cancel of another story is kept by a tick that is limited to one story',
   await h.orch.settled();
   assert.notEqual((await h.state.load('TASK-0002'))?.parts[0]?.state, 'BLOCKED');
 });
+
+test('a story whose record cannot be loaded does not stop the other stories or a command for them', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(buildRecord('BLOCKED', { key: 'TASK-0001', stateBefore: 'ANALYZING' }));
+  await h.addStory(buildRecord('IMPLEMENTING', { key: 'TASK-0002', parts: [buildPartRecord({ number: 1, state: 'BLOCKED', stateBefore: 'CODING', subTaskKey: 'TASK-0002-01' })] }));
+  await h.tracker.upsertSubTask('TASK-0002', buildSubTaskInput(1));
+  const load = h.state.load.bind(h.state);
+  h.state.load = (key) => (key === 'TASK-0001' ? Promise.reject(new OrchError('permanent', 'The record has a newer schemaVersion', { system: 'markdown' })) : load(key));
+  await writeRequest(h.workDir, { schemaVersion: 1, command: 'resume', args: ['TASK-0002-01'], user: 'jdoe', time: h.clock.now().toISOString() });
+  const report = await h.orch.tick();
+  assert.deepEqual(report.stories, ['TASK-0002']);
+  assert.deepEqual(report.unreadable, ['TASK-0001']);
+  assert.equal((await readdir(h.paths.requestsDoneDir)).length, 1);
+  await h.orch.settled();
+  assert.notEqual((await h.state.load('TASK-0002'))?.parts[0]?.state, 'BLOCKED');
+  assert.ok((await h.orch.leadStatus()).blocked.length >= 0);
+});

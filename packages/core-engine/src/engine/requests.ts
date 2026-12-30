@@ -130,7 +130,8 @@ async function findSignalTarget(deps: RequestDeps, key: string): Promise<SignalT
   const direct = await deps.state.load(key);
   if (direct !== undefined) return { record: direct };
   for (const storyKey of await deps.state.listActive()) {
-    const record = await deps.state.load(storyKey);
+    // The tick logs a story that cannot be loaded. It must not stop the search in the other stories.
+    const record = await deps.state.load(storyKey).catch(() => undefined);
     const part = record?.parts.find((entry) => entry.subTaskKey === key);
     if (record !== undefined && part !== undefined) return { record, partState: part.state };
   }
