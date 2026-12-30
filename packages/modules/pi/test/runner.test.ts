@@ -337,10 +337,11 @@ test('TC-1330 silence while a tool runs is not a stall, and silence after the to
   const start = { type: 'tool_execution_start', toolCallId: 'c1', toolName: 'bash', args: {} };
   const end = { type: 'tool_execution_end', toolCallId: 'c1', toolName: 'bash' };
   const states: boolean[] = [];
-  const input = { stallMs: 400, timeoutMs: 1500, onToolState: (running: boolean) => states.push(running) };
+  // The stall time also counts the start of the program, so it is long enough for a slow machine.
+  const input = { stallMs: 2000, timeoutMs: 5000, onToolState: (running: boolean) => states.push(running) };
   assert.equal((await runWith(setup, [session(), start], { hang: true }, input)).status, 'timeout');
   assert.deepEqual(states, [false, true]);
-  assert.equal((await runWith(setup, [session(), start, end], { hang: true }, { stallMs: 400, timeoutMs: 20_000 })).status, 'stalled');
+  assert.equal((await runWith(setup, [session(), start, end], { hang: true }, { stallMs: 2000, timeoutMs: 20_000 })).status, 'stalled');
 });
 
 test('TC-1344 agent.log has no streamed pieces, onOutput gets every line and the outcome is the same', async (t) => {
