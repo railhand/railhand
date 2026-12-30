@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { formatRepoRef, parseRepoRef } from '@railhand/core-api';
+import { errorMessage, formatRepoRef, parseRepoRef } from '@railhand/core-api';
 import type { Clock, CodeHost, LocatedRepo, ModuleLogger, RepoHints, RepoLocator, RepoRef, RunMode } from '@railhand/core-api';
 import { safeGit } from '../platform/safe-git.ts';
 import { requireRegularFileInside } from '../platform/regular-file.ts';
@@ -54,7 +54,7 @@ function remoteName(url: string): string {
 /**
  * Finds the folder of a related repository (FR-808). In the mode `local` it searches the parent folder of the target
  * repository and the folders of `repositories.roots`, by folder name and by the URL of `origin`. It never changes the checkout of
- * the user, except `git pull --ff-only` on a clean default branch. Else it uses the catalog and the code search of the code hosts
+ * the user, except `git pull --ff-only` on a clean default branch. When the update fails, it reads `origin/<default>`. Else it uses the catalog and the code search of the code hosts
  * and a shallow clone in `.clones/` under the managed clone root. It makes at most 10 search calls per minute for each code host.
  */
 export class RepositoryLocator implements RepoLocator {
@@ -137,11 +137,15 @@ export class RepositoryLocator implements RepoLocator {
     const current = (await this.#git(['rev-parse', '--abbrev-ref', 'HEAD'], path)).trim();
     const clean = (await this.#git(['status', '--porcelain'], path)).trim() === '';
     const base = { name, path, origin: 'local' as const, defaultBranch };
-    if (current === defaultBranch && clean && this.#options.config.pullDefaultBranch) {
-      await this.#git(['pull', '--ff-only'], path);
-      return { ...base, readFromRemote: false };
+    const pull = current === defaultBranch && clean && this.#options.config.pullDefaultBranch;
+    try {
+      await this.#git(pull ? ['pull', '--ff-only'] : ['fetch'], path);
+    } catch (error) {
+      // A local commit on the branch or no network must not hide the repository. The last fetched state is read.
+      this.#options.logger?.warn('The related repository could not be updated, so its files are read from the last fetched origin', { repository: name, error: errorMessage(error) });
+      return { ...base, readFromRemote: true };
     }
-    await this.#git(['fetch'], path);
+    if (pull) return { ...base, readFromRemote: false };
     this.#options.logger?.warn('The related repository is not on a clean default branch, so its files are read from origin', { repository: name, branch: current, clean });
     return { ...base, readFromRemote: true };
   }

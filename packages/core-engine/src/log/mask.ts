@@ -9,15 +9,58 @@ const TOKEN_PATTERNS: RegExp[] = [
   /\bgh[posur]_[A-Za-z0-9_]+/g,
   /\bxox[a-z]?-[A-Za-z0-9-]+/g,
   /\bsk-ant-[A-Za-z0-9_-]+/g,
-  /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*)?/g,
 ];
+
+/** A run of characters that a JWT token can have. The dot joins the parts of a token. */
+const DOTTED_RUN = /[A-Za-z0-9_.-]+/g;
+/** The start of a JWT token inside one part: `eyJ` that does not go on a word, with at least one more character. */
+const JWT_START = /(?<![A-Za-z0-9_])eyJ(?=[A-Za-z0-9_-])/;
 
 const AUTH_HEADER = /\b(Bearer|Basic) +[A-Za-z0-9._~+/=-]+/gi;
 /**
- * The part before `@` has a length limit of 253 (a whole address has at most 254). Without it, the search on a long line
- * with no `@`, such as the progress dots of a test run, takes quadratic time and blocks the process.
+ * `@` and the domain of an email address. The part before `@` is read backwards from here, because a pattern that starts
+ * with that part takes quadratic time on a long line with no `@`, such as the progress dots of a test run.
  */
-const EMAIL = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{0,252}@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})/g;
+const EMAIL_DOMAIN = /@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+const EMAIL_LOCAL_CHAR = /[A-Za-z0-9._%+-]/;
+/** The most characters before `@`. A whole address has at most 254. */
+const MAX_LOCAL_LENGTH = 253;
+
+/**
+ * Hides the JWT tokens (`eyJ` header, a dot, a payload, and an optional dot and signature) of one run. It looks at each
+ * part between two dots once, so its time grows only with the length.
+ */
+function maskJwtRun(run: string): string {
+  const parts = run.split('.');
+  const kept: string[] = [];
+  for (let index = 0; index < parts.length; index += 1) {
+    const part = parts[index] ?? '';
+    const start = (parts[index + 1] ?? '') === '' ? -1 : part.search(JWT_START);
+    if (start < 0) {
+      kept.push(part);
+      continue;
+    }
+    kept.push(`${part.slice(0, start)}${MASK}`);
+    // The payload and the signature are a part of the token.
+    index += 2;
+  }
+  return kept.join('.');
+}
+
+/** Keeps the first character of the part before `@` and the domain of each email address (`j***@example.com`). */
+function maskEmails(text: string): string {
+  let result = '';
+  let done = 0;
+  for (const match of text.matchAll(EMAIL_DOMAIN)) {
+    const limit = Math.max(done, match.index - MAX_LOCAL_LENGTH);
+    let start = match.index;
+    while (start > limit && EMAIL_LOCAL_CHAR.test(text.charAt(start - 1))) start -= 1;
+    if (start === match.index) continue;
+    result += `${text.slice(done, start + 1)}${MASK}${match[0]}`;
+    done = match.index + match[0].length;
+  }
+  return result + text.slice(done);
+}
 
 /**
  * Replaces secret values, known token formats, `Bearer` and `Basic` values and email addresses (AC-804.2).
@@ -29,8 +72,8 @@ export function mask(text: string, secrets: readonly string[]): string {
   const usable = secrets.filter((secret) => secret.length >= MIN_SECRET_LENGTH).sort((a, b) => b.length - a.length);
   for (const secret of usable) result = result.split(secret).join(MASK);
   for (const pattern of TOKEN_PATTERNS) result = result.replace(pattern, MASK);
-  result = result.replace(AUTH_HEADER, `$1 ${MASK}`);
-  return result.replace(EMAIL, `$1${MASK}@$2`);
+  if (result.includes('eyJ')) result = result.replace(DOTTED_RUN, (run) => (run.includes('eyJ') ? maskJwtRun(run) : run));
+  return maskEmails(result.replace(AUTH_HEADER, `$1 ${MASK}`));
 }
 
 /** Keeps the secret values that were read in this process, so every log line can hide them. */

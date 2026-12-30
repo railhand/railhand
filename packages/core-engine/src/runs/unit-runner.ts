@@ -40,7 +40,7 @@ async function checkRun(spec: RunSpec, extra: ResultExtraCheck | undefined): Pro
  * and the Team Lead advisor all call `run`. A unit makes a run directory, renders `prompt.md`, starts the agent
  * in the sandbox, guards read-only runs, and reads `result.json` (FR-601, FR-602, FR-606).
  * It returns a typed result or a failure of kind `agent`. It rejects only for a mistake of the caller,
- * for example an unknown prompt or a missing variable.
+ * for example an unknown prompt or a missing variable, and for a checkout that is not safe to use.
  */
 export class UnitRunner {
   readonly #services: RunServices;

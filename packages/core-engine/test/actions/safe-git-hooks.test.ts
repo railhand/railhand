@@ -1,12 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { isOrchError } from '@railhand/core-api';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { runGit } from '../../src/platform/git.ts';
 import { safeGit, neutralizeKeys } from '../../src/platform/safe-git.ts';
 import { changedNames, commitAll, conflictedFiles, continueRebase, diffText, fetchOrigin, headSha, incomingCommits, pushBranch, startRebase } from '../../src/actions/git.ts';
 import type { GitContext } from '../../src/actions/git.ts';
 import { CLEAN_GIT_ENV, HOOKS, makeEvil, makeRepo, ran } from './evil-checkout.ts';
+import type { EvilRepo } from './evil-checkout.ts';
 
 const windows = process.platform === 'win32';
 const TOKEN = { ...CLEAN_GIT_ENV, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.extraheader', GIT_CONFIG_VALUE_0: 'Authorization: Basic c2VjcmV0' };
@@ -104,4 +107,85 @@ test('neutralizeKeys covers filters, drivers, helpers, programs and remote comma
   assert.match(text, /-c gpg\.ssh\.program=ssh-keygen/);
   assert.doesNotMatch(text, /user\.name/);
   assert.ok(HOOKS.length > 5);
+});
+
+/** Hooks from config exist since git 2.54. */
+async function hasConfigHooks(): Promise<boolean> {
+  const [major = 0, minor = 0] = (/\d+\.\d+/.exec(await runGit(['--version']))?.[0] ?? '').split('.').map(Number);
+  return major > 2 || (major === 2 && minor >= 54);
+}
+
+/** A hook from config that writes a marker file. Git runs it with `sh`, also on Windows, so the path has `/`. */
+async function setConfigHook(repo: EvilRepo, file: string[], name: string, event: string): Promise<void> {
+  const marker = join(repo.markers, name).replaceAll('\\', '/');
+  await runGit(['config', ...file, `hook.${name}.command`, `touch '${marker}'; true`], { cwd: repo.checkout });
+  await runGit(['config', ...file, `hook.${name}.event`, event], { cwd: repo.checkout });
+}
+
+test('safeGit turns off each hook from config, also one of the global config', async (t) => {
+  const repo = await makeRepo(t);
+  const global = join(repo.markers, '..', 'gitconfig');
+  await setConfigHook(repo, [], 'we ird.Local', 'pre-push');
+  await setConfigHook(repo, ['--file', global], 'from-global', 'pre-commit');
+  const env = { ...CLEAN_GIT_ENV, GIT_CONFIG_GLOBAL: global };
+  for (const name of ['we ird.Local', 'from-global']) {
+    assert.equal((await safeGit(['config', '--get', `hook.${name}.enabled`], { cwd: repo.checkout, env })).trim(), 'false', name);
+  }
+});
+
+test('commitAll and pushBranch do not run hooks from config', async (t) => {
+  if (!(await hasConfigHooks())) {
+    t.skip('git before 2.54 has no hooks from config');
+    return;
+  }
+  const repo = await makeRepo(t);
+  for (const event of ['pre-commit', 'pre-push', 'post-index-change', 'reference-transaction']) await setConfigHook(repo, [], `on-${event}`, event);
+  await writeFile(join(repo.checkout, 'a.txt'), 'two\n');
+  const git = context(repo.checkout);
+  assert.equal(await commitAll(git, 'agent work', 'unit-5'), true);
+  await pushBranch(git, 'main', false);
+  assert.deepEqual(await ran(repo), []);
+});
+
+test('the auto maintenance of git does not run the recentObjectsHook of the checkout', async (t) => {
+  const repo = await makeRepo(t);
+  // Loose objects that nothing uses, so the maintenance after a commit has work to do and asks the hook.
+  const many = join(repo.markers, '..', 'objects');
+  await mkdir(many);
+  const names = Array.from({ length: 1500 }, (_, index) => String(index));
+  for (const name of names) await writeFile(join(many, name), `loose ${name}`);
+  await runGit(['hash-object', '-w', ...names.map((name) => `../objects/${name}`)], { cwd: repo.checkout });
+  const marker = join(repo.markers, 'recent-objects').replaceAll('\\', '/');
+  const config: [string, string][] = [
+    ['maintenance.strategy', 'gc'], ['gc.auto', '1'], ['gc.autoDetach', 'false'], ['maintenance.autoDetach', 'false'],
+    ['gc.pruneExpire', '1.second.ago'], ['gc.recentObjectsHook', `touch '${marker}'`],
+  ];
+  for (const [key, value] of config) await runGit(['config', key, value], { cwd: repo.checkout });
+  await delay(2000);
+  await writeFile(join(repo.checkout, 'a.txt'), 'two\n');
+  await commitAll(context(repo.checkout), 'agent work', 'unit-6');
+  assert.deepEqual(await ran(repo), []);
+});
+
+test('a partial clone does not run the upload-pack program of its config to get a missing object', async (t) => {
+  const repo = await makeRepo(t);
+  const marker = join(repo.markers, 'lazy').replaceAll('\\', '/');
+  const config: [string, string][] = [
+    ['core.repositoryformatversion', '1'],
+    ['extensions.partialclone', 'p'],
+    ['remote.p.url', join(repo.markers, '..', 'nowhere').replaceAll('\\', '/')],
+    ['remote.p.promisor', 'true'],
+    ['remote.p.uploadpack', `touch '${marker}'; false`],
+  ];
+  for (const [key, value] of config) await runGit(['config', key, value], { cwd: repo.checkout });
+  const tree = (await runGit(['rev-parse', 'HEAD^{tree}'], { cwd: repo.checkout })).trim();
+  await rm(join(repo.checkout, '.git', 'objects', tree.slice(0, 2), tree.slice(2)), { force: true });
+
+  const call = safeGit(['status', '--porcelain'], { cwd: repo.checkout, env: CLEAN_GIT_ENV });
+  await assert.rejects(call, (error: unknown) => isOrchError(error) && error.kind === 'permanent' && error.message.includes('remote.p.uploadpack'));
+  assert.deepEqual(await ran(repo), []);
+
+  // Control: plain git gets the missing object with the program of the config, also when a `-c` value names another one.
+  await assert.rejects(runGit(['-c', 'remote.p.uploadpack=git-upload-pack', 'status', '--porcelain'], { cwd: repo.checkout, env: CLEAN_GIT_ENV }));
+  assert.deepEqual(await ran(repo), ['lazy']);
 });

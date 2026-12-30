@@ -1,5 +1,6 @@
 import { lstat, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isOrchError } from '@railhand/core-api';
 import type { Clock, ModuleLogger, RepoRef } from '@railhand/core-api';
 import { atomicWrite } from '../platform/files.ts';
 import { localGitEnv, safeGit } from '../platform/safe-git.ts';
@@ -79,16 +80,31 @@ export class Clones {
     const dir = this.pathOf(source.name);
     const env = source.gitEnv ?? {};
     const exists = await stat(join(dir, '.git')).then(() => true, () => false);
-    if (exists) {
-      await safeGit(['fetch', '--depth', '1', 'origin', source.defaultBranch], { cwd: dir, env });
-      await safeGit(['reset', '--hard', 'FETCH_HEAD'], { cwd: dir, env: localGitEnv(env) });
-    } else {
-      await rm(dir, { recursive: true, force: true });
-      await mkdir(this.#dir, { recursive: true });
-      await safeGit(['clone', '--no-local', '--depth', '1', '--branch', source.defaultBranch, '--', source.cloneUrl, dir], { env });
-    }
+    if (!exists || !(await this.#refresh(dir, source, env))) await this.#clone(dir, source, env);
     await atomicWrite(join(dir, '.git', USED_FILE), this.#options.clock.now().toISOString());
     return dir;
+  }
+
+  /**
+   * Fetches the clone again. False when it is broken, for example by a lock file of a process that was stopped. The cache
+   * belongs to the orchestrator, so such a clone is made again. A `transient` error, such as no network, keeps the clone.
+   */
+  async #refresh(dir: string, source: CloneSource, env: Record<string, string>): Promise<boolean> {
+    try {
+      await safeGit(['fetch', '--depth', '1', 'origin', source.defaultBranch], { cwd: dir, env });
+      await safeGit(['reset', '--hard', 'FETCH_HEAD'], { cwd: dir, env: localGitEnv(env) });
+      return true;
+    } catch (error) {
+      if (!isOrchError(error) || error.kind !== 'permanent') throw error;
+      this.#options.logger?.warn('The clone cannot be updated, so it is cloned again', { clone: source.name, error: error.message });
+      return false;
+    }
+  }
+
+  async #clone(dir: string, source: CloneSource, env: Record<string, string>): Promise<void> {
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    await mkdir(this.#dir, { recursive: true });
+    await safeGit(['clone', '--no-local', '--depth', '1', '--branch', source.defaultBranch, '--', source.cloneUrl, dir], { env });
   }
 
   async #usedAt(dir: string): Promise<number> {

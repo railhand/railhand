@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { parseRepoRef } from '@railhand/core-api';
+import type { RepoRef } from '@railhand/core-api';
 import { sourceDirOf } from '../knowledge/kinds.ts';
 import { parseDocument, renderDocument } from '../knowledge/frontmatter.ts';
 import { atomicWrite, readOptional } from '../platform/files.ts';
@@ -19,13 +20,15 @@ export function repositoryBody(name: string, repository: string, sourceLink = 's
 
 /**
  * The folder names of the repositories in `<workDir>/repos/` (AC-803.5). The name is the repository name of the remote.
- * When another repository already uses the name, the owner is the prefix (`team-b--common-lib`).
+ * When another repository already uses the name, the owner is the prefix (`team-b--common-lib`), then the host too.
+ * Names are compared without letter case, because the file systems of macOS and Windows do not see it.
  * The name is saved in `repository.md` and never changes, so a restart keeps it.
  */
 export class RepoNames {
   readonly #workDir: string;
   readonly #cloneRoot: string;
   readonly #byRepository = new Map<string, string>();
+  /** The used folder names in lower case. */
   readonly #used = new Set<string>();
 
   constructor(workDir: string, cloneRoot: string) {
@@ -39,14 +42,34 @@ export class RepoNames {
     for (const folder of (await readdir(reposDir).catch(() => [] as string[])).sort()) {
       const text = await readOptional(join(reposDir, folder, REPOSITORY_FILE));
       const repository = text === undefined ? undefined : parseDocument(text)?.data.repository;
-      this.#used.add(folder);
+      this.#used.add(folder.toLowerCase());
       if (typeof repository === 'string') this.#byRepository.set(repository, folder);
     }
   }
 
-  /** The folder name of a repository (`host:owner/name`). A repository without a saved name gets the plain name. */
+  /**
+   * The folder name of a repository (`host:owner/name`). A repository without a saved name gets the plain name, or,
+   * when another repository has that folder, the name that `assign` would give. So it never reads the files of another one.
+   */
   folderOf(repository: string): string {
-    return this.#byRepository.get(repository) ?? parseRepoRef(repository)?.name ?? repository;
+    const known = this.#byRepository.get(repository);
+    if (known !== undefined) return known;
+    const ref = parseRepoRef(repository);
+    if (ref === undefined) return repository;
+    const plain = ref.name.toLowerCase();
+    const taken = [...this.#byRepository.values()].some((name) => name.toLowerCase() === plain);
+    return taken ? this.#freeName(ref) : ref.name;
+  }
+
+  /** The first free name: the name, `owner--name`, `host--owner--name`, then the last one with a number. */
+  #freeName(ref: RepoRef): string {
+    const long = cloneKey(ref);
+    const isFree = (name: string): boolean => !this.#used.has(name.toLowerCase());
+    const found = [ref.name, `${ref.owner}--${ref.name}`, long].find(isFree);
+    if (found !== undefined) return found;
+    let number = 2;
+    while (!isFree(`${long}--${String(number)}`)) number += 1;
+    return `${long}--${String(number)}`;
   }
 
   /** The repository (`host:owner/name`) of a folder name, or `undefined` when no repository has this folder. */
@@ -60,8 +83,8 @@ export class RepoNames {
     if (known !== undefined) return known;
     const ref = parseRepoRef(repository);
     if (ref === undefined) return repository;
-    const name = this.#used.has(ref.name) ? `${ref.owner}--${ref.name}` : ref.name;
-    this.#used.add(name);
+    const name = this.#freeName(ref);
+    this.#used.add(name.toLowerCase());
     this.#byRepository.set(repository, name);
     const data = { type: 'repository', repository, name, ...(remote === undefined ? {} : { remote }) };
     const sourceLink = relative(join(workPaths(this.#workDir).repoDir(name)), join(sourceDirOf(this.#cloneRoot, cloneKey(ref)), 'README.md')).replaceAll('\\', '/');
