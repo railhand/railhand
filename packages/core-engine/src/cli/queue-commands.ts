@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import type { Orchestrator } from '../engine/orchestrator.ts';
 import { isFile } from '../engine/requests.ts';
 import { expandHome } from '../platform/paths.ts';
@@ -57,13 +58,21 @@ async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: st
 }
 
 /**
+ * The argument of `start` as the request file keeps it. It can be a file, and `serve` reads the request later, maybe from another
+ * current folder. So `~` is replaced (a shell of Windows keeps it, AC-806.5) and a file gets its full path. A key stays as it is.
+ */
+async function startArgument(ctx: CliContext, word: string): Promise<string> {
+  const path = expandHome(word, { platform: ctx.platform, home: ctx.home });
+  return (await isFile(path)) ? resolve(path) : path;
+}
+
+/**
  * The handler of a command that changes state (AC-802.3). WHEN a process holds the lock it saves a request file, prints the
  * queued message and exits 0. Else it takes the lock, boots the orchestrator, acts, and releases the lock.
  */
 export function queuedHandler(name: QueuedName): Handler {
   return async (ctx, words) => {
-    // The argument of `start` can be a file. A shell of Windows keeps `~`, and `serve` can read the request later (AC-806.5).
-    const args = name === 'start' ? words.map((word) => expandHome(word, { platform: ctx.platform, home: ctx.home })) : words;
+    const args = name === 'start' ? await Promise.all(words.map((word) => startArgument(ctx, word))) : words;
     const prepared = await prepareOrReport(ctx);
     if (prepared === undefined) return 2;
     const { config } = prepared.loaded;
