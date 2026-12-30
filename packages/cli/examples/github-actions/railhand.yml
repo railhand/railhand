@@ -220,13 +220,14 @@ jobs:
             *) railhand run-once --mode github-actions --issue "${ISSUE_KEY}" ;;
           esac
       - name: Upload the run log
+        # Log files only. A run folder (logs/agents/) has the prompt and the context files with the story text, not masked.
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: railhand-log-${{ matrix.key }}
           path: |
             ${{ runner.temp }}/railhand/logs/
-            ${{ runner.temp }}/railhand/stories/*/logs/
+            ${{ runner.temp }}/railhand/stories/*/logs/run-log.jsonl
           if-no-files-found: ignore
           retention-days: 14
 

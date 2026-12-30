@@ -388,3 +388,9 @@ test('TC-1003 a review only starts a run on the default branch, so no job works 
   assert.deepEqual(review.steps[0]?.env, { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}', GH_REPO: '${{ github.repository }}' });
   assert.equal(review.steps[0]?.run?.trim(), 'gh workflow run railhand.yml');
 });
+
+test('TC-1003 the upload takes log files only, never a run folder with the prompts and the story text', () => {
+  const upload = stepsOf('run').find((step) => step.uses?.startsWith('actions/upload-artifact@') === true);
+  const paths = (upload?.with?.path ?? '').split('\n').filter((line) => line !== '');
+  assert.deepEqual(paths, ['${{ runner.temp }}/railhand/logs/', '${{ runner.temp }}/railhand/stories/*/logs/run-log.jsonl']);
+});
