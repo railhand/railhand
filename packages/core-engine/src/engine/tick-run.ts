@@ -178,8 +178,11 @@ export class TickRunner {
   async #leadStory(item: Prepared, failures: ReturnType<Engine['sink']['drain']>): Promise<LeadStory> {
     const { paths } = this.#engine;
     const events = await readRunLog(paths.runLog(item.record.key)).catch(() => []);
-    const extraFailures = failures.filter((failure) => failure.storyKey === item.record.key && !this.#shared.discarded.has(failure.unitId));
-    return leadStoryOf(item.record, { outcomes: item.outcomes, pending: item.obs.outcomes, extraFailures, events });
+    // A stopped unit is discarded. Its failure can be here while the unit still ends, so the signal of the unit is asked too.
+    const stopped = (unitId: string): boolean => this.#shared.discarded.has(unitId) || this.#engine.running.signalOf(unitId)?.aborted === true;
+    const extraFailures = failures.filter((failure) => failure.storyKey === item.record.key && !stopped(failure.unitId));
+    const pending = item.obs.outcomes.filter((outcome) => outcome.ok || !stopped(outcome.id));
+    return leadStoryOf(item.record, { outcomes: item.outcomes, pending, extraFailures, events });
   }
 
   #isLocalAction(action: UnitStart): boolean {
