@@ -28,7 +28,8 @@ async function approve(rig: Rig): Promise<void> {
 }
 
 async function within<T>(work: Promise<T>): Promise<T | 'hung'> {
-  return Promise.race([work, delay(2000).then(() => 'hung' as const)]);
+  // The timer does not keep the process alive after the test, so the file ends at once.
+  return Promise.race([work, delay(2000, 'hung' as const, { ref: false })]);
 }
 
 function releaseAfter(t: TestContext, controller: AbortController): void {

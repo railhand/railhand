@@ -37,7 +37,8 @@ async function hangingServer(t: TestContext): Promise<Hanging> {
 }
 
 async function within<T>(work: Promise<T>): Promise<T | 'hung'> {
-  return Promise.race([work, delay(5000).then(() => 'hung' as const)]);
+  // The timer does not keep the process alive after the test, so the file ends at once.
+  return Promise.race([work, delay(5000, 'hung' as const, { ref: false })]);
 }
 
 test('TC-526 a stop ends a clone that waits for the server and leaves no folder behind', async (t) => {

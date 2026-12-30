@@ -108,6 +108,7 @@ test('TC-808 two parallel prepares of one repository run one after the other', a
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
+  const started = Promise.withResolvers<undefined>();
   rig.git.sync = () => {
     order.push('sync');
     return Promise.resolve('c1');
@@ -115,6 +116,7 @@ test('TC-808 two parallel prepares of one repository run one after the other', a
   rig.units.analyzeQueue = [
     async () => {
       order.push('analyze-start');
+      started.resolve(undefined);
       await gate;
       order.push('analyze-end');
       return { ok: true, result: knowledge() };
@@ -122,7 +124,7 @@ test('TC-808 two parallel prepares of one repository run one after the other', a
   ];
   const first = rig.service.prepare(REPO, STORY);
   const second = rig.service.prepare(REPO, STORY);
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await started.promise;
   assert.deepEqual(order, ['sync', 'analyze-start']);
   release();
   await Promise.all([first, second]);
