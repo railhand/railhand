@@ -251,6 +251,16 @@ test('TC-248 Save keeps the file mode 600', { skip: process.platform === 'win32'
   assert.equal((await stat(h.file)).mode & 0o777, 0o600);
 });
 
+test('TC-248 Save keeps the file mode 664, also when the umask would remove a bit', { skip: process.platform === 'win32' && 'Windows has no POSIX file mode' }, async (t) => {
+  const umask = process.umask(0o022);
+  t.after(() => process.umask(umask));
+  const h = await harness(t, { yaml: MAIN, sections: [jiraSection([{ path: PAY, value: NEW_FLOW }])] });
+  await chmod(h.file, 0o664);
+  const result = await saveFrom(h);
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.equal((await stat(h.file)).mode & 0o777, 0o664);
+});
+
 test('TC-248 a writer that throws gives write-failed and the old bytes stay', async (t) => {
   const h = await harness(t, { yaml: MAIN, sections: [jiraSection([{ path: PAY, value: NEW_FLOW }])] });
   const before = await readFile(h.file);

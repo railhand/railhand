@@ -12,7 +12,7 @@ export interface FileOps {
   platform?: NodeJS.Platform;
   rename?: (from: string, to: string) => Promise<void>;
   sleep?: (ms: number) => Promise<void>;
-  /** The file mode of the new file, for example `0o600` for a token. The system umask still applies. */
+  /** The exact file mode of the new file, for example `0o600` for a token. The system umask does not change it. */
   mode?: number;
 }
 
@@ -73,6 +73,8 @@ export async function atomicWrite(path: string, content: string | Uint8Array, op
   const temp = join(dir, `.${basename(path)}.${randomBytes(6).toString('hex')}.tmp`);
   const handle = await open(temp, 'w', ops.mode);
   try {
+    // `open` cuts the mode with the umask, so an old mode such as 664 would become 644 (AC-216.4).
+    if (ops.mode !== undefined) await handle.chmod(ops.mode);
     await (typeof content === 'string' ? handle.writeFile(normalizeNewlines(content), 'utf8') : handle.writeFile(content));
     await handle.sync();
   } catch (error) {
