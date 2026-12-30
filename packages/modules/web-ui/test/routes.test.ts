@@ -132,6 +132,9 @@ test('TC-1701 unknown routes, traversal, wrong methods and a big body', async (t
   });
   assert.equal(broken.status, 400);
   assert.equal((await send(h.port, { path: 'http://evil.example/', headers: { Host: h.host } })).status, 400);
+  // WHATWG URL reads `\` as `/`, so these targets cannot be parsed. This is a bad request, not an internal error.
+  for (const path of ['/\\', '/\\[']) assert.equal((await send(h.port, { path, headers: { Host: h.host } })).status, 400, path);
+  assert.equal(h.ctx.logs.some((entry) => entry.level === 'error'), false);
 });
 
 test('TC-1701 a hanging control API ends with 503 after the timeout, and a failing one with 502', async (t) => {

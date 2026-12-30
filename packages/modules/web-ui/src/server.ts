@@ -96,7 +96,8 @@ export class RequestHandler {
       return;
     }
     const rawUrl = req.url ?? '';
-    if (!rawUrl.startsWith('/') || rawUrl.startsWith('//')) throw new HttpError(400, 'bad request');
+    // WHATWG URL reads `\` as `/`, so a target such as `/\` cannot be parsed. `canParse` finds this before `new URL`.
+    if (!rawUrl.startsWith('/') || rawUrl.startsWith('//') || !URL.canParse(rawUrl, 'http://localhost')) throw new HttpError(400, 'bad request');
     const url = new URL(rawUrl, 'http://localhost');
     const method = req.method ?? 'GET';
     const { pathname } = url;
