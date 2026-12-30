@@ -139,3 +139,26 @@ test('a clone removes the temporary folders that a killed clone of the same repo
   // A folder of another repository can belong to a clone that runs now.
   assert.deepEqual((await readdir(work)).sort(), ['.other.0123abcd.tmp', '.source.old.0123abcd.tmp', 'source']);
 });
+
+test('the history of thousands of input files still has the log, the diff and the added and deleted files', async (t) => {
+  const { local, root, first } = await setup(t);
+  await runGit(['checkout', 'main'], { cwd: local });
+  // Together these names are longer than one `git` command line, so the diff is read in parts.
+  const many = Array.from({ length: 150 }, (_unused, index) => `${'n'.repeat(80)}-${String(index).padStart(3, '0')}.md`);
+  for (const name of many) await writeFile(join(local, name), `text of ${name}\n`);
+  await rm(join(local, 'README.md'));
+  await writeFile(join(local, 'not-an-input.txt'), 'x\n');
+  const second = await commitAll(local, 'many documents');
+  const source = join(root, 'work', 'source');
+  const git = createSourceGit();
+  await git.sync({ name: 'demo', sourceUrl: local, defaultBranch: 'main', gitEnv: GIT_ENV }, source);
+  // More paths than any system allows as arguments of one program.
+  const others = Array.from({ length: 40_000 }, (_unused, index) => `docs/${'o'.repeat(90)}-${String(index)}.md`);
+  const history = await git.history(source, first, second, ['README.md', ...many, ...others]);
+  assert.match(history.log, /^\S+ \d{4}-\d\d-\d\d many documents\n$/);
+  assert.equal(history.added.length, 150);
+  assert.deepEqual(history.deleted, ['README.md']);
+  assert.match(history.diff, /text of n+-000\.md/);
+  assert.match(history.diff, /text of n+-149\.md/);
+  assert.doesNotMatch(history.diff, /not-an-input/);
+});
