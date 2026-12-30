@@ -80,7 +80,7 @@ A value is a status name or a status ID. The name ignores case. An empty value `
 4. It sends the transition once. It adds the fields of `jira.workflow.transitionFields` for the target status, for example `resolution`. The values of `resolution` and `priority` go as `{ name }`, and other values go as you wrote them.
 5. When no transition leads straight to the target, it fails with a permanent error that starts with `BLOCKED:` and names both statuses. The engine then blocks the story or the part.
 
-When `NEEDS_REFINEMENT` maps to a status that the project does not have, the module adds the label `ai-needs-refinement` instead. A person who replaces it with `ai-refined` gives the signal `answered`. Any later `setStatus` of the story removes both labels.
+When `NEEDS_REFINEMENT` maps to `""` or to a status that the project does not have, the module adds the label `ai-needs-refinement` instead. A person who replaces it with `ai-refined` gives the signal `answered`. The label `ai-refined` also gives `answered` when the project has no answered status. Any later `setStatus` of the story to another state removes both labels.
 
 ### State in issue properties
 

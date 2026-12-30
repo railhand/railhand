@@ -56,7 +56,8 @@ export async function setStatus(session: JiraSession, key: string, target: Story
   const current = issue.fields.status ?? { id: '', name: 'Unknown' };
   const labels = issue.fields.labels ?? [];
   const own = labels.filter((label) => label === LABEL_NEEDS_REFINEMENT || label === LABEL_REFINED);
-  if (!isSubTask && target === 'NEEDS_REFINEMENT' && name !== undefined && !(await statusExists(session, issue, name))) {
+  // AC-1804.2: without a status for the question (an empty value or a status that the project does not have) the module asks with a label.
+  if (!isSubTask && target === 'NEEDS_REFINEMENT' && (name === undefined || !(await statusExists(session, issue, name)))) {
     await changeLabels(session, key, labels.includes(LABEL_NEEDS_REFINEMENT) ? [] : [LABEL_NEEDS_REFINEMENT], labels.includes(LABEL_REFINED) ? [LABEL_REFINED] : []);
     return { status: current.name, labels: [LABEL_NEEDS_REFINEMENT] };
   }
@@ -66,8 +67,16 @@ export async function setStatus(session: JiraSession, key: string, target: Story
 }
 
 /**
+ * True when the label `ai-refined` is an answer: the module asked with a label, or the project has no answered status,
+ * so a person cannot answer with a status.
+ */
+async function refinedLabelCounts(session: JiraSession, issue: JiraIssue, expected: ExpectedStatus, answered: string): Promise<boolean> {
+  return expected.labels?.includes(LABEL_NEEDS_REFINEMENT) === true || !(await statusExists(session, issue, answered));
+}
+
+/**
  * Finds what a person changed (FR-1804): a status that differs from the expected one, or the label `ai-refined`
- * for a project that has labels only. Any other change is only logged. The adapter never sets the `answered` status.
+ * (see `refinedLabelCounts`). Any other change is only logged. The adapter never sets the `answered` status.
  */
 export async function readSignals(session: JiraSession, key: string, expected: ExpectedStatus): Promise<Signal[]> {
   const issue = await readFields(session, key, STATUS_FIELDS);
@@ -84,7 +93,7 @@ export async function readSignals(session: JiraSession, key: string, expected: E
     else session.ctx.logger.info('The status of an issue changed to another status', { key, expected: expected.status, actual: status.name });
   }
   const labels = issue.fields.labels ?? [];
-  if (expected.labels?.includes(LABEL_NEEDS_REFINEMENT) === true && labels.includes(LABEL_REFINED) && !signals.some((signal) => signal.kind === 'answered')) {
+  if (labels.includes(LABEL_REFINED) && !signals.some((signal) => signal.kind === 'answered') && (await refinedLabelCounts(session, issue, expected, workflow.answered))) {
     signals.push({ kind: 'answered', detail: LABEL_REFINED });
   }
   return signals;

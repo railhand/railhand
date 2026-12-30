@@ -107,3 +107,36 @@ test('TC-1809 a project with the Needs Refinement status moves the issue there',
   assert.deepEqual(await tracker.setStatus('PAY-1', 'NEEDS_REFINEMENT'), { status: 'Needs Refinement' });
   assert.equal(fake.issues.get('PAY-1')?.labels.includes('ai-needs-refinement'), false);
 });
+
+test('TC-1809 a project with Needs Refinement and no answered status reads the label ai-refined as answered', async (t) => {
+  const fake = new FakeJira();
+  fake.projectStatuses.push('Needs Refinement');
+  inProgress(fake, 'PAY-1');
+  const { tracker } = await makeOnFake(t, fake);
+  const expected = await tracker.setStatus('PAY-1', 'NEEDS_REFINEMENT');
+  assert.deepEqual(expected, { status: 'Needs Refinement' });
+  assert.deepEqual(await tracker.readSignals('PAY-1', expected), []);
+  fake.issues.get('PAY-1')?.labels.push('ai-refined');
+  assert.deepEqual(await tracker.readSignals('PAY-1', expected), [{ kind: 'answered', detail: 'ai-refined' }]);
+});
+
+test('TC-1809 the label ai-refined alone is not read when the project has the answered status and was not asked by label', async (t) => {
+  const fake = new FakeJira();
+  fake.projectStatuses.push('Needs Refinement', 'Refined');
+  inProgress(fake, 'PAY-1');
+  const { tracker } = await makeOnFake(t, fake);
+  const expected = await tracker.setStatus('PAY-1', 'NEEDS_REFINEMENT');
+  fake.issues.get('PAY-1')?.labels.push('ai-refined');
+  assert.deepEqual(await tracker.readSignals('PAY-1', expected), []);
+});
+
+test('TC-1809 an empty status for NEEDS_REFINEMENT uses the labels', async (t) => {
+  const fake = new FakeJira();
+  inProgress(fake, 'PAY-1');
+  const { tracker, server } = await makeOnFake(t, fake, { config: { jira: { workflow: { story: { NEEDS_REFINEMENT: '' } } } } });
+  const expected = await tracker.setStatus('PAY-1', 'NEEDS_REFINEMENT');
+  assert.deepEqual(expected, { status: 'In Progress', labels: ['ai-needs-refinement'] });
+  assert.equal(transitionPosts(server, 'PAY-1'), 0);
+  fake.issues.get('PAY-1')?.labels.push('ai-refined');
+  assert.deepEqual((await tracker.readSignals('PAY-1', expected)).map((signal) => signal.kind), ['answered']);
+});
