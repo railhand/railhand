@@ -151,3 +151,11 @@
 - { prompt: fix-gate, ac: AC-2002.5, phrase: 'do not return `planProblem` only because the plan is missing' }
 - { prompt: fix-findings, ac: AC-2002.5, phrase: 'there is no plan and no spec part (a pull request fix)' }
 - { prompt: fix-findings, ac: AC-2002.5, phrase: 'do not return `planProblem` only because the plan is missing' }
+
+# FR-503 the analysis writes only profile values that the engine accepts (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`commitFormat` is an empty text, or a text with only the placeholders `{type}`, `{title}` and `{key}`' }
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`autonomy` is `full`, `build-only` or `unverified`, use `full` when no repository file says otherwise' }
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`coverageFormat` is `jacoco` for a JaCoCo XML report, else an empty text' }
+
+# AC-509.1 the webflux line is the Spring Framework version (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: 'For `webflux` give the Spring Framework version: Spring Boot 3.5 uses 6.2, 4.0 and 4.1 use 7.0, and 4.2 uses 7.1' }
