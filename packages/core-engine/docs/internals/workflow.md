@@ -98,10 +98,11 @@ These rules hold for outcomes:
 The engine can stop at any line, so each step must be safe to run again.
 
 - The executor saves the record before and after each external write. For `set-state` it saves the new state, calls `setStatus`, then saves `expected`.
+- The same save adds a `due` entry `<key>:status-sync`, which is removed after the status write. While it is there, `decide` gives the state action again with `sync`, which only writes the status. A used request is cleared after that write, and it does not resume a block that came after it.
 - A write that is not safe to repeat has an `idempotencyKey`. A hidden marker such as `railhand:<key>:round-<n>` in a comment lets the engine find its own write.
 - The executor writes one run log event for each external write, with the user, the tool, the target and the result.
 - The step of a part is found from the newest pending outcome of the part, never from memory. A restart continues at the same step.
-- Git work is also repeatable. The commit has the trailer `Railhand-Unit`, so a retry finds the commit. The push uses `--force-with-lease` only after a rebase, with the last head of the remote branch that the checkout has as the expected commit.
+- Git work is also repeatable. The commit has the trailer `Railhand-Unit`, so a retry finds the commit among the commits of the part. A rebase does not go on while a conflicted file still has conflict markers. The push uses `--force-with-lease` only after a rebase, with the last head of the remote branch that the checkout has as the expected commit.
 
 ## Parts and delivery
 

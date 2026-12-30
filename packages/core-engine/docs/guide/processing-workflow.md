@@ -191,7 +191,7 @@ The Team Lead does these jobs:
 - It handles failures. A temporary error waits and retries, up to `teamLead.maxTransientRetries` times. For an unclear failure, an advisor agent (`teamLead.advisor: agent`) suggests an action, and code checks it. `teamLead.onError` can change the default action of an error kind.
 - It opens a breaker for an outside system after `teamLead.breaker.failures` temporary failures in a row. No new unit needs that system for `teamLead.breaker.cooldownMinutes`.
 - It stops all runs when `killSwitch` is `true`.
-- It does not start an agent unit when the cost of the story plus `agent.maxCostUsd` would go over `limits.maxStoryCostUsd`. It blocks the story instead.
+- It does not start an agent unit when the cost of the story plus `agent.maxCostUsd` would go over `limits.maxStoryCostUsd`. It blocks the story instead. A unit that does not fit next to the running agent units of the story waits for them.
 
 ## Where people take part
 
