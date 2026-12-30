@@ -17,6 +17,7 @@ import {
   repoLocatorContractCases,
   agentRunnerContractCases,
   type AgentRunnerSubject,
+  coverageReaderContractCases,
 } from '../src/index.ts';
 import { stubModule } from './stubs.ts';
 
@@ -202,4 +203,9 @@ test('TC-902 a tracker that adds the same link again fails the contract', async 
   const links = find(issueTrackerContractCases(), 'setBlockedBy and closeSubTask');
   await assert.rejects(runContractCase(() => new LinkingTracker(), links), /must not add a link/);
   await runContractCase(() => new FakeIssueTracker(), links);
+});
+
+test('TC-902 a coverage reader that reads no files fails the contract', async () => {
+  const read = find(coverageReaderContractCases({ reportPath: 'report.xml' }), 'read gives a model');
+  await assert.rejects(runContractCase(() => ({ format: 'none', read: () => Promise.resolve({ files: [] }) }), read), /no file/);
 });

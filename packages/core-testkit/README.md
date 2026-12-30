@@ -227,11 +227,11 @@ Each port has `describe<Port>Contract(name, factory, options?)`, which registers
 | `describeAgentRunnerContract` | `(setup: { root, runDir, cwd }) => AgentRunner` | `promptId?` (default `contract-check`), `partNumber?`, `files?` | capabilities (`effortLevels` has levels or is not set), version, one scripted run that ends as `completed` or `crashed`, an aborted signal gives no `completed` run, nothing written outside `runDir` and `cwd` |
 | `describeNotifierContract` | `Notifier` | none | `id`, accepts notifications |
 | `describeLeadAdvisorContract` | `LeadAdvisor` | none | decision passes `LeadDecisionSchema`, action is allowed |
-| `describeWebUiContract` | `WebUi` | none | `start` gives a URL, `stop` ends it |
+| `describeWebUiContract` | `WebUi` | none | `start` gives an http URL, `stop` can be called (the URL is not called) |
 | `describeAuthProviderContract` | `AuthProvider` | none | kind, step fits kind, `complete` for `none`, refusal of wrong data for the other kinds |
 | `describePromptStoreContract` | `PromptStore` | `promptId?`, `roleId?`, `skillName?` | unknown names fail with `OrchError`, known names have valid fields |
 | `describeBestPracticesProviderContract` | `BestPracticesProvider` | `writable?` (default true) | list, unknown read, write then read, or refusal when read only |
-| `describeCoverageReaderContract` | `CoverageReader` | `reportPath` (a path, required) | model passes `CoverageModelSchema`, `/` separators, missing report is an `OrchError` |
+| `describeCoverageReaderContract` | `CoverageReader` | `reportPath` (a path, required) | model has at least one file and passes `CoverageModelSchema`, `/` separators, missing report is an `OrchError` |
 | `describeModuleProviderContract` | the default export of the module | `packageDir` (required), `validConfig?` | `ModuleProviderSchema`, `ManifestSchema`, manifest ID equals provider ID, `configSchema` rejects an unknown key, `zod` major version equals the core one |
 
 Also exported: `expectOrchError(action)`, `registerContract`, and the types `ContractCase` and `Factory`.

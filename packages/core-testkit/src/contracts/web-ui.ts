@@ -7,7 +7,8 @@ import { expectOrchError, registerContract, type ContractCase, type Factory } fr
 function webUiContractCases(): ContractCase<WebUi>[] {
   return [
     {
-      name: 'start gives a URL and stop ends the server',
+      // The contract does not call the URL, so it does not prove that the server answers or that `stop` ends it.
+      name: 'start gives an http URL and stop can be called',
       async run(ui) {
         const started = await ui.start(new FakeControlApi(), new FakeAuthProvider());
         try {

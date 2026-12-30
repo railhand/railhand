@@ -11,7 +11,7 @@ export interface CoverageReaderContractOptions {
 }
 
 /** The checks of the `CoverageReader` contract (FR-901). */
-function coverageReaderContractCases(options: CoverageReaderContractOptions): ContractCase<CoverageReader>[] {
+export function coverageReaderContractCases(options: CoverageReaderContractOptions): ContractCase<CoverageReader>[] {
   return [
     {
       name: 'the reader has a format name',
@@ -25,6 +25,7 @@ function coverageReaderContractCases(options: CoverageReaderContractOptions): Co
         const model = await reader.read(options.reportPath);
         const checked = CoverageModelSchema.safeParse(model);
         assert.ok(checked.success, `the model is not valid: ${checked.success ? '' : checked.error.message}`);
+        assert.ok(model.files.length > 0, `the reader found no file in the report ${options.reportPath}`);
         for (const file of model.files) assert.ok(!file.path.includes('\\'), `the path "${file.path}" must use / separators`);
       },
     },
