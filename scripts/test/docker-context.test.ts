@@ -71,6 +71,24 @@ test('TC-1004 stageContext replaces its own old files and never removes other fi
   assert.match(await readFile(join(out, 'package.json'), 'utf8'), /file:tarballs/);
 });
 
+test('TC-1004 stageContext refuses an out folder in or around the repository and removes nothing', async (t) => {
+  // The repository is one folder below the temp folder of the test, so that its parent folder is owned by the test too.
+  const parent = await makeTree(t, Object.fromEntries(Object.entries(tree()).map(([name, content]) => [`repo/${name}`, content])));
+  const root = join(parent, 'repo');
+  const manifestText = await readFile(join(root, 'package.json'), 'utf8');
+  const dockerfile = join(root, 'packages', 'cli', 'Dockerfile');
+  for (const out of [root, join(root, 'packages', 'cli'), join(root, 'packages', 'new-folder'), parent]) {
+    const log: string[] = [];
+    const calls: Call[] = [];
+    const code = await stageContext({ root, outDir: out, cliName: '@s/cli', run: fakeRunner(calls), log: (line) => log.push(line), env: { PATH: '/bin' } });
+    assert.equal(code, 1, out);
+    assert.match(log.join('\n'), /outside the repository/);
+    assert.equal(calls.length, 0, 'npm did not run');
+  }
+  assert.equal(await readFile(join(root, 'package.json'), 'utf8'), manifestText);
+  assert.equal(await readFile(dockerfile, 'utf8'), 'FROM scratch\n');
+});
+
 test('TC-1004 stageContext creates the lock file with npm in the context folder and copies the Dockerfile and .dockerignore', async (t) => {
   const calls: Call[] = [];
   const { code, out } = await stage(t, fakeRunner(calls));

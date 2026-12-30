@@ -1,5 +1,5 @@
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Runner } from './lib/pack.ts';
 import { CLI_NAME, closureOf, packOne, projectJson, readWorkspacePackages, spawnRunner } from './lib/pack.ts';
@@ -17,10 +17,16 @@ const CLI_FOLDER = join('packages', 'cli');
 /** The files and folders that `stageContext` writes. A run starts by removing exactly these. */
 const OWN_ENTRIES = ['tarballs', 'package.json', 'package-lock.json', 'Dockerfile', '.dockerignore'];
 
+/** True when `folder` is `parent` or a folder below it. */
+function isInside(parent: string, folder: string): boolean {
+  const rest = relative(parent, folder);
+  return rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest);
+}
+
 /** What `stageContext` needs. */
 export interface ContextOptions {
   readonly root: string;
-  /** The context folder. Only the files that this script writes are replaced, other files stay. */
+  /** The context folder, outside the repository. Only the files that this script writes are replaced, other files stay. */
   readonly outDir: string;
   readonly cliName?: string;
   readonly run: Runner;
@@ -41,6 +47,11 @@ async function makeLock(options: ContextOptions): Promise<boolean> {
 
 /** Makes the context folder. Returns the exit code: 0 done, 1 a finding. */
 export async function stageContext(options: ContextOptions): Promise<number> {
+  // The first step removes `package.json` and other files of the out folder, so it must never touch the repository.
+  if (isInside(options.root, options.outDir) || isInside(options.outDir, options.root)) {
+    options.log(`FAIL: the context folder ${options.outDir} must be outside the repository ${options.root} and must not contain it. Nothing was changed.`);
+    return 1;
+  }
   const cliName = options.cliName ?? CLI_NAME;
   const packages = await readWorkspacePackages(options.root);
   const closure = closureOf(cliName, packages);
