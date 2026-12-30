@@ -98,7 +98,7 @@ The `Notifier` and `LeadAdvisor` contracts share one source file. So do `WebUi` 
 
 ## Check that a contract fails
 
-Four contracts also export their list of checks: `issueTrackerContractCases()`, `stateStoreContractCases()`, `codeHostContractCases(options)` and `moduleProviderContractCases(options)`. Each gives a list of `{ name, run(subject) }`. The function `runContractCase(factory, check)` runs one entry. Use them to prove that a broken adapter fails a check.
+Seven contracts also export their list of checks: `issueTrackerContractCases()`, `stateStoreContractCases()`, `codeHostContractCases(options)`, `moduleProviderContractCases(options)`, `repoLocatorContractCases(options?)`, `agentRunnerContractCases(options?)` and `coverageReaderContractCases(options)`. Each gives a list of `{ name, run(subject) }`. The function `runContractCase(factory, check)` runs one entry. Use them to prove that a broken adapter fails a check.
 
 Other helpers are `expectOrchError(action)`, which checks that a call throws an `OrchError` with a valid kind, and `registerContract(name, factory, cases)`, which registers your own list of checks.
 

@@ -215,7 +215,7 @@ Paths are relative to the folder of the scenario file. A run takes the next step
 
 ### Contract tests (FR-901)
 
-Each port has `describe<Port>Contract(name, factory, options?)`, which registers `node:test` tests. The factory is called once for each test, so each test gets a fresh adapter. The lists of cases of four contracts are public: `issueTrackerContractCases()`, `stateStoreContractCases()`, `codeHostContractCases(options)` and `moduleProviderContractCases(options)`. Each gives a list of `{ name, run(subject) }`. `runContractCase(factory, case)` runs one case. A test can use them to check that a broken adapter fails (TC-902, TC-903). The other contracts have no public list.
+Each port has `describe<Port>Contract(name, factory, options?)`, which registers `node:test` tests. The factory is called once for each test, so each test gets a fresh adapter. The lists of cases of seven contracts are public: `issueTrackerContractCases()`, `stateStoreContractCases()`, `codeHostContractCases(options)`, `moduleProviderContractCases(options)`, `repoLocatorContractCases(options?)`, `agentRunnerContractCases(options?)` and `coverageReaderContractCases(options)`. Each gives a list of `{ name, run(subject) }`. `runContractCase(factory, case)` runs one case. A test can use them to check that a broken adapter fails (TC-902, TC-903). The other contracts have no public list.
 
 | Function | Factory gives | Options | What it checks |
 |---|---|---|---|
