@@ -28,6 +28,22 @@ const RULES: readonly Rule[] = [
   { pattern: /([A-Za-z]:)(\\\\|\\)Users\2(?!user\b)[^\\/\s"']+/g, replacement: '$1$2Users$2user' },
 ];
 
+/** A home folder path, as the last three rules find it. The group is the user name. */
+const HOME_NAME = /(?:\/(?:Users|home)\/|[A-Za-z]:(?:\\\\|\\)Users(?:\\\\|\\))(?!user\b)([^/\\\s"']+)/g;
+
+/**
+ * Claude Code writes a project path as one folder name, with `-` for each character that is not a letter or digit,
+ * for example `-Users-jdoe-project`. Gives the rules for this form of the user names that the text has in home folder paths.
+ */
+function encodedNameRules(input: string): Rule[] {
+  const names = new Set([...input.matchAll(HOME_NAME)].map((match) => (match[1] ?? '').replace(/[^A-Za-z0-9]/g, '-')));
+  // The longest name first, so that `jdoe-x` is replaced as a whole and not only its part `jdoe`.
+  return [...names]
+    .filter((name) => /[A-Za-z0-9]/.test(name))
+    .sort((a, b) => b.length - a.length)
+    .map((name) => ({ pattern: new RegExp(`(?<=-(?:Users|home)-)${name}(?![A-Za-z0-9])`, 'g'), replacement: 'user' }));
+}
+
 /** Result of a scrub: the new text and the number of replacements. */
 export interface ScrubResult {
   readonly text: string;
@@ -35,13 +51,14 @@ export interface ScrubResult {
 }
 
 /**
- * Replaces tokens, email addresses and home folder paths with placeholders (AC-1307.3).
+ * Replaces tokens, email addresses and home folder paths with placeholders (AC-1307.3), also the user name in an
+ * encoded project path.
  * The result is stable: scrubbing it again changes nothing.
  */
 export function scrubText(input: string): ScrubResult {
   let text = input;
   let count = 0;
-  for (const { pattern, replacement } of RULES) {
+  for (const { pattern, replacement } of [...RULES, ...encodedNameRules(input)]) {
     count += text.match(pattern)?.length ?? 0;
     text = text.replace(pattern, replacement);
   }

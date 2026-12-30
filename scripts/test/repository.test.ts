@@ -84,9 +84,51 @@ test('ci.yml runs the gates on Node.js 26 for three systems and on Node.js 24.12
   assert.ok(ci.jobs['pack-smoke'] !== undefined);
 });
 
+test('ci.yml sets the compile cache of Node.js for the e2e step only, not for the coverage steps', async () => {
+  const ci = parse(await readFile(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')) as { env?: unknown; jobs: { checks: { env?: unknown; steps: { run?: string; env?: Record<string, string> }[] } } };
+  assert.equal(ci.env, undefined);
+  assert.equal(ci.jobs.checks.env, undefined);
+  const cached = ci.jobs.checks.steps.filter((step) => step.env?.NODE_COMPILE_CACHE !== undefined);
+  assert.deepEqual(cached.map((step) => step.run), ['npm run e2e:fast']);
+});
+
+test('e2e:fast runs two test files at the same time, and the test with a time limit (TC-2216) alone after them', async () => {
+  const { scripts } = (await readJsonObject(join(REPO_ROOT, 'package.json'))) as { scripts: Record<string, string> };
+  assert.deepEqual(scripts['e2e:fast']?.split(' && '), [
+    'node --test --conditions=source --test-concurrency=2 "e2e/fast/*.test.ts"',
+    'node --test --conditions=source "e2e/fast/alone/*.test.ts"',
+  ]);
+  assert.ok(await exists(join(REPO_ROOT, 'e2e', 'fast', 'alone', 'idle.test.ts')));
+});
+
 test('e2e-jvm.yml runs on pull requests to main and release.yml runs only for v tags', async () => {
   const jvm = await workflow('e2e-jvm.yml');
   assert.deepEqual(jvm.on.pull_request, { branches: ['main'] });
   const release = await workflow('release.yml');
   assert.deepEqual(release.on, { push: { tags: ['v*'] } });
+});
+
+interface FlagJob {
+  needs?: string;
+  if?: string;
+  permissions?: Record<string, string>;
+  steps: { run?: string; uses?: string }[];
+}
+
+test('the nightly flag check installs the agent CLIs only in a job that cannot write issues', async () => {
+  const text = await readFile(join(REPO_ROOT, '.github', 'workflows', 'agent-cli-flags.yml'), 'utf8');
+  const { permissions, jobs } = parse(text) as { permissions: Record<string, string>; jobs: Record<string, FlagJob> };
+  assert.deepEqual(permissions, { contents: 'read' });
+  const installer = /npm (install|ci)\b|curl|wget|bash "/;
+  const writers = Object.values(jobs).filter((job) => job.permissions?.issues === 'write');
+  assert.equal(writers.length, 1, 'one job writes the issue');
+  const report = writers[0];
+  assert.ok(report);
+  // The job with the token runs on a new machine and takes nothing from the installers but a text.
+  assert.equal(report.needs, 'flags');
+  assert.equal(report.if, 'failure()');
+  assert.ok(report.steps.every((step) => step.uses === undefined && !installer.test(step.run ?? '')), 'the report job installs nothing');
+  assert.ok(report.steps.every((step) => !(step.run ?? '').includes('${{')), 'the log text reaches the script only as a variable');
+  assert.deepEqual(jobs.flags?.permissions, { contents: 'read' });
+  assert.ok(jobs.flags.steps.some((step) => installer.test(step.run ?? '')));
 });

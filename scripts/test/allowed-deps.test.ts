@@ -87,3 +87,23 @@ test('allowed-deps requires exact versions', async (t) => {
     '@railhand/a: devDependency "@railhand/b" must have an exact version, found "*"',
   ]);
 });
+
+test('allowed-deps requires the current version of another workspace package', async (t) => {
+  const root = await makeTree(t, {
+    'package.json': ROOT_PKG,
+    'packages/a/package.json': pkg({
+      name: '@railhand/a',
+      version: '0.2.0',
+      dependencies: { '@railhand/b': '0.1.0' },
+      devDependencies: { '@railhand/b': '0.2.0' },
+      optionalDependencies: { '@railhand/b': '0.1.0' },
+      peerDependencies: { '@railhand/b': '>=0.1.0' },
+    }),
+    'packages/b/package.json': pkg({ name: '@railhand/b', version: '0.2.0' }),
+  });
+  const result = await checkAllowedDeps(root, {});
+  assert.deepEqual(result.findings, [
+    '@railhand/a: dependency "@railhand/b" must have the current version "0.2.0" of that package, found "0.1.0"',
+    '@railhand/a: optionalDependency "@railhand/b" must have the current version "0.2.0" of that package, found "0.1.0"',
+  ]);
+});

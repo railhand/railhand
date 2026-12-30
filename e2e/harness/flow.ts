@@ -129,18 +129,30 @@ async function restartAfterKill(env: E2eEnv, options: DriveOptions, index: numbe
   return info;
 }
 
-/** What `drive` keeps between the calls. */
-interface Loop {
+/**
+ * What a drive keeps in memory between two calls. Together with the folder of the environment (and the answers that are still
+ * in the policy) it is all that is needed to go on with the drive.
+ */
+export interface DriveState {
   runs: RunInfo[];
   key: string | undefined;
   killed: boolean;
+  /** The number of the next loop, from 1. The kill hook uses this number. */
+  call: number;
+  /** What the story looked like after the last loop, to see a drive that does not move. */
+  last: string;
+}
+
+/** The state of a drive before its first call. */
+export function newDriveState(): DriveState {
+  return { runs: [], key: undefined, killed: false, call: 1, last: '' };
 }
 
 /**
  * One call of the drive, with the kill hook when the options ask for it in this call. A call that the hook stopped (exit code 137)
  * is called again at once without the hook, like a person who starts it again. Returns a result when the drive ends at this call.
  */
-async function callOnce(env: E2eEnv, options: DriveOptions, call: number, loop: Loop): Promise<DriveResult | undefined> {
+async function callOnce(env: E2eEnv, options: DriveOptions, call: number, loop: DriveState): Promise<DriveResult | undefined> {
   const kill = options.kill?.run === call ? options.kill : undefined;
   let info = await oneCall(env, loop.runs.length + 1, options, kill?.after);
   loop.runs.push(info);
@@ -159,28 +171,51 @@ async function callOnce(env: E2eEnv, options: DriveOptions, call: number, loop: 
   return undefined;
 }
 
+/** One loop of a drive: a call of `railhand`, then the person and the bot. Returns a result when the drive ends here. */
+async function step(env: E2eEnv, options: DriveOptions, state: DriveState): Promise<DriveResult | undefined> {
+  const call = state.call;
+  state.call += 1;
+  const early = await callOnce(env, options, call, state);
+  if (early !== undefined) return early;
+  state.key ??= (await storyKeys(env))[0];
+  const record = state.key === undefined ? undefined : await readRecord(env, state.key);
+  const moved = state.key !== undefined && (await playPerson(env, state.key, options.policy));
+  const result = (stuck: boolean): DriveResult => ({ key: state.key, record, runs: state.runs, stuck, killed: state.killed });
+  if ((options.until ?? ((found) => found?.state === 'DONE'))(record)) return result(false);
+  const fingerprint = JSON.stringify([record?.state, record?.parts.map((part) => part.state), record?.revision, moved]);
+  if (fingerprint === state.last && !moved) return result(true);
+  state.last = fingerprint;
+  return undefined;
+}
+
+/** Goes on with a drive from `state` to its end, see `drive`. The story must be in the inbox already. */
+export async function finishDrive(env: E2eEnv, options: DriveOptions, state: DriveState): Promise<DriveResult> {
+  while (state.runs.length < (options.maxRuns ?? 40)) {
+    const result = await step(env, options, state);
+    if (result !== undefined) return result;
+  }
+  const record = state.key === undefined ? undefined : await readRecord(env, state.key);
+  return { key: state.key, record, runs: state.runs, stuck: true, killed: state.killed };
+}
+
+/**
+ * Starts a new story and plays it until the loop `call` is next. A test can keep a copy of the environment here and go on from
+ * it many times with `finishDrive`. It throws when the drive ends before.
+ */
+export async function driveUpTo(env: E2eEnv, options: DriveOptions, call: number): Promise<DriveState> {
+  const state = newDriveState();
+  await putStoryInInbox(env);
+  while (state.call < call) {
+    if ((await step(env, options, state)) !== undefined) throw new Error(`The drive ended before call ${String(call)}.`);
+  }
+  return state;
+}
+
 /**
  * Plays a whole story: the person puts the story file into the inbox, then each loop calls `run-once` and plays the
  * person and the bot, until `until` is true or nothing changes any more (test-strategy section 3).
  */
 export async function drive(env: E2eEnv, options: DriveOptions): Promise<DriveResult> {
-  const loop: Loop = { runs: [], key: undefined, killed: false };
-  const until = options.until ?? ((record) => record?.state === 'DONE');
   await putStoryInInbox(env);
-  let last = '';
-  for (let call = 1; loop.runs.length < (options.maxRuns ?? 40); call += 1) {
-    const early = await callOnce(env, options, call, loop);
-    if (early !== undefined) return early;
-    loop.key ??= (await storyKeys(env))[0];
-    const record = loop.key === undefined ? undefined : await readRecord(env, loop.key);
-    const moved = loop.key !== undefined && (await playPerson(env, loop.key, options.policy));
-    const result = (stuck: boolean): DriveResult => ({ key: loop.key, record, runs: loop.runs, stuck, killed: loop.killed });
-    if (until(record)) return result(false);
-    const fingerprint = JSON.stringify([record?.state, record?.parts.map((part) => part.state), record?.revision, moved]);
-    if (fingerprint === last && !moved) return result(true);
-    last = fingerprint;
-  }
-  const record = loop.key === undefined ? undefined : await readRecord(env, loop.key);
-  return { key: loop.key, record, runs: loop.runs, stuck: true, killed: loop.killed };
+  return finishDrive(env, options, newDriveState());
 }
-

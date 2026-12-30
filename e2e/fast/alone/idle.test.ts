@@ -3,10 +3,10 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { buildStoryRecord } from '@railhand/core-testkit';
-import { assertNoAgentRun } from '../harness/agent-steps.ts';
-import { REPO_REF } from '../harness/env.ts';
-import { E2eEnv } from '../harness/env.ts';
-import { describeRun } from '../harness/run-cli.ts';
+import { assertNoAgentRun } from '../../harness/agent-steps.ts';
+import { REPO_REF } from '../../harness/env.ts';
+import { E2eEnv } from '../../harness/env.ts';
+import { describeRun } from '../../harness/run-cli.ts';
 
 /** The most time that an idle run may take (AC-N12.1, NFR-12). */
 const LIMIT_MS = 5000;

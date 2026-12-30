@@ -14,6 +14,10 @@ The tests of the scripts are in `scripts/test/`:
 npm run test:scripts    # coverage thresholds: 90 % lines, 80 % branches
 ```
 
+## Tests of the packages (gate G-03)
+
+`npm test` runs `test-workspaces.ts`. It runs the `test` script of each workspace with `npm`, so each package keeps its own coverage thresholds. Several packages run at the same time: half the number of CPU cores, at most 4. `core-engine` starts first, because its tests take the longest. The output of each package is printed as one block when its tests end. All packages run also after a failure, the last line names the failed ones, and the exit code is then 1. To choose the number of packages at the same time, use `npm test -- --limit=1`. To test one package, use `npm test -w @railhand/<name>` as before.
+
 ## Repository checks (gate G-04)
 
 `npm run check:repo` runs these six checks. Each one can also run alone.
@@ -23,7 +27,7 @@ npm run test:scripts    # coverage thresholds: 90 % lines, 80 % branches
 | `check-repo.ts` | `npm run check:repo` | Gate G-04. Runs the six checks below and exits with 1 when any has a finding. Option `--root <folder>` |
 | `blocked-words.ts` | `node scripts/blocked-words.ts` | NFR-02. Fails when a file name or a line has a word of the environment variable `BLOCKED_WORDS` (words separated by new lines or commas). Prints the path and the line number, never the word. Without the variable it prints "skipped" and exits with 0. With `BLOCKED_WORDS_REQUIRED=true` a missing variable is a finding (CI sets this on pushes to `main`) |
 | `package-docs.ts` | `node scripts/package-docs.ts` | NFR-09. Each workspace package needs a non-empty `README.md` and `AGENTS.md`, and a `LICENSE` with the Apache License 2.0. The `README.md` must have the `##` sections `Why this package exists`, `What it does`, `Install`, `Configure`, `Make changes` and `Check and build` in this order (other sections may sit anywhere, headings in code blocks do not count). Each finding names the package and the section |
-| `allowed-deps.ts` | `node scripts/allowed-deps.ts` | NFR-11 and NFR-13. Runtime libraries: `zod`, `yaml`, `marked`, and `ldapts` only in `auth-ldap`. Dev tools: `typescript`, `@types/node`, `eslint`, `@eslint/js`, `typescript-eslint`. Versions of `dependencies`, `devDependencies` and `optionalDependencies` must be exact |
+| `allowed-deps.ts` | `node scripts/allowed-deps.ts` | NFR-11 and NFR-13. Runtime libraries: `zod`, `yaml`, `marked`, and `ldapts` only in `auth-ldap`. Dev tools: `typescript`, `@types/node`, `eslint`, `@eslint/js`, `typescript-eslint`. Versions of `dependencies`, `devDependencies` and `optionalDependencies` must be exact. A dependency on a package of this repository must have the current version of that package |
 | `long-strings.ts` | `node scripts/long-strings.ts` | NFR-07. Fails when a non-test `.ts` file in `packages/` has a string or template literal over 400 characters |
 | `check-tc-ids.ts` | `node scripts/check-tc-ids.ts` | Test-strategy section 2. Checks the test case IDs in test names against `docs/spec/tc-index.json` and `docs/tasks-done.json` (see [`docs/tasks-done.json`](#docstasks-donejson) and [`docs/spec/tc-index.json`](#docsspectc-indexjson)) |
 | `check-docs.ts` | `node scripts/check-docs.ts` | FR-2301 to FR-2308. Checks the pages in the `docs/` folders of the packages (see below). A package is checked from the moment a task of its group (T-39 to T-44) is in `docs/tasks-done.json`, so until then the check has no finding |
@@ -56,18 +60,19 @@ Run `npm run build` first for all three.
 | Script | Command | What it does |
 |---|---|---|
 | `pack-smoke.ts` | `npm run pack:smoke` | Gate G-10, TC-1001 and TC-1011. Runs `npm pack` for each public workspace package and installs `railhand` and the packages it needs from the tarballs into a temp project (`--ignore-scripts`, first `--offline`, then `--prefer-offline` for the external libraries only). Runs `railhand --help`, `railhand config show` on the example config and `railhand doctor`. Checks that every bundled module and both packs are listed from the distribution, and that `auth-oidc` and `auth-ldap` are not. Then adds these two with `plugin add` and loads them. Runs `bundle-deps.ts` before the pack and removes the copies after it. Exit code 1 for a finding |
-| `docker-context.ts` | `npm run docker:context -- --out <folder>` | Makes the build context of the Docker image: tarballs of `railhand` and the packages it needs, `package.json`, `package-lock.json` (from `npm install --package-lock-only`), `Dockerfile` and `.dockerignore` of `packages/cli` |
+| `docker-context.ts` | `npm run docker:context -- --out <folder>` | Makes the build context of the Docker image: tarballs of `railhand` and the packages it needs, `package.json`, `package-lock.json` (from `npm install --package-lock-only`), `Dockerfile` and `.dockerignore` of `packages/cli`. It first removes its own old files in the folder, so it refuses a folder that is inside the repository or contains it |
 | `docker-smoke.ts` | `npm run docker:smoke [-- --tag <t> --context <folder> --gitleaks-sha256 <hex>]` | Gate G-11, TC-1004. Needs Docker. Makes the context, builds the image with the pinned gitleaks SHA-256 of the CPU (or the value of `--gitleaks-sha256`, which is NOT a pin), checks user 10001, entry point, command, volume, environment and health check, and runs `doctor` in the container. Never pushes. Stops with a message when no SHA-256 is pinned |
 
 ## Helpers
 
 | Script | Command | What it does |
 |---|---|---|
-| `scrub-fixture.ts` | `npm run scrub-fixture -- [--check] <file or folder>...` | AC-1307.3 and TC-1312. Replaces tokens, email addresses and home folders in recorded fixtures with placeholders. Rewrites files in place. With `--check` it only reports |
+| `scrub-fixture.ts` | `npm run scrub-fixture -- [--check] <file or folder>...` | AC-1307.3 and TC-1312. Replaces tokens, email addresses and home folders in recorded fixtures with placeholders, also the user name in an encoded project path such as `-Users-jdoe-project`. Rewrites files in place. With `--check` it only reports |
+| `release-versions.ts` | `npm pkg get version --workspaces --json \| node scripts/release-versions.ts <tag>` | FR-1004. The version check of the `guard` job of the release. Exit code 1 when a package has another version than the tag, or when npm gave no list. It reads the list of npm 11 and of npm 12, and needs no `npm ci` |
 | `publish-missing.ts` | `node scripts/publish-missing.ts --tag <dist-tag>` | AC-1004.2 and TC-1009. Used by the release job when `npm publish --workspaces` fails. Publishes with provenance each public workspace package whose version is not on the registry yet. Needs `npm run build` and the publish rights of the release job |
 | `bundle-deps.ts` | `node scripts/bundle-deps.ts` | AC-1004.3 and TC-1010. Copies each bundled dependency of a workspace package into the `node_modules` folder of that package. Without it npm leaves the dependency out of the package without an error. Used by the release job before the publish |
 | `install-gitleaks.ts` | `npm run install-gitleaks` | Installs the pinned gitleaks release and checks its SHA-256 (see [gitleaks pin](#gitleaks-pin)) |
-| `check-agent-flags.ts` | `npm run check:agent-flags [-- <agent>...]` | AC-1307.6. Free check of the flags of `claude`, `agent` and `copilot` on this machine. Runs `railhand doctor` of the built `packages/cli` once for each agent module (`claude-code`, `cursor-cli`, `copilot-cli`) with a small config. It starts no model and needs no login. Exit code 1 when a CLI does not know a flag, cannot start, or `doctor` cannot run. The nightly workflow `.github/workflows/agent-cli-flags.yml` runs it with the newest CLIs and opens an issue on a failure. Needs `npm run build` first |
+| `check-agent-flags.ts` | `npm run check:agent-flags [-- <agent>...]` | AC-1307.6. Free check of the flags of `claude`, `agent` and `copilot` on this machine. Runs `railhand doctor` of the built `packages/cli` once for each agent module (`claude-code`, `cursor-cli`, `copilot-cli`) with a small config. It starts no model and needs no login. Exit code 1 when a CLI does not know a flag, cannot start, or `doctor` cannot run. After a pass it runs `doctor` again with a flag that does not exist, and exits with 1 when `doctor` does not report it, because then the check cannot find any unknown flag. The nightly workflow `.github/workflows/agent-cli-flags.yml` runs it with the newest CLIs and opens an issue on a failure. Needs `npm run build` first |
 | `build-tc-index.ts` | `npm run tc-index` | Writes `docs/spec/tc-index.json` from the spec. With `--check` it only compares (see [How the index is made](#how-the-index-is-made)) |
 | `rewrite-doc-links.ts` | `npm run rewrite-doc-links -- [--root <folder>] [--repo <name>] [--org <org>] [--branch <branch>] [--check]` | FR-2310 and TC-2311. Rewrites relative Markdown links that leave a split repository (architecture section 2) into absolute public repository URLs on the default branch. Links inside the repository and to shared files stay unchanged. With `--check` it only reports and exits with 1 when a file needs a rewrite |
 
@@ -138,7 +143,7 @@ Rules: each entry looks like `T-00`, no entry twice. `check-tc-ids` reads the fi
 
 - `tests` has every test case ID (first column of a test case table) with its tasks in plan order.
 - `manual` and `ci-job` are copied from test-strategy section 2. These test cases need no test file.
-- `check-tc-ids` fails when a test name has an ID that is not in `tests`. It also fails when the first task of a test case is in `docs/tasks-done.json` and no test has the ID. Skipped and todo tests do not count. Only test names written as plain strings are read.
+- `check-tc-ids` fails when a test name has an ID that is not in `tests`. It also fails when the first task of a test case is in `docs/tasks-done.json` and no test has the ID. Skipped and todo tests do not count, and the same is true for the tests inside a skipped or todo suite. Only test names written as plain strings are read.
 
 ### How the index is made
 

@@ -152,7 +152,8 @@ export class E2eEnv {
       RAILHAND_E2E_TOKEN: 'not-a-real-token',
       LANG: 'C.UTF-8',
     };
-    for (const name of ['SystemRoot', 'windir', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR']) {
+    // `NODE_COMPILE_CACHE` lets all the starts of `railhand` share the compiled code, when the caller of the tests sets it.
+    for (const name of ['SystemRoot', 'windir', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR', 'NODE_COMPILE_CACHE']) {
       const value = process.env[name];
       if (value !== undefined) env[name] = value;
     }

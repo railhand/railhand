@@ -36,6 +36,9 @@ function pause(ms: number): Promise<void> {
   });
 }
 
+/** The time that `serve` gets after the end of the drive, to stop after SIGTERM, before the harness kills it. */
+const STOP_MS = 30_000;
+
 /**
  * Plays a whole story with `railhand serve`: the person puts the story file into the inbox and then looks every few hundred
  * milliseconds, answers rounds, approves the spec and plays the bot, while the process polls and ticks. When `until` is true (or
@@ -43,12 +46,14 @@ function pause(ms: number): Promise<void> {
  */
 export async function driveServe(env: E2eEnv, options: ServeDriveOptions): Promise<ServeDriveResult> {
   await putStoryInInbox(env);
-  const server = env.start(['serve']);
+  const driveMs = options.timeoutMs ?? 240_000;
+  // Without its own limit the process would be killed after the default limit of `startCli`, before the drive ends.
+  const server = env.start(['serve'], { timeoutMs: driveMs + STOP_MS });
   const state = { ended: false };
   void server.result.then(() => {
     state.ended = true;
   });
-  const deadline = Date.now() + (options.timeoutMs ?? 240_000);
+  const deadline = Date.now() + driveMs;
   let key: string | undefined;
   let record: StoryRecord | undefined;
   let reached = false;

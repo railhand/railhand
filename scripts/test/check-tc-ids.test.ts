@@ -73,6 +73,38 @@ test('check-tc-ids does not count skipped tests', async (t) => {
   ]);
 });
 
+test('check-tc-ids does not count a test inside a skipped suite', async (t) => {
+  const root = await makeTree(t, files({
+    'packages/a/test/a.test.ts': [
+      "describe.skip('suite', () => { test('TC-10 in a skipped suite', () => {}); });",
+      "describe('suite', { skip: true }, () => { it('TC-11 in a skipped suite', () => {}); });",
+      '',
+    ].join('\n'),
+  }, ['T-01']));
+  const result = await checkTcIds(root, {});
+  assert.deepEqual(result.findings, [
+    'TC-10: no test with this ID (task T-01 is done)',
+    'TC-11: no test with this ID (task T-01 is done)',
+  ]);
+});
+
+test('check-tc-ids does not count a test with the short form of the skip or todo option', async (t) => {
+  const root = await makeTree(t, files({
+    'packages/a/test/a.test.ts': [
+      'const skip = true;',
+      "const todo = 'later';",
+      "test('TC-10 short skip', { skip }, () => {});",
+      "test('TC-11 short todo', { todo }, () => {});",
+      '',
+    ].join('\n'),
+  }, ['T-01']));
+  const result = await checkTcIds(root, {});
+  assert.deepEqual(result.findings, [
+    'TC-10: no test with this ID (task T-01 is done)',
+    'TC-11: no test with this ID (task T-01 is done)',
+  ]);
+});
+
 test('check-tc-ids ignores IDs inside strings and non-literal names', async (t) => {
   const root = await makeTree(t, files({
     'packages/a/test/a.test.ts': [
