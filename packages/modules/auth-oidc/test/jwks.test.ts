@@ -87,3 +87,15 @@ test('an error answer of the JWKS endpoint gives an OrchError', async (t) => {
   oidc.discovery = { jwks_uri: `${oidc.issuer}/jwks-broken` };
   await assert.rejects(login(s));
 });
+
+test('TC-1903 logins at the same time after a key rotation all succeed with one reload', async (t) => {
+  const oidc = await FakeOidc.start(t);
+  const s = await setup(oidc);
+  await login(s);
+  const rotated = makeKey('RS256', 'k2');
+  oidc.signer = rotated;
+  oidc.published = [rotated];
+  const users = await Promise.all([login(s), login(s), login(s)]);
+  assert.deepEqual(users.map((user) => user.id), ['user-1', 'user-1', 'user-1']);
+  assert.equal(oidc.server.requestsTo('GET', JWKS).length, 2, 'exactly one reload');
+});

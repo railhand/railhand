@@ -98,7 +98,10 @@ export class JwksCache {
     return keys.filter((entry) => entry.alg === header.alg && (header.kid === undefined || entry.kid === header.kid));
   }
 
-  /** The keys that can check a token with this header. At most one is returned for a header without `kid`. */
+  /**
+   * The keys that can check a token with this header. At most one is returned for a header without `kid`.
+   * A login that finds no key while the keys are loading waits for that load. The gap limits only new requests.
+   */
   async keysFor(uri: string, header: JwtHeader): Promise<SigningKey[]> {
     let fresh = false;
     if (!this.#isFresh(uri)) {
@@ -106,9 +109,10 @@ export class JwksCache {
       fresh = true;
     }
     let found = this.#select(header);
+    const loading = this.#pending !== undefined;
     const gapOver = this.#lastReload === undefined || this.#nowMs() - this.#lastReload >= JWKS_RELOAD_GAP_MS;
-    if (found.length === 0 && !fresh && header.kid !== undefined && gapOver) {
-      this.#lastReload = this.#nowMs();
+    if (found.length === 0 && !fresh && header.kid !== undefined && (loading || gapOver)) {
+      if (!loading) this.#lastReload = this.#nowMs();
       await this.#load(uri);
       found = this.#select(header);
     }
