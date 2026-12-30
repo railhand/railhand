@@ -622,3 +622,34 @@ test('TC-362 web URLs, relative paths, commands and example paths open the pull 
   const body = h.codeHost?.pullRequests(REPO)[0]?.body.split('\n') ?? [];
   for (const line of SAFE_LINES) assert.ok(body.includes(line), line);
 });
+
+test('a trailer of the same unit ID in the default branch does not stop the commit', async (t) => {
+  const h = await setupStory(t, 'IMPLEMENTING', [partOf(1, { state: 'AI_REVIEW' })]);
+  const host = h.codeHost;
+  assert.ok(host !== undefined);
+  // An earlier story with the same key, for example of another work folder, is merged already.
+  const other = join(h.workDir, 'earlier');
+  await runGit(['clone', host.bareRepoPath(REPO), other]);
+  await runGit(['commit', '--allow-empty', '-m', `feat: earlier work\n\nRailhand-Unit: ${UNIT}`], { cwd: other });
+  await runGit(['push', 'origin', 'main'], { cwd: other });
+  await h.executor.execute([{ kind: 'create-checkout', storyKey: KEY, part: 1, from: 'default' }]);
+  await writeInCheckout(h, SUB, 'src/Endpoint.kt', 'class Endpoint\n');
+  const commit = { type: 'feat' as const, title: 'Add endpoint', unitId: UNIT };
+  await h.executor.execute([{ kind: 'commit-push', storyKey: KEY, part: 1, push: true, commit, idempotencyKey: 'push-1' }]);
+  assert.equal((await gitOut(h, 'rev-list', '--count', 'origin/main..HEAD')).trim(), '1');
+  assert.equal((await gitOut(h, 'status', '--porcelain')).trim(), '');
+});
+
+test('a continue with markers in a conflicted file returns the file and commits nothing', async (t) => {
+  const h = await pushed(t, 'README.md', 'mine\n');
+  await pushToDefault(h, 'README.md', 'theirs\n');
+  await h.executor.execute([{ kind: 'rebase', storyKey: KEY, part: 1, step: 'start', round: 1 }]);
+  const head = await gitOut(h, 'rev-parse', 'HEAD');
+  // The agent reported success but left the markers. A second continue after a kill finds a new conflict in the same way.
+  await h.executor.execute([{ kind: 'rebase', storyKey: KEY, part: 1, step: 'continue', round: 2 }]);
+  const outcome = (await readOutcomes(h.paths.storyDir(KEY))).at(-1);
+  assert.equal(outcome?.step, 'rebase');
+  assert.deepEqual([outcome.clean, outcome.conflicts], [false, ['README.md']]);
+  assert.equal(await gitOut(h, 'rev-parse', 'HEAD'), head);
+  assert.match(await gitOut(h, 'status', '--porcelain'), /^UU README\.md|^AA README\.md/);
+});

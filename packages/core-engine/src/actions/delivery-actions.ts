@@ -40,7 +40,8 @@ export async function commitPush(ctx: ExecContext, action: CommitPushAction): Pr
   const git = gitContext(ctx, env.checkoutDir, await env.host.gitAuthEnv(env.repo));
   const settings = await settingsOf(ctx, env.repository);
   const message = commitMessage(settings.commitFormat, action.commit.type, action.commit.title, env.subTaskKey);
-  await commitAll(git, message, action.commit.unitId);
+  const { defaultBranch } = await env.host.repoInfo(env.repo);
+  await commitAll(git, message, action.commit.unitId, `origin/${defaultBranch}`);
   if (!action.push) return;
   const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'git', target: branch, action: 'push', idempotencyKey: action.idempotencyKey };
   const force = action.force === true;
