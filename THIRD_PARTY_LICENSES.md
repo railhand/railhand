@@ -9,7 +9,7 @@ Railhand itself is licensed under the Apache License 2.0 (see `LICENSE`). It use
 | marked | 18.1.1 | MIT | `atlassian` | https://github.com/markedjs/marked |
 | ldapts | 9.2.0 | MIT | `auth-ldap` | https://github.com/ldapts/ldapts |
 
-`ldapts` has one dependency of its own: `strict-event-emitter-types` 2.0.0 (ISC). It is installed only with `auth-ldap`, which ships an `npm-shrinkwrap.json`.
+`ldapts` has one dependency of its own: `strict-event-emitter-types` 2.0.0 (ISC). The package of `auth-ldap` contains both libraries (`bundleDependencies`). The published package of `strict-event-emitter-types` has no license file. Its `package.json` names the license ISC and the author Brian Terlson.
 
 ## Development tools
 

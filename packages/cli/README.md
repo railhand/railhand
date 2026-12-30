@@ -157,7 +157,7 @@ Write a story file in `~/railhand/inbox/` or run `railhand start <file>`. See th
 | Notifiers and web | `desktop`, `slack-webhook`, `web-ui` |
 | Packs | `@railhand/prompts`, `@railhand/best-practices` |
 
-`auth-oidc` and `auth-ldap` are not bundled. They are plugins for the login of the web page in service mode. Install them with `railhand plugin add`. `plugin add` refuses a package that has runtime dependencies and no `npm-shrinkwrap.json`. `auth-oidc` has no runtime dependency, so it installs. `auth-ldap` has the dependency `ldapts` and version `0.1.0` has no `npm-shrinkwrap.json`, so it cannot be installed with `plugin add`. The command ends with exit code 2.
+`auth-oidc` and `auth-ldap` are not bundled. They are plugins for the login of the web page in service mode. Install them with `railhand plugin add`. `auth-oidc` has no runtime dependency. `auth-ldap` brings its library `ldapts` inside its package. Version `0.1.0` of `auth-ldap` does not, so `plugin add` refuses it with exit code 2.
 
 ## Configuration
 

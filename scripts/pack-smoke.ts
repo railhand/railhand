@@ -1,6 +1,8 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { bundleDependencies } from './bundle-deps.ts';
 import { exists } from './lib/files.ts';
 import type { PackageInfo, Runner } from './lib/pack.ts';
 import { checkDoctor, CLI_NAME, closureOf, NOT_BUNDLED, packOne, projectJson, readWorkspacePackages, spawnRunner } from './lib/pack.ts';
@@ -8,9 +10,9 @@ import type { Log } from './lib/types.ts';
 import { consoleLog } from './lib/types.ts';
 
 /**
- * Pack smoke test (gate G-10, TC-1001). It packs the workspace packages with `npm pack`, installs the
- * `railhand` package from the tarballs into a fresh temp project, runs `railhand doctor` and checks that
- * every bundled module and both packs are listed as loaded from the distribution.
+ * Pack smoke test (gate G-10, TC-1001, TC-1011). It packs the workspace packages with `npm pack`, installs the
+ * `railhand` package from the tarballs into a fresh temp project, runs `railhand doctor`, checks that every bundled
+ * module and both packs are listed as loaded from the distribution, and adds the login plugins with `plugin add`.
  */
 
 /** What `packSmoke` needs. */
@@ -44,11 +46,21 @@ function smokeConfig(home: string): string {
   return JSON.stringify({ mode: 'local', user: { name: 'smoke' }, modules: { tracker: 'markdown', agent: 'claude-code' }, markdown: { dir: join(home, 'stories') } }, null, 2);
 }
 
+/** The environment of the installed `railhand`, with a home folder that is only for this test. */
+function homeEnv(home: string, options: SmokeOptions): NodeJS.ProcessEnv {
+  return { ...options.env, HOME: home, USERPROFILE: home };
+}
+
+/** The bin link that npm makes in the temp project. */
+function railhandBin(project: string): string {
+  return join(project, 'node_modules', '.bin', process.platform === 'win32' ? 'railhand.cmd' : 'railhand');
+}
+
 async function runInstalled(project: string, home: string, expected: readonly string[], options: SmokeOptions): Promise<string[]> {
   const cliDir = join(project, 'node_modules', ...(options.cliName ?? CLI_NAME).split('/'));
-  const env = { ...options.env, HOME: home, USERPROFILE: home };
+  const env = homeEnv(home, options);
   const findings: string[] = [];
-  const bin = join(project, 'node_modules', '.bin', process.platform === 'win32' ? 'railhand.cmd' : 'railhand');
+  const bin = railhandBin(project);
   if (!(await exists(bin))) return [`npm made no bin link at ${bin}`];
   const help = await options.run(bin, ['--help'], { cwd: project, env });
   if (help.code !== 0) findings.push(`railhand --help ended with exit code ${String(help.code)}: ${help.stderr.trim()}`);
@@ -66,6 +78,49 @@ async function runInstalled(project: string, home: string, expected: readonly st
   return [...findings, ...checkDoctor(doctor.stdout, expected, options.notBundled ?? NOT_BUNDLED)];
 }
 
+/**
+ * Installs each login plugin with `plugin add` from its tarball and loads it, so a dependency that the tarball does not
+ * bring shows here (AC-1001.6).
+ */
+async function addLoginPlugins(project: string, home: string, tarballs: Record<string, string>, options: SmokeOptions): Promise<string[]> {
+  const pluginsDir = join(home, 'plugins');
+  const run = { cwd: project, env: { ...homeEnv(home, options), RAILHAND__PLUGINS__DIR: pluginsDir } };
+  const findings: string[] = [];
+  for (const name of options.notBundled ?? NOT_BUNDLED) {
+    const added = await options.run(railhandBin(project), ['plugin', 'add', tarballs[name] ?? '', '--config', join(home, 'smoke-config.yaml')], run);
+    if (added.code !== 0) {
+      findings.push(`plugin add of ${name} ended with exit code ${String(added.code)}: ${added.stderr.trim()}`);
+      continue;
+    }
+    const entry = pathToFileURL(join(pluginsDir, name.replace(/^@/, '').replace('/', '-'), 'dist', 'index.js')).href;
+    const loaded = await options.run(process.execPath, ['-e', 'import(process.argv[1])', entry], run);
+    if (loaded.code !== 0) findings.push(`${name} does not load after plugin add: ${loaded.stderr.trim()}`);
+  }
+  return findings;
+}
+
+/** Packs every public package. The bundled dependencies are copied for the pack and removed after it. */
+async function packAll(packages: readonly PackageInfo[], tarDir: string, options: SmokeOptions): Promise<{ tarballs: Record<string, string>; findings: string[] }> {
+  const tarballs: Record<string, string> = {};
+  const findings: string[] = [];
+  let copies: string[];
+  try {
+    copies = await bundleDependencies(options.root);
+  } catch (error) {
+    return { tarballs, findings: [(error as Error).message] };
+  }
+  try {
+    for (const info of packages.filter((entry) => !entry.private)) {
+      const packed = await packOne(info, tarDir, options);
+      findings.push(...packed.findings);
+      if (packed.filename !== undefined) tarballs[info.name] = join(tarDir, packed.filename);
+    }
+  } finally {
+    for (const folder of copies) await rm(folder, { recursive: true, force: true });
+  }
+  return { tarballs, findings };
+}
+
 /** Runs the whole smoke test. Returns the exit code: 0 pass, 1 fail. */
 export async function packSmoke(options: SmokeOptions): Promise<number> {
   const cliName = options.cliName ?? CLI_NAME;
@@ -80,13 +135,7 @@ export async function packSmoke(options: SmokeOptions): Promise<number> {
   const expected = closure.filter((entry) => entry.plugin && entry.name !== cliName).map((entry) => entry.name);
   const tarDir = join(options.workDir, 'tarballs');
   await mkdir(tarDir, { recursive: true });
-  const tarballs: Record<string, string> = {};
-  const findings: string[] = [];
-  for (const info of packages.filter((entry) => !entry.private)) {
-    const packed = await packOne(info, tarDir, options);
-    findings.push(...packed.findings);
-    if (packed.filename !== undefined) tarballs[info.name] = join(tarDir, packed.filename);
-  }
+  const { tarballs, findings } = await packAll(packages, tarDir, options);
   options.log(`Packed ${String(Object.keys(tarballs).length)} packages. Not installed (plugins): ${(options.notBundled ?? NOT_BUNDLED).join(', ')}`);
   const installSet = Object.fromEntries(closure.filter((entry) => tarballs[entry.name] !== undefined).map((entry) => [entry.name, tarballs[entry.name] ?? '']));
   const project = join(options.workDir, 'project');
@@ -94,8 +143,10 @@ export async function packSmoke(options: SmokeOptions): Promise<number> {
   await mkdir(project, { recursive: true });
   await mkdir(home, { recursive: true });
   await writeFile(join(project, 'package.json'), projectJson(cliName, installSet));
-  if (findings.length === 0 && (await installProject(project, options))) findings.push(...(await runInstalled(project, home, expected, options)));
-  else if (findings.length === 0) findings.push('npm install failed');
+  if (findings.length === 0 && (await installProject(project, options))) {
+    findings.push(...(await runInstalled(project, home, expected, options)));
+    findings.push(...(await addLoginPlugins(project, home, tarballs, options)));
+  } else if (findings.length === 0) findings.push('npm install failed');
   for (const line of findings) options.log(`FAIL: ${line}`);
   options.log(findings.length === 0 ? `pack-smoke passed. Listed from the distribution: ${expected.join(', ')}` : `pack-smoke failed with ${String(findings.length)} finding(s).`);
   return findings.length === 0 ? 0 : 1;

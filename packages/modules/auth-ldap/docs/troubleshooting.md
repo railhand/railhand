@@ -46,7 +46,7 @@ The log lines of the module are in `<workDir>/logs/railhand.log`. They have the 
 
 | Problem | Message or sign | Cause | Fix |
 |---|---|---|---|
-| Install stops | `@railhand/auth-ldap has runtime dependencies and no npm-shrinkwrap.json. Nothing was installed`, exit code 2 | The package has the runtime dependency `ldapts` and no `npm-shrinkwrap.json`. | See [the last section of this page](#plugin-add-stops-with-exit-code-2). |
+| Install stops | `plugin add` names a missing runtime dependency or `npm-shrinkwrap.json`, exit code 2 | The package or your `railhand` is too old, or the tarball has no `ldapts`. | See [the last section of this page](#plugin-add-stops-with-exit-code-2). |
 | Plugin not installed | `web.auth is "ldap", but its plugin is not installed. Install the package @railhand/auth-ldap with railhand plugin add` | The plugin is not in `plugins.dir`. | Install it and run `railhand plugin list`. |
 | Block unknown | `[step 9] ldap: unknown key ldap` | The config has the block `ldap` but the plugin is not loaded. | Install the plugin, or check `plugins.dir`. |
 | Key unknown | `[step 9] ldap.startTls: unknown key ldap.startTls` | The block is strict. There is no key for StartTLS or for anything else that is not in the table of keys. | Remove the key. Use `ldaps://`. |
@@ -130,22 +130,18 @@ Test-NetConnection -ComputerName ldap.yourcompany.example -Port 636
 
 ### `plugin add` stops with exit code 2
 
-This is a known gap: version `0.1.0` of `auth-ldap` cannot be installed with `railhand plugin add`. The package has the runtime dependency `ldapts`. The command refuses a package with a runtime dependency and no `npm-shrinkwrap.json`. The repository does not have that file yet. The README explains why, in the section [npm-shrinkwrap.json](../README.md#npm-shrinkwrapjson-not-in-the-package-yet).
+Version `0.1.0` of `auth-ldap` cannot be installed with `railhand plugin add`, because it does not contain `ldapts`.
 
-With a tarball and with the name `@railhand/auth-ldap@0.1.0`, the command prints this text to the error output and ends with exit code 2: `@railhand/auth-ldap has runtime dependencies and no npm-shrinkwrap.json. Nothing was installed`.
+The command writes nothing in `plugins.dir` in this case. It does not even make the folder. Read the message in the error output.
+
+| Message | Cause | Fix |
+|---|---|---|
+| `@railhand/auth-ldap does not contain the runtime dependency ldapts and has no npm-shrinkwrap.json. Nothing was installed` | The package is version `0.1.0`, or a tarball that was made without the bundle step. | Use a newer version. For your own tarball, run `node scripts/bundle-deps.ts` before `npm pack`. |
+| `@railhand/auth-ldap has runtime dependencies and no npm-shrinkwrap.json. Nothing was installed` | Your `railhand` is version `0.1.0`. It does not know bundled libraries. | Update `railhand`. |
 
 With a name, the command first downloads the package with `npm pack`. A version that is not on the registry ends with exit code 1 and `npm pack failed for <source>: <text of npm>`.
 
-The command writes nothing in `plugins.dir` in both cases. It does not even make the folder.
-
-What to do:
-
-1. Do not repeat the command. The result stays the same.
-2. Use a release of the package that has `npm-shrinkwrap.json` in the tarball. Check it with `tar -tzf <tarball>`.
-3. Build the file yourself when you build the package. The steps are in the README. They need the published core packages.
-4. Run `railhand plugin list` after a good install. It must show `@railhand/auth-ldap`.
-
-The plugin loader does not look for the shrinkwrap file. It reads every sub-folder of `plugins.dir` that has a `railhand` field in its `package.json`. A folder that you prepare yourself loads, when Node.js can find `ldapts` from it. The project does not describe or support this way, and its install of `ldapts` was not tested.
+After a good install, `railhand plugin list` must show `@railhand/auth-ldap`.
 
 ## Next steps
 

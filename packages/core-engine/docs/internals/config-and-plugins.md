@@ -76,9 +76,9 @@ The registry is a read-only object. It does not change while the process runs. I
 | `config show`, `config schema` | `commands/config.ts` | `show` uses `describeLines` of `config/sources.ts`. `schema` prints the JSON Schema of the full config |
 | `doctor` | `commands/doctor.ts` | Prints the plugins, the `check()` results and the tool versions. It exits with 1 when `gitleaks` is missing or older than 8.19 |
 | `plugin list` | `commands/plugin-list.ts` | Prints each plugin with the hash of its package folder |
-| `plugin add` | `plugins/add.ts` | Unpacks a package into `plugins.dir` and runs `npm ci --omit=dev --ignore-scripts` |
+| `plugin add` | `plugins/add.ts`, `plugins/bundled.ts` | Unpacks a package into `plugins.dir`. Runs `npm ci --omit=dev --ignore-scripts` only when the package needs it |
 
-The function `addPlugin` is careful. It refuses a package with runtime dependencies and no `npm-shrinkwrap.json`. It checks the unpacked folder with `lstat` and refuses a link or a special file. When a later step fails, it removes the half made folder. Every call of `tar` and `npm` has a time limit.
+The function `addPlugin` is careful. The function `missingDependency` looks for a runtime dependency that is not in the package. Such a package needs `npm-shrinkwrap.json`, else `addPlugin` refuses it. `npm ci` gets that file as `package-lock.json`. `addPlugin` checks the unpacked folder with `lstat` and refuses a link or a special file. When a later step fails, it removes the half made folder. Every call of `tar` and `npm` has a time limit.
 
 ## The local model probe
 

@@ -18,13 +18,21 @@ In service mode the web page can start actions and turn on the kill switch, so o
 
 ## Install
 
-This plugin is not bundled in the `railhand` distribution. Version `0.1.0` is on the npm registry, but it cannot be installed with `railhand plugin add`. The package has a runtime dependency (`ldapts`), so `plugin add` needs the file `npm-shrinkwrap.json` in the package. Version `0.1.0` does not have it, and the command stops with exit code 2. See [npm-shrinkwrap.json](#npm-shrinkwrapjson-not-in-the-package-yet).
-
-With a later release that has the file, install the plugin by name and check it with `railhand doctor`:
+This plugin is not bundled in the `railhand` distribution. Install it by name and check it with `railhand doctor`:
 
 ```bash
 railhand plugin add @railhand/auth-ldap@<version>
 railhand doctor
+```
+
+The package brings its library `ldapts` inside the archive, so `plugin add` needs no registry for it. Use a version of the plugin that is newer than `0.1.0`, and a `railhand` of the same release or newer. Version `0.1.0` is on the npm registry, but it cannot be installed with `railhand plugin add`. The command ends with exit code 2.
+
+To make a tarball from a clone, run these commands in the root of the clone. Without the second command the tarball has no `ldapts`, and `plugin add` refuses it.
+
+```bash
+npm run build
+node scripts/bundle-deps.ts
+npm pack --workspace @railhand/auth-ldap
 ```
 
 To work on the code of this repository, install the workspace from the repository root:
@@ -289,25 +297,13 @@ Details that the spec does not fix. Each entry says what was chosen and why.
 - **Mode.** The manifest lists only `service`, as the spec table says.
 - **Seam.** `src/connection.ts` is the small interface to the directory. Only `src/ldapts-client.ts` imports `ldapts` (AC-1902.5). `makeProvider(connectorFor)` in `src/index.ts` lets tests use a fake directory.
 
-## `npm-shrinkwrap.json` (not in the package yet)
+## The bundled library
 
-`railhand plugin add` runs `npm ci --omit=dev --ignore-scripts` and stops with exit code 2 when a package with runtime dependencies has no `npm-shrinkwrap.json` (AC-211.2). This package has the runtime dependency `ldapts`, so it needs the file before release.
+`package.json` names `ldapts` in `bundleDependencies` (AC-1902.13), so the package holds the library. `railhand plugin add` installs such a package without `npm ci` and without a lock file (AC-211.7).
 
-The file is not in the repository yet. `npm ci` also checks the `devDependencies` of `package.json`. They are `@railhand/core-api` and `@railhand/core-testkit`. These packages were not on npm when the module was written, so no correct file could be made. They are on the registry now, so a person can make the file before the next release.
+The workspace install puts `ldapts` into the `node_modules` folder of the repository root. `npm pack` and `npm publish` take a bundled library only from the folder of the package. When it is not there, npm makes the package without it and gives no error. The script `scripts/bundle-deps.ts` copies the library and what it needs into the package folder. The release job runs it before the publish, and `npm run pack:smoke` runs it too. The next `npm ci` removes the copies.
 
-Steps for a person, in a clean copy of the package folder, with network access:
-
-```bash
-cd packages/modules/auth-ldap
-npm install --package-lock-only --ignore-scripts      # makes package-lock.json from package.json only
-mv package-lock.json npm-shrinkwrap.json
-npm run build                                         # dist/ must exist before packing
-npm pack                                              # the tarball must contain npm-shrinkwrap.json
-mkdir ../ldap-check && tar -xzf railhand-auth-ldap-*.tgz -C ../ldap-check && cd ../ldap-check/package
-npm ci --omit=dev --ignore-scripts                    # must pass
-```
-
-Run `npm install --package-lock-only` in a copy outside the workspace so the root `package-lock.json` does not change. The runtime part was tested this way: a `package.json` with only `ldapts` and the `zod` peer dependency gave a shrinkwrap with `ldapts` 9.2.0, `strict-event-emitter-types` 2.0.0 and `zod` 4.6.7 (peer), and `npm ci --omit=dev --ignore-scripts --offline` installed it. Another way is to publish without `devDependencies` in the packed `package.json`, then the runtime-only file is enough.
+A new version of `ldapts` reaches users only with a new release of this package.
 
 ## Manual check (a person, with a real directory)
 
