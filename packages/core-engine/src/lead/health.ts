@@ -22,11 +22,19 @@ export function noProgressReason(loop: FixLoop): string | undefined {
 /** The result of the cost check before an agent unit starts (AC-703.5). */
 export type BudgetCheck = { status: 'ok' } | { status: 'over'; reason: string } | { status: 'not-verified' };
 
-/** Checks that the story cost plus the cost limit of one agent unit stays under `limits.maxStoryCostUsd`. */
-export function budgetCheck(story: Pick<LeadStory, 'costUsd'>, unit: Pick<ReadyUnit, 'agent' | 'local'>, cfg: Pick<LeadConfig, 'costReport' | 'agentMaxCostUsd' | 'maxStoryCostUsd' | 'localModel'>): BudgetCheck {
-  if (!unit.agent || cfg.localModel === true || unit.local === true) return { status: 'ok' };
+/** True when a unit can cost money: it runs an agent, and not on a local model. */
+export function costsMoney(unit: Pick<ReadyUnit, 'agent' | 'local'>, cfg: Pick<LeadConfig, 'localModel'>): boolean {
+  return unit.agent && cfg.localModel !== true && unit.local !== true;
+}
+
+/**
+ * Checks that the story cost plus the cost limit of one agent unit stays under `limits.maxStoryCostUsd`. `others` is the number
+ * of agent units of the story that run or start now. Their cost is not in the story cost yet, so their limits are added too.
+ */
+export function budgetCheck(story: Pick<LeadStory, 'costUsd'>, unit: Pick<ReadyUnit, 'agent' | 'local'>, cfg: Pick<LeadConfig, 'costReport' | 'agentMaxCostUsd' | 'maxStoryCostUsd' | 'localModel'>, others = 0): BudgetCheck {
+  if (!costsMoney(unit, cfg)) return { status: 'ok' };
   if (!cfg.costReport) return { status: 'not-verified' };
-  const worst = story.costUsd + cfg.agentMaxCostUsd;
+  const worst = story.costUsd + (others + 1) * cfg.agentMaxCostUsd;
   if (worst <= cfg.maxStoryCostUsd) return { status: 'ok' };
   const reason = `The story cost is ${story.costUsd.toFixed(2)} USD. One more agent unit can cost ${cfg.agentMaxCostUsd.toFixed(2)} USD, which is over the limit of ${cfg.maxStoryCostUsd.toFixed(2)} USD.`;
   return { status: 'over', reason };

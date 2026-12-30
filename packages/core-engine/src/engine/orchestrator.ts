@@ -414,7 +414,7 @@ export class Orchestrator {
 
   #launch(unit: ReadyUnit): void {
     const { engine } = this;
-    const controller = engine.running.begin({ id: unit.id, storyKey: unit.storyKey, agent: unit.agent, needs: unit.needs, startedAt: engine.options.clock.now().toISOString(), ...(unit.partNumber === undefined ? {} : { partNumber: unit.partNumber }) });
+    const controller = engine.running.begin({ id: unit.id, storyKey: unit.storyKey, agent: unit.agent, needs: unit.needs, ...(unit.local === true ? { local: true } : {}), startedAt: engine.options.clock.now().toISOString(), ...(unit.partNumber === undefined ? {} : { partNumber: unit.partNumber }) });
     this.#runner.started(unit);
     const task = runLaunchedUnit(engine, unit, controller.signal, this.#shared.discarded)
       .then((systems) => {

@@ -41,7 +41,7 @@ export class RunningUnits {
   }
 
   list(): RunningUnit[] {
-    return [...this.#entries.values()].map((entry) => ({ id: entry.id, storyKey: entry.storyKey, agent: entry.agent, needs: entry.needs, ...(entry.partNumber === undefined ? {} : { partNumber: entry.partNumber }), ...(entry.startedAt === undefined ? {} : { startedAt: entry.startedAt }) }));
+    return [...this.#entries.values()].map((entry) => ({ id: entry.id, storyKey: entry.storyKey, agent: entry.agent, needs: entry.needs, ...(entry.local === true ? { local: true } : {}), ...(entry.partNumber === undefined ? {} : { partNumber: entry.partNumber }), ...(entry.startedAt === undefined ? {} : { startedAt: entry.startedAt }) }));
   }
 
   /** Stops one unit. */
