@@ -138,7 +138,7 @@ The probe is a short check of the server before any agent run. It sends only `GE
 2. `GET <baseUrl>/v1/models`. The answer gives the served models and, for Splash, the context size.
 3. `GET <baseUrl>/status`, for `splash` only. This request is best effort. A failure of it never stops the start.
 
-Each request has a time limit of 5 seconds and no retry. The probe runs at most once in a process. A running `serve` does not probe again and does not watch the server.
+Each request has a time limit of 5 seconds and no retry. The probe follows no redirect, so the API key goes only to the server of `baseUrl`. A redirect of `/health` or `/v1/models` stops the start with `answered HTTP 302` (or another redirect status), so set `baseUrl` to the final address. The probe runs at most once in a process. A running `serve` does not probe again and does not watch the server.
 
 | Command | Probe |
 |---|---|
