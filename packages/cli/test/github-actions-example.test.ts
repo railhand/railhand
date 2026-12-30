@@ -385,8 +385,10 @@ test('TC-1003 a review only starts a run on the default branch, so no job works 
   assert.match(condition, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.deepEqual(review.permissions, { actions: 'write' });
   assert.deepEqual(review.steps.map((step) => step.uses), [undefined]);
-  assert.deepEqual(review.steps[0]?.env, { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}', GH_REPO: '${{ github.repository }}' });
-  assert.equal(review.steps[0]?.run?.trim(), 'gh workflow run railhand.yml');
+  const start = review.steps[0];
+  assert.ok(start !== undefined);
+  assert.deepEqual(start.env, { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}', GH_REPO: '${{ github.repository }}' });
+  assert.equal(start.run?.trim(), 'gh workflow run railhand.yml');
 });
 
 test('TC-1003 the upload takes log files only, never a run folder with the prompts and the story text', () => {
