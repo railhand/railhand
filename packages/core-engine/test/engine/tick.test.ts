@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { OrchError } from '@railhand/core-api';
 import { buildSubTaskInput } from '@railhand/core-testkit';
 import { saveOutcome } from '../../src/actions/outcomes.ts';
+import { scanRunningUnits } from '../../src/lead/crash.ts';
 import { writeRequest } from '../../src/work/requests.ts';
 import { buildPartRecord, review, question, KEY } from '../builders.ts';
 import { buildRecord, makeEngine } from './helpers.ts';
@@ -239,4 +240,25 @@ test('a failed unit does not reset the breaker of its system, and a unit that en
   await h.orch.tick();
   await h.orch.settled();
   assert.equal(failuresOfAgent(), 0);
+});
+
+test('a knowledge step that a killed process left is known as a running unit, so its restarts are counted', async (t) => {
+  const step = Promise.withResolvers<{ status: 'blocked'; reason: string }>();
+  const entered = Promise.withResolvers<undefined>();
+  // Registered before the hook of `makeEngine`, so it runs first and a step that still waits cannot block the stop of the engine.
+  t.after(() => {
+    step.resolve({ status: 'blocked', reason: 'end of the test' });
+  });
+  const h = await makeEngine(t);
+  h.knowledge.prepare = () => {
+    entered.resolve(undefined);
+    return step.promise;
+  };
+  await h.addStory(buildRecord('ANALYZING'));
+  await h.orch.tick();
+  await entered.promise;
+  assert.deepEqual(await scanRunningUnits(h.workDir), [`${KEY}:knowledge:1`]);
+  step.resolve({ status: 'blocked', reason: 'the repository cannot be read' });
+  await h.orch.settled();
+  assert.deepEqual(await scanRunningUnits(h.workDir), []);
 });

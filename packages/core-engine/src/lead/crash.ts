@@ -14,7 +14,7 @@ export function runningUnitsOf(events: readonly RunLogEvent[]): string[] {
   for (const event of events) {
     const unit = event.unit;
     if (typeof unit !== 'string') continue;
-    if (event.kind === 'agent-run') running.add(unit);
+    if (event.kind === 'agent-run' || event.kind === 'unit-start') running.add(unit);
     if (event.kind === 'agent-run-end' || event.kind === 'unit-end') running.delete(unit);
   }
   return [...running];
