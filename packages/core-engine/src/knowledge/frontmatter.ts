@@ -1,4 +1,5 @@
 import { stringify } from 'yaml';
+import type { SchemaOptions } from 'yaml';
 import { splitFrontMatter } from '../prompts/front-matter.ts';
 import type { KnowledgeMeta } from './types.ts';
 
@@ -10,11 +11,20 @@ export interface Document {
 
 const META_KEYS = ['type', 'kind', 'repository', 'created', 'updated', 'validated', 'sourceCommit', 'inputsHash', 'technology', 'technologyVersion', 'provider', 'libraryFiles'];
 
-/** Splits a file into front matter and body. Returns `undefined` when the file has no valid front matter. */
+/** Reads YAML without numbers with a dot, so a version such as `3.10` stays the text "3.10" and does not become 3.1. */
+const DOT_NUMBERS_AS_TEXT: SchemaOptions = { customTags: (tags) => tags.filter((tag) => typeof tag === 'string' || tag.tag !== 'tag:yaml.org,2002:float') };
+
+/**
+ * Splits a file into front matter and body. Returns `undefined` when the file has no valid front matter.
+ * A number with a dot is read as text (see `DOT_NUMBERS_AS_TEXT`). The `timeouts` are minutes, so they stay numbers.
+ */
 export function parseDocument(text: string): Document | undefined {
-  const { data, body, error } = splitFrontMatter(text.replaceAll('\r\n', '\n'));
+  const normal = text.replaceAll('\r\n', '\n');
+  const { data, body, error } = splitFrontMatter(normal, DOT_NUMBERS_AS_TEXT);
   if (error !== undefined || typeof data !== 'object' || data === null || Array.isArray(data)) return undefined;
-  return { data: data as Record<string, unknown>, body };
+  const record = data as Record<string, unknown>;
+  if ('timeouts' in record) record.timeouts = (splitFrontMatter(normal).data as Record<string, unknown>).timeouts;
+  return { data: record, body };
 }
 
 /** Writes front matter and body as one text. */

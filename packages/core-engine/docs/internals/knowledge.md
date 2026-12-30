@@ -20,6 +20,8 @@ For each repository the step keeps a folder `<workDir>/repos/<repository>/knowle
 
 The engine always sets the front matter keys `type`, `kind`, `repository`, `created`, `updated`, `validated`, `sourceCommit` and `inputsHash`, whatever the agent wrote. A new or changed profile has `verified: false` until `fullCheck` passes.
 
+In the front matter of a knowledge file a number with a dot is read as text, so `version: 3.10` stays `3.10`. Only `timeouts` are numbers.
+
 ## The steps of `prepare`
 
 `KnowledgeService.prepare(repo, story)` is the one entry point of the workflow. It takes a lock for the repository, so two refreshes of one repository run one after the other.
