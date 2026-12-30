@@ -1,5 +1,5 @@
 import type { IncomingMessage } from 'node:http';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 
 const MAPPED_IPV4 = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/;
 
@@ -7,6 +7,17 @@ const MAPPED_IPV4 = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/;
 function normalize(address: string): string {
   const text = address.trim().toLowerCase();
   return MAPPED_IPV4.exec(text)?.[1] ?? text;
+}
+
+function typeOf(address: string): 'ipv4' | 'ipv6' {
+  return isIP(address) === 6 ? 'ipv6' : 'ipv4';
+}
+
+/** A test for "is this address a listed proxy". It compares addresses, not texts, so every IPv6 form of a proxy matches. */
+function proxyCheck(trustedProxies: readonly string[]): (address: string) => boolean {
+  const list = new BlockList();
+  for (const proxy of trustedProxies.map(normalize)) list.addAddress(proxy, typeOf(proxy));
+  return (address) => isIP(address) !== 0 && list.check(address, typeOf(address));
 }
 
 /**
@@ -18,12 +29,12 @@ function normalize(address: string): string {
  */
 export function clientAddress(socketAddress: string | undefined, forwardedFor: string | undefined, trustedProxies: readonly string[]): string | undefined {
   if (socketAddress === undefined) return undefined;
-  const proxies = new Set(trustedProxies.map(normalize));
-  if (forwardedFor === undefined || !proxies.has(normalize(socketAddress))) return socketAddress;
+  const isProxy = proxyCheck(trustedProxies);
+  if (forwardedFor === undefined || !isProxy(normalize(socketAddress))) return socketAddress;
   const entries = forwardedFor.split(',').map(normalize);
   for (let index = entries.length - 1; index >= 0; index--) {
     const entry = entries[index] ?? '';
-    if (proxies.has(entry)) continue;
+    if (isProxy(entry)) continue;
     return isIP(entry) === 0 ? socketAddress : entry;
   }
   return socketAddress;
