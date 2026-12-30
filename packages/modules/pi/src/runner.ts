@@ -1,5 +1,5 @@
 import { createWriteStream } from 'node:fs';
-import { chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext } from '@railhand/core-api';
 import { agentDirOf, buildArgs, hasToolsFor, usesAgentDir, type PiArgsConfig } from './args.ts';
@@ -110,9 +110,14 @@ function checkInput(options: PiRunnerOptions, input: AgentRunInput): void {
   if (options.authEnv !== undefined && input.localModel === undefined && noModel) throw ctx.error('permanent', NEEDS_MODEL);
 }
 
-/** Makes `<runDir>/pi-agent` private and, for a local model, writes `models.json` (AC-1311.2, AC-1312.1). */
+/**
+ * Makes an empty private `<runDir>/pi-agent` and, for a local model, writes `models.json` (AC-1311.2, AC-1312.1).
+ * The agent of an earlier try of the unit can write this path. A link would lead the writes out of the run folder, and `pi`
+ * would load old files. So the path is removed first. `rm` removes a link and never its target.
+ */
 async function prepareAgentDir(options: PiRunnerOptions, input: AgentRunInput): Promise<void> {
   const dir = agentDirOf(input.runDir);
+  await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true, mode: 0o700 });
   if (process.platform !== 'win32') await chmod(dir, 0o700);
   if (input.localModel !== undefined) {

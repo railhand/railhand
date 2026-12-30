@@ -39,7 +39,7 @@ Legend: green is the module, yellow is files and logs, pink is the `pi` run, red
 
 1. The engine gives the module the run directory, the prompt file, the checkout folder, the model, the limits and a short environment. For a local model it also gives the target of the server.
 2. The module checks the input. It starts no process for a run that cannot work.
-3. The module makes the folder `<run directory>/pi-agent` when the run needs it. For a local model it writes `models.json` there.
+3. The module makes an empty folder `<run directory>/pi-agent` when the run needs it. For a local model it writes `models.json` there.
 4. The module starts `pi` in the checkout. It sends the prompt on standard input.
 5. Each line of output goes to the engine and to the parser. It also goes to `agent.log`, except the streamed pieces of the types `message_update` and `tool_execution_update`. The module hides secrets in each line before it writes it to the file. After the run, the engine hides secrets in the whole file again.
 6. When the process ends, the module maps the facts to a result. The engine then reads `result.json` that the agent wrote, and runs its own checks.
@@ -113,7 +113,7 @@ The module writes three kinds of files and keeps no data of its own.
 |---|---|---|
 | `<run directory>/prompt.md` | Engine | The prompt. The module reads it and sends it unchanged. |
 | `<run directory>/agent.log` | Module | The lines that `pi` wrote to standard output and standard error, without the streamed pieces. A later line holds the full text, so the log shows finished messages and tool calls. |
-| `<run directory>/pi-agent/` | Module | A private folder (mode 700) for a local model or for `pi.authEnv`. For a local model it holds `models.json`. |
+| `<run directory>/pi-agent/` | Module | A private folder (mode 700) for a local model or for `pi.authEnv`. The module removes what was at this path before each run, also a link. For a local model it then holds `models.json`. |
 | `<run directory>/result.json` | The agent | The answer of the agent. The engine reads and checks it. |
 
 The module writes nothing outside the run directory.
