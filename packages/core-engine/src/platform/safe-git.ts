@@ -1,6 +1,7 @@
 import { OrchError } from '@railhand/core-api';
 import { runGit } from './git.ts';
 import type { RunGitOptions } from './git.ts';
+import { assertSafeNestedRepositories } from './nested-repositories.ts';
 
 /**
  * `git` calls of the orchestrator in a checkout that an agent could write (D-29, D-37).
@@ -8,6 +9,7 @@ import type { RunGitOptions } from './git.ts';
  * `status` or `reset` would then run that code with the push token in the environment.
  * `safeGit` turns off every known way to run a program from repository config, ignores `.git/hooks`
  * and turns off the hooks that are set in any config (git 2.54 and newer).
+ * It does not run a command that looks into a nested repository which could run a program itself.
  */
 
 const NULL_DEVICE = process.platform === 'win32' ? 'NUL' : '/dev/null';
@@ -25,6 +27,8 @@ const STATIC_CONFIG: [string, string][] = [
   ['protocol.ext.allow', 'never'],
   ['protocol.git.allow', 'never'],
   ['submodule.recurse', 'false'],
+  // Other values start a second `git diff` inside a submodule, which runs `diff.external` of its config.
+  ['diff.submodule', 'short'],
   // Windows limits a path to 260 characters without this. Other systems ignore it.
   ['core.longpaths', 'true'],
   // A proxy or a changed global config must not read the token header of a fetch or a push (AC-606.7).
@@ -48,6 +52,8 @@ const SAFE_ENV: Record<string, string> = {
 
 const DIFF_FLAGS = ['--no-ext-diff', '--no-textconv'];
 const FLAGS: Record<string, string[] | undefined> = {
+  // Without this a checkout reports local changes, and for that it looks into a nested repository that it just added.
+  checkout: ['--quiet'],
   diff: DIFF_FLAGS,
   log: DIFF_FLAGS,
   show: DIFF_FLAGS,
@@ -98,6 +104,21 @@ const ANY_SCOPE_RULES: Rules = [
   [/^hook\..+\.(command|event)$/i, disabledHook],
   [/^http\..+\.sslverify$/i, (key) => [[key, 'true']]],
 ];
+
+/**
+ * Keys of a nested repository that let the `git` inside it run a program: the keys above, hooks from config, and
+ * `remote.<name>.uploadpack`, which a partial clone runs to get a missing object.
+ */
+const NESTED_KEYS: readonly RegExp[] = [...RULES.map(([pattern]) => pattern), /^hook\..+\.(command|event)$/i, /^remote\..+\.uploadpack$/i];
+
+/**
+ * Commands that never look into a nested repository. Before every other command `safeGit` checks the nested
+ * repositories, so a command that is missing here is checked (fail closed).
+ */
+const NEVER_ENTERS: ReadonlySet<string> = new Set([
+  'branch', 'cat-file', 'clone', 'config', 'fetch', 'for-each-ref', 'log', 'ls-files', 'ls-remote', 'ls-tree',
+  'merge-base', 'push', 'remote', 'rev-list', 'rev-parse', 'show', 'symbolic-ref', 'update-ref',
+]);
 
 /** A proxy or a CA file of the repository config could let a local proxy read the token header. */
 const NETWORK_KEY = /^(http\.(.+\.)?(proxy|sslcainfo|sslcapath)|remote\..+\.proxy)$/i;
@@ -217,6 +238,12 @@ export function localGitEnv(env: Record<string, string> | undefined): Record<str
   return Object.fromEntries(Object.entries(env).filter(([name]) => !AUTH_VARIABLE.test(name)));
 }
 
+/** Checks the nested repositories of the folder of a call. These `git` calls only read, and they never get the token. */
+function checkNested(statics: string[], options: RunGitOptions): Promise<void> {
+  const env = { ...localGitEnv(options.env), ...SAFE_ENV };
+  return assertSafeNestedRepositories(options.cwd ?? '.', NESTED_KEYS, (args, cwd) => runGit([...statics, ...args], { ...options, cwd, env }));
+}
+
 /** Like `runGit`, but safe for a checkout that an agent could write. Same options and errors as `runGit`. */
 export async function safeGit(args: string[], options: RunGitOptions = {}): Promise<string> {
   const statics = STATIC_CONFIG.flatMap(([key, value]) => ['-c', `${key}=${value}`]);
@@ -226,6 +253,7 @@ export async function safeGit(args: string[], options: RunGitOptions = {}): Prom
     ...neutralizeKeys(entries.map((entry) => entry.key), ANY_SCOPE_RULES),
   ];
   try {
+    if (!NEVER_ENTERS.has(args[subcommandIndex(args)] ?? '')) await checkNested(statics, options);
     return await runGit([...keptSystemConfig(entries), ...statics, ...dynamic, ...withFlags(args)], { ...options, env: { ...options.env, ...SAFE_ENV } });
   } catch (error) {
     // `runGit` names the first argument, which is `-c` here, so name the real subcommand again.
