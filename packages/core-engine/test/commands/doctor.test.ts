@@ -134,6 +134,14 @@ test('TC-227 doctor warns when only console is on and keeps the exit code', asyn
   assert.equal(quiet.code, normal.code);
 });
 
+test('TC-227 doctor prints console once when modules.notifiers names it, and still warns when it is the only one', async (t) => {
+  const named = await notifierLines(t, CONFIG.replace('modules: {', 'modules: { notifiers: [console],'));
+  assert.ok(named.lines.includes('Notifiers: console, markdown-attention'));
+  const quiet = await notifierLines(t, CONFIG.replace('modules: {', 'modules: { tracker: other, notifiers: [console],'));
+  assert.ok(quiet.lines.includes('Notifiers: console'));
+  assert.ok(quiet.lines.some((line) => line.startsWith('warning: No notifier except console is on.')));
+});
+
 /** An exec fake: `git --version`, `gitleaks version` and `git config user.name|user.email` with the given global identity. */
 function identityExec(identity: { name?: string; email?: string }): ExecFn {
   return (command, args) => {

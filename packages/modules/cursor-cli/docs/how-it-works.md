@@ -118,7 +118,7 @@ The module writes one file. It reads one file. It keeps no data of its own and w
 
 The run directory of a story is below `<workDir>/stories/<KEY>/logs/agents/`. The default `workDir` is `~/.railhand/work`. See the [troubleshooting page of the guide](../../../core-engine/docs/guide/troubleshooting.md#where-are-the-logs).
 
-The module creates `agent.log` empty at the start of a run. It appends each line at once, so a run that is stopped keeps its log. A write error of the log gives a warning and does not stop the run. After the run, the engine hides secrets in the file.
+The module creates `agent.log` empty at the start of a run. It appends each line at once, so a run that is stopped keeps its log. A write error of the log gives a warning and does not stop the run. The module hides secrets in each line before it writes the line. So a killed orchestrator leaves no plain token in the file. After the run, the engine hides secrets in the whole file again, also a secret of more than one line.
 
 ## Limits and safety
 

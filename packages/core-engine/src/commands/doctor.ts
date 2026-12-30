@@ -82,7 +82,8 @@ async function printTools(options: DoctorOptions, io: CommandIo): Promise<boolea
 
 /** Prints the notifiers that are on and a warning when only `console` is on (AC-212.2). */
 function printNotifiers(options: DoctorOptions, io: CommandIo): void {
-  const ids = notifierIds(options.prepared.loaded.config.modules);
+  // `console` is always on and is printed first, also when `modules.notifiers` names it.
+  const ids = notifierIds(options.prepared.loaded.config.modules).filter((id) => id !== 'console');
   io.out(`Notifiers: ${['console', ...ids].join(', ')}`);
   if (ids.length === 0) io.out('warning: No notifier except console is on. Nobody is told about a question, a spec to review or a blocked story. Name one in modules.notifiers.');
 }
