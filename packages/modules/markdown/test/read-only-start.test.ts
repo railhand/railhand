@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test';
 import { tempDir, testModuleContext } from '@railhand/core-testkit';
 import provider from '../src/index.ts';
 import { createRuntime } from '../src/runtime.ts';
-import { at, put, storyText } from './helpers.ts';
+import { at, put, read, storyText } from './helpers.ts';
 
 /** A folder that does not exist yet, in a temp folder that shows every file that is written. */
 async function setup(t: TestContext) {
@@ -42,6 +42,20 @@ test('TC-1118 the search for starts writes nothing, and the first poll of change
   assert.deepEqual(await readdir(home), []);
   assert.deepEqual(await tracker.listChanged(undefined), []);
   await assertReady(dir);
+});
+
+test('TC-1118 the search for starts writes nothing with a broken inbox file, and the poll of changes reports the file', async (t) => {
+  const { dir, dataDir, ctx, config } = await setup(t);
+  await put(dir, 'inbox/epic.md', storyText({ type: 'epic' }));
+  await put(dir, 'inbox/ok.md', storyText({ title: 'Fine' }));
+  const { tracker } = createRuntime(config, ctx);
+  assert.deepEqual((await tracker.findStarts()).map((start) => start.title), ['Fine']);
+  assert.deepEqual(await readdir(dir), ['inbox']);
+  assert.deepEqual(await readdir(dataDir), []);
+  assert.equal(ctx.logs.length, 0);
+  assert.deepEqual(await tracker.listChanged(undefined), []);
+  assert.match(await read(dir, 'ATTENTION.md'), /inbox\/epic\.md/);
+  assert.deepEqual(ctx.logs.map((entry) => entry.level), ['warn']);
 });
 
 test('TC-1118 start and review make the folder ready before they write the inbox file', async (t) => {

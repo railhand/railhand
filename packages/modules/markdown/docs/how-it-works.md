@@ -11,7 +11,7 @@ Figure: the path of one story through the folder, from the inbox to the archive.
 ```mermaid
 flowchart TB
   A[you put a story file in inbox]:::person --> B[findStarts reads it]:::module
-  B -->|front matter not valid| X[reason in ATTENTION.md]:::blocked
+  B -->|front matter not valid| X[next poll writes the reason to ATTENTION.md]:::blocked
   B -->|status ready| C[acceptStart moves it to the stories folder]:::module
   C --> D[engine saves state.json and status.md]:::core
   D --> E[engine posts questions or the spec]:::core
@@ -44,7 +44,7 @@ The engine calls the adapters of the module. This section groups the methods of 
 
 ### Start a story
 
-The method `findStarts` reads each `.md` file of `inbox/`. It returns a start request for each valid file with `status: ready`. It writes nothing except the list of problems. A file with a wrong front matter stays in `inbox/` and gets a line in `ATTENTION.md`.
+The method `findStarts` reads each `.md` file of `inbox/`. It returns a start request for each valid file with `status: ready`. It writes nothing, so `run-once --list-due` and `run-once --dry-run` change no file. A file with a wrong front matter stays in `inbox/`, and the poll `listChanged` adds a line for it to `ATTENTION.md`.
 
 The method `acceptStart` takes one start request. It chooses the key (one more than the highest key in `stories/` and `archive/`), moves the file to `stories/<KEY>/story.md` and adds the key. When a request already has a key and the folder has a `story.md`, it returns the key and changes nothing. This helps after a crash.
 
@@ -60,7 +60,7 @@ The command `review <pull-request-url>` writes `inbox/review-<slug>.md` for the 
 
 ### Read and poll
 
-The method `listChanged` is the poll. It looks at the person files of each story and returns the keys that changed. It also moves old finished stories to `archive/`. It never throws for the content of a person file.
+The method `listChanged` is the poll. It looks at the person files of each story and returns the keys that changed. It also moves old finished stories to `archive/` and notes the inbox files that cannot be used. It never throws for the content of a person file.
 
 The method `readIssue` reads a story or a sub-task. The text is the body of `story.md`. The priority is a number from 1 (`highest`) to 5 (`lowest`). The comments are the files of `messages/`, and the attachments are the files of `files/`.
 
