@@ -52,5 +52,5 @@ Before a pull request also run `npm run check:repo` and `npm run build -w @railh
 - Every prompt keeps the three lines of "Rules for every run" (untrusted input, `result.json` only, never wait for a person). TC-2001 checks the exact text.
 - A prompt has at most 150 lines, a `SKILL.md` at most 500 lines, a role charter at most 15 lines.
 - Write plain English at B1 level. No long dash, no semicolon in prose, no web link. Write own text. When you copy text, add its license to `THIRD_PARTY_LICENSES.md` first.
-- A new required behavior in AC-2002.2 to AC-2002.9 needs a new line in `test/required-phrases.yaml`. Never remove a phrase to make a test pass. A person reviews the file.
+- A new required behavior in AC-2002.2 to AC-2002.12 needs a new line in `test/required-phrases.yaml`. Never remove a phrase to make a test pass. A person reviews the file.
 - Changing a prompt may change what the model does. The structure tests do not prove behavior. The manual evals TC-2208 to TC-2211 do.

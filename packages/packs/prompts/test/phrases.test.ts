@@ -18,18 +18,19 @@ function loadEntries(): Entry[] {
   assert.ok(Array.isArray(data) && data.length > 0, 'the list is empty');
   for (const entry of data) {
     assert.deepEqual(Object.keys(entry).sort(), ['ac', 'phrase', 'prompt']);
-    assert.match(entry.ac, /^AC-2002\.[2-9]$/);
+    assert.match(entry.ac, /^AC-2002\.([2-9]|1[0-2])$/);
     assert.ok(entry.phrase.length >= 3);
   }
   return data;
 }
 
-test('TC-2004 required-phrases.yaml names only prompts of the pack and covers AC-2002.2 to AC-2002.9', () => {
+test('TC-2004 required-phrases.yaml names only prompts of the pack and covers AC-2002.2 to AC-2002.12', () => {
   const entries = loadEntries();
   const ids = new Set(CATALOG.map((entry) => entry.id));
   for (const entry of entries) assert.ok(ids.has(entry.prompt), `unknown prompt ${entry.prompt}`);
   const covered = new Set(entries.map((entry) => entry.ac));
-  for (const ac of ['AC-2002.2', 'AC-2002.3', 'AC-2002.4', 'AC-2002.5', 'AC-2002.6', 'AC-2002.7', 'AC-2002.8', 'AC-2002.9']) {
+  for (let item = 2; item <= 12; item += 1) {
+    const ac = `AC-2002.${String(item)}`;
     assert.ok(covered.has(ac), `no phrase for ${ac}`);
   }
 });
