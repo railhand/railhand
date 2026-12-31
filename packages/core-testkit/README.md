@@ -224,7 +224,7 @@ Each port has `describe<Port>Contract(name, factory, options?)`, which registers
 | `describeDocsStoreContract` | `DocsStore` | `storyKey?` | links per part, same links on a second publish, `pending` decision |
 | `describeCodeHostContract` | `CodeHost` | `repo`, `head` (required), `base?`, `repositoryUrl?` (the web URL of the repository, to check `parseRepositoryUrl`) | repo info without credentials, draft PR flow, labels, reviews, URL parsing, errors are `OrchError` |
 | `describeRepoLocatorContract` | `RepoLocator` | `knownName?`, `hints?`, `readable?` | unknown name gives `undefined`, known name gives a folder, `readFile` refuses a path outside the repository and a missing file, and with `readable` it reads that file |
-| `describeAgentRunnerContract` | `(setup: { root, runDir, cwd }) => AgentRunner` | `promptId?` (default `contract-check`), `partNumber?`, `files?` | capabilities (`effortLevels` has levels or is not set), version, one scripted run that ends as `completed` or `crashed`, an aborted signal gives no `completed` run, nothing written outside `runDir` and `cwd` |
+| `describeAgentRunnerContract` | `(setup: { root, runDir, cwd }) => AgentRunner` | `promptId?` (default `contract-check`), `partNumber?`, `files?` | capabilities (`effortLevels` has levels or is not set), version, one scripted run that ends as `completed`, an aborted signal gives no `completed` run, nothing written outside `runDir` and `cwd` |
 | `describeNotifierContract` | `Notifier` | none | `id`, accepts notifications |
 | `describeLeadAdvisorContract` | `LeadAdvisor` | none | decision passes `LeadDecisionSchema`, action is allowed |
 | `describeWebUiContract` | `WebUi` | none | `start` gives an http URL, `stop` can be called (the URL is not called) |

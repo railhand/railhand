@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-08
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -26,6 +26,8 @@ Contract tests that every adapter of a port must pass, and fakes for the engine 
 - AC-901.3 THE `ModuleProvider` contract SHALL check that the default export passes `ModuleProviderSchema`, the manifest passes `ManifestSchema`, `configSchema` rejects an unknown key, and the plugin's `zod` major equals the core one.
 - AC-901.4 THE `CodeHost` contract SHALL check that a review made by `createReview` is in `listReviews` with its body, and that `parseRepositoryUrl` reads the web URL of a repository of the host (with and without `.git`) and refuses other text.
 - AC-901.5 THE `RepoLocator` contract SHALL check that `readFile` refuses a path outside the repository and a file that does not exist, and (option `readable`) that it gives the text of a known file.
+
+- AC-901.6 THE `AgentRunner` contract SHALL require that the scripted run ends with the status `completed`. Every other status, also `crashed`, SHALL fail the contract.
 
 #### FR-902 Fakes
 - AC-902.1 THE package SHALL export in-memory fakes that pass their own port contract: `FakeIssueTracker`, `FakeStateStore`, `FakeDocsStore`, `FakeCodeHost` (with a local bare git repository for push and PR branches), `FakeNotifier` (records notifications), `FakeAdvisor`. `FakeCodeHost` gives the bot reviews and the created reviews (ID `review-<n>`, author `railhand`) through `listReviews`.
@@ -77,6 +79,7 @@ steps:
 |---|---|---|---|---|
 | TC-901 | AC-901.1, AC-901.2, AC-902.1 | each fake | its port contract | all contract tests pass |
 | TC-902 | AC-901.2 | a broken tracker fake that creates a second sub-task | `describeIssueTrackerContract` | the idempotency test fails |
+| TC-909 | AC-901.6 | a runner whose scripted run ends as `crashed` | the `AgentRunner` contract | fails |
 | TC-903 | AC-901.3 | a provider whose schema accepts unknown keys | provider contract | fails |
 | TC-904 | AC-902.2 | scenario with a patch | fake run | the file in `cwd` changed, `result.json` written, cost reported |
 | TC-908 | AC-902.2, AC-902.4 | scenario with `implement-part#1` and `implement-part#2`, a `stateFile` | run part 1, create a new runner from the same files, run part 2 and then part 1 again | part 2 gets its own step, the second part 1 run gets the second step of `implement-part#1` |
@@ -88,7 +91,7 @@ steps:
 
 | FR | TC | Task |
 |---|---|---|
-| FR-901 | TC-901 to TC-903 | T-02 |
+| FR-901 | TC-901 to TC-903, TC-909 | T-02 |
 | FR-902 | TC-901, TC-904, TC-905, TC-908 | T-02 |
 | FR-903 | TC-906 | T-02 |
 | FR-904 | TC-907 | T-02 |
