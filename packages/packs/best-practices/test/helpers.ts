@@ -6,7 +6,7 @@ import { parseDocument } from '@railhand/core-engine';
 /** The folder of the pack (the folder that has `package.json`). */
 export const PACK_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-/** The 9 technologies (D-06 and `junit`, added on 2026-11-22) with the part of their rule IDs (`BP-<TECH>-NNN`) and their version model. */
+/** The technologies of AC-2101.1 with the part of their rule IDs (`BP-<TECH>-NNN`) and their version model. */
 export const TECHNOLOGIES: readonly { folder: string; tech: string; model: 'minor' | 'major' }[] = [
   { folder: 'kotlin', tech: 'KOTLIN', model: 'minor' },
   { folder: 'java', tech: 'JAVA', model: 'major' },
@@ -17,6 +17,16 @@ export const TECHNOLOGIES: readonly { folder: string; tech: string; model: 'mino
   { folder: 'javascript', tech: 'JAVASCRIPT', model: 'major' },
   { folder: 'typescript', tech: 'TYPESCRIPT', model: 'minor' },
   { folder: 'junit', tech: 'JUNIT', model: 'major' },
+  { folder: 'android', tech: 'ANDROID', model: 'major' },
+  { folder: 'angular', tech: 'ANGULAR', model: 'major' },
+  { folder: 'gradle', tech: 'GRADLE', model: 'major' },
+  { folder: 'ktor', tech: 'KTOR', model: 'major' },
+  { folder: 'maven', tech: 'MAVEN', model: 'major' },
+  { folder: 'micronaut', tech: 'MICRONAUT', model: 'major' },
+  { folder: 'nodejs', tech: 'NODEJS', model: 'major' },
+  { folder: 'quarkus', tech: 'QUARKUS', model: 'major' },
+  { folder: 'react', tech: 'REACT', model: 'major' },
+  { folder: 'vue', tech: 'VUE', model: 'major' },
 ];
 
 /** One Markdown file of the pack. */

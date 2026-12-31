@@ -14,7 +14,7 @@ function read(folder: string, file: string): string {
 }
 
 describe('TC-2101 structure of the pack', () => {
-  test('TC-2101 the pack has the 9 technology folders of D-06 and the owner decision for junit', () => {
+  test('TC-2101 the pack has the technology folders of AC-2101.1', () => {
     const folders = readdirSync(PACK_ROOT).filter((name) => statSync(join(PACK_ROOT, name)).isDirectory() && TECHNOLOGIES.some((item) => item.folder === name));
     assert.deepEqual(folders.sort(), TECHNOLOGIES.map((item) => item.folder).sort());
   });

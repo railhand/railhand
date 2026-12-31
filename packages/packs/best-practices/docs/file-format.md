@@ -13,6 +13,7 @@ packages/packs/best-practices/
     common.md     rules that are true for all lines
     2.3.md        rules of the line 2.3
     2.4.md        rules of the line 2.4
+    2.5.md        rules of the line 2.5
     history/      older line files, not read (not created yet)
 ```
 
@@ -72,8 +73,8 @@ A rule block starts with a heading of level 3, then the rule in full, then one `
 
 | File | Pattern of the ID | Example |
 |---|---|---|
-| `common.md` | `BP-<TECH>-NNN` | `BP-KOTLIN-001` |
-| line file | `BP-<TECH>-<LINE>-NNN` | `BP-KOTLIN-2.4-001` |
+| `common.md` | `BP-<TECH>-NNN` | `BP-KOTLIN-002` |
+| line file | `BP-<TECH>-<LINE>-NNN` | `BP-KOTLIN-2.4-009` |
 
 `<TECH>` is the folder name in capital letters without dashes. The folder `spring-boot` gives `SPRINGBOOT`. `<LINE>` is the line as written in `index.md`. `NNN` has three digits.
 
@@ -82,7 +83,7 @@ The pack tests require this:
 - Each ID matches the pattern of its file exactly.
 - Each `###` heading of a rule file is a rule heading with such an ID and a title.
 - The only `##` headings of a rule file are `## Rules` and `## Change log`.
-- An ID is unique in the whole pack. Never reuse the number of a removed rule.
+- An ID is unique in the whole pack. Never reuse the number of a removed rule, and never change the topic of a rule ID, because a team replaces a rule by its ID.
 - A `common.md` has at least 8 rules. A line file has at least 3 rules.
 - Each rule has a line that starts with `Good:` and a line that starts with `Bad:`.
 
@@ -91,6 +92,7 @@ The `Good:` and `Bad:` lines are short. They use inline code and not a code fenc
 ## Size, links and secrets
 
 - A file has at most 20 KB. This is the limit of AC-2102.1, and the pack tests use 20. The merged file of a repository may have twice `knowledge.maxFileKb`.
+- Keep files compact: `common.md` at most about 12 KB and a line file at most about 8 KB. These are guidelines and no check reads them.
 - A file has no `http://` and no `https://` text, also not in code. Name a source in words.
 - A file has no secret. The pack test looks for common key patterns. The engine also runs `gitleaks dir` when it saves a file.
 - The pack tests also reject the long dash.

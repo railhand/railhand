@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Best-practices rules for 9 technologies as Markdown files, with no code.
+Best-practices rules for 19 technologies as Markdown files, with no code.
 
 Milestone: M1. Spec: `../../../docs/spec/packages/best-practices-pack.md`. Read the spec note before you change anything here.
 
@@ -20,7 +20,7 @@ Milestone: M1. Spec: `../../../docs/spec/packages/best-practices-pack.md`. Read 
 ## Layout
 
 - `<technology>/index.md`, `common.md`, `<line>.md`, `history/` (older files, ignored by the library module)
-- Technologies: `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript`, `junit`
+- Technologies: `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript`, `junit`, `android`, `angular`, `gradle`, `ktor`, `maven`, `micronaut`, `nodejs`, `quarkus`, `react` and `vue`. The prompt `analyze-repository` of the prompt pack names each of them.
 - Rule IDs: `BP-<TECH>-NNN` (common) and `BP-<TECH>-<LINE>-NNN` (line file). Each rule has a `Good:` and a `Bad:` line.
 - `test/structure.test.ts` (TC-2101), `test/checks.test.ts` and `test/provider.test.ts` (TC-2103), `test/helpers.ts`
 
@@ -48,4 +48,5 @@ Before a pull request also run `npm run check:repo` and `npm run build -w @railh
 - Docs and comments use plain English at B1 level. No long dash, no semicolons in prose.
 - Update `README.md` (config block, credentials, doctor, limits, troubleshooting, example, chosen details) and this file when you change the package.
 - A content change needs a person to review it (TC-2104). See the review steps in `README.md`.
-- One file is at most 20 KB. Write a content file in one piece of under 150 lines.
+- One file is at most 20 KB. Keep `common.md` at most about 12 KB and a line file at most about 8 KB.
+- Never reuse the ID of a removed rule, and never change the topic of a rule ID.

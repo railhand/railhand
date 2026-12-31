@@ -76,7 +76,7 @@ Reading order:
 | D-03 | Login plugin `auth-oidc` (module ID `oidc`) for any OIDC provider | A plugin named after one identity vendor | No vendor name, the protocol is standard |
 | D-04 | End-to-end tests with a scripted fake agent and a fake code host on fixture repositories. A real agent smoke run is a manual check per milestone | Real agent in CI, public sample repositories | Deterministic, free CI |
 | D-05 | One repository with npm workspaces, split into four repositories before 1.0 | Four repositories from the start | No publish cycle between core and modules during development |
-| D-06 | The first best-practices pack has all 8 technologies in M1 | 3 technologies first | User decision |
+| D-06 | The first best-practices pack has all 8 technologies in M1. Later `junit` and then `android`, `angular`, `gradle`, `ktor`, `maven`, `micronaut`, `nodejs`, `quarkus`, `react` and `vue` were added, so the pack has 19 technologies (AC-2101.1) | 3 technologies first | User decision |
 | D-07 | Own coverage: at least 90 % lines and 80 % branches per package | 85/75, 80/70 | User decision, same bar as the new-code gate |
 | D-08 | Manual smoke passes when one feature and one bug story per JVM fixture repository reach `HUMAN_REVIEW`, all gates `PASSED` or `NOT_VERIFIED`, at most 3 fix rounds per loop, at most 10 USD per story | 1 story per repository, no numeric bar | Checks both story types with a real model |
 | D-09 | Code size limits as lint errors: 400 lines per file, 80 lines per function, complexity 15 | 300/60/10, no limits | User decision |

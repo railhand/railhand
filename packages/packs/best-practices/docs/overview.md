@@ -16,17 +16,27 @@ The pack has one folder for each technology in the root of the package. Each fol
 
 | Folder | Version model | Lines | Latest checked |
 |---|---|---|---|
-| `kotlin` | minor | 2.3, 2.4 | 2.4.21 |
-| `java` | major | 21, 25 | 25 |
-| `spring-boot` | minor | 3.5, 4.0, 4.1, 4.2 | 4.2.0 |
+| `kotlin` | minor | 2.3, 2.4, 2.5 | 2.5.0 |
+| `java` | major | 17, 21, 25 | 25 |
+| `spring-boot` | minor | 3.5, 4.0, 4.1, 4.2 | 4.2.1 |
 | `grpc` | minor | 1.85, 1.86 | 1.86.0 |
-| `webflux` | minor | 6.2, 7.0, 7.1 (Spring Framework) | 7.1 |
-| `python` | minor | 3.13, 3.14, 3.15 | 3.15.2 |
+| `webflux` | minor | 6.2, 7.0, 7.1 (Spring Framework) | 7.1.1 |
+| `python` | minor | 3.11, 3.12, 3.13, 3.14, 3.15 | 3.15.3 |
 | `javascript` | major | 2024, 2025, 2026 (ECMAScript editions) | 2026 |
-| `typescript` | minor | 5.9, 6.0, 7.0 | 7.0.2 |
+| `typescript` | minor | 5.9, 6.0, 7.0, 7.1 | 7.1.2 |
 | `junit` | major | 5, 6 | 6.1.3 |
+| `android` | major | 36, 37 (`targetSdk` API level) | 37.2 |
+| `angular` | major | 21, 22 | 22.3.4 |
+| `gradle` | major | 8, 9 | 9.9.4 |
+| `ktor` | major | 3 | 3.6.3 |
+| `maven` | major | 3 | 3.10.3 |
+| `micronaut` | major | 4, 5 (Micronaut platform) | 5.2.11 |
+| `nodejs` | major | 22, 24, 26 | 26.15.1 |
+| `quarkus` | major | 3, 4 (Quarkus platform) | 4.0.2.1 |
+| `react` | major | 18, 19 | 19.3.1 |
+| `vue` | major | 3 | 3.5.48 |
 
-The pack has about 390 rules in total. The model `minor` takes two numbers of a version, such as `4.1` from 4.1.3. The model `major` takes the first number. The file `common.md` holds the rules that are true for all lines. A file of a line holds what is new, deprecated, removed or changed in that line.
+The pack has about 900 rules in total. A common file is at most about 12 KB and a line file at most about 8 KB, so that the prompts stay small. The model `minor` takes two numbers of a version, such as `4.1` from 4.1.3. The model `major` takes the first number. The file `common.md` holds the rules that are true for all lines. A file of a line holds what is new, deprecated, removed or changed in that line.
 
 ## How the rules reach an agent
 
@@ -56,7 +66,7 @@ These facts come from the code of the module and of the engine:
 1. The module lists each file `<technology>/<file>.md` with its `updated` date. It ignores the folders `history` and `docs`.
 2. By default, the module reads the installed package named in `bestPracticesLibrary.pack`. The default is `@railhand/best-practices`. In `local` mode, the key `bestPracticesLibrary.dir` can name a folder instead. Only then can the module write files.
 3. When `bestPracticesLibrary.overrideDir` is set, a rule in that folder replaces the rule with the same ID in the pack. A rule that exists only in your folder is not added.
-4. The knowledge step reads the technologies and versions from `profile.md` of the repository. It uses at most `bestPractices.maxTechnologies` of them. The default is 6.
+4. The knowledge step reads the technologies and versions from `profile.md` of the repository. A technology gets rules only when its name in the profile is exactly the folder name. The step uses at most `bestPractices.maxTechnologies` of them, from the start of the list. The default is 6.
 5. For each technology, it picks the line from `index.md`. A line counts only when it is in `lines` and has its file. It joins the rules of `common.md` and the rules of that line into `best-practices/<technology>.md` of the repository.
 6. When the line has no file, the step uses the newest older line. When no older line exists, it uses only `common.md`. In both cases it sends a notice with the command `railhand best-practices update <technology> --version <line>`.
 7. The step merges again when the list of source files, their `updated` dates or the merged rules change. So a changed rule in `overrideDir` reaches a repository also without a new date. In the pack, give a changed file a new `updated` date, because `bestPractices.maxAge` reads it.
@@ -66,7 +76,7 @@ The config key `modules.bestPractices` has the default `library`. The value `non
 
 ## Status of the content
 
-An agent wrote the first version of the content from public official documentation. A person must review it before the rules are trusted. This manual review is test case TC-2104. Until a person approves the content in a pull request, treat the rules as a draft.
+Agents wrote the content from public official documentation. A person must review it before the rules are trusted. This manual review is test case TC-2104. The content of 2027-01-02 has no review by a person yet. Until a person approves it in a pull request, treat the rules as a draft.
 
 The automatic tests check the structure, the IDs, the size, links and secrets. They cannot check that a rule is correct. The steps of the review are in the section "Review steps" of the [README](../README.md).
 

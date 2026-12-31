@@ -1,6 +1,6 @@
 ---
 id: analyze-repository
-version: 9
+version: 10
 description: Learns a repository and writes its profile, standards, limitations and glossary
 role: architect
 skills: []
@@ -27,17 +27,38 @@ Every one of the four files, the profile too, ends with the section `## Change l
 
 Give the full Markdown of each file in `result.json`. Each file starts with YAML front matter that has `type: repo-knowledge` and `kind` (`profile`, `standards`, `limitations` or `glossary`). The orchestrator sets `repository`, `created`, `updated`, `validated`, `sourceCommit` and `inputsHash`.
 
-1. `profile`: the front matter has `languages`, `buildTool`, `technologies` (name and version. Name a technology like the folders of the best-practices library when it has one: `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript` and `junit`. For JUnit give the version of the JUnit Jupiter artifact. For Kotlin give the version of the Kotlin compiler or of the Kotlin Gradle or Maven plugin, never the version of a Kotlin library such as `kotlin-stdlib-common` or `kotlinx-coroutines`, because a library can be older than the compiler. For JavaScript give the ECMAScript edition year (for example `2025`) when a repository file states it, or an empty text when only the Node.js runtime version is given (put Node.js in `tools`)), `tools` (name, command as a list, expected version text), `env` (a map of `NAME: value`, write `env: {}` when the build needs no variable, never a list), `commands` (the keys `install`, `format`, `lint`, `build`, `fastTest`, `fullCheck`, `architecture`, `complexity` and `licenses`. `install` installs the dependencies needed before the checks. Take it from a repository file. When a lock file gives the package manager and the repository has no written install command, use its standard non-interactive install command, for example `npm ci --ignore-scripts`, and state that choice in the profile text. Each value is one command, a text or a list of strings, never a map. `fastTest` may use `{module}`. An unknown command is an empty text), `modules` (the module folders relative to the repository root, `.` for the root module, used for `{module}`), `coverageReport`, `coverageFormat`, `testResults`, `skipTests`, `protectedPaths`, `generatedPaths`, `commitFormat` and `autonomy`. The text lists modules, frameworks, test frameworks and code generation.
+1. `profile`: the front matter has `languages`, `buildTool`, `technologies` (name and version, see the section "Technologies"), `tools` (name, command as a list, expected version text), `env` (a map of `NAME: value`, write `env: {}` when the build needs no variable, never a list), `commands` (the keys `install`, `format`, `lint`, `build`, `fastTest`, `fullCheck`, `architecture`, `complexity` and `licenses`. `install` installs the dependencies needed before the checks. Take it from a repository file. When a lock file gives the package manager and the repository has no written install command, use its standard non-interactive install command, for example `npm ci --ignore-scripts`, and state that choice in the profile text. Each value is one command, a text or a list of strings, never a map. `fastTest` may use `{module}`. An unknown command is an empty text), `modules` (the module folders relative to the repository root, `.` for the root module, used for `{module}`), `coverageReport`, `coverageFormat`, `testResults`, `skipTests`, `protectedPaths`, `generatedPaths`, `commitFormat` and `autonomy`. The text lists modules, frameworks, test frameworks and code generation.
 2. `standards`: the rules of the formatter, linter, coverage and architecture checks, in full, and the conventions that you see in the code.
 3. `limitations`: what an agent must not do. Include version pins, newer language features and libraries that are not allowed, protected and generated files, tests that need an external environment, and every "must" and "must not" rule of the AI instruction files.
 4. `glossary`: the domain terms with a short definition and the names that the code uses for them.
+
+## Technologies
+
+The orchestrator adds best practices only when a `name` is exactly a folder name of the best-practices library. The library has these: `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript`, `junit`, `android`, `angular`, `gradle`, `ktor`, `maven`, `micronaut`, `nodejs`, `quarkus`, `react` and `vue`. Write `nodejs` and not `node.js`. Give another technology its usual name. List the technologies of the library before all other ones.
+
+Order the list by importance: languages and frameworks first, then build tools and runtimes. Only the first entries get best practices (`bestPractices.maxTechnologies`).
+
+The `version` is only the version number, for example `21` or `4.1.3`, or an empty text when you do not know it. Never write a phrase or a range there (for `>=22` write `22`, for `^19.1.0` write `19.1.0`). A lock file is better than a range. Write the source of the version in the body of the profile.
+
+- `kotlin`: the compiler or the Kotlin Gradle or Maven plugin, never a library such as `kotlin-stdlib-common` or `kotlinx-coroutines`, because a library can be older than the compiler.
+- `junit`: the JUnit Jupiter artifact.
+- `java`: the version that the build compiles for (`release` or the toolchain), not the JDK that runs the build.
+- `python`: the oldest version that the project supports (`requires-python`).
+- `grpc`: the version of gRPC Java, not of `grpc-kotlin`.
+- For `webflux` give the Spring Framework version: Spring Boot 3.5 uses 6.2, 4.0 and 4.1 use 7.0, and 4.2 uses 7.1. Do not write the Spring Boot version there.
+- `javascript`: the ECMAScript edition year (for example `2025`) when a repository file states it, or an empty text when only the Node.js version is given.
+- `android`: the `targetSdk` API level of the app module, or the `compileSdk` of a library.
+- `angular`, `react` and `vue`: the version of the package (`@angular/core`, `react` or `vue`) in the lock file or `package.json`.
+- `nodejs`: the version of `engines.node`, `.nvmrc` or the base image. Keep Node.js in `tools` too, because the build needs it.
+- `gradle`: the version of the wrapper.
+- `maven`: the version of the wrapper, or the version that the enforcer plugin requires.
+- `micronaut` and `quarkus`: the platform version, not the version of one module.
+- `ktor`: the Ktor version.
 
 ## Rules for the files
 
 - Each of `standards` and `limitations` has a `## Rules` section. Every rule is a heading `### STD-001 Title` or `### LIM-001 Title` (level 3 or 4, not a list item), then the rule text. Each file also has a `## Change log` section. A glossary has terms and the change log. A profile has rules only when useful, and always has the change log.
 - Write each rule in full, with the reason, so a reader needs no other file. Keep the file compact. Write a rule that appears in several files only once and name its sources in one short phrase. Do not copy long text or code. Use short sentences.
-- The `version` of a technology is only the version number, for example `21` or `4.1.3`, or an empty text when you do not know it. Never write a phrase there. Write the source of the version in the body of the profile.
-- For `webflux` give the Spring Framework version: Spring Boot 3.5 uses 6.2, 4.0 and 4.1 use 7.0, and 4.2 uses 7.1. Do not write the Spring Boot version there.
 - `commitFormat` is an empty text, or a text with only the placeholders `{type}`, `{title}` and `{key}`. The orchestrator writes every other `{...}` into the commit message as it is.
 - `autonomy` is `full`, `build-only` or `unverified`, use `full` when no repository file says otherwise.
 - `coverageFormat` is `jacoco` for a JaCoCo XML report, else an empty text.

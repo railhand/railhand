@@ -45,14 +45,15 @@ Use only public official sources, such as the documentation and the release note
 
 ## Add a new technology
 
-The pack has nine technologies now. The specification `docs/spec/packages/best-practices-pack.md` lists exactly these nine. A tenth technology changes the specification, so ask Kiryl before you start.
+The pack has 19 technologies now. The specification `docs/spec/packages/best-practices-pack.md` lists exactly these 19. A new technology changes the specification, so ask Kiryl before you start.
 
 1. **Choose the folder name.** Use the name that the knowledge step writes in `profile.md` for this technology, in lower case. The engine picks the folder by this name.
 2. **Choose the version model.** Use `minor` when a line is two numbers, such as `3.15`. Use `major` when a line is the first number, such as `25`.
 3. **Make the folder.** Add `<technology>/index.md`, `<technology>/common.md` and one file for each line. Follow [Format of a library file](file-format.md).
 4. **Add the folder to `files`.** Edit `packages/packs/best-practices/package.json` and add one line to the list `files`. Read the file again before you edit it.
 5. **Add the folder to `TECHNOLOGIES`.** Edit `packages/packs/best-practices/test/helpers.ts` and add one entry with the `folder`, the `tech` part of the rule IDs and the `model`. Until you do this, a TC-2101 test fails for the new folder.
-6. **Update the counts.** The files `README.md` and `AGENTS.md` of the package name the number of technologies and list them. Update both.
+6. **Add the name to the prompt.** Add it to the list in the prompts `analyze-repository.md` and `refresh-knowledge.md` in `packages/packs/prompts/prompts/knowledge/`, say which version the agent writes, raise the `version` of both prompts and update the phrase in `packages/packs/prompts/test/required-phrases.yaml`. The test TC-2105 checks the names. Without this step, the agent can write another name in `profile.md`, and the repository gets no rules.
+7. **Update the counts.** The files `README.md`, `AGENTS.md`, `docs/overview.md`, `package.json` (the description) and this page, and the packs row of the root `README.md`, name the number of technologies or list them. Update them.
 
 ## Add a new version line
 
@@ -67,8 +68,12 @@ To retire an old line, move its file to `<technology>/history/` and remove the l
 ## Change a rule
 
 1. Edit the rule at its place. Keep its ID.
-2. Add a new rule at the end of the file with the next free number. Never reuse the number of a removed rule.
+2. Add a new rule at the end of the file with the next free number. Never reuse the number of a removed rule. When the advice moves to another topic, remove the old rule and give the new one the next free number.
 3. Set `updated` in the front matter and add a line to `## Change log`. The knowledge step merges a repository again only when `updated` changes.
+
+## Keep the files compact
+
+A repository gets `common.md` and one line file of each technology, and every agent run reads them. So keep `common.md` at most about 12 KB and a line file at most about 8 KB. The hard limit of one file is 20 KB. Remove a rule that a good model follows anyway or that a compiler or a linter reports.
 
 ## Write the files with the agent
 
@@ -133,7 +138,7 @@ The tests cannot check if a rule is true. A person with knowledge of the technol
 - Do not write a link. The check rejects `http://` and `https://` anywhere in a file.
 - Do not write a secret, a token or an internal company name. Use only the placeholders `yourcompany`, `github.yourcompany.example` and `yourcompany.atlassian.net`.
 - Do not copy text from a book, a blog or the documentation.
-- Do not reuse the ID of a removed rule.
+- Do not reuse the ID of a removed rule, and do not change the topic of a rule ID.
 - Do not use a rule ID that is not in the pattern of its file.
 - Do not weaken a test, skip a test or remove a check to make a file pass.
 - Do not change `docs/spec/`. A change of the specification needs Kiryl.

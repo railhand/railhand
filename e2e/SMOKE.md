@@ -30,7 +30,7 @@ TC-2104 has no milestone. A person does it in the pull request of T-18.
 
 ## Status on 2026-12-06
 
-All checkboxes of the sections below are checked. The result tables have the details.
+All checkboxes of the sections below are checked. The result tables have the details. Items that were added later, such as the review of new best practices (TC-2104), are not checked.
 
 | Section | Result | Last run | Open |
 |---|---|---|---|
@@ -45,7 +45,7 @@ All checkboxes of the sections below are checked. The result tables have the det
 | TC-2217 fix request | pass | 2026-11-22 | none |
 | TC-2218 rebase | pass | 2026-11-22 | none |
 | TC-2219 spec review and refinement | pass | 2026-11-22 | none |
-| TC-2104 best-practices content | pass (accepted by the owner, no pull request yet) | 2026-11-28 | the owner will improve the rules later |
+| TC-2104 best-practices content | pass (accepted by the owner, no pull request yet) | 2026-11-28 | the owner will improve the rules later. The new content of 2027-01-02 is not reviewed yet |
 | TC-2213 Jira and Confluence | pass | 2026-11-22 | none |
 | TC-2214 Cursor and Copilot | pass | 2026-11-22 | none |
 | TC-2215 GitHub Actions and Docker | pass with findings | 2026-11-28 | the login with a GitHub App, the schedule trigger of GitHub Actions and the stop of a container in Kubernetes are not checked |
@@ -406,8 +406,9 @@ Expected:
 
 Prerequisites: the pull request of T-18. The reviewer knows the technologies. Gate text: "I am about to open the pull request with the first best-practices content. This affects rules that every story uses, a person must review them. Type 'proceed' to continue or describe any changes."
 
-Steps (details in `packages/packs/best-practices/README.md`, section "Review steps"):
-- [x] `index.md` of each of the 9 technologies: `lines`, `latest` and `checked` match the official release page.
+Steps (details in `packages/packs/best-practices/README.md`, section "Review steps"). The checked items are from the review of 2026-11-28, which had 9 technologies. The pack has 19 technologies now.
+- [ ] The new content of 2027-01-02 (10 new technologies, the new version lines and the rewritten rules of the other 9) has the review of a person, with all steps below.
+- [ ] `index.md` of each of the 19 technologies: `lines`, `latest` and `checked` match the official release page.
 - [x] Each rule is checked against the official documentation (versions, options, class and property names). Pay most attention to `kotlin/2.4.md`, `spring-boot/4.0.md`, `spring-boot/4.1.md`, `webflux/7.0.md`, `python/3.15.md`, `javascript/2026.md` and `typescript/7.0.md`.
 - [x] Each rule is correct, useful and not a matter of taste. No text is copied from a book, a blog or the documentation.
 - [x] Plain English: no long dash, no semicolon in prose, no link.
