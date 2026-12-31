@@ -128,9 +128,19 @@ The paths above are only examples. The command `railhand config show` prints eac
 
 ### How the module logs in
 
-The module needs no secret and has no key for a secret. It names no environment variable and reads none. The program `copilot` uses the login that you made with `copilot login`. The module does not know where the CLI keeps this login.
+The module needs no secret and has no key for a secret. The program `copilot` uses the login that you made with `copilot login`.
 
-The engine starts the program with a short list of variables. The list has `PATH`, `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `SystemRoot`, `ComSpec`, `PATHEXT`, `LANG` and `TERM`. On Windows it also has `SystemDrive`, `windir`, `ProgramData`, `ProgramFiles`, `ProgramFiles(x86)` and `CLAUDE_CODE_GIT_BASH_PATH`. The engine adds `COPILOT_SKILLS_DIRS`. Any other variable of your shell does not reach the program. This includes a token variable.
+Each run has its own config folder, so your settings in `~/.copilot` do not reach the run (see [Isolation of a run](how-it-works.md#isolation-of-a-run)). The module copies only these keys into it:
+
+| File | Keys | Why |
+|---|---|---|
+| `config.json` | `loggedInUsers`, `lastLoggedInUser`, `authTokens` | The sign-in. The token is in the system keychain. `authTokens` is set only without a keychain. |
+| `settings.json` | `proxyUrl`, `proxyKerberosServicePrincipal` | A computer behind a proxy needs them. |
+| `settings.json` | `deniedUrls`, `autoUpdate` | Your blocked URLs stay blocked, and your choice about updates of the CLI stays. |
+
+Your own `model`, `effortLevel`, `fusionTier`, custom model providers, sandbox and other settings do not apply. Set the model with `agent.model` or `roles.<id>.model`. When your Copilot folder is not `~/.copilot`, name `COPILOT_HOME` in `agent.buildCredentials`.
+
+The engine starts the program with a short list of variables. The list has `PATH`, `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `SystemRoot`, `ComSpec`, `PATHEXT`, `LANG` and `TERM`. On Windows it also has `SystemDrive`, `windir`, `ProgramData`, `ProgramFiles`, `ProgramFiles(x86)` and `CLAUDE_CODE_GIT_BASH_PATH`. The module adds `COPILOT_SKILLS_DIRS` and the variables of the isolation. Any other variable of your shell does not reach the program. This includes a token variable. It also includes `COPILOT_SYSTEM_PROXY`, so name it in `agent.buildCredentials` when your computer needs it.
 
 The CLI can also read a token from a variable. These are the names in the order of precedence:
 

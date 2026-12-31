@@ -34,6 +34,7 @@ The agent can do these things:
 | Skills | yes, in the folder `skills` of the run folder, found through the variable `COPILOT_SKILLS_DIRS` |
 | Cost report | yes, in USD from the usage file of the CLI, so `limits.maxStoryCostUsd` counts it |
 | Web search | no |
+| Your own settings | not loaded. A run has its own config folder, see [Isolation of a run](how-it-works.md#isolation-of-a-run) |
 
 Only one agent module can be active. You choose it with `modules.agent: copilot-cli`.
 
@@ -72,7 +73,7 @@ Before you start, you need these things:
 
 - A GitHub Copilot license. The repository does not say which plans work. The older recording used Copilot Free. No other plan was checked, and the model list of an account can differ.
 - The `copilot` program on your `PATH`, or its full path in `copilotCli.command`. The Copilot CLI is not part of `railhand`. Install it as GitHub describes. This page does not check the install steps.
-- A login that you made once with `copilot login`. The module reads no token and sets no login variable.
+- A login that you made once with `copilot login`. The module sets no login variable. It copies the sign-in keys of your Copilot folder into the config folder of each run.
 - Node.js 24.12 or newer for the `railhand` command.
 - The `local` run mode. Run `railhand` on your own computer.
 
@@ -94,6 +95,7 @@ The tests use output that was recorded with the real CLI. The newest recordings 
 | A login by a token variable alone | The README of the module | No. A wrong `COPILOT_GITHUB_TOKEN` did not fail, because the CLI kept its stored login |
 | A real 429 or 5xx answer | Hand-written files | No |
 | An edit run with real tools in 1.0.122 | none | No |
+| What a run loads, and the isolation of a run | Real runs of 1.0.129 on 2026-12-31 | Yes, on macOS only |
 
 The program starts with an empty environment, so the check of `railhand doctor` works. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
 

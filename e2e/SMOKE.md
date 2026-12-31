@@ -504,6 +504,7 @@ Expected:
 - [x] Copilot: the story reaches `HUMAN_REVIEW`.
 - [x] No unexpected file changes in read-only runs (the read-only guard did not report a violation, see the log).
 - [x] Copilot: a skill was loaded (the log has no skills warning).
+- [ ] Copilot: a run does not load the settings of the user (AC-1304.8 to AC-1304.10, added after the runs below). Before the run, add an MCP server, a skill and a line of instructions to `~/.copilot`. Then run one story and one `railhand review`. No `agent.log` of the story names the server, the skill or the line. Each run signs in without a new login. The review reads files of the checkout (no "Permission denied" for them in `agent.log`), and afterwards `<workDir>/modules/copilot-cli/runs/` is empty. Run it on Linux and Windows too.
 
 | date | CLI versions | cost USD | pass/fail | notes | person |
 |---|---|---|---|---|---|

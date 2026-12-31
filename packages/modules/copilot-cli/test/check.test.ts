@@ -87,3 +87,10 @@ test('TC-1316 a missing binary gives the problem and no flag warning', async () 
   assert.equal(result.ok, false);
   assert.equal(result.warnings, undefined);
 });
+
+test('TC-1316 the check also asks about the isolation flags of a run and of a review request', async (t) => {
+  const probesTo = join(await tempDir(t), 'probes.txt');
+  await (await createCheck(t, { fake: { probesTo } }))();
+  const flags = (await readFile(probesTo, 'utf8')).trim().split('\n');
+  for (const flag of ['--disable-builtin-mcps', '--excluded-tools', '--no-custom-instructions']) assert.ok(flags.includes(flag), `the flag ${flag} is probed`);
+});
