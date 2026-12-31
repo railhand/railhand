@@ -50,7 +50,7 @@ flowchart LR
 - AC-703.3 WHEN two fix rounds in a row do not lower the count of failed gates plus `CRITICAL` and `HIGH` findings, or a finding fingerprint comes back THE fix loop SHALL end and the unit SHALL be blocked.
 - AC-703.4 WHEN the same unit was cut off by a restart `limits.maxRestarts` (default 3) times without a new saved state THE unit SHALL be blocked with reason `restart-limit`. A new saved state SHALL reset the count.
 - AC-703.5 THE Team Lead SHALL NOT start an agent unit WHEN the story cost plus `agent.maxCostUsd` is over `limits.maxStoryCostUsd` (default 50), and SHALL block the story instead, so the story cost never goes over the limit. Without `costReport` the check SHALL be `NOT_VERIFIED` (D-12).
-- AC-703.6 WHEN `teamLead.breaker.failures` (default 5) `transient` failures in a row come from one system (tracker, code host or agent module) THE breaker SHALL open: no new unit that needs this system for `teamLead.breaker.cooldownMinutes` (default 10), then one test unit. Running units SHALL continue. One notification SHALL go out when it opens and one when it closes.
+- AC-703.6 WHEN `teamLead.breaker.failures` (default 5) `transient` failures in a row come from one system (tracker, code host or agent module) THE breaker SHALL open: no new unit that needs this system for `teamLead.breaker.cooldownMinutes` (default 10), then one test unit. An error of a code host module or of `git` in a unit, for example in the knowledge step, counts for the system `code-host`. Running units SHALL continue. One notification SHALL go out when it opens and one when it closes.
 - AC-703.7 WHILE `killSwitch` is true THE Team Lead SHALL start no unit and SHALL stop the running agent runs. A running call of the advisor counts as a running unit (`<story key>:advisor`), so the kill switch, `cancel` and the stop of the process also stop it.
 
 #### FR-704 Advisor
@@ -157,6 +157,7 @@ flowchart LR
 | TC-738 | AC-702.1 | `git` against a server on `127.0.0.1` that answers 503 or 401, refuses the connection or never answers, an aborted call, the environment of `git` and typical error texts. The test reads no system and no global git config | `runGit`, `gitEnv`, `classifyGitFailure` | 401 is `permanent`, the other failures are `transient`, an abort is reported, no prompt is possible, network commands get a long time limit, and no credential helper of the computer runs |
 | TC-739 | AC-701.3 | a unit that waited more than 8 hours, a new ready unit, and a stalled failure that asks the advisor | ticks and the executor | each start is a `lead-decision` with `LEAD-STARVATION` or `LEAD-START`, its reason and inputs. The decision of the advisor has `askRule: LEAD-STALL` in its inputs |
 | TC-740 | AC-702.1, AC-702.7 | a review run of Gate 1 or Gate 6 that fails with HTTP 429 | the gate and the executor | the gate is `ERROR` of kind `transient`, and the Team Lead gets the system, the status, `retryAfterMs`, the outcome and the run folder |
+| TC-741 | AC-702.7, AC-703.6 | a knowledge step that fails with an error of the `github` module, of `git` and of the agent module | the executor | the first two failures have the system `code-host`, the third keeps the module ID |
 
 ## 5. Traceability
 
@@ -164,7 +165,7 @@ flowchart LR
 |---|---|---|
 | FR-701 | TC-701, TC-703, TC-739 (T-10), TC-702, TC-732 (T-11) | T-10, T-11 |
 | FR-702 | TC-704 to TC-710, TC-729, TC-730, TC-738, TC-740 | T-10 |
-| FR-703 | TC-711 to TC-716 | T-10 |
+| FR-703 | TC-711 to TC-716, TC-741 | T-10 |
 | FR-704 | TC-717 to TC-721 (T-10), TC-722 (T-11) | T-10, T-11 |
 | FR-705 | TC-723, TC-733 | T-10 |
 | FR-706 | TC-724, TC-725, TC-731 (T-10), TC-736, TC-737 (T-83) | T-10, T-83 |

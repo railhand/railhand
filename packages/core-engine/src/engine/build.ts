@@ -153,6 +153,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
     mask: (text) => masker.mask(text),
     logger,
     lead,
+    codeHostModules: core.codeHosts.map((host) => host.type),
     costs: built.costs,
     slots: { begin: (unit) => (running.size >= leadCfg.maxParallelRuns ? undefined : running.begin(unit)), end: (id) => {
         running.end(id);

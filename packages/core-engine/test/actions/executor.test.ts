@@ -332,3 +332,13 @@ test('executor: a step that fails after it saved a good outcome does not replace
   assert.deepEqual((await readOutcomes(h.paths.storyDir(KEY))).map((outcome) => [outcome.id, outcome.ok]), [[`${KEY}:knowledge:1`, true]]);
   assert.deepEqual(h.failures.failures, [], 'the unit ended well, so the Team Lead gets no failure of it');
 });
+
+test('TC-741 a failed unit of a code host module or of git counts for the code host, so its breaker holds the knowledge units', async (t) => {
+  const h = await makeHarness(t, { codeHostModules: ['github'] });
+  await h.start(featureStart());
+  for (const [round, system] of [[1, 'github'], [2, 'git'], [3, 'claude-code']] as const) {
+    h.knowledge.prepare = () => Promise.reject(new OrchError('transient', 'HTTP 503', { system, httpStatus: 503 }));
+    await h.executor.execute([{ kind: 'prepare-knowledge', storyKey: KEY, repository: 'github:yourcompany/sample', round }]);
+  }
+  assert.deepEqual(h.failures.failures.map((failure) => failure.system), ['code-host', 'code-host', 'claude-code']);
+});

@@ -79,6 +79,8 @@ export interface HarnessOptions {
   signalOf?: (unitId: string) => AbortSignal | undefined;
   /** A key in this map replaces `Issue.url` of `FakeIssueTracker.readIssue`. It is read at call time, so a test can add a URL later. */
   trackerUrls?: Record<string, string>;
+  /** The module IDs of the configured code hosts, as the composition root gives them. */
+  codeHostModules?: string[];
 }
 
 async function readOptional(file: string): Promise<string> {
@@ -116,6 +118,7 @@ function makeExecutor(parts: ExecutorParts): ActionExecutor {
     gitUser: { name: 'railhand', email: 'railhand@yourcompany.example' },
     ...(options.knowledgeMode === undefined ? {} : { knowledgeMode: options.knowledgeMode }),
     ...(options.signalOf === undefined ? {} : { signalOf: options.signalOf }),
+    ...(options.codeHostModules === undefined ? {} : { codeHostModules: options.codeHostModules }),
     stopRuns: (key, part) => {
       stopped.push(`${key}:${part === undefined ? 'story' : String(part)}`);
       return Promise.resolve();

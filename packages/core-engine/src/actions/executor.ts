@@ -1,3 +1,4 @@
+import { isOrchError } from '@railhand/core-api';
 import type { Clock, StateStore, StoryRecord } from '@railhand/core-api';
 import type { ExecutorServices, StepFailure } from '../engine/services.ts';
 import type { Action, ActionKind } from '../workflow/actions.ts';
@@ -103,6 +104,14 @@ function failedOutcome(action: UnitStart, failure: StepFailure): NewOutcome {
   return { id: failure.unitId, step, ok: false, promptId: failure.step, round: action.round, failure, ...(failure.partNumber === undefined ? {} : { partNumber: failure.partNumber }) };
 }
 
+/**
+ * Units need a code host by the name `code-host`. So an error of a code host module or of `git` in a unit, for example in the
+ * knowledge step, gets this name, and the breaker and a 429 wait hold these units too (AC-702.7, AC-703.6).
+ */
+function codeHostRole(error: unknown, modules: readonly string[]): string | undefined {
+  return isOrchError(error) && (error.system === 'git' || modules.includes(error.system)) ? 'code-host' : undefined;
+}
+
 /** What `execute` did. */
 export interface ExecutionReport {
   /** The number of actions that ran (or were printed in a dry run). */
@@ -186,7 +195,7 @@ export class ActionExecutor {
     const { ctx } = this;
     const step = stepOf(action, key, record);
     const part = step.partNumber === undefined ? undefined : record?.parts.find((entry) => entry.number === step.partNumber);
-    const role = isTrackedAction(action) ? systemOf(action.kind) : undefined;
+    const role = isTrackedAction(action) ? systemOf(action.kind) : codeHostRole(error, ctx.options.codeHostModules ?? []);
     const info = { ...step, storyKey: key, state: part?.state ?? record?.state ?? 'UNKNOWN', time: ctx.clock.now(), ...(role === undefined ? {} : { system: role }) };
     return failureFromError(info, error, ctx.options.mask ?? ((text) => mask(text, [])));
   }
