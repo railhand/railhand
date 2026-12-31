@@ -95,7 +95,9 @@ async function baseUnits(input: ServiceInput): Promise<{ units: UnitService; rol
   const { agent } = input.adapters;
   if (agent === undefined) throw new OrchError('permanent', `The agent module "${input.core.modules.agent}" gave no AgentRunner`, { system: 'engine' });
   const readOnly = input.options.readOnly === true || input.options.dryRun === true;
-  const store = input.options.promptStore ?? (await input.boot(input.options.registry, input.core, input.core.workDir, input.baseEnv, agent.capabilities.effortLevels, readOnly));
+  const { unitDataDir } = input.options;
+  const dataDir = unitDataDir ?? input.core.workDir;
+  const store = input.options.promptStore ?? (await input.boot(input.options.registry, input.core, dataDir, input.baseEnv, agent.capabilities.effortLevels, readOnly));
   const keys = input.options.registry.find(input.core.modules.agent)?.manifest.configKeys;
   const allow = agentEnvAllow(input.options.config, input.core, keys);
   const probe = input.options.localModel;
@@ -104,11 +106,12 @@ async function baseUnits(input: ServiceInput): Promise<{ units: UnitService; rol
     logger: input.logger,
     masker: input.masker,
     config: input.core,
-    workDir: input.core.workDir,
+    workDir: dataDir,
     baseEnv: input.baseEnv,
     envAllow: allow,
     ...(probe === undefined ? {} : { local: { probe, drop: [...allow.modelCredentials, ...CLOUD_CREDENTIALS] } }),
-    runLog: input.runLog,
+    // With its own folder the runner writes the run logs there too.
+    ...(unitDataDir === undefined ? { runLog: input.runLog } : {}),
   });
   const roleOfPrompt = (promptId: string): string | undefined => {
     try {

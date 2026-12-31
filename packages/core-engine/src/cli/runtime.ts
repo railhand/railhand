@@ -131,6 +131,8 @@ export interface BootOptions {
   dryRun?: boolean;
   /** The command only reads (AC-802.4). */
   readOnly?: boolean;
+  /** The folder for what the agent runs of the command write besides their run folders. See `OrchestratorOptions.unitDataDir`. */
+  unitDataDir?: string;
   /** Setup mode (AC-815.1): a failed `check()` of a module is printed as `warning: Module <id>: <message>` and the start goes on. */
   setup?: boolean;
   /** The lock of a process that crashed, taken over by this command. The crash is recorded after the start (AC-802.2). */
@@ -194,6 +196,7 @@ export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, conf
     ...(local === undefined ? {} : { localModel: local.probe }),
     ...(options.dryRun === true ? { dryRun: true, out: (line: string) => { ctx.io.out(line); } } : {}),
     ...(options.readOnly === true ? { readOnly: true } : {}),
+    ...(options.unitDataDir === undefined ? {} : { unitDataDir: options.unitDataDir }),
     ...seam,
   });
   return { config, orch, started, logger, masker, ...(local === undefined ? {} : { localModel: local.probe }) };

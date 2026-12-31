@@ -105,7 +105,12 @@ export const leadHandler: Handler = (ctx) =>
 export function bestPracticesHandler(sub: 'status' | 'update'): Handler {
   return (ctx, args) => {
     const flags = [...(ctx.flags.version === undefined ? [] : ['--version', ctx.flags.version]), ...(ctx.flags.all ? ['--all'] : [])];
-    return withRuntime(ctx, { command: 'run-once', logToOutput: false, readOnly: sub === 'status' }, (runtime, _prepared, signal) => withTempBase(ctx.tmpDir, (baseDir) => bestPracticesCommand([sub, ...args, ...flags], bestPracticesDeps(ctx, runtime, baseDir, signal), ctx.io)));
+    // The temporary folder takes all that the agent runs write, so an update changes nothing that a running `serve` uses (AC-510.4).
+    return withTempBase(ctx.tmpDir, (baseDir) =>
+      withRuntime(ctx, { command: 'run-once', logToOutput: false, readOnly: sub === 'status', unitDataDir: baseDir }, (runtime, _prepared, signal) =>
+        bestPracticesCommand([sub, ...args, ...flags], bestPracticesDeps(ctx, runtime, baseDir, signal), ctx.io),
+      ),
+    );
   };
 }
 
