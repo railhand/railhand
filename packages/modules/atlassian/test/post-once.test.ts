@@ -12,7 +12,7 @@ function fakeWithStory(): FakeJira {
   return fake;
 }
 
-test('a sub-task that gets a 502 is created once and the error is transient', async (t) => {
+test('TC-1835 a sub-task that gets a 502 is created once and the error is transient', async (t) => {
   const fake = fakeWithStory();
   const { tracker, server, ctx } = await makeModule(t, [{ method: 'POST', path: '/rest/api/3/issue', status: 502, json: {} }, ...fake.routes()]);
   const seen = watchRetries(ctx);
@@ -21,7 +21,7 @@ test('a sub-task that gets a 502 is created once and the error is transient', as
   assert.equal(seen.get('POST /rest/api/3/issue'), 0);
 });
 
-test('a comment that gets a 502 is posted once and the error is transient', async (t) => {
+test('TC-1835 a comment that gets a 502 is posted once and the error is transient', async (t) => {
   const fake = fakeWithStory();
   const { tracker, server, ctx } = await makeModule(t, [{ method: 'POST', path: '/rest/api/3/issue/PAY-1/comment', status: 502, json: {} }, ...fake.routes()]);
   const seen = watchRetries(ctx);
@@ -30,7 +30,7 @@ test('a comment that gets a 502 is posted once and the error is transient', asyn
   assert.equal(seen.get('POST /rest/api/3/issue/PAY-1/comment'), 0);
 });
 
-test('a notification comment that gets a 502 is posted once and the error is transient', async (t) => {
+test('TC-1835 a notification comment that gets a 502 is posted once and the error is transient', async (t) => {
   const { instance, server, ctx } = await makeModule(t, [{ method: 'POST', path: '/rest/api/3/issue/PAY-7/comment', status: 502, json: {} }]);
   const entry = instance.adapters.find((adapter) => adapter.port === 'Notifier');
   assert.equal(entry?.port, 'Notifier');
@@ -40,7 +40,7 @@ test('a notification comment that gets a 502 is posted once and the error is tra
   assert.equal(seen.get('POST /rest/api/3/issue/PAY-7/comment'), 0);
 });
 
-test('an attachment that gets a 502 is uploaded once and the old file stays', async (t) => {
+test('TC-1835 an attachment that gets a 502 is uploaded once and the old file stays', async (t) => {
   const fake = fakeWithStory();
   const { tracker, server, ctx } = await makeModule(t, [{ method: 'POST', path: '/rest/api/3/issue/PAY-1/attachments', status: 502, json: {} }, ...fake.routes()]);
   const seen = watchRetries(ctx);
@@ -49,7 +49,7 @@ test('an attachment that gets a 502 is uploaded once and the old file stays', as
   assert.equal(seen.get('POST /rest/api/3/issue/PAY-1/attachments'), 0);
 });
 
-test('a status transition that gets a 502 is posted once and the error is transient', async (t) => {
+test('TC-1835 a status transition that gets a 502 is posted once and the error is transient', async (t) => {
   const fake = fakeWithStory();
   const { tracker, server, ctx } = await makeModule(t, [{ method: 'POST', path: '/rest/api/3/issue/PAY-1/transitions', status: 502, json: {} }, ...fake.routes()]);
   const seen = watchRetries(ctx);
@@ -58,7 +58,7 @@ test('a status transition that gets a 502 is posted once and the error is transi
   assert.equal(seen.get('POST /rest/api/3/issue/PAY-1/transitions'), 0);
 });
 
-test('an issue link that gets a 502 is posted once and the error is transient', async (t) => {
+test('TC-1835 an issue link that gets a 502 is posted once and the error is transient', async (t) => {
   const fake = fakeWithStory();
   fake.addIssue({ key: 'PAY-2', labels: ['railhand'] });
   const { tracker, server, ctx } = await makeModule(t, [{ method: 'POST', path: '/rest/api/3/issueLink', status: 502, json: {} }, ...fake.routes()]);

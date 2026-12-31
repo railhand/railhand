@@ -67,7 +67,7 @@ async function closedPort(): Promise<number> {
 
 const stateOf = (authorize: string): string => new URL(authorize).searchParams.get('state') ?? '';
 
-test('the browser starts with a small allow list of variables and no secret', async (t) => {
+test('TC-1814 the browser starts with a small allow list of variables and no secret', async (t) => {
   const rig = await makeRig(t);
   const calls: StartCall[] = [];
   let browser: Promise<Response> | undefined;

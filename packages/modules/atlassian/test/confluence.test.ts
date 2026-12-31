@@ -176,6 +176,13 @@ test('TC-1813 the key is not repeated when the first heading starts with it with
   assert.ok(other.byTitle('PAY-1: PAY-10 Other story'));
 });
 
+test('TC-1813 an index without a heading gives the root title with the word Spec', async (t) => {
+  const fake = new FakeConfluence();
+  const { docs } = await makeDocs(t, fake);
+  await docs.publishSpec(KEY, buildSpecFiles({ index: 'Text without a heading.\n' }));
+  assert.ok(fake.byTitle('PAY-1: Spec'), fake.made().map((page) => page.title).join(', '));
+});
+
 test('TC-1811 an HTML comment of the orchestrator, such as the marker of a decision, is not shown on a Confluence page', async (t) => {
   const fake = new FakeConfluence();
   const { docs } = await makeDocs(t, fake);

@@ -57,7 +57,7 @@ test('TC-1804 load without the history attachment returns the last entries and l
   assert.ok(ctx.logs.some((entry) => entry.level === 'warn'));
 });
 
-test('TC-1804 a failed delete of an old history copy does not block a save and load reads the newest copy', async (t) => {
+test('TC-1804 TC-1812 a failed delete of an old history copy does not block a save and load reads the newest copy', async (t) => {
   const fake = storyFake();
   const denied = { method: 'DELETE', path: '/rest/api/3/attachment/:id', status: 403, json: { errorMessages: ['No permission to delete.'] } };
   const { store, ctx } = await makeModule(t, [denied, ...fake.routes()]);
