@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -11,7 +11,7 @@ tags: [railhand, spec]
 |---|---|
 | Status | Approved |
 | Index | [README](README.md) |
-| Last updated | 2026-12-27 |
+| Last updated | 2027-01-02 |
 
 ## 1. Levels
 
@@ -54,7 +54,7 @@ tags: [railhand, spec]
 **Harness.** The harness copies a fixture repository into a temp folder, makes it a git repository with a bare remote, writes a temp config, and starts `railhand` as a child process. Two test-only modules in `e2e/plugins/` are loaded through `plugins.dir` and are never part of `cli`:
 
 - `fake-agent` (module ID `fake-agent`, config `fakeAgent.scenario: <path>`) wraps `FakeAgentRunner` with `stateFile` `<workDir>/modules/fake-agent/position.json` (AC-902.4).
-- `fake-github` (code host type `fake-github`) works like `FakeCodeHost` and keeps its state in `<workDir>/modules/fake-github/state.json` and in the bare remote, so its state survives a kill.
+- `fake-github` (code host type `fake-github`) is `FakeCodeHost` of `core-testkit` with a store in a file (AC-902.6). It keeps its state in `<workDir>/modules/fake-github/state.json` and in the bare remote, so its state survives a kill.
 
 **Kill hook.** T-20 adds `core-engine/src/actions/test-hook.ts` and one call line in the executor. WHEN the environment variable `RAILHAND_TEST_KILL_AFTER_WRITE=<n>` is set, the executor exits with code 137 right after the n-th action with an `idempotencyKey` (an external write). Without the variable the hook does nothing. The harness gets the number of writes from the external-write events in the run log of TC-2201 and runs TC-2203 once for each n.
 

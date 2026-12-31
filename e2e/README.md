@@ -73,7 +73,7 @@ The plugins are loaded through `plugins.dir` of the test config. They are not pa
 
 `fake-agent` (module ID `fake-agent`, config `fakeAgent.scenario: <path>`) replays the scenario file. The position of each queue is saved in `<workDir>/modules/fake-agent/position.json` (AC-902.4), so a restart goes on with the next step.
 
-`fake-github` (code host type `fake-github`, config `fakeGithub.remotes: { owner/name: <bare repository> }`) keeps pull requests, threads and reviews in `<workDir>/modules/fake-github/state.json`, and the code in the bare remote. The state survives a kill. A person (the harness) can edit the file between two runs, for example to merge a pull request or to add a bot review. A file `faults.json` in the same folder makes the next calls fail with a transient error (`{ "failNext": 5, "retryAfterMs": 1000 }`).
+`fake-github` (code host type `fake-github`, config `fakeGithub.remotes: { owner/name: <bare repository> }`) is `FakeCodeHost` of `core-testkit` with a store in a file. So it behaves like the fake of the unit tests (TC-909). It keeps pull requests, threads and reviews in `<workDir>/modules/fake-github/state.json`, and the code in the bare remote. The state survives a kill. A person (the harness) can edit the file between two runs, for example to merge a pull request or to add a bot review. A file `faults.json` in the same folder makes the next calls fail with a transient error (`{ "failNext": 5, "retryAfterMs": 1000 }`).
 
 ## Kill hook (TC-2203)
 

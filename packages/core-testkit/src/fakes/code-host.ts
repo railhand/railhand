@@ -21,6 +21,8 @@ import { attempt } from '../util/attempt.ts';
 import { CallLog } from '../util/call-log.ts';
 import { DEFAULT_START_TIME, fixedClock } from '../util/clock.ts';
 import { branchSha, initBareRepo, listBranches } from './bare-repo.ts';
+import { memoryCodeHostStore } from './code-host-state.ts';
+import type { FakeCodeHostState, FakeCodeHostStore, FakePullRequest } from './code-host-state.ts';
 
 /** Options of `FakeCodeHost.create`. */
 export interface FakeCodeHostOptions {
@@ -38,6 +40,12 @@ export interface FakeCodeHostOptions {
   clock?: Clock;
 }
 
+/** What a subclass gives to the constructor. It adds its repositories with `useRepository`. */
+export interface FakeCodeHostSettings extends Omit<FakeCodeHostOptions, 'dir' | 'repos'> {
+  /** Default: the memory of the instance. */
+  store?: FakeCodeHostStore;
+}
+
 /** The state that a test can set on a pull request with `setPullRequest`. */
 export interface PullRequestPatch {
   state?: 'open' | 'closed';
@@ -49,22 +57,9 @@ export interface PullRequestPatch {
   headSha?: string;
 }
 
-interface StoredPr {
-  details: PullRequestDetails;
-  threads: ReviewThread[];
-  botReviews: Review[];
-  reviews: ReviewInput[];
-  /** The `reviews` as the port shows them, with ID, author and time. */
-  postedReviews: Review[];
-  reviewers: { users: string[]; teams: string[] }[];
-  botReviewRequests: number;
-}
-
 interface StoredRepo {
-  ref: RepoRef;
   info: RepoInfo;
   bare: string;
-  prs: Map<number, StoredPr>;
 }
 
 const SYSTEM = 'fake-code-host';
@@ -77,40 +72,54 @@ function fakeSha(text: string): string {
   return createHash('sha1').update(text).digest('hex');
 }
 
+/** The key of a repository in the state. */
+function keyOf(repo: RepoRef): string {
+  return `${repo.owner}/${repo.name}`;
+}
+
+/** The pull requests of a repository in the order of their numbers. */
+function prsOf(state: FakeCodeHostState, repo: RepoRef): FakePullRequest[] {
+  return Object.values(state.repos[keyOf(repo)] ?? {}).sort((a, b) => a.details.number - b.details.number);
+}
+
 /**
- * A `CodeHost` in memory, with a real local bare git repository for each repository.
+ * A `CodeHost` with a real local bare git repository for each repository.
  * The orchestrator can push part branches to `repoInfo(...).cloneUrl`. Pull requests, checks, threads and reviews
- * are in memory. A test plays the person and the bot with the helper methods.
+ * are in memory, or in the store of a subclass. A test plays the person and the bot with the helper methods.
  */
 export class FakeCodeHost implements CodeHost {
   readonly calls = new CallLog();
   readonly hostId: string;
   readonly #repos = new Map<string, StoredRepo>();
   readonly #baseUrl: string;
+  readonly #defaultBranch: string;
   readonly #botReview: boolean;
   readonly #clock: Clock;
-  readonly #checks = new Map<string, CheckRun[]>();
-  readonly #checkLogs = new Map<string, string>();
-  #hits: CodeSearchHit[] = [];
-  #threadIds = 0;
+  readonly #store: FakeCodeHostStore;
 
-  protected constructor(options: FakeCodeHostOptions) {
-    this.hostId = options.hostId ?? 'fake-github';
-    this.#baseUrl = (options.baseUrl ?? 'https://github.yourcompany.example').replace(/\/$/, '');
-    this.#botReview = options.botReview ?? true;
-    this.#clock = options.clock ?? fixedClock(DEFAULT_START_TIME);
+  protected constructor(settings: FakeCodeHostSettings) {
+    this.hostId = settings.hostId ?? 'fake-github';
+    this.#baseUrl = (settings.baseUrl ?? 'https://github.yourcompany.example').replace(/\/$/, '');
+    this.#defaultBranch = settings.defaultBranch ?? 'main';
+    this.#botReview = settings.botReview ?? true;
+    this.#clock = settings.clock ?? fixedClock(DEFAULT_START_TIME);
+    this.#store = settings.store ?? memoryCodeHostStore();
+  }
+
+  /** Serves a repository whose bare repository already exists. */
+  protected useRepository(ref: RepoRef, bare: string): void {
+    const info: RepoInfo = { defaultBranch: this.#defaultBranch, cloneUrl: bare, requiredChecks: [], requireUpToDate: false };
+    this.#repos.set(formatRepoRef(ref), { info, bare });
   }
 
   /** Makes the fake and the bare repositories. */
   static async create(options: FakeCodeHostOptions): Promise<FakeCodeHost> {
     const host = new this(options);
-    const branch = options.defaultBranch ?? 'main';
     const refs = options.repos ?? [{ hostId: host.hostId, owner: 'yourcompany', name: 'sample' }];
     for (const ref of refs) {
       const bare = join(options.dir, ref.owner, `${ref.name}.git`);
-      await initBareRepo(bare, branch);
-      const info: RepoInfo = { defaultBranch: branch, cloneUrl: bare, requiredChecks: [], requireUpToDate: false };
-      host.#repos.set(formatRepoRef(ref), { ref, info, bare, prs: new Map() });
+      await initBareRepo(bare, host.#defaultBranch);
+      host.useRepository(ref, bare);
     }
     return host;
   }
@@ -134,69 +143,84 @@ export class FakeCodeHost implements CodeHost {
 
   /** Changes the facts of a pull request. */
   setPullRequest(repo: RepoRef, n: number, patch: PullRequestPatch): void {
-    const details = this.#pr(repo, n).details;
-    if (patch.state !== undefined) details.state = patch.state;
-    if (patch.merged !== undefined) details.merged = patch.merged;
-    if (patch.mergeable !== undefined) details.mergeable = patch.mergeable;
-    if (patch.behind !== undefined) details.behind = patch.behind;
-    if (patch.mergeableState !== undefined) details.mergeableState = patch.mergeableState;
-    if (patch.draft !== undefined) details.draft = patch.draft;
-    if (patch.headSha !== undefined) details.headSha = patch.headSha;
+    this.#store.update((state) => {
+      const details = this.#pr(state, repo, n).details;
+      if (patch.state !== undefined) details.state = patch.state;
+      if (patch.merged !== undefined) details.merged = patch.merged;
+      if (patch.mergeable !== undefined) details.mergeable = patch.mergeable;
+      if (patch.behind !== undefined) details.behind = patch.behind;
+      if (patch.mergeableState !== undefined) details.mergeableState = patch.mergeableState;
+      if (patch.draft !== undefined) details.draft = patch.draft;
+      if (patch.headSha !== undefined) details.headSha = patch.headSha;
+    });
   }
 
   /** Sets the changed files and commits that `readPullRequest` returns. */
   setPullRequestContent(repo: RepoRef, n: number, content: { files?: PrFile[]; commits?: PrCommit[] }): void {
-    const details = this.#pr(repo, n).details;
-    if (content.files !== undefined) details.files = content.files;
-    if (content.commits !== undefined) details.commits = content.commits;
+    this.#store.update((state) => {
+      const details = this.#pr(state, repo, n).details;
+      if (content.files !== undefined) details.files = content.files;
+      if (content.commits !== undefined) details.commits = content.commits;
+    });
   }
 
   /** Sets the checks of a commit. */
   setChecks(sha: string, checks: CheckRun[]): void {
-    this.#checks.set(sha, checks);
+    this.#store.update((state) => {
+      state.checks[sha] = checks;
+    });
   }
 
   /** Sets the log text of a check by its ID. */
   setCheckLog(checkId: string, text: string): void {
-    this.#checkLogs.set(checkId, text);
+    this.#store.update((state) => {
+      state.checkLogs[checkId] = text;
+    });
   }
 
   /** Adds a review thread. Its ID is made when it is empty. */
   addThread(repo: RepoRef, n: number, thread: Omit<ReviewThread, 'id'> & { id?: string }): ReviewThread {
-    this.#threadIds += 1;
-    const full: ReviewThread = { ...thread, id: thread.id ?? `thread-${String(this.#threadIds)}` };
-    this.#pr(repo, n).threads.push(full);
-    return full;
+    return this.#store.update((state) => {
+      state.threadCounter += 1;
+      const full: ReviewThread = { ...thread, id: thread.id ?? `thread-${String(state.threadCounter)}` };
+      this.#pr(state, repo, n).threads.push(full);
+      return full;
+    });
   }
 
   /** Adds a review of the bot (for `latestBotReview`). */
   addBotReview(repo: RepoRef, n: number, review: Review): void {
-    this.#pr(repo, n).botReviews.push(review);
+    this.#store.update((state) => {
+      this.#pr(state, repo, n).botReviews.push(review);
+    });
   }
 
   /** Sets the hits that `searchCode` returns. */
   setSearchHits(hits: CodeSearchHit[]): void {
-    this.#hits = hits;
+    this.#store.update((state) => {
+      state.searchHits = hits;
+    });
   }
 
   /** The reviews that `createReview` got for a pull request. */
   createdReviews(repo: RepoRef, n: number): ReviewInput[] {
-    return [...this.#pr(repo, n).reviews];
+    return [...this.#pr(this.#store.read(), repo, n).reviews];
   }
 
   /** The reviewer requests for a pull request. */
   reviewerRequests(repo: RepoRef, n: number): { users: string[]; teams: string[] }[] {
-    return [...this.#pr(repo, n).reviewers];
+    return [...this.#pr(this.#store.read(), repo, n).reviewers];
   }
 
   /** How often a bot review was requested for a pull request. */
   botReviewRequests(repo: RepoRef, n: number): number {
-    return this.#pr(repo, n).botReviewRequests;
+    return this.#pr(this.#store.read(), repo, n).botReviewRequests;
   }
 
   /** All pull requests of a repository, in the order of their numbers. */
   pullRequests(repo: RepoRef): PullRequestDetails[] {
-    return [...this.#repo(repo).prs.values()].map((stored) => structuredClone(stored.details));
+    this.#repo(repo);
+    return prsOf(this.#store.read(), repo).map((stored) => structuredClone(stored.details));
   }
 
   // The port.
@@ -217,7 +241,8 @@ export class FakeCodeHost implements CodeHost {
   findPullRequest(repo: RepoRef, branch: string): Promise<PullRequest | undefined> {
     this.calls.record('findPullRequest', repo, branch);
     return attempt(() => {
-      const found = [...this.#repo(repo).prs.values()].filter((stored) => stored.details.headBranch === branch);
+      this.#repo(repo);
+      const found = prsOf(this.#store.read(), repo).filter((stored) => stored.details.headBranch === branch);
       const best = found.find((stored) => stored.details.state === 'open') ?? found.at(-1);
       return best === undefined ? undefined : toSummary(best.details);
     });
@@ -226,39 +251,16 @@ export class FakeCodeHost implements CodeHost {
   openDraftPullRequest(repo: RepoRef, input: PullRequestInput): Promise<PullRequest> {
     this.calls.record('openDraftPullRequest', repo, input);
     return attempt(async () => {
-      const stored = this.#repo(repo);
-      const headSha = (await branchSha(stored.bare, input.head)) ?? fakeSha(`${formatRepoRef(repo)}:${input.head}`);
-      // No `await` from here to `prs.set`, so calls at the same time cannot get the same number.
-      const open = [...stored.prs.values()].find((pr) => pr.details.headBranch === input.head && pr.details.state === 'open');
-      if (open !== undefined) throw new OrchError('permanent', `A pull request for ${input.head} already exists`, { system: SYSTEM, httpStatus: 422 });
-      const number = stored.prs.size + 1;
-      const details: PullRequestDetails = {
-        number,
-        url: `${this.#baseUrl}/${repo.owner}/${repo.name}/pull/${String(number)}`,
-        state: 'open',
-        draft: true,
-        title: input.title,
-        headBranch: input.head,
-        baseBranch: input.base,
-        headSha,
-        merged: false,
-        mergeable: true,
-        behind: false,
-        mergeableState: 'clean',
-        body: input.body,
-        labels: [],
-        files: [],
-        commits: [],
-      };
-      stored.prs.set(number, { details, threads: [], botReviews: [], reviews: [], postedReviews: [], reviewers: [], botReviewRequests: 0 });
-      return toSummary(details);
+      const headSha = (await branchSha(this.#repo(repo).bare, input.head)) ?? fakeSha(`${formatRepoRef(repo)}:${input.head}`);
+      // One `update` for the check and the new entry, so calls at the same time cannot get the same number.
+      return this.#store.update((state) => this.#addPullRequest(state, repo, input, headSha));
     });
   }
 
   updatePullRequest(repo: RepoRef, n: number, input: Partial<PullRequestInput>): Promise<void> {
     this.calls.record('updatePullRequest', repo, n, input);
-    return attempt(() => {
-      const details = this.#pr(repo, n).details;
+    return this.#change((state) => {
+      const details = this.#pr(state, repo, n).details;
       if (input.title !== undefined) details.title = input.title;
       if (input.body !== undefined) details.body = input.body;
       if (input.base !== undefined) details.baseBranch = input.base;
@@ -268,22 +270,22 @@ export class FakeCodeHost implements CodeHost {
 
   markReady(repo: RepoRef, n: number): Promise<void> {
     this.calls.record('markReady', repo, n);
-    return attempt(() => {
-      this.#pr(repo, n).details.draft = false;
+    return this.#change((state) => {
+      this.#pr(state, repo, n).details.draft = false;
     });
   }
 
   requestReviewers(repo: RepoRef, n: number, users: string[], teams: string[]): Promise<void> {
     this.calls.record('requestReviewers', repo, n, users, teams);
-    return attempt(() => {
-      this.#pr(repo, n).reviewers.push({ users, teams });
+    return this.#change((state) => {
+      this.#pr(state, repo, n).reviewers.push({ users, teams });
     });
   }
 
   requestBotReview(repo: RepoRef, n: number): Promise<'requested' | 'disabled'> {
     this.calls.record('requestBotReview', repo, n);
-    return attempt(() => {
-      const stored = this.#pr(repo, n);
+    return this.#change((state) => {
+      const stored = this.#pr(state, repo, n);
       if (!this.#botReview) return 'disabled';
       stored.botReviewRequests += 1;
       return 'requested';
@@ -295,7 +297,7 @@ export class FakeCodeHost implements CodeHost {
     return attempt(() => {
       // Times are compared as times, not as texts: GitHub times have no milliseconds, the times of the engine have them.
       const after = Date.parse(afterIso);
-      const newer = this.#pr(repo, n).botReviews.filter((review) => Date.parse(review.submittedAt) > after);
+      const newer = this.#pr(this.#store.read(), repo, n).botReviews.filter((review) => Date.parse(review.submittedAt) > after);
       return newer.sort((a, b) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt)).at(-1);
     });
   }
@@ -303,7 +305,7 @@ export class FakeCodeHost implements CodeHost {
   listReviews(repo: RepoRef, n: number): Promise<Review[]> {
     this.calls.record('listReviews', repo, n);
     return attempt(() => {
-      const stored = this.#pr(repo, n);
+      const stored = this.#pr(this.#store.read(), repo, n);
       return structuredClone([...stored.botReviews, ...stored.postedReviews]);
     });
   }
@@ -311,49 +313,51 @@ export class FakeCodeHost implements CodeHost {
   readPullRequest(repo: RepoRef, n: number): Promise<PullRequestDetails> {
     this.calls.record('readPullRequest', repo, n);
     return attempt(async () => {
-      const stored = this.#repo(repo);
-      const details = this.#pr(repo, n).details;
-      const tip = await branchSha(stored.bare, details.headBranch);
-      if (tip !== undefined) details.headSha = tip;
-      return structuredClone(details);
+      const { bare } = this.#repo(repo);
+      const tip = await branchSha(bare, this.#pr(this.#store.read(), repo, n).details.headBranch);
+      return this.#store.update((state) => {
+        const details = this.#pr(state, repo, n).details;
+        if (tip !== undefined) details.headSha = tip;
+        return structuredClone(details);
+      });
     });
   }
 
   listChecks(repo: RepoRef, sha: string): Promise<CheckRun[]> {
     this.calls.record('listChecks', repo, sha);
-    return attempt(() => structuredClone(this.#checks.get(sha) ?? []));
+    return attempt(() => structuredClone(this.#store.read().checks[sha] ?? []));
   }
 
   readCheckLog(repo: RepoRef, check: CheckRun, maxLines: number): Promise<string> {
     this.calls.record('readCheckLog', repo, check, maxLines);
     // `slice(-0)` would give the whole log, so a limit of 0 is handled here.
-    return attempt(() => (maxLines <= 0 ? '' : (this.#checkLogs.get(check.id) ?? '').split('\n').slice(-maxLines).join('\n')));
+    return attempt(() => (maxLines <= 0 ? '' : (this.#store.read().checkLogs[check.id] ?? '').split('\n').slice(-maxLines).join('\n')));
   }
 
   listReviewThreads(repo: RepoRef, n: number): Promise<ReviewThread[]> {
     this.calls.record('listReviewThreads', repo, n);
-    return attempt(() => structuredClone(this.#pr(repo, n).threads));
+    return attempt(() => structuredClone(this.#pr(this.#store.read(), repo, n).threads));
   }
 
   replyToThread(repo: RepoRef, n: number, threadId: string, body: string): Promise<void> {
     this.calls.record('replyToThread', repo, n, threadId, body);
-    return attempt(() => {
-      const thread = this.#thread(repo, threadId, n);
+    return this.#change((state) => {
+      const thread = this.#thread(state, repo, threadId, n);
       thread.comments.push({ id: `${threadId}-r${String(thread.comments.length + 1)}`, author: 'orchestrator', authorType: 'User', body, createdAt: this.#clock.now().toISOString() });
     });
   }
 
   resolveThread(repo: RepoRef, threadId: string): Promise<void> {
     this.calls.record('resolveThread', repo, threadId);
-    return attempt(() => {
-      this.#thread(repo, threadId).isResolved = true;
+    return this.#change((state) => {
+      this.#thread(state, repo, threadId).isResolved = true;
     });
   }
 
   createReview(repo: RepoRef, n: number, review: ReviewInput): Promise<{ url: string }> {
     this.calls.record('createReview', repo, n, review);
-    return attempt(() => {
-      const stored = this.#pr(repo, n);
+    return this.#change((state) => {
+      const stored = this.#pr(state, repo, n);
       stored.reviews.push(structuredClone(review));
       stored.postedReviews.push({
         id: `review-${String(stored.reviews.length)}`,
@@ -368,15 +372,15 @@ export class FakeCodeHost implements CodeHost {
 
   addLabels(repo: RepoRef, n: number, labels: string[]): Promise<void> {
     this.calls.record('addLabels', repo, n, labels);
-    return attempt(() => {
-      const details = this.#pr(repo, n).details;
+    return this.#change((state) => {
+      const details = this.#pr(state, repo, n).details;
       for (const label of labels) if (!details.labels.includes(label)) details.labels.push(label);
     });
   }
 
   searchCode(query: string): Promise<CodeSearchHit[]> {
     this.calls.record('searchCode', query);
-    return attempt(() => structuredClone(this.#hits));
+    return attempt(() => structuredClone(this.#store.read().searchHits));
   }
 
   parsePullRequestUrl(url: string): { repo: RepoRef; number: number } | undefined {
@@ -402,14 +406,49 @@ export class FakeCodeHost implements CodeHost {
     return stored;
   }
 
-  #pr(repo: RepoRef, n: number): StoredPr {
-    const stored = this.#repo(repo).prs.get(n);
+  /** A store change as a port call: an error of the change rejects the call. */
+  #change<T>(change: (state: FakeCodeHostState) => T): Promise<T> {
+    return attempt(() => this.#store.update(change));
+  }
+
+  #addPullRequest(state: FakeCodeHostState, repo: RepoRef, input: PullRequestInput, headSha: string): PullRequest {
+    const all = prsOf(state, repo);
+    if (all.some((pr) => pr.details.headBranch === input.head && pr.details.state === 'open')) {
+      throw new OrchError('permanent', `A pull request for ${input.head} already exists`, { system: SYSTEM, httpStatus: 422 });
+    }
+    const number = all.length + 1;
+    const details: PullRequestDetails = {
+      number,
+      url: `${this.#baseUrl}/${repo.owner}/${repo.name}/pull/${String(number)}`,
+      state: 'open',
+      draft: true,
+      title: input.title,
+      headBranch: input.head,
+      baseBranch: input.base,
+      headSha,
+      merged: false,
+      mergeable: true,
+      behind: false,
+      mergeableState: 'clean',
+      body: input.body,
+      labels: [],
+      files: [],
+      commits: [],
+    };
+    (state.repos[keyOf(repo)] ??= {})[String(number)] = { details, threads: [], botReviews: [], reviews: [], postedReviews: [], reviewers: [], botReviewRequests: 0 };
+    return toSummary(details);
+  }
+
+  #pr(state: FakeCodeHostState, repo: RepoRef, n: number): FakePullRequest {
+    this.#repo(repo);
+    const stored = state.repos[keyOf(repo)]?.[String(n)];
     if (stored === undefined) throw notFound(`Pull request ${formatRepoRef(repo)}#${String(n)}`);
     return stored;
   }
 
-  #thread(repo: RepoRef, threadId: string, n?: number): ReviewThread {
-    const prs = n === undefined ? [...this.#repo(repo).prs.values()] : [this.#pr(repo, n)];
+  #thread(state: FakeCodeHostState, repo: RepoRef, threadId: string, n?: number): ReviewThread {
+    this.#repo(repo);
+    const prs = n === undefined ? prsOf(state, repo) : [this.#pr(state, repo, n)];
     const found = prs.flatMap((stored) => stored.threads).find((thread) => thread.id === threadId);
     if (found === undefined) throw notFound(`Review thread ${threadId}`);
     return found;

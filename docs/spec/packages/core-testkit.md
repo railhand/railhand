@@ -35,6 +35,7 @@ Contract tests that every adapter of a port must pass, and fakes for the engine 
 - AC-902.4 WHERE `FakeAgentRunner` gets a `stateFile` THE position of each queue SHALL be saved in that file after each step, so a restarted process goes on with the next step.
 - AC-902.3 WHEN `FakeAgentRunner` gets a prompt ID with an empty queue THE run SHALL fail with a message that names the prompt ID and the scenario file.
 - AC-902.5 THE package SHALL export `testModuleContext()`, a `ModuleContext` for module tests. Its `exec` gives each line to `onLine` while the program runs, stops the program on `signal`, and supports `stallMs` and `stalled`. It has `isOrchError` and `fs.writeFileAtomic`. Its `http` accepts `retries` but never retries.
+- AC-902.6 THE `FakeCodeHost` SHALL keep all facts that change as plain data in a store that a subclass can replace. The test-only code host of the end-to-end tests SHALL be `FakeCodeHost` with a store in a file, not a copy of it, so it passes the `CodeHost` contract.
 
 #### FR-903 Fake HTTP server
 - AC-903.1 `startFakeHttp(routes)` SHALL start a `node:http` server on `127.0.0.1` with a random port, answer from a route table (method, path pattern, status, headers, JSON body or fixture file), record every request, and answer an unmatched request with status 404 and record it. The test fails later: `close()` and `assertNoUnmatched()` throw when an unmatched request exists.
@@ -86,6 +87,7 @@ steps:
 | TC-905 | AC-902.3 | scenario without `review-plan` | run `review-plan` | failure names `review-plan` and the file |
 | TC-906 | AC-903.1, AC-903.2 | route with 429 then 200 | two calls, then one unknown call | statuses 429, 200, and the test fails on the unknown call |
 | TC-907 | AC-904.1 | `fixedClock('2026-10-25T10:00:00Z')`, `advance(60000)` | `now()` | `2026-10-25T10:01:00.000Z` |
+| TC-909 | AC-902.6 | a `FakeCodeHost` with a store that keeps only text, and `fake-github` of the end-to-end tests | the `CodeHost` contract, two instances with one store, a bot review whose time has no milliseconds | all contract tests pass, the second instance sees the pull requests, threads, checks and logs of the first one, and the review times are compared as times |
 
 ## 5. Traceability
 
@@ -93,5 +95,7 @@ steps:
 |---|---|---|
 | FR-901 | TC-901 to TC-903, TC-909 | T-02 |
 | FR-902 | TC-901, TC-904, TC-905, TC-908 | T-02 |
+| FR-901 | TC-901 to TC-903 | T-02 |
+| FR-902 | TC-901, TC-904, TC-905, TC-908, TC-909 | T-02 |
 | FR-903 | TC-906 | T-02 |
 | FR-904 | TC-907 | T-02 |

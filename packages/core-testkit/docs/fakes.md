@@ -112,6 +112,8 @@ test('a pushed branch gets a draft pull request', async (t) => {
 
 Without options, `create` makes one repository `yourcompany/sample` with the host ID `fake-github`, the branch `main` and the URL start `https://github.yourcompany.example`. Each repository has one first commit with a `README.md`.
 
+The facts that change (pull requests, threads, checks and logs) are in memory. To keep them elsewhere, for example in a file that two processes share, write a subclass. It gives a `store` with `read` and `update` to the constructor and adds its bare repositories with `useRepository`. The code host of the end-to-end tests (`e2e/plugins/fake-github`) is such a subclass.
+
 A second open pull request for one branch fails with an `OrchError` that has the HTTP status 422, like a real code host. `readPullRequest` does not compute files from git. Set them with `setPullRequestContent`.
 
 ## Replay an agent
