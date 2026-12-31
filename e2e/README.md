@@ -83,6 +83,8 @@ TC-2203 first plays the story of TC-2201 and counts the external writes of each 
 
 The calls before the kill call do the same work for each kill point, so TC-2203 runs them only once for each call (`driveUpTo`). It then keeps a copy of the temp folder (`keepCopy` in `harness/keep-copy.ts`) and starts each kill point from this copy (`finishDrive`). The copy goes back into the same path, because the state files and git hold absolute paths. At the end the test prints the number of kill points of each call.
 
+A failed kill point names the call and the write, and each key of the end state that differs. It also shows how each call ended, the last output of the command, the last events of the run log, and the work folder lock with the process that has its ID (`describeStuck` in `harness/stuck.ts`).
+
 ## Chosen details
 
 - **Scenario folder `_shared`.** The results of the repository knowledge and a review without findings are the same in all scenarios, so they are in `fixtures/scenarios/_shared/results/`. A scenario file names them with `../_shared/...`.

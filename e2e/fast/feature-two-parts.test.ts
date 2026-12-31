@@ -11,7 +11,7 @@ import { keepCopy } from '../harness/keep-copy.ts';
 import { pickKeys, readExpected, snapshotOf } from '../harness/snapshot.ts';
 import type { Snapshot } from '../harness/snapshot.ts';
 import { readRunLog, storyDirOf } from '../harness/story.ts';
-import { assertNotStuck, describeStuck } from '../harness/stuck.ts';
+import { assertNotStuck, describeStuck, shorten, snapshotDifferences } from '../harness/stuck.ts';
 import { FEATURE_POLICY, ROUNDING_ANSWER } from './policies.ts';
 
 const SCENARIO = 'feature-two-parts';
@@ -28,7 +28,11 @@ interface Finished {
 async function outcomeOf(env: E2eEnv, result: DriveResult): Promise<Finished> {
   const ended = result.record !== undefined;
   // Each scripted step must be used, also after a kill and a restart (a rerun may use the extra steps that the scenario marks as optional).
-  if (ended && !result.stuck) await assertAllStepsUsed(env, { killed: result.killed });
+  if (ended && !result.stuck) {
+    await assertAllStepsUsed(env, { killed: result.killed }).catch(async (error: unknown) => {
+      throw new Error(`${String(error)}\n${await describeStuck(env, result)}`, { cause: error });
+    });
+  }
   return { env, result, snapshot: ended ? await snapshotOf(env, result.key) : undefined, killed: result.killed };
 }
 
@@ -89,9 +93,13 @@ async function differenceOf(run: Finished, base: Finished): Promise<string | und
     assert.deepEqual(run.snapshot, base.snapshot);
     return undefined;
   } catch (error) {
-    return `the result differs from TC-2201: ${(error as Error).message.slice(0, 1500)}`;
+    const keys = snapshotDifferences(base.snapshot ?? {}, run.snapshot ?? {});
+    return `the result differs from TC-2201:\n${keys === '' ? (error as Error).message : keys}\n${await describeStuck(run.env, run.result)}`;
   }
 }
+
+/** The most characters of one failed kill point in the message of the test. */
+const FAILURE_CHARS = 6000;
 
 /**
  * Kills call `call` after its write 1, 2, 3 and so on, until the call ends without a kill. The calls before it are the same
@@ -114,9 +122,9 @@ async function killPointsOf(t: TestContext, base: Finished, call: number, failur
       if (!run.killed) break;
       kills += 1;
       const difference = await differenceOf(run, base);
-      if (difference !== undefined) failures.push(`${where}: ${difference}`);
+      if (difference !== undefined) failures.push(`${where}: ${shorten(difference, FAILURE_CHARS)}`);
     } catch (error) {
-      failures.push(`${where}: ${error instanceof Error ? error.message.slice(0, 1500) : String(error)}`);
+      failures.push(`${where}: ${shorten(error instanceof Error ? error.message : String(error), FAILURE_CHARS)}`);
       break;
     }
   }
@@ -135,7 +143,7 @@ test('TC-2203 a kill after each external write and a restart give the same resul
   const failures: string[] = [];
   const jobs = calls.map(({ call, writes }) => async (): Promise<{ call: number; kills: number; writes: number }> => {
     const kills = await killPointsOf(t, base, call, failures).catch((error: unknown) => {
-      failures.push(`call ${String(call)}, before the first kill: ${String(error).slice(0, 1500)}`);
+      failures.push(`call ${String(call)}, before the first kill: ${shorten(String(error), FAILURE_CHARS)}`);
       return 0;
     });
     return { call, kills, writes };

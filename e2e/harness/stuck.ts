@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { DriveResult } from './flow.ts';
 import { describeRun } from './run-cli.ts';
 import type { LogEvent } from './story.ts';
@@ -64,6 +66,51 @@ function recordLines(result: DriveResult): string[] {
   return lines;
 }
 
+/** One line for each call of the drive: how it ended, what it wrote and where the kill hook was set. */
+function callLines(result: DriveResult): string[] {
+  return result.runs.map((run) => {
+    const kill = run.killAfter === undefined ? '' : `, kill after write ${String(run.killAfter)}`;
+    return `  #${String(run.index)} ${run.args.join(' ')}: exit ${String(run.result.code)}, ${String(run.writes)} writes${kill}${run.result.timedOut ? ', timed out' : ''}`;
+  });
+}
+
+/** What the system says about a process, or `undefined` when it has no process with this ID. */
+function processLine(pid: number): string | undefined {
+  const [program, args] = process.platform === 'win32' ? ['tasklist', ['/FI', `PID eq ${String(pid)}`, '/FO', 'CSV', '/NH']] as const : ['ps', ['-o', 'lstart=,command=', '-p', String(pid)]] as const;
+  const out = spawnSync(program, args, { encoding: 'utf8' }).stdout.trim();
+  // `tasklist` answers with a text that starts with `INFO:` when no process matches.
+  return out === '' || out.startsWith('INFO:') ? undefined : out.slice(0, 300);
+}
+
+/**
+ * The work folder lock and the process that has its ID. A restart that finds a held lock after a kill is then explained: either
+ * the killed process is still there, or another process got its ID.
+ */
+export async function describeLock(workDir: string): Promise<string> {
+  const text = await readTextOrUndefined(join(workDir, '.lock'));
+  if (text === undefined) return 'work folder lock: none';
+  const pid = Number(/"pid":(\d+)/.exec(text)?.[1]);
+  if (!Number.isInteger(pid)) return `work folder lock: ${text}`;
+  const found = processLine(pid);
+  return `work folder lock: ${text}\nprocess ${String(pid)} ${found === undefined ? 'is not running' : `is running: ${found}`}`;
+}
+
+/** Cuts the middle out of a long text. The end of a failed call has the error text, so it must stay. */
+export function shorten(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = Math.floor(max / 4);
+  return `${text.slice(0, head)}\n... ${String(text.length - max)} characters left out ...\n${text.slice(head - max)}`;
+}
+
+/** The keys whose values differ, one line each, or an empty text. */
+export function snapshotDifferences(base: object, actual: object): string {
+  const got = new Map<string, unknown>(Object.entries(actual));
+  return Object.entries(base)
+    .filter(([key, value]) => !isDeepStrictEqual(value, got.get(key)))
+    .map(([key, value]) => `${key}: expected ${JSON.stringify(value)}, got ${JSON.stringify(got.get(key))}`)
+    .join('\n');
+}
+
 /** Builds a short diagnostic summary when `drive` ends stuck: story and part states, block reasons, failure records, recent log events and the last CLI output. */
 export async function describeStuck(env: WorkDirRef, result: DriveResult): Promise<string> {
   const lines = recordLines(result);
@@ -80,6 +127,7 @@ export async function describeStuck(env: WorkDirRef, result: DriveResult): Promi
   if (processEvents.length > 0) {
     lines.push('last process-log events:', ...processEvents.map(summarizeEvent));
   }
+  lines.push('calls:', ...callLines(result), await describeLock(env.workDir));
   const lastRun = result.runs.at(-1);
   if (lastRun !== undefined) {
     lines.push(`last CLI call #${String(lastRun.index)} (${lastRun.args.join(' ')}):`, describeRun(lastRun.result));

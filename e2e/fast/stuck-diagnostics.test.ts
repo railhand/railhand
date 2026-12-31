@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { StoryRecord } from '@railhand/core-api';
 import type { DriveResult } from '../harness/flow.ts';
-import { assertNotStuck, describeStuck } from '../harness/stuck.ts';
+import { assertNotStuck, describeLock, describeStuck, shorten, snapshotDifferences } from '../harness/stuck.ts';
 
 function fakeRecord(overrides: Partial<StoryRecord> = {}): StoryRecord {
   return {
@@ -108,4 +108,42 @@ test('assertNotStuck passes when stuck is false and includes diagnostics when st
     () => assertNotStuck({ workDir }, fakeDrive({ stuck: true }), 'the story must reach the human review'),
     /the story must reach the human review[\s\S]*state=BLOCKED/,
   );
+});
+
+test('TC-2203 the diagnostics list each call with its exit code, writes and kill point', async (t) => {
+  const workDir = await mkdtemp(join(tmpdir(), 'railhand-stuck-calls-'));
+  t.after(() => rm(workDir, { recursive: true, force: true }));
+  const result = { code: 137, signal: null, stdout: '', stderr: '', timedOut: false };
+  const runs = [
+    { index: 1, args: ['run-once'], writes: 3, result, killAfter: 2 },
+    { index: 2, args: ['run-once'], writes: 1, result: { ...result, code: 1 } },
+  ];
+  const text = await describeStuck({ workDir }, fakeDrive({ runs }));
+  assert.match(text, /#1 run-once: exit 137, 3 writes, kill after write 2\n\s+#2 run-once: exit 1, 1 writes/);
+});
+
+test('TC-2203 the diagnostics say who has the work folder lock', async (t) => {
+  const workDir = await mkdtemp(join(tmpdir(), 'railhand-stuck-lock-'));
+  t.after(() => rm(workDir, { recursive: true, force: true }));
+  assert.equal(await describeLock(workDir), 'work folder lock: none');
+  const lock = (pid: number): string => JSON.stringify({ schemaVersion: 1, pid, startedAt: '2026-12-15T10:00:00.000Z', heartbeatAt: '2026-12-15T10:00:00.000Z' });
+  await writeFile(join(workDir, '.lock'), lock(process.pid));
+  assert.match(await describeLock(workDir), new RegExp(`"pid":${String(process.pid)}[\\s\\S]*process ${String(process.pid)} is running[\\s\\S]*node`, 'i'));
+  // No process can have this ID.
+  await writeFile(join(workDir, '.lock'), lock(2_000_000_000));
+  assert.match(await describeLock(workDir), /process 2000000000 is not running/);
+});
+
+test('TC-2203 a long failure message keeps its start and its end', () => {
+  const text = `START${'x'.repeat(10_000)}the reason of the failure`;
+  const short = shorten(text, 1000);
+  assert.ok(short.length < 1100, String(short.length));
+  assert.match(short, /^START[\s\S]*characters left out[\s\S]*the reason of the failure$/);
+  assert.equal(shorten('short', 1000), 'short');
+});
+
+test('TC-2203 a result that differs from the baseline names each key with both values', () => {
+  const base = { state: 'DONE', parts: ['DONE'], files: ['a'] };
+  assert.equal(snapshotDifferences(base, { ...base }), '');
+  assert.equal(snapshotDifferences(base, { ...base, state: 'BLOCKED', parts: ['BLOCKED'] }), 'state: expected "DONE", got "BLOCKED"\nparts: expected ["DONE"], got ["BLOCKED"]');
 });
