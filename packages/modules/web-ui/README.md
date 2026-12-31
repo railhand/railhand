@@ -284,6 +284,8 @@ AC-1706.8, draft and actions:
 - [x] In `example.jira-like` the select "Jira project" reloads the form when it changes. The label "Reads Jira" is next to the select, next to the button "Load statuses" and next to "Generate".
 - [x] In `example.all-types` change a value and choose "Reset values". The page asks "Discard your changes in this section?". Without a change it does not ask.
 
+The demo has no select that discards the draft. The automated test TC-1730 covers that a choice in such a select does not ask on its own, and that the select gets its old value back after "Cancel" or a failed action.
+
 AC-1706.9 and AC-1706.10, Generate and Save:
 - [x] Generate shows the target file, the other files, each block with its instruction and warnings, the YAML, the note and a "Copy" button that copies the YAML.
 - [x] A message with a `fieldId` shows next to its field and another message shows at the top of the section. A message names a field and never a row. The page has no `rowKey`.

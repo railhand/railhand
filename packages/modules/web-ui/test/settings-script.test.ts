@@ -69,3 +69,82 @@ test('the settings fields are off while a call runs, so no typed value is lost',
   await release('B');
   assert.equal(fieldsOff(), false);
 });
+
+/** A section whose `refresh` action discards the draft, like the scope of the Jira section. */
+async function openDiscarding() {
+  const state = { fail: false };
+  const section = { ...SECTION, actions: [{ ...SECTION.actions[0], discardsDraft: true }] };
+  const server = (request: PageRequest): PageAnswer | undefined => {
+    if (request.path === '/api/settings') return { body: { sections: [section] } };
+    if (request.path.endsWith('/open')) return viewOf('A');
+    if (request.path.endsWith('/generate')) return { body: { ok: false, messages: [], error: { code: 'x', message: 'stop here' } } };
+    if (!request.path.endsWith('/actions/load')) return undefined;
+    if (state.fail) return { status: 502, body: { error: 'The settings call failed' } };
+    return viewOf((request.body as { draft: { project: string } }).draft.project);
+  };
+  const page = await openApp(server, '#settings');
+  /** Every `confirm` of the page is counted and gets this answer. */
+  const answer = (yes: boolean): void => {
+    page.run(`window.asked = 0; window.confirm = () => { window.asked += 1; return ${String(yes)}; }`);
+  };
+  const change = async (id: string, value: string): Promise<void> => {
+    const field = page.document.byId(`settings-field-${id}`);
+    field.value = value;
+    field.dispatch('change');
+    await page.settle();
+  };
+  const press = async (text: string): Promise<void> => {
+    page.document.byId('settings-section').buttons(text)[0]?.click();
+    await page.settle();
+  };
+  /** What the select shows: the value that the person picked, or the selected option after the page drew it again. */
+  const chosen = (): string | undefined => {
+    const field = page.document.byId('settings-field-project');
+    return field.value === '' ? field.children.find((option) => option.selected)?.value : field.value;
+  };
+  /** The draft that Generate sends. */
+  const draft = async (): Promise<unknown> => {
+    await press('Generate');
+    return (page.requests.findLast((request) => request.path.endsWith('/generate'))?.body as { draft: unknown }).draft;
+  };
+  const loads = (): number => page.requests.filter((request) => request.path.endsWith('/actions/load')).length;
+  const asked = (): unknown => page.run('window.asked');
+  return { state, answer, change, press, chosen, draft, loads, asked };
+}
+
+test('TC-1730 the change of a field with refresh is no change for the discard question', async () => {
+  const { answer, change, chosen, asked, loads } = await openDiscarding();
+  answer(false);
+  await change('project', 'B');
+  assert.equal(asked(), 0);
+  assert.equal(loads(), 1);
+  assert.equal(chosen(), 'B');
+});
+
+test('TC-1730 after "Cancel" of the discard question the field has its old value again', async () => {
+  const { answer, change, chosen, draft, asked, loads } = await openDiscarding();
+  await change('name', 'edited');
+  answer(false);
+  await change('project', 'B');
+  assert.equal(asked(), 1);
+  assert.equal(loads(), 0);
+  assert.equal(chosen(), 'A');
+  assert.deepEqual(await draft(), { project: 'A', name: 'edited' });
+});
+
+test('TC-1730 after a failed refresh action the field has its old value again, also after "Open again"', async () => {
+  const { state, answer, change, press, chosen, draft } = await openDiscarding();
+  answer(true);
+  state.fail = true;
+  await change('project', 'B');
+  assert.equal(chosen(), 'A');
+  assert.deepEqual(await draft(), { project: 'A', name: 'name of A' });
+
+  state.fail = false;
+  await change('project', 'C');
+  state.fail = true;
+  await press('Open again');
+  // The file has the project A. The restore of C failed, so the form shows the values of the file.
+  assert.equal(chosen(), 'A');
+  assert.deepEqual(await draft(), { project: 'A', name: 'name of A' });
+});
