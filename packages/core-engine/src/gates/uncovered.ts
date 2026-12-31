@@ -28,21 +28,39 @@ function neverInReport(path: string, known: NeverCovered): boolean {
   return known.patterns.languages.some((language) => matchesAny(language.files, path)) || isGenerated(path, known.generatedPaths);
 }
 
+/** The changed files that a coverage report can be expected to know: not deleted, of a type that the report has, and able to be in it. */
+function measurable(model: CoverageModel, diff: readonly FileDiff[], known: NeverCovered): FileDiff[] {
+  const extensions = new Set(model.files.map((file) => posix.extname(file.path)));
+  return diff.filter((file) => file.status !== 'deleted' && extensions.has(posix.extname(file.path)) && !neverInReport(file.path, known));
+}
+
 /**
  * The changed files that the report should have but does not have (AC-405.3). The gates cannot measure them, so the result must not be
  * `PASSED`. A file counts when it has added lines and its extension is one that the report has. Deleted files, test files,
  * generated files, `package-info.java` and `module-info.java` do not count.
  */
 export function filesNotInReport(model: CoverageModel, diff: readonly FileDiff[], known: NeverCovered): string[] {
-  const extensions = new Set(model.files.map((file) => posix.extname(file.path)));
-  return diff
-    .filter((file) => file.status !== 'deleted' && file.added.length > 0 && extensions.has(posix.extname(file.path)))
-    .filter((file) => findModelFile(model, file.path) === undefined && !neverInReport(file.path, known))
+  return measurable(model, diff, known)
+    .filter((file) => file.added.length > 0 && findModelFile(model, file.path) === undefined)
     .map((file) => file.path);
 }
 
-/** The reason text of a check that cannot measure some files. It names at most 20 of them, so the report stays readable. */
-export function missingReason(files: readonly string[]): string {
+/** At most 20 names and the number of the others, so a report stays readable. */
+export function namesOf(files: readonly string[]): string {
   const rest = files.length > 20 ? ` and ${String(files.length - 20)} more` : '';
-  return `changed files are not in the coverage report: ${files.slice(0, 20).join(', ')}${rest}`;
+  return `${files.slice(0, 20).join(', ')}${rest}`;
+}
+
+/**
+ * Why some changed files cannot be measured, or `undefined`: a file that is not in the report, or a new file whose lines are not
+ * known (AC-408.8). The second kind counts also when the report has the file, because its added lines are not known.
+ */
+export function unmeasuredReason(model: CoverageModel, diff: readonly FileDiff[], known: NeverCovered): string | undefined {
+  const missing = filesNotInReport(model, diff, known);
+  const unread = measurable(model, diff, known).filter((file) => file.unread === true).map((file) => file.path);
+  const reasons = [
+    ...(missing.length === 0 ? [] : [`changed files are not in the coverage report: ${namesOf(missing)}`]),
+    ...(unread.length === 0 ? [] : [`new files are too large or not readable to measure: ${namesOf(unread)}`]),
+  ];
+  return reasons.length === 0 ? undefined : reasons.join('. ');
 }

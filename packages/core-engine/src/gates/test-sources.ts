@@ -2,11 +2,18 @@ import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isRegularFileInside } from '../platform/regular-file.ts';
 import { safeGit } from '../platform/safe-git.ts';
-import { collectDiff, MAX_LINES_BYTES } from './diff.ts';
+import { collectDiff } from './diff.ts';
 import type { CollectedDiff, FileDiff } from './diff.ts';
 import { matchesAny } from './glob.ts';
 import { loadPatterns } from './patterns.ts';
 import type { TestPatterns } from './patterns.ts';
+
+/**
+ * A test file whose old or new text is over the first limit is not compared, and neither are the files after the second limit
+ * for all texts together. So the texts cannot use all the memory.
+ */
+const MAX_SOURCE_BYTES = 2_000_000;
+const MAX_ALL_SOURCES_BYTES = 50_000_000;
 
 /** The whole text of a changed test file, in the merge base and in the checkout. */
 export interface FileSource {
@@ -14,9 +21,13 @@ export interface FileSource {
   after: string;
 }
 
-/** The diff with the texts that the test checks of Gate 5 need. `testSources` has the changed test files by their new path. */
+/**
+ * The diff with the texts that the test checks of Gate 5 need. `testSources` has the changed test files by their new path,
+ * `uncompared` names the changed test files that are too large for it.
+ */
 export interface GateDiff extends CollectedDiff {
   testSources: ReadonlyMap<string, FileSource>;
+  uncompared: readonly string[];
 }
 
 function isChangedTest(file: FileDiff, patterns: TestPatterns): boolean {
@@ -24,11 +35,10 @@ function isChangedTest(file: FileDiff, patterns: TestPatterns): boolean {
   return patterns.languages.some((language) => [file.path, file.oldPath].some((path) => path !== undefined && matchesAny(language.files, path)));
 }
 
-/** The text of a file of the checkout. A link, a submodule and a very large file give `undefined`. */
-async function workingText(checkout: string, path: string): Promise<string | undefined> {
+/** The size of a file of the checkout. A link and a submodule give `undefined`, because they hold no test cases. */
+async function workingSize(checkout: string, path: string): Promise<number | undefined> {
   const full = join(checkout, path);
-  if (!(await isRegularFileInside(checkout, full)) || (await lstat(full)).size > MAX_LINES_BYTES) return undefined;
-  return readFile(full, 'utf8');
+  return (await isRegularFileInside(checkout, full)) ? (await lstat(full)).size : undefined;
 }
 
 /**
@@ -39,11 +49,19 @@ export async function collectGateDiff(checkout: string, baseRef: string): Promis
   const diff = await collectDiff(checkout, baseRef);
   const patterns = await loadPatterns();
   const testSources = new Map<string, FileSource>();
+  const uncompared: string[] = [];
+  let left = MAX_ALL_SOURCES_BYTES;
   for (const file of diff.files.filter((entry) => isChangedTest(entry, patterns))) {
-    const after = await workingText(checkout, file.path);
-    if (after === undefined) continue;
-    const before = await safeGit(['cat-file', 'blob', `${diff.mergeBase}:${file.oldPath ?? file.path}`], { cwd: checkout });
-    testSources.set(file.path, { before, after });
+    const size = await workingSize(checkout, file.path);
+    if (size === undefined) continue;
+    const blob = `${diff.mergeBase}:${file.oldPath ?? file.path}`;
+    const oldSize = Number(await safeGit(['cat-file', '-s', blob], { cwd: checkout }));
+    if (Math.max(oldSize, size) > MAX_SOURCE_BYTES || oldSize + size > left) {
+      uncompared.push(file.path);
+      continue;
+    }
+    left -= oldSize + size;
+    testSources.set(file.path, { before: await safeGit(['cat-file', 'blob', blob], { cwd: checkout }), after: await readFile(join(checkout, file.path), 'utf8') });
   }
-  return { ...diff, testSources };
+  return { ...diff, testSources, uncompared };
 }

@@ -4,6 +4,7 @@ import { globMatch, matchesAny } from './glob.ts';
 import type { TestPatterns } from './patterns.ts';
 import { gateFromChecks, NO_COMMAND } from './result.ts';
 import type { FileSource } from './test-sources.ts';
+import { namesOf } from './uncovered.ts';
 import type { CheckResult, GateProfile, GateResult, PartPlan, PlanTouches, TouchConflict, Violation } from './types.ts';
 
 /** The settings of the safety check that do not come from the profile or the plan. */
@@ -18,6 +19,8 @@ export interface SafetyOptions {
   hasLicensesCommand: boolean;
   /** The whole text of the changed test files. Without it only the lines of the diff are compared. */
   testSources?: ReadonlyMap<string, FileSource>;
+  /** Changed test files that are too large to compare. */
+  uncompared?: readonly string[];
 }
 
 function check(id: string, violations: readonly Violation[], passed: string): CheckResult {
@@ -28,6 +31,12 @@ function check(id: string, violations: readonly Violation[], passed: string): Ch
 /** The plan of the part has no tasks, so the files can not be compared with `touches`. This is a warning, a fix agent can not repair it. */
 function noPlanCheck(part: number): CheckResult {
   return { id: 'touches', status: 'NOT_VERIFIED', reason: `the plan of part ${String(part)} has no tasks, so touches can not be checked` };
+}
+
+/** Test files whose lines are not all known. A lost or skipped test in them is not found, so the check does not pass. */
+function uncheckedTests(diff: readonly FileDiff[], options: SafetyOptions): string[] {
+  const unread = diff.filter((file) => file.unread === true && languageOf(options.patterns, file.path) !== undefined).map((file) => file.path);
+  return [...unread, ...(options.uncompared ?? [])];
 }
 
 function diffSize(diff: readonly FileDiff[], max: number): Violation[] {
@@ -142,15 +151,17 @@ function touchRules(diff: readonly FileDiff[], plan: PartPlan, others: readonly 
   return { violations, conflicts };
 }
 
+/** A build or lock file whose lines are not known counts as adding a dependency, so the licenses are checked. */
 function addsDependency(diff: readonly FileDiff[], patterns: TestPatterns): boolean {
   return diff.some((file) =>
-    patterns.dependencies.some((entry) => matchesAny(entry.files, file.path) && file.added.some((line) => entry.added.some((pattern) => pattern.test(line.text)))),
+    patterns.dependencies.some((entry) => matchesAny(entry.files, file.path) && (file.unread === true || file.added.some((line) => entry.added.some((pattern) => pattern.test(line.text))))),
   );
 }
 
 /**
  * The deterministic checks of Gate 5 on the diff (FR-408, without the secret scan and the license command, which the runner does).
- * `NOT_VERIFIED` comes from a dependency change with no `commands.licenses` (AC-408.5), and from a plan with no tasks (`touches`). It does not fail the gate.
+ * `NOT_VERIFIED` comes from a dependency change with no `commands.licenses` (AC-408.5), from a plan with no tasks (`touches`) and
+ * from test files that could not be checked (`tests`). It does not fail the gate.
  */
 export function checkSafety(diff: readonly FileDiff[], profile: GateProfile, plan: PartPlan, others: readonly PlanTouches[], options: SafetyOptions): GateResult {
   const touches = touchRules(diff, plan, others, options);
@@ -160,7 +171,14 @@ export function checkSafety(diff: readonly FileDiff[], profile: GateProfile, pla
     ['tests', testRules(diff, options.patterns, options.testSources), 'no test was deleted, lowered or skipped'],
     ['touches', touches.violations, 'all changed files are in touches'],
   ];
-  const checks = rules.map(([id, violations, passed]) => (id === 'touches' && plan.noPlan === true ? noPlanCheck(plan.part) : check(id, violations, passed)));
+  const unchecked = uncheckedTests(diff, options);
+  const checks = rules.map(([id, violations, passed]) => {
+    if (id === 'touches' && plan.noPlan === true) return noPlanCheck(plan.part);
+    if (id === 'tests' && violations.length === 0 && unchecked.length > 0) {
+      return { id, status: 'NOT_VERIFIED' as const, reason: `test files are too large or not readable to check: ${namesOf(unchecked)}` };
+    }
+    return check(id, violations, passed);
+  });
   const adds = addsDependency(diff, options.patterns);
   if (adds && !options.hasLicensesCommand) checks.push({ id: 'licenses', status: 'NOT_VERIFIED', reason: NO_COMMAND });
   return gateFromChecks(5, checks, 0, [], {

@@ -20,6 +20,11 @@ export interface FileDiff {
   removed: DiffLine[];
   addedCount: number;
   removedCount: number;
+  /**
+   * Set for a new file whose lines are not known: they are over the limit of all kept lines, or the file cannot be read. A check
+   * that needs the lines cannot verify such a file (AC-408.8).
+   */
+  unread?: true;
 }
 
 const HEADER_START = 'diff --git ';
@@ -117,8 +122,12 @@ function syntheticAdd(path: string, content: string): string {
 
 /** A new file over this size is not put into the diff text. */
 const MAX_UNTRACKED_BYTES = 1_000_000;
-/** The lines of a new file over this size are only counted. It is also the limit of the secret scan of a file (AC-408.7). */
-export const MAX_LINES_BYTES = 50_000_000;
+/**
+ * The limits for the lines that are kept of all large new files of one diff together. Without them a few logs or data files that
+ * git does not ignore use all the memory. Above a limit the lines are only counted.
+ */
+const MAX_KEPT_BYTES = 50_000_000;
+const MAX_KEPT_LINES = 100_000;
 
 /**
  * Endings of binary formats. The gates do not read a new file with a NUL byte only when its name has such an ending, so a NUL byte
@@ -130,69 +139,80 @@ function binaryEntry(path: string): string {
   return `diff --git ${quotePath(`a/${path}`)} ${quotePath(`b/${path}`)}\nnew file mode 100644\nBinary files /dev/null and ${quotePath(`b/${path}`)} differ\n`;
 }
 
-/** The number of lines of a large file, read in parts. A binary file and a file that cannot be read give 0. */
-async function countLines(file: string): Promise<number> {
-  let lines = 0;
+/** What is left of the limits for the kept lines. */
+interface Budget {
+  bytes: number;
+  lines: number;
+}
+
+/** What a file adds that is not in the diff text. `added` is empty when the lines are not kept. */
+interface LargeFile {
+  added: DiffLine[];
+  addedCount: number;
+  unread?: true;
+}
+
+/**
+ * Reads a large file in parts. It counts all lines and keeps them only while they fit into the budget, so the checks of the gates
+ * see them, for example a skipped test (AC-408.3). A binary file (a NUL byte and a binary name) has no lines.
+ */
+async function readLargeFile(file: string, budget: Budget): Promise<LargeFile> {
+  let parts: Buffer[] | undefined = [];
+  let bytes = 0;
+  let lineEnds = 0;
   let last: number | undefined;
   try {
     for await (const chunk of createReadStream(file)) {
       const part = chunk as Buffer;
-      if (part.includes(0) && BINARY_NAME.test(file)) return 0;
-      for (let at = part.indexOf('\n'); at >= 0; at = part.indexOf('\n', at + 1)) lines += 1;
+      if (part.includes(0) && BINARY_NAME.test(file)) return { added: [], addedCount: 0 };
+      for (let at = part.indexOf('\n'); at >= 0; at = part.indexOf('\n', at + 1)) lineEnds += 1;
+      bytes += part.length;
       last = part.at(-1);
+      if (bytes > budget.bytes || lineEnds > budget.lines) parts = undefined;
+      parts?.push(part);
     }
   } catch {
-    return 0;
+    return { added: [], addedCount: 0, unread: true };
   }
   // A last line without a line end is a line too.
-  return last === undefined || last === 0x0a ? lines : lines + 1;
+  const count = last === undefined || last === 0x0a ? lineEnds : lineEnds + 1;
+  if (parts === undefined || count > budget.lines) return { added: [], addedCount: count, unread: true };
+  budget.bytes -= bytes;
+  budget.lines -= count;
+  const added = linesOf(Buffer.concat(parts).toString('utf8')).map((text, index) => ({ line: index + 1, text: text.endsWith('\r') ? text.slice(0, -1) : text }));
+  return { added, addedCount: count };
 }
 
-/** The added lines of a file that is too large to be in the diff text. `added` is empty when only the count is known. */
-interface LargeFile {
-  added: DiffLine[];
-  addedCount: number;
-}
-
-/**
- * Reads the lines of a large file, so the checks of the gates see them, for example a skipped test (AC-408.3).
- * A binary file (a NUL byte and a binary name) and a file that cannot be read have no lines.
- */
-async function readLargeFile(file: string, size: number): Promise<LargeFile> {
-  if (size > MAX_LINES_BYTES) return { added: [], addedCount: await countLines(file) };
-  const content = await readFile(file, 'utf8').catch(() => undefined);
-  if (content === undefined || (content.includes('\0') && BINARY_NAME.test(file))) return { added: [], addedCount: 0 };
-  const added = linesOf(content).map((text, index) => ({ line: index + 1, text: text.endsWith('\r') ? text.slice(0, -1) : text }));
-  return { added, addedCount: added.length };
-}
-
-/** What one untracked file adds to the diff. `large` is set for a file that is too large to be in the text. */
+/** What one untracked file adds to the diff. `large` is set for a file that is not in the text. */
 interface UntrackedEntry {
   text: string;
   large?: LargeFile;
 }
 
 /** What an untracked file adds. A link is shown by its target and never followed. Anything that is not a regular file is never opened (a FIFO would block). */
-async function untrackedEntry(checkout: string, path: string): Promise<UntrackedEntry> {
+async function untrackedEntry(checkout: string, path: string, budget: Budget): Promise<UntrackedEntry> {
   const full = join(checkout, path);
   const info = await lstat(full).catch(() => undefined);
   if (info?.isSymbolicLink() === true) return { text: syntheticAdd(path, await readlink(full).catch(() => '')).replace('new file mode 100644', 'new file mode 120000') };
   if (info?.isFile() !== true) return { text: binaryEntry(path) };
   // The entry is "binary" in the text, so the text stays small, and the secret scan reads the file from disk.
-  if (info.size > MAX_UNTRACKED_BYTES) return { text: binaryEntry(path), large: await readLargeFile(full, info.size) };
+  if (info.size > MAX_UNTRACKED_BYTES) return { text: binaryEntry(path), large: await readLargeFile(full, budget) };
   const content = await readFile(full, 'utf8').catch(() => undefined);
-  if (content === undefined || content.length > MAX_UNTRACKED_BYTES || (content.includes('\0') && BINARY_NAME.test(path))) return { text: binaryEntry(path) };
+  // A file that cannot be read, or that grew just now, must not look like a file without lines.
+  if (content === undefined || content.length > MAX_UNTRACKED_BYTES) return { text: binaryEntry(path), large: { added: [], addedCount: 0, unread: true } };
+  if (content.includes('\0') && BINARY_NAME.test(path)) return { text: binaryEntry(path) };
   if (content.length > 0) return { text: syntheticAdd(path, content) };
   return { text: `diff --git ${quotePath(`a/${path}`)} ${quotePath(`b/${path}`)}\nnew file mode 100644\n` };
 }
 
-/** The diff of the untracked files. `large` has the lines of each file that is too large to be in the text. */
+/** The diff of the untracked files. `large` has what each file adds that is not in the text. */
 async function untrackedDiff(checkout: string): Promise<{ text: string; large: Map<string, LargeFile> }> {
   const out = await safeGit(['ls-files', '--others', '--exclude-standard', '-z'], { cwd: checkout });
   const parts: string[] = [];
   const large = new Map<string, LargeFile>();
+  const budget: Budget = { bytes: MAX_KEPT_BYTES, lines: MAX_KEPT_LINES };
   for (const path of out.split('\0').filter((entry) => entry !== '')) {
-    const entry = await untrackedEntry(checkout, path);
+    const entry = await untrackedEntry(checkout, path, budget);
     parts.push(entry.text);
     if (entry.large !== undefined) large.set(path, entry.large);
   }
@@ -214,7 +234,7 @@ export async function collectDiff(checkout: string, baseRef: string): Promise<Co
   const mergeBase = (await safeGit(['merge-base', 'HEAD', baseRef], { cwd: checkout })).trim();
   const tracked = await safeGit(['-c', 'core.quotepath=false', 'diff', '-U0', '--no-color', '--no-ext-diff', '--text', '--src-prefix=a/', '--dst-prefix=b/', '-M', mergeBase], { cwd: checkout });
   const untracked = await untrackedDiff(checkout);
-  // A large untracked file has no lines in the text, but the gates read and count its lines (AC-408.1, AC-408.3).
+  // A large untracked file has no lines in the text, but the gates read and count its lines (AC-408.1, AC-408.8).
   const added = parseDiff(untracked.text).map((file) => ({ ...file, ...untracked.large.get(file.path) }));
   return { mergeBase, text: tracked + untracked.text, files: [...parseDiff(tracked), ...added] };
 }

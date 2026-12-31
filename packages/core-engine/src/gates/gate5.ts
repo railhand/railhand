@@ -44,6 +44,7 @@ export async function runGate5(ctx: ToolContext, options: Gate5Options): Promise
     formatChanged: options.formatChanged,
     hasLicensesCommand: hasCommand(ctx.profile.commands.licenses),
     testSources: diff.testSources,
+    uncompared: diff.uncompared,
   });
   const secrets = await scanDiff(ctx, diff, input.gitleaks ?? 'gitleaks');
   const checks = [...safety.checks.filter((check) => check.id !== 'licenses'), secrets.check];
