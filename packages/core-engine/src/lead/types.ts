@@ -37,6 +37,8 @@ export interface LeadConfig {
   costReport: boolean;
   /** True while the config has `localModel`: no run costs anything, so the cost check is always `ok` (AC-608.4). */
   localModel?: boolean;
+  /** True when the role of the advisor runs locally in mixed mode (`localModel.roles`), so its run costs nothing (AC-608.11). */
+  advisorLocal?: boolean;
   advisor: 'agent' | 'none';
   maxTransientRetries: number;
   maxAdviceCalls: number;

@@ -110,6 +110,7 @@ Additional rules (D-37, they extend D-29):
   - A role listed in `localModel.roles` runs locally: gets `input.localModel`, local model resolution, only `localModel.apiKeyEnv` (cloud credentials dropped even when in `agent.buildCredentials`), `NO_PROXY`, `localModel` in `agent-run`, cost 0, and skips the pre-unit budget check.
   - A role not listed in `localModel.roles` runs in the cloud: gets no `input.localModel`, cloud model resolution, cloud `authEnv` (and never `localModel.apiKeyEnv`), no local `NO_PROXY`, no `localModel` in `agent-run`, real `costUsd`, and normal budget enforcement.
   - `railhand best-practices update` SHALL be refused under AC-608.5 only when `architect` is a local role.
+  - The Team Lead advisor SHALL get no cost check (AC-703.5) WHEN the role of `lead-triage` is local.
   - `ModuleContext.localModel` SHALL carry `roles` to the selected agent module.
 
 ## 3. Design
@@ -203,6 +204,7 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | TC-624 | AC-606.7 | a global git config with `http.sslVerify = false` | `safeGit config --get http.sslVerify` | `true` |
 | TC-620 | AC-607.1, AC-607.2 | a review check returning one `HIGH` finding | Gate 6 | finding added, no other result changed |
 | TC-646 | AC-607.2, AC-703.3 | a Gate 6 with a core `HIGH` and a plugin `HIGH` finding, then a round that passes with only the plugin finding. Also two failed rounds with other core findings and the same plugin finding | the fix loops of the story | the passed round ends the loop. The plugin finding is not counted and does not come back as a finding of the loop |
+| TC-647 | AC-608.11, AC-703.5 | `limits.maxStoryCostUsd: 0.01`, `agent.maxCostUsd: 10` and a failure for the advisor, with a local advisor role. Also `localModel.roles: [team-lead]` and `[developer]` | the Team Lead asks the advisor, and the engine starts | the advisor runs and the story is not blocked. The advisor counts as local only for `[team-lead]` |
 | TC-629 | AC-608.1 | `FakeAgentRunner` with `localModelApis: [anthropic-messages]`, a `splash` target with `local-model-1`, a unit with a repair run, and an advisor run | run | 3 inputs, each with the target and `model: local-model-1`. Only the context of the agent module has `localModel` |
 | TC-630 | AC-608.2 | `claudeCode.authEnv: ANTHROPIC_API_KEY`, `localModel.apiKeyEnv: SPLASH_API_KEY`, `agent.buildCredentials: [ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, NPM_TOKEN]`, and all four variables in `process.env`. Then platform `win32` with the names `anthropic_api_key` and `Claude_Code_OAuth_Token` | build the run environment | `SPLASH_API_KEY` and `NPM_TOKEN` are kept, `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` are dropped. On `win32` both names in other case are dropped too |
 | TC-631 | AC-608.3 | `HTTPS_PROXY=http://proxy.yourcompany.example:3128` and `NO_PROXY=internal.yourcompany.example` with `http://127.0.0.1:8000`, then `https://llm.yourcompany.example`, then `NO_PROXY=*`, then `no_proxy=" a.yourcompany.example , a.yourcompany.example,,localhost"` and no `NO_PROXY`, then `http://[fd00::5]:8000`, then no proxy variable | `withLocalNoProxy` | `internal.yourcompany.example,127.0.0.1,localhost,::1` in `NO_PROXY` and `no_proxy`, then `llm.yourcompany.example` added, then `*` unchanged, then `a.yourcompany.example,localhost,127.0.0.1,::1` in both, then `fd00::5` added, then nothing changed |
@@ -232,4 +234,4 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | FR-606 | TC-617 to TC-619, TC-621 to TC-624, TC-1310 (AC-606.5) | T-05, T-14 |
 | FR-606 | TC-641 to TC-643, TC-644 | T-86 |
 | FR-607 | TC-620, TC-646 | T-23 |
-| FR-608 | TC-629 to TC-635, TC-2222 (T-55), TC-637, TC-638 (T-63), TC-639 (T-67), TC-640 (T-74) | T-55, T-63, T-67, T-74 |
+| FR-608 | TC-629 to TC-635, TC-2222 (T-55), TC-637, TC-638 (T-63), TC-639 (T-67), TC-640, TC-647 (T-74) | T-55, T-63, T-67, T-74 |

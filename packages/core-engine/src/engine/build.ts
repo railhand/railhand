@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { CodeHost, LeadAdvisor, Notifier } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
-import { isAllLocal } from '../local-model/config.ts';
+import { isAllLocal, isLocalRole } from '../local-model/config.ts';
 import { createLogger } from '../log/logger.ts';
 import type { Logger } from '../log/logger.ts';
 import { Masker } from '../log/mask.ts';
@@ -108,6 +108,16 @@ function makeAdvisor(options: OrchestratorOptions, core: CoreConfig, adapters: A
   return core.teamLead.advisor === 'none' ? new NoneAdvisor() : new AgentAdvisor(units, { maxLogLines: core.teamLead.maxLogLines, baseDirOf: (key) => paths.storyDir(key), mask: (text) => masker.mask(text) });
 }
 
+/** The Team Lead settings. With a local model, a run of a local role costs nothing (AC-608.4, AC-608.11). */
+function makeLeadConfig(options: OrchestratorOptions, core: CoreConfig, adapters: AdapterSet, roleOfPrompt: Engine['roleOfPrompt']): LeadConfig {
+  const local = options.localModel !== undefined;
+  return leadConfig(core, {
+    costReport: adapters.agent?.capabilities.costReport ?? false,
+    localModel: local && isAllLocal(core.localModel),
+    advisorLocal: local && isLocalRole(core.localModel, roleOfPrompt?.('lead-triage') ?? 'team-lead'),
+  });
+}
+
 /** In `github-actions` mode a story reads the current knowledge files, otherwise the versions of its record (AC-508). */
 function knowledgeModeOf(mode: OrchestratorOptions['mode']): 'pinned' | 'current' {
   return mode === 'github-actions' ? 'current' : 'pinned';
@@ -141,7 +151,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   const notifier = makeNotifier(options, core, logger, masker, adapters.notifiers);
   const built = await createServices({ options, core, adapters, paths, logger, masker, baseEnv, names, sources, running, mutex, notifier, runLog, hosts, boot: bootPrompts });
   const sink = new LeadFailureSink(onFailure);
-  const leadCfg = leadConfig(core, { costReport: adapters.agent?.capabilities.costReport ?? false, localModel: options.localModel !== undefined && isAllLocal(core.localModel) });
+  const leadCfg = makeLeadConfig(options, core, adapters, built.roleOfPrompt);
   const breakers = new BreakerBook();
   const lead: LeadRuntime = { cfg: leadCfg, advisor: makeAdvisor(options, core, adapters, built.tracked, paths, masker), processLog, mask: (text) => masker.mask(text), stopRun: (id) => void running.stop(id), beginAdvice: (key) => beginAdvice(running, key, core.modules.agent, options.clock.now().toISOString()), breakers, saveBreakers: () => writeBreakers(core.workDir, breakers.states()), recipients: recipients(core), place: { mode: core.mode, tracker: core.modules.tracker } };
   const services: ExecutorServices = { units: built.units, gates: built.gates, knowledge: built.knowledge, failures: sink, profiles: built.profiles };

@@ -7,6 +7,8 @@ export interface LeadConfigInput {
   costReport?: boolean;
   /** True while the config has `localModel`. The cost check then gives `ok` (AC-608.4). */
   localModel?: boolean;
+  /** True when the role of `lead-triage` runs locally (AC-608.11). */
+  advisorLocal?: boolean;
 }
 
 /** Makes the Team Lead settings from the core config (`teamLead`, `limits`, `agent`, `killSwitch`). */
@@ -16,6 +18,7 @@ export function leadConfig(core: CoreConfig, input: LeadConfigInput = {}): LeadC
     killSwitch: core.killSwitch,
     costReport: input.costReport ?? false,
     ...(input.localModel === true ? { localModel: true } : {}),
+    ...(input.advisorLocal === true ? { advisorLocal: true } : {}),
     advisor: lead.advisor,
     maxTransientRetries: lead.maxTransientRetries,
     maxAdviceCalls: lead.maxAdviceCalls,
