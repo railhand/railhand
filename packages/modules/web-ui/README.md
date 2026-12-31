@@ -180,7 +180,7 @@ The config key list of the module is `web`. A config without the `web` block mak
 
 ## `doctor`
 
-`railhand doctor` runs `check`. It reads the files of `static/` (a missing file is a failure) and says on which address the page will listen. It starts no server and writes nothing. With `web.auth` other than `none` it always adds the warning `Login method <name> needs its plugin package`, also when the plugin works, because the module cannot see the other modules. Check the plugin with `railhand plugin list` and with the line of the plugin in the `doctor` output. Config errors (wrong host in local mode, `auth: none` in service mode, missing `publicUrl` or secret in service mode) stop the start with a message that lists all problems.
+`railhand doctor` runs `check`. It reads the files of `static/` (a missing file is a failure) and says on which address the page will listen. It starts no server and writes nothing. It says nothing about the login plugin, because the module cannot see the other modules. `doctor` itself reports a login method of `web.auth` that is missing, as a `Start problem:` line (the plugin is not installed) or as a `Web page problem:` line (the plugin made no login method). Config errors (wrong host in local mode, `auth: none` in service mode, missing `publicUrl` or secret in service mode) stop the start with a message that lists all problems.
 
 ## Limits per system
 

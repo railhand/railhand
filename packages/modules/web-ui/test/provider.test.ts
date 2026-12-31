@@ -36,8 +36,14 @@ test('create gives WebUi, Notifier and AuthProvider none, and check reads the fi
   const result = await provider.check(instance);
   assert.equal(result.ok, true);
   assert.match(result.message, /127\.0\.0\.1:0/);
-  const ldap = await provider.create(provider.configSchema.parse({ web: { port: 0, auth: 'ldap' } }), ctx);
-  assert.deepEqual((await provider.check(ldap)).warnings, ['Login method ldap needs its plugin package']);
+});
+
+test('TC-1729 check gives no warning about the login plugin, which the module cannot see', async () => {
+  const ctx = await testModuleContext({ mode: 'local', moduleId: 'web-ui' });
+  for (const auth of ['oidc', 'ldap']) {
+    const instance = await provider.create(provider.configSchema.parse({ web: { port: 0, auth } }), ctx);
+    assert.deepEqual(await provider.check(instance), { ok: true, message: 'The web page will listen on 127.0.0.1:0' }, auth);
+  }
 });
 
 test('the notifier keeps the last 100 notifications, newest first, without the report', async () => {

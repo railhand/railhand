@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -25,6 +25,7 @@ An optional internal web server on `node:http` and one plain HTML page. The orch
 - AC-1701.1 THE server SHALL serve: `GET /`, `GET /static/*` (a fixed file list, no directory listing), `GET /favicon.ico`, `GET /apple-touch-icon.png`, `GET /manifest.webmanifest` (AC-1704.4), `GET /api/issues`, `POST /api/issues`, `POST /api/issues/{key}/{action}` (`check`, `cancel`, `resume`), `POST /api/kill-switch`, `GET /api/failures?open=&story=&since=` (at most 200), `GET /api/failures/{id}`, `GET /api/status`, `GET /health`, the settings routes of AC-1706.1, and the login routes of the auth provider.
 - AC-1701.2 THE server SHALL answer a JSON body over 64 KB with 413, time out requests after 30 s, and answer unknown routes with 404 JSON `{ "error": "not found" }`.
 - AC-1701.3 EVERY response SHALL have `Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`.
+- AC-1701.4 THE `check()` of the module SHALL NOT warn about the login plugin of `web.auth`, because a module cannot see the other modules. A login method that is missing is reported by the start checks (AC-209.1) and by `doctor` (AC-212.3).
 
 #### FR-1702 Sessions, CSRF and host checks
 - AC-1702.1 THE session SHALL be a cookie signed with HMAC SHA-256 (key from `web.sessionSecretEnv`, or a random key per process in local mode), `HttpOnly`, `SameSite=Strict`, and `Secure` in service mode, valid for `web.sessionHours` (default 12).
@@ -105,6 +106,7 @@ Settings (M5.1): `src/settings-api.ts` (new) has the handlers of AC-1706.1. `src
 |---|---|---|---|---|
 | TC-1701 | AC-1701.1, AC-1701.2 | server with a fake control API | each route, `/static/../x`, a 65 KB body | expected JSON, 404 for the traversal, 413 for the body |
 | TC-1702 | AC-1701.3 | any response | check headers | the four headers |
+| TC-1729 | AC-1701.4 | a `web` block with `auth: oidc` and with `auth: ldap` | `check()` | `ok` with the listen address and no warning |
 | TC-1703 | AC-1702.1 | a cookie with a changed byte | `GET /api/issues` | 401 |
 | TC-1704 | AC-1702.2 | `POST` without CSRF token, and with a wrong `Origin` | request | 403 both |
 | TC-1705 | AC-1702.3 | `Host: evil.example:8787`, and `web.host: 0.0.0.0` in local mode | request, start | 403 with no data, start fails |
@@ -132,6 +134,7 @@ Settings (M5.1): `src/settings-api.ts` (new) has the handlers of AC-1706.1. `src
 | FR | TC | Task |
 |---|---|---|
 | FR-1701 | TC-1701, TC-1702 | T-22 |
+| FR-1701 | TC-1729 | T-34, T-35 |
 | FR-1702 | TC-1703 to TC-1706 | T-22 |
 | FR-1703 | TC-1707 to TC-1709 (T-22), TC-1727 (T-83) | T-22, T-83 |
 | FR-1704 | TC-1709, TC-1710 | T-22 |
