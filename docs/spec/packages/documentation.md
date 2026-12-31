@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-13
+updated: 2027-01-02
 approved: 2026-11-08
 tags: [railhand, spec, package]
 ---
@@ -11,7 +11,7 @@ tags: [railhand, spec, package]
 |---|---|
 | Package | All packages, folders `docs/`. Check script `scripts/check-docs.ts` |
 | Milestone | M6 (tasks T-39 to T-45), before the release task T-37 |
-| Depends on | All modules and packs of M1 to M5 |
+| Depends on | All modules and packs of M1 to M5, and M7 |
 | Index | [README](../README.md) |
 
 ## 1. Purpose
@@ -92,9 +92,9 @@ EACH module has four pages in `packages/modules/<id>/docs/`:
 
 #### FR-2308 Checks that keep the pages true
 - AC-2308.1 `scripts/check-docs.ts` SHALL be part of `npm run check:repo` (G-04) as the check `docs`, with a test file in `scripts/test/`. It uses no library outside the allowed list and no Mermaid parser. Each finding names the file and the line.
-- AC-2308.2 THE check SHALL find: a missing required page or heading, a page over 400 lines, a README without the section or a row for a file of `docs/`, a broken relative link, a page without enough diagrams, a diagram without `classDef` colors or without a `Figure:` line, a long sentence, a long dash, a semicolon in prose, a page without `## Next steps`, and a `package.json` without `docs` in `files`.
+- AC-2308.2 THE check SHALL find: a missing required page or heading, a page over 400 lines, a README without the section or a row for a file of `docs/`, a broken relative link, a page without enough diagrams, a diagram without `classDef` colors or without a `Figure:` line, a long sentence, a long dash, a semicolon in prose, a page without `## Next steps`, and a `package.json` without `docs` in `files`. The link check covers the root README, the package README files and the package `docs/`. It does not check anchors.
 - AC-2308.3 FOR EACH module, every key path of `z.toJSONSchema(configSchema)` (blocks and keys) SHALL appear in code format in its `configuration.md`. EVERY core key of the core schema SHALL appear in `guide/configuration.md`. EVERY command that `railhand --help` lists SHALL appear in `guide/cli-reference.md`. EVERY module folder in `packages/modules/` SHALL be named in `guide/architecture.md` with a relative link to its `overview.md`.
-- AC-2308.4 EACH YAML block in the docs whose first line is `# example-config` SHALL pass `railhand config show --config <file>` with all workspace modules loaded and dummy values in the environment variables that the block names, the same way as TC-1002.
+- AC-2308.4 EACH YAML block in the docs whose first line is `# example-config` SHALL pass `railhand config show --config <file>` with all bundled modules (not the login plugins) loaded and dummy values in the environment variables that the block names, the same way as TC-1002. A block of a module page that sets `mode` SHALL also pass the start checks.
 - AC-2308.5 THE folder `packages/core-engine/docs/examples/custom-notifier/` SHALL hold a small real module (a `Notifier` that writes one JSON line per notification to its `dataDir`). It is not a workspace package and has no dependency of its own. It SHALL pass `ModuleProviderSchema` and `ManifestSchema`, the notifier contract test of `core-testkit`, load through the real plugin loader from `plugins.dir`, and pass G-01 and G-02. The guide page copies its code from the files, and the check SHALL fail when a code block marked `<!-- from: <path> -->` differs from the file.
 - AC-2308.6 THE rules about the pages of a package apply only to packages that exist in the repository, so each repository after the split (FR-2310) checks its own packages.
 
@@ -102,7 +102,7 @@ EACH module has four pages in `packages/modules/<id>/docs/`:
 - AC-2309.1 A task that adds, renames or removes a config key, a command, a module, a prompt, a role or a skill SHALL update the docs of that part in the same change. `check-docs` fails when a config key or a command is not in the pages (AC-2308.3).
 
 #### FR-2310 Split into four repositories
-- AC-2310.1 THE task T-37 SHALL run `scripts/rewrite-doc-links.ts`, which changes each relative Markdown link that leaves the new repository into an absolute URL of the public repository on the default branch, and leaves links inside the repository as they are. The script gets the folder mapping of [architecture](../architecture.md) section 2.
+- AC-2310.1 THE task T-37 SHALL run `scripts/rewrite-doc-links.ts`, which changes each relative Markdown link that leaves the new repository into an absolute URL of the public repository on the default branch, and leaves links inside the repository and links to the shared files (`docs/spec`, `scripts`, the root files) as they are. The script gets the folder mapping of [architecture](../architecture.md) section 2.
 
 ## 3. Design
 
@@ -133,6 +133,7 @@ scripts/check-docs.ts, scripts/rewrite-doc-links.ts
 | `configuration.md` | Where values come from, Create a configuration YAML, Environment variables, Provide GitHub and Claude Code tokens, Presets with extends, Secrets, Core keys, Module keys, Check your config | 2 | order of the sources, and the start in two steps (config, plugins, registry, full check) |
 | `run-modes.md` | The three modes, Which modules work in which mode, Local, GitHub Actions, Service, Debug GitHub Actions mode locally | 1 | the three modes with their parts (computer, job, container) |
 | `processing-workflow.md` | The big flow, Story states, Part states, Review requests, Quality gates, Team Lead, Where people take part, How to monitor a story, Limits and BLOCKED | 5 | story states, part states, review request, gates 0 to 6 with the fix loop, a sequence of one story |
+| `local-model.md` | What it is for, Requirements, How railhand talks to the server, Configure, Check the setup, How the probe works, Cost and budgets, Slow runs, Parallel runs, Limits, What was checked, Troubleshooting | 1 | the config, the probe, the target and the two agent modules |
 | `replace-modules.md` | How a module is chosen, What you can replace, Replace the tracker setup, Replace the agent, Replace the code host, Notifiers, Coverage and best practices, Web login, Replace prompts, roles and skills, Check the result | 2 | config to registry to port, and a before and after of a tracker swap |
 | `write-a-custom-module.md` | What a module is, Choose the port, Create the package, Write the manifest, Write the provider, Use ModuleContext, Test the module, Install the module, Other plugin kinds, Rules to follow | 3 | the path from idea to loaded module, the inside of a module (provider, instance, ports), where `ModuleContext` fits |
 | `customize-workflow.md` | Choose the right level, Change settings, Add context to every prompt, Change prompts roles and skills, Add review checks, Share a team preset, Change the code, What config cannot change | 2 | the six levels as layers, and a decision flow "which level do I need" |
@@ -210,20 +211,20 @@ State diagrams use the same `classDef` lines and `class A,B core`. `STYLE.md` ha
 
 | Unit | Signature | Test doubles |
 |---|---|---|
-| Docs check | `checkDocs(root: string, options: { tasksDone: string[] }): Promise<Finding[]>` | A temp folder with a small fake repository |
+| Docs check | `checkDocs(root: string, options: { tasksDone: readonly string[]; facts?: DocsFacts }): Promise<string[]>` | A temp folder with a small fake repository |
 | Link rewrite | `rewriteDocLinks(files: Map<string, string>, mapping: RepoMapping): Map<string, string>` | none |
 
 ## 4. Test cases
 
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
-| TC-2301 | AC-2301.1, AC-2301.4, AC-2308.2 | a fake repository where one module has no `troubleshooting.md`, one page has 401 lines, and one `package.json` has no `docs` in `files` | `checkDocs` | three findings with file and package names. A package whose task is not in `tasksDone` gets no finding |
+| TC-2301 | AC-2301.1, AC-2301.4, AC-2305.1, AC-2308.2 | a fake repository where one module has no `troubleshooting.md`, one page has 401 lines, and one `package.json` has no `docs` in `files` | `checkDocs` | three findings with file and package names. A package whose task is not in `tasksDone` gets no finding |
 | TC-2302 | AC-2302.1 to AC-2302.4 | a README without `## Documentation`, one with a missing row for a file, a module `overview.md` without the links to the guide pages | `checkDocs` | one finding for each |
 | TC-2303 | AC-2302.5 | a page with a relative link to a missing file and one to an existing file, and an `http` link | `checkDocs` | one finding with file and line. The `http` link is ignored |
 | TC-2304 | AC-2306.1 to AC-2306.4 | a page with no diagram where one is required, a block without `classDef` colors, a block without a `Figure:` line, a block with 16 nodes by the rule of the check | `checkDocs` | a finding for each case. A correct block passes |
 | TC-2305 | AC-2307.2 | a page with a sentence of 31 words, a long dash, a semicolon in prose, and the same marks inside a code block and a table | `checkDocs` | findings only for the prose |
-| TC-2306 | AC-2307.3, AC-2303.1 | a guide page without `## Next steps`, and one with the headings in the wrong order or missing | `checkDocs` | one finding for each |
-| TC-2307 | AC-2308.3 | a module whose `configSchema` has the key `retry.max` that is not in `configuration.md`, a command that is not in `cli-reference.md`, and a module folder that `architecture.md` does not name | `checkDocs` | a finding that names the key path, one that names the command and one that names the module |
+| TC-2306 | AC-2307.3, AC-2303.1, AC-2304.1 to AC-2304.4 | a guide or module page without `## Next steps`, and one with the headings in the wrong order or missing | `checkDocs` | one finding for each |
+| TC-2307 | AC-2303.3, AC-2303.9, AC-2308.3, AC-2309.1 | a module whose `configSchema` has the key `retry.max` that is not in `configuration.md`, a command that is not in `cli-reference.md`, and a module folder that `architecture.md` does not name | `checkDocs` | a finding that names the key path, one that names the command and one that names the module |
 | TC-2308 | AC-2308.4 | a block `# example-config` with a wrong key and one with a correct config | the example check | the first fails with the key path of the config error, the second passes |
 | TC-2309 | AC-2308.5 | the folder `custom-notifier/` and a code block of the guide with `<!-- from: -->` | `ModuleProviderSchema`, the notifier contract test, the real plugin loader with `plugins.dir`, `checkDocs` | all pass. After a change of one file, `checkDocs` reports the block that differs |
 | TC-2310 | AC-2308.1, AC-2301.2, AC-2302.2, AC-2302.3 | the real repository after each task of M6 | `npm run check:repo` | no finding of the check `docs` for the packages whose task is done |
@@ -232,13 +233,15 @@ State diagrams use the same `classDef` lines and `class A,B core`. `STYLE.md` ha
 | TC-2313 | AC-2303.7 | the same person | follows `write-a-custom-module.md` from an empty folder | their own notifier is listed as loaded by `railhand doctor` and receives a notification in a test run |
 | TC-2314 | AC-2303.10, AC-2306.2, AC-2306.3, AC-2307.1 | a person who does not know the orchestrator, and five pages chosen by the person, among them `architecture.md`, `processing-workflow.md` and `replace-modules.md` | reads `architecture.md` first, then opens the pages on GitHub and in Obsidian, in a light and a dark theme | every diagram is drawn and readable, has at most 15 nodes, and the pages are easy to read (B1). After `architecture.md` alone, the person names the main parts, says how they are connected and explains how `markdown` is replaced by `atlassian`. The person lists each fact that `architecture.md` repeats from another page |
 
+AC-2303.4 to AC-2303.6, AC-2303.8, AC-2305.2 and AC-2307.5 are content rules. The review of T-45 checks them.
+
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-2301 to FR-2309 (the check script) | TC-2301 to TC-2309 | T-39 |
 | FR-2301, FR-2302, FR-2304, FR-2305 (the pages in the real repository) | TC-2310 | T-39, T-40, T-41, T-42, T-43, T-44, T-45, T-57 |
-| FR-2310 | TC-2311 | T-37 |
 | FR-2303, FR-2306, FR-2307 (read by a person) | TC-2312 (T-45), TC-2313 (T-45), TC-2314 (T-45) | T-45 |
+| FR-2310 | TC-2311 | T-37 |
 
 TC-2310 grows with the tasks: each task makes the check of its own packages real. TC-2312 to TC-2314 are manual and listed in the test strategy.

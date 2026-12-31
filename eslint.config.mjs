@@ -157,7 +157,7 @@ export default defineConfig(
   ...packageOverrides,
   {
     // The login command of the atlassian module opens a short local server for the OAuth callback on 127.0.0.1.
-    // This is the one module outside web-ui that needs node:http. The spec does not list it, so the owner decides (see the core-engine README).
+    // This is the one module outside web-ui that needs node:http (architecture section 7).
     files: ['packages/modules/atlassian/src/commands/login.ts'],
     rules: { 'no-restricted-imports': restrictedImports(NOT_ALLOWED_PACKAGES, 2, { http: false, paths: MODULE_PATHS, patterns: MODULE_PATTERNS }) },
   },

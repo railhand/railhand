@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-13
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -11,7 +11,7 @@ tags: [railhand, spec]
 |---|---|
 | Status | Approved |
 | Index | [README](README.md) |
-| Last updated | 2026-12-13 |
+| Last updated | 2027-01-02 |
 
 This note gives the structure that every package follows. Package notes in `packages/` hold the details. Decisions `D-xx` are in the [decision log](README.md#decision-log).
 
@@ -40,13 +40,13 @@ Development happens in one repository with npm workspaces (D-05). Before the fir
 railhand/
   package.json                 private root: workspaces, scripts, engines (node >=24.12, npm >=11.10)
   package-lock.json
-  .npmrc                       min-release-age=7, engine-strict=true
+  .npmrc                       min-release-age=7, engine-strict=true, save-exact=true
   .editorconfig  .gitattributes (* text=auto eol=lf)
   tsconfig.base.json           shared strict compiler options
   eslint.config.mjs
   README.md  AGENTS.md  LICENSE  THIRD_PARTY_LICENSES.md
-  .github/workflows/           ci.yml, e2e-jvm.yml, release.yml
-  scripts/                     CI checks in TypeScript (blocked words, package docs, allowed deps, long strings)
+  .github/workflows/           ci.yml, e2e-jvm.yml, agent-cli-flags.yml, release.yml
+  scripts/                     repository checks (G-04), release, pack, Docker and developer scripts in TypeScript
   packages/
     core-api/  core-engine/  core-testkit/
     cli/                       distribution: bin railhand, Dockerfile, examples/
@@ -61,7 +61,7 @@ railhand/
 
 Each package folder has `package.json`, `tsconfig.json` (type check of `src/` and `test/`), `tsconfig.build.json` (emits `dist/` from `src/`), `src/`, `test/`, `docs/` (pages for users, from M6, see [documentation](packages/documentation.md)), `README.md`, `AGENTS.md` and `LICENSE`. The integration guide is in `packages/core-engine/docs/guide/`.
 
-**Split at 1.0.** `core-api`, `core-engine`, `core-testkit` go to `railhand-core`. `cli` and `modules/*` go to `railhand-modules`. `packs/prompts` goes to `railhand-prompts`. `packs/best-practices` goes to `railhand-best-practices`. `e2e/`, `fixtures/` and the `cli` examples go to `railhand-modules`. `docs/spec/` (with `tc-index.json`) is copied into each repository, and `check-tc-ids` checks only the test cases of the packages of that repository. Root files and `scripts/` are copied into each repository. The `docs/` folder of a package goes with the package, and a documentation link that leaves a repository becomes an absolute URL (FR-2310). After the split, a package that depends on a package of another repository uses its published version, and the `source` condition works only inside one repository. Each package must already behave as if it lived alone: it imports other packages only by package name, never by a relative path outside its folder (lint rule `no-restricted-imports` with the pattern `../../*`).
+**Split at 1.0.** `core-api`, `core-engine`, `core-testkit` go to `railhand-core`. `cli` and `modules/*` go to `railhand-modules`. `packs/prompts` goes to `railhand-prompts`. `packs/best-practices` goes to `railhand-best-practices`. `e2e/`, `fixtures/` and the `cli` examples go to `railhand-modules`. `docs/spec/` (with `tc-index.json`) and `docs/tasks-done.json` are copied into each repository, and `check-tc-ids` checks only the test cases of the packages of that repository. `docs/identities.md` and `docs/IMPLEMENTATION-STATUS.md` go to `railhand-core`. Root files and `scripts/` are copied into each repository. The `docs/` folder of a package goes with the package, and a documentation link that leaves a repository becomes an absolute URL (FR-2310). After the split, a package that depends on a package of another repository uses its published version, and the `source` condition works only inside one repository. Each package must already behave as if it lived alone: it imports other packages only by package name, never by a relative path outside its folder (lint rule `no-restricted-imports` with the pattern `../../*`).
 
 ## 3. Packages
 
@@ -71,7 +71,7 @@ All packages use the npm scope `@railhand` (D-02), license Apache 2.0, and have 
 |---|---|---|---|---|---|
 | `@railhand/core-api` | `packages/core-api` | library | - | `zod` | M1 |
 | `@railhand/core-engine` | `packages/core-engine` | library | - (`console`, `none`, `agent` built in) | `core-api`, `zod`, `yaml` | M1 |
-| `@railhand/core-testkit` | `packages/core-testkit` | test library | - | `core-api`, `zod` | M1 |
+| `@railhand/core-testkit` | `packages/core-testkit` | test library | - | `core-api`, `zod`, `yaml` | M1 |
 | `@railhand/cli` | `packages/cli` | distribution | - | core packages, the bundled modules (all except `auth-oidc` and `auth-ldap`) and both packs | M1 |
 | `@railhand/markdown` | `packages/modules/markdown` | module | `markdown` | `yaml` (peer `zod`) | M1 |
 | `@railhand/github` | `packages/modules/github` | module | `github` | peer `zod` | M1 |
@@ -111,7 +111,7 @@ flowchart LR
 
 - A lower layer never depends on a higher one. `core-api` depends only on `zod`.
 - A module depends only on `core-api`, with `import type` only, and never on another module or on `core-engine`. Runtime helpers come from the `ModuleContext` (FR-108): `ctx.error(kind, message, details)` creates an `OrchError`, and `ctx.http` maps HTTP errors, so a module never needs a runtime import of `core-api`. Exception: a company module may wrap the public runner of `claude-code` (FR-1306).
-- `zod` is a peer dependency of every module with schemas, same major version as in `core-api` (FR-205).
+- `zod` is a peer dependency of every module with schemas, same major version as in `core-api` (FR-208).
 - A pack has no code. It declares the major version of `core-api` that it supports.
 - Semantic versions: a breaking change of a port, of the plugin interface or of an output schema is a new major version of `core-api`.
 
@@ -135,7 +135,7 @@ Interfaces are in `core-api` (FR-102). Signatures are in [core-api](packages/cor
 
 **Module settings (M5.1).** A module can also give sections of the page "Settings" in `ModuleInstance.settings` ([core-api](packages/core-api.md) section 3.11). A section is not a port: it describes a form as data, and the core checks it, routes the calls, and writes the YAML ([config-and-plugins](packages/core-engine/config-and-plugins.md) FR-214 to FR-216). `web-ui` shows every section with one editor and knows no module ([web-ui](packages/web-ui.md) FR-1706). The path is: module, `core-api` contract, core, `ControlApi.settings`, `web-ui`.
 
-**Local models (M7).** The core config block `localModel` names a local inference server that the person starts. The core probes it over HTTP ([config-and-plugins](packages/core-engine/config-and-plugins.md) FR-218) and gives each run of the agent module a `LocalModelTarget` ([core-api](packages/core-api.md) section 3.12). The agent module turns the target into the settings of its CLI ([agent-modules](packages/agent-modules.md) FR-1309, FR-1312). While the block is set, every agent run uses the local model (D-93).
+**Local models (M7).** The core config block `localModel` names a local inference server that the person starts. The core probes it over HTTP ([config-and-plugins](packages/core-engine/config-and-plugins.md) FR-218) and gives each run of the agent module a `LocalModelTarget` ([core-api](packages/core-api.md) section 3.12). The agent module turns the target into the settings of its CLI ([agent-modules](packages/agent-modules.md) FR-1309, FR-1312). While the block is set, every agent run uses the local model (D-93). With `localModel.roles` only the listed roles do (D-101).
 
 ## 6. Runtime flow
 
@@ -171,11 +171,11 @@ flowchart LR
 | Build | Node.js runs `.ts` files directly in development and tests. Each package `exports` has the conditions `source` (`./src/index.ts`), `types` (`./dist/index.d.ts`) and `default` (`./dist/index.js`). Dev and test commands run Node.js with `--conditions=source` (D-10). `tsc -p tsconfig.build.json` writes `dist/` for publishing |
 | Runtime libraries | `zod` 4, `yaml` 2, `marked`, `ldapts`. One free place. Rules for a new one: permissive license, maintained, widely used, few dependencies (NFR-11) |
 | Not allowed | Agent frameworks and SDKs (LangChain.js, Mastra, Vercel AI SDK, Claude Agent SDK, Copilot SDK, Cursor SDK). Web frameworks (Express, Fastify, Hono, NestJS, React) |
-| Node.js built-ins | global `fetch` with `AbortSignal.timeout()`, `node:http` (only `web-ui` and the test fake server), `node:child_process` `spawn` with an argument list and explicit `env`, `node:readline`, `node:fs/promises`, `node:crypto`, `node:util` `parseArgs`, `node:timers/promises`, `import()` with `pathToFileURL` |
+| Node.js built-ins | global `fetch` with `AbortSignal.timeout()`, `node:http` (only `web-ui`, the test fake server and the OAuth callback of `atlassian login` on `127.0.0.1`), `node:child_process` `spawn` with an argument list and explicit `env`, `node:zlib` (Brotli, FR-816), `node:fs/promises`, `node:crypto`, `node:util` `parseArgs`, `node:timers/promises`, `import()` with `pathToFileURL` |
 | Dev tools | `typescript`, `@types/node`, `eslint`, `@eslint/js`, `typescript-eslint`. No formatter, `.editorconfig` gives the basic format |
-| Lint | `strictTypeChecked` and `stylisticTypeChecked`. Errors: `no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`, `no-unsafe-*`, `consistent-type-imports`, `only-throw-error`, `require-await`, `max-lines` 400, `max-lines-per-function` 80, `complexity` 15, `no-restricted-imports` (packages outside the allowed list, `child_process.exec` and `execSync`, relative imports outside the package) |
+| Lint | `strictTypeChecked` and `stylisticTypeChecked`. Errors: `no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`, `no-unsafe-*`, `consistent-type-imports`, `only-throw-error`, `require-await`, `max-lines` 400, `max-lines-per-function` 80, `complexity` 15, `no-restricted-imports` (packages outside the allowed list, `child_process.exec` and `execSync`, relative imports outside the package, the module boundary: `core-api` with `import type` only and no other module or engine, `node:http` only where allowed), no `shell` option |
 | Tests | `node:test` and `node:assert/strict`, coverage with `--experimental-test-coverage --test-coverage-lines=90 --test-coverage-branches=80` per package |
-| CI | Type check, lint, tests on Linux, macOS and Windows, `npm audit signatures`, scripts for blocked words, package docs, allowed dependencies and long strings |
+| CI | Type check, lint, tests, build and `e2e-fast` on Linux, macOS and Windows, `e2e-jvm`, pack smoke, Docker smoke, `npm audit signatures`, the checks of G-04, and a nightly flag check of the agent CLIs |
 
 ## 8. Security overview
 

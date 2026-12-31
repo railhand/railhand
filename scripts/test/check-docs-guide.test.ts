@@ -78,6 +78,7 @@ test('TC-2306 the guide pages and their diagrams follow documentation section 3.
     'configuration.md',
     'run-modes.md',
     'processing-workflow.md',
+    'local-model.md',
     'replace-modules.md',
     'write-a-custom-module.md',
     'customize-workflow.md',
