@@ -271,7 +271,7 @@ All 20 packages use the `@railhand` npm scope and the Apache License 2.0. Each p
 | Modules | [`@railhand/auth-oidc`](packages/modules/auth-oidc/README.md) | Login plugin for OpenID Connect providers (installed separately) |
 | Modules | [`@railhand/auth-ldap`](packages/modules/auth-ldap/README.md) | Login plugin for LDAP over TLS (installed separately). Version `0.1.0` cannot be installed with `railhand plugin add` |
 | Packs | [`@railhand/prompts`](packages/packs/prompts/README.md) | Content pack: 21 prompts, 4 roles and 6 skills as Markdown files, no code |
-| Packs | [`@railhand/best-practices`](packages/packs/best-practices/README.md) | Content pack: best-practices rules for 9 technologies, no code |
+| Packs | [`@railhand/best-practices`](packages/packs/best-practices/README.md) | Content pack: best-practices rules for 19 technologies, no code |
 
 **Repository folders:** [`scripts/`](scripts/README.md) (repository checks and helpers) · [`e2e/`](e2e/README.md) (end-to-end tests and manual smoke lists) · [`fixtures/`](fixtures/README.md) (fixture repos and scenarios) · [`docs/spec/`](docs/spec/README.md) (approved specification) · [`docs/identities.md`](docs/identities.md) (git author and tracker accounts).
 

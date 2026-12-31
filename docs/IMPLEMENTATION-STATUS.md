@@ -10,7 +10,7 @@ All code of the open source part is in this folder. It is one npm workspace with
 |---|---|
 | Core | `core-api`, `core-engine`, `core-testkit`, `cli` (the `railhand` command and the Docker image files) |
 | Modules | `markdown`, `github`, `claude-code`, `cursor-cli`, `copilot-cli`, `best-practices-library`, `coverage-jacoco`, `desktop`, `slack-webhook`, `web-ui`, `atlassian`, `auth-oidc`, `auth-ldap`, `pi` |
-| Packs | `prompts` (21 prompts, 4 roles, 6 skills), `best-practices` (9 technologies) |
+| Packs | `prompts` (21 prompts, 4 roles, 6 skills), `best-practices` (19 technologies) |
 | Test material | `fixtures/` (3 fixture repositories, scenarios, variants), `e2e/` (harness, test-only plugins `fake-agent` and `fake-github`, fast and JVM tests) |
 | Repository checks | `scripts/` (blocked words, package docs, allowed dependencies, long strings, test case IDs, scrub, gitleaks install, Docker context and smoke) |
 
