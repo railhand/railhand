@@ -1,9 +1,9 @@
 import { errorMessage } from '@railhand/core-api';
-import type { CollectedDiff } from './diff.ts';
 import type { TestPatterns } from './patterns.ts';
 import { gateFromChecks, simpleGate } from './result.ts';
 import { checkSafety } from './safety.ts';
 import { scanDiff } from './secrets.ts';
+import type { GateDiff } from './test-sources.ts';
 import { checkOfRun, excerptOfRun, hasCommand, runTool } from './tools.ts';
 import type { ToolContext } from './tools.ts';
 import type { CheckResult, GateInput, GateResult, Violation } from './types.ts';
@@ -14,7 +14,7 @@ export interface Gate5Options {
   patterns: TestPatterns;
   /** Files that the format command changed, from an earlier call and from this one. */
   formatChanged: readonly string[];
-  diff: () => Promise<CollectedDiff>;
+  diff: () => Promise<GateDiff>;
 }
 
 async function licensesCheck(ctx: ToolContext): Promise<{ check: CheckResult; excerpt: string }> {
@@ -30,7 +30,7 @@ async function licensesCheck(ctx: ToolContext): Promise<{ check: CheckResult; ex
  */
 export async function runGate5(ctx: ToolContext, options: Gate5Options): Promise<GateResult> {
   const started = ctx.clock.now().getTime();
-  let diff: CollectedDiff;
+  let diff: GateDiff;
   try {
     diff = await options.diff();
   } catch (error) {
@@ -43,6 +43,7 @@ export async function runGate5(ctx: ToolContext, options: Gate5Options): Promise
     overridePaths: input.overridePaths ?? [],
     formatChanged: options.formatChanged,
     hasLicensesCommand: hasCommand(ctx.profile.commands.licenses),
+    testSources: diff.testSources,
   });
   const secrets = await scanDiff(ctx, diff, input.gitleaks ?? 'gitleaks');
   const checks = [...safety.checks.filter((check) => check.id !== 'licenses'), secrets.check];

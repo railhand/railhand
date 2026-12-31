@@ -1,7 +1,6 @@
 import type { GateId } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import { runGate2, runGate4 } from './commands.ts';
-import { collectDiff } from './diff.ts';
 import type { CollectedDiff } from './diff.ts';
 import { runGate3 } from './gate3.ts';
 import { changedModulesOf } from './modules.ts';
@@ -10,6 +9,8 @@ import { installDependencies, installFailedGates } from './install.ts';
 import { loadPatterns } from './patterns.ts';
 import { runGate6 } from './review.ts';
 import { simpleGate } from './result.ts';
+import { collectGateDiff } from './test-sources.ts';
+import type { GateDiff } from './test-sources.ts';
 import type { ToolContext } from './tools.ts';
 import type { GateDeps, GateInput, GateResult } from './types.ts';
 
@@ -17,10 +18,10 @@ const DEFAULT_GATES: readonly GateId[] = [2, 3, 4, 5, 6];
 const DIFF_GATES: readonly GateId[] = [3, 5, 6];
 
 /** Reads the diff once for all gates of one call. A failure is kept and thrown for each user. */
-function lazyDiff(input: GateInput): () => Promise<CollectedDiff> {
-  let cached: Promise<CollectedDiff> | undefined;
+function lazyDiff(input: GateInput): () => Promise<GateDiff> {
+  let cached: Promise<GateDiff> | undefined;
   return () => {
-    cached ??= collectDiff(input.checkout, input.baseRef);
+    cached ??= collectGateDiff(input.checkout, input.baseRef);
     return cached;
   };
 }

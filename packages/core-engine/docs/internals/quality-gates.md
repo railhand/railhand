@@ -68,7 +68,7 @@ The function `afterGates(results, gateRounds, maxFixRounds)` in `rounds.ts` turn
 
 ## The diff
 
-`collectDiff` in `diff.ts` finds the merge base with `git merge-base` and reads `git diff -U0 -M` against it. It adds the untracked files as added files. An untracked file over 1,000,000 bytes is not in the diff text, but its lines count for `gates.maxDiffLines`. The git call uses fixed prefixes, `--text`, no external diff driver and no text conversion, so an attribute of the repository cannot hide a file.
+`collectDiff` in `diff.ts` finds the merge base with `git merge-base` and reads `git diff -U0 -M` against it. It adds the untracked files as added files. An untracked file over 1,000,000 bytes is not in the diff text, but the gates still read its lines (up to 50 MB) and count them for `gates.maxDiffLines`. The git call uses fixed prefixes, `--text`, no external diff driver and no text conversion, so an attribute of the repository cannot hide a file.
 
 A path in a diff header can be quoted. `diff-paths.ts` is the only reader of these paths. A header that it cannot read makes `collectDiff` reject. Then Gate 5 is `ERROR`, so a changed file never escapes the checks.
 
@@ -85,7 +85,7 @@ A path in a diff header can be quoted. `diff-paths.ts` is the only reader of the
 
 1. The diff size against `gates.maxDiffLines`.
 2. A change under `.github/`, in `protectedPaths`, in a path of `overrides.md` or in a generated folder.
-3. A deleted test file, fewer test cases in a file, or a new skip marker. The patterns per language are in `test-patterns.yaml`. A test that is turned into a comment counts as removed.
+3. A deleted test file, fewer test cases in a file, or a new skip marker. The patterns per language are in `test-patterns.yaml`. A test that is turned into a comment counts as removed, also when only the start and the end of a block comment are new. For this `comments.ts` removes the comments from the old and the new text of each changed test file, and `test-sources.ts` reads these texts together with the diff.
 4. A new dependency in a build or lock file. Then `commands.licenses` runs.
 5. A changed file that is not in the `touches` list of the plan. A file that belongs to another running part adds a dependency.
 6. A secret in the diff. `gitleaks stdin` scans the text, and `gitleaks dir` scans binary files in a temp folder.

@@ -1,7 +1,9 @@
+import { stripComments } from './comments.ts';
 import type { FileDiff } from './diff.ts';
 import { globMatch, matchesAny } from './glob.ts';
 import type { TestPatterns } from './patterns.ts';
 import { gateFromChecks, NO_COMMAND } from './result.ts';
+import type { FileSource } from './test-sources.ts';
 import type { CheckResult, GateProfile, GateResult, PartPlan, PlanTouches, TouchConflict, Violation } from './types.ts';
 
 /** The settings of the safety check that do not come from the profile or the plan. */
@@ -14,6 +16,8 @@ export interface SafetyOptions {
   formatChanged: readonly string[];
   /** True when `commands.licenses` is set. The runner runs it, this check only reports a missing command. */
   hasLicensesCommand: boolean;
+  /** The whole text of the changed test files. Without it only the lines of the diff are compared. */
+  testSources?: ReadonlyMap<string, FileSource>;
 }
 
 function check(id: string, violations: readonly Violation[], passed: string): CheckResult {
@@ -67,7 +71,25 @@ function languageOf(patterns: TestPatterns, path: string): Language | undefined 
   return patterns.languages.find((entry) => matchesAny(entry.files, path));
 }
 
-function testRules(diff: readonly FileDiff[], patterns: TestPatterns): Violation[] {
+function activeCases(path: string, text: string, language: Language): number {
+  return countCases(stripComments(path, text).split('\n').map((line) => ({ text: line })), language);
+}
+
+/**
+ * Says how the file lost test cases, or `undefined`. The lines of the diff do not change when a new block comment hides old tests,
+ * so the whole file is compared without its comments too.
+ */
+function fewerCases(file: FileDiff, language: Language, source: FileSource | undefined): string | undefined {
+  const removed = countCases(file.removed, language);
+  const added = countCases(file.added, language);
+  if (removed > added) return `${String(removed)} removed, ${String(added)} added`;
+  if (source === undefined) return undefined;
+  const before = activeCases(file.oldPath ?? file.path, source.before, language);
+  const after = activeCases(file.path, source.after, language);
+  return before > after ? `${String(before)} before, ${String(after)} after, without the tests in comments` : undefined;
+}
+
+function testRules(diff: readonly FileDiff[], patterns: TestPatterns, sources: SafetyOptions['testSources']): Violation[] {
   const found: Violation[] = [];
   for (const file of diff) {
     const newLanguage = languageOf(patterns, file.path);
@@ -80,9 +102,8 @@ function testRules(diff: readonly FileDiff[], patterns: TestPatterns): Violation
     if (file.status === 'deleted') found.push({ rule: 'test-deleted', path: file.path, detail: `the diff deletes the test file ${file.path}` });
     const skip = file.added.find((line) => language.skips.some((pattern) => pattern.test(line.text)));
     if (skip !== undefined) found.push({ rule: 'test-skip', path: file.path, line: skip.line, detail: `${file.path} line ${String(skip.line)} adds the skip marker "${skip.text.trim()}" (${language.id})` });
-    const removed = countCases(file.removed, language);
-    const added = countCases(file.added, language);
-    if (file.status !== 'deleted' && removed > added) found.push({ rule: 'test-fewer', path: file.path, detail: `${file.path} has fewer test cases (${String(removed)} removed, ${String(added)} added)` });
+    const fewer = file.status === 'deleted' ? undefined : fewerCases(file, language, sources?.get(file.path));
+    if (fewer !== undefined) found.push({ rule: 'test-fewer', path: file.path, detail: `${file.path} has fewer test cases (${fewer})` });
   }
   return found;
 }
@@ -134,7 +155,7 @@ export function checkSafety(diff: readonly FileDiff[], profile: GateProfile, pla
   const rules: [string, Violation[], string][] = [
     ['diff-size', diffSize(diff, options.maxDiffLines), 'the diff is small enough'],
     ['protected-paths', protectedPaths(diff, profile, options.overridePaths), 'no protected path changed'],
-    ['tests', testRules(diff, options.patterns), 'no test was deleted, lowered or skipped'],
+    ['tests', testRules(diff, options.patterns, options.testSources), 'no test was deleted, lowered or skipped'],
     ['touches', touches.violations, 'all changed files are in touches'],
   ];
   const checks = rules.map(([id, violations, passed]) => (id === 'touches' && plan.noPlan === true ? noPlanCheck(plan.part) : check(id, violations, passed)));
