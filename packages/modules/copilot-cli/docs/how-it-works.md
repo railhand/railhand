@@ -141,7 +141,7 @@ The module reads the output line by line. Each line goes to `agent.log` and to t
 
 A run without questions, for example with `--deny-tool shell`, sends no permission events. The CLI refuses the tool and reports it only in `tool.execution_complete`, with the text `Permission to run this tool was denied due to the following rules: ` and the rule `shell` in backticks. The run ends with exit code 0, and the outcome is `completed` with a message that names the rule (AC-1304.4).
 
-The last three lines on the standard error are kept for the rules below.
+The last three lines on the standard error are kept for the rules below. The module also keeps a line that says `access denied by policy`, because the CLI explains it in more lines below (AC-1304.12).
 
 ### The outcome
 
@@ -157,6 +157,7 @@ The module checks these rules in order. The first rule that fits wins.
 | The credit limit, and `result.json` is missing | an error of kind `permanent` that names the limit and `agent.maxCostUsd` |
 | The credit limit, and `result.json` exists | `completed`. The message names the limit, and the engine checks the file |
 | A `result` event, exit code 0 and exit code 0 in the event | `completed`. The message names the denied tools, if any |
+| The run did not complete, and the standard error says `Access denied by policy settings` or `access denied by Copilot policy` | an error of kind `permanent`, message `Copilot login problem: ...` |
 | The process failed, a permission request has no answer and there is no error event | `waiting-for-input` |
 | `session.error` with status 429 or 5xx, a rate limit text, a network text (for example `ECONNRESET` or `fetch failed`) or a text of `copilotCli.transientPatterns` | an error of kind `transient` |
 | `session.error` with status 401 or 403, a login text or a text of `copilotCli.authPatterns` | an error of kind `permanent` |

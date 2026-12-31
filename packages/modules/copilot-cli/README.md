@@ -210,7 +210,7 @@ It does not call the network, so it cannot tell whether the developer is logged 
 
 - Error kind `permanent` with a login text: run `copilot login` once. When you use your own config folder through `COPILOT_HOME`, name the variable in `agent.buildCredentials`.
 - Error kind `permanent` with `Copilot reached the AI credit limit of the run`: raise `agent.maxCostUsd`, or make the task smaller. Then resume the story.
-- `Access denied by policy settings` although `copilot` works in your terminal: your computer may have a system proxy that your shell turns off with `COPILOT_SYSTEM_PROXY=0`. Name this variable in `agent.buildCredentials`.
+- Error kind `permanent` with `Access denied by policy settings`: the CLI may not use your account. Check that the account has a Copilot license and that your organization allows the CLI. When `copilot` works in your terminal, your shell may turn off the system proxy with `COPILOT_SYSTEM_PROXY=0`. Then name this variable in `agent.buildCredentials`.
 - A review says that it cannot read a file of the checkout: a newer CLI may have changed the permission file, see [Isolation of a run](#isolation-of-a-run). Use `claude-code` or `pi` for reviews until it is fixed.
 - Error kind `transient`: the API answered 429 or 5xx, or the text names a rate limit or a network problem. The engine retries by its rules.
 - Error kind `permanent` with `Copilot model problem: Execution failed: Model "<name>" is not available.`: the model of `agent.model` or of a role is not available for your account. The CLI ended with exit code 1. Use another model, or `auto`, which lets the CLI choose.

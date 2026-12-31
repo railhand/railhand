@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext, ToolProfile } from '@railhand/core-api';
 import { buildArgs, SKILLS_DIR, skillsEnv } from './args.ts';
 import { isolateRun, type Isolation } from './isolation.ts';
-import { decideOutcome, maskFinished } from './outcome.ts';
+import { decideOutcome, maskFinished, REFUSAL_PATTERN } from './outcome.ts';
 import { StreamParser } from './stream.ts';
 import { readUsage, removeUsage } from './usage.ts';
 
@@ -117,12 +117,14 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
   await removeUsage(input.runDir);
   const log = await openLog(ctx, logFile);
   const recentErrors: string[] = [];
+  let refusal: string | undefined;
   const stopEarly = new AbortController();
   const onLine = (line: string, stream: 'stdout' | 'stderr'): void => {
     log.add(line);
     input.onOutput(line);
     if (stream === 'stderr') {
       keepRecent(recentErrors, line);
+      if (REFUSAL_PATTERN.test(line)) refusal ??= line.trim();
       return;
     }
     parser.push(line);
@@ -150,6 +152,7 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
       aborted: signal.aborted,
       wroteResult: await isFile(join(input.runDir, 'result.json')),
       ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
+      ...(refusal === undefined ? {} : { refusal }),
     }, ctx), { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, { ...decision.error.details, ...cost });
     return { ...decision.outcome, ...cost, logFile };
