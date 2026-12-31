@@ -81,3 +81,7 @@ test('TC-644 the sandbox keeps the Windows variables that name system folders an
   };
   assert.deepEqual(buildAgentEnv({ ...windows, GITHUB_TOKEN: 'x', OTHER: 'y' }, { platform: 'win32' }), windows);
 });
+
+test('TC-651 the sandbox keeps USER, without which claude on macOS does not find its claude.ai login', () => {
+  assert.deepEqual(buildAgentEnv({ USER: 'jdoe', LOGNAME: 'jdoe' }, { platform: 'darwin' }), { USER: 'jdoe' });
+});

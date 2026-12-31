@@ -66,7 +66,7 @@ flowchart LR
 - AC-605.4 A skill with `scripts/` SHALL be runnable only in runs with the tool profile `edit-build`. In other runs the `scripts/` folder SHALL NOT be copied, and `prompt.md` SHALL say that the scripts cannot run.
 
 #### FR-606 Sandbox
-- AC-606.1 THE `spawn` of an agent SHALL get an explicit `env` object built from an allowlist (`PATH`, `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `SystemRoot`, `ComSpec`, `PATHEXT`, `LANG`, `TERM`, the Windows variables `SystemDrive`, `windir`, `ProgramData`, `ProgramFiles`, `ProgramFiles(x86)` and `CLAUDE_CODE_GIT_BASH_PATH`, the profile `env`, the build credentials named in the config, and the model credential variable of the agent module), never `process.env`. Tools look for Git Bash and other programs with the Windows variables, and none of them holds a secret.
+- AC-606.1 THE `spawn` of an agent SHALL get an explicit `env` object built from an allowlist (`PATH`, `HOME`, `USER` (`claude` on macOS does not find its claude.ai login without it), `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `SystemRoot`, `ComSpec`, `PATHEXT`, `LANG`, `TERM`, the Windows variables `SystemDrive`, `windir`, `ProgramData`, `ProgramFiles`, `ProgramFiles(x86)` and `CLAUDE_CODE_GIT_BASH_PATH`, the profile `env`, the build credentials named in the config, and the model credential variable of the agent module), never `process.env`. Tools look for Git Bash and other programs with the Windows variables, and none of them holds a secret.
 - AC-606.2 THE `env` SHALL NOT have a variable whose name, split at `_`, has a part equal to `TOKEN`, `SECRET`, `KEY`, `APIKEY`, `PASSWORD`, `PAT` or `CREDENTIALS` (without case), except the model credential and the build credentials, and SHALL NOT have any variable that starts with `RAILHAND_`. The fixed names of AC-606.1 (for example `PATH`, `PATHEXT`) are always kept, and the `env` of the profile SHALL NOT replace one of them.
 - AC-606.3 THE `PATH` of a run SHALL start with a folder that has a `git` and a `gh` wrapper (a shell script on macOS and Linux, a `.cmd` file on Windows) that exits with code 1 and the message "blocked by railhand" for `git commit`, `git push` and every `gh` call, and passes every other `git` command to the real `git`. On Windows the folder SHALL also have shell scripts `git` and `gh` without an extension, because Git Bash does not start a `.cmd` file by its name. The run env SHALL then set `BASH_ENV` to a file of the folder that puts the folder first on `PATH` again, because the launcher of Git Bash puts the folders of Git first.
 - AC-606.4 THE remote URL of a checkout SHALL have no credentials.
@@ -226,6 +226,7 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | TC-648 | D-37, D-144 | runs that add `.git/commondir` and `.git/config.worktree`, replace `.git` with a file, make a watched folder unreadable, change the config of a submodule, move or add a remote ref, or mark a file with `skip-worktree` or `assume-unchanged`. Also the shared knowledge source clone | the git state guard | each change is undone or the run fails (`permanent` when the state cannot be checked or restored). A mark that was there before stays, and the remote refs of the knowledge source clone are not watched |
 | TC-649 | AC-606.7, D-37, D-144 | checkouts with hooks in the config, a `gc.recentObjectsHook`, a partial clone with its own upload-pack program, a `git replace` ref, and proxy and CA keys in the repository config | `safeGit`, `commitAll`, `pushBranch` and the diff of the gates | no program of the repository runs, the partial clone gives a `permanent` error, the diff shows the real content, and only the proxy and CA of the developer are used |
 | TC-650 | D-37, D-144 | a checkout with nested repositories and submodules, with and without a program in their config | `safeGit` | no command that looks into such a repository runs (`permanent`), and harmless submodules work |
+| TC-651 | AC-606.1 | an input env with `USER` and `LOGNAME` on `darwin` | `buildAgentEnv` | only `USER` is kept |
 
 ## 5. Traceability
 
@@ -236,6 +237,6 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | FR-603 | TC-606 to TC-610, TC-645 | T-05 |
 | FR-604 | TC-611 to TC-613, TC-625 to TC-627 | T-05 |
 | FR-605 | TC-614 to TC-616 | T-05 |
-| FR-606 | TC-617 to TC-619, TC-621 to TC-624 (T-05), TC-641 to TC-644 (T-86), TC-648 to TC-650 (T-05), TC-1310 (AC-606.5) | T-05, T-14, T-86 |
+| FR-606 | TC-617 to TC-619, TC-621 to TC-624 (T-05), TC-641 to TC-644, TC-651 (T-86), TC-648 to TC-650 (T-05), TC-1310 (AC-606.5) | T-05, T-14, T-86 |
 | FR-607 | TC-620, TC-646 | T-23 |
 | FR-608 | TC-629 to TC-635, TC-2222 (T-55), TC-637, TC-638 (T-63), TC-639 (T-67), TC-640, TC-647 (T-74) | T-55, T-63, T-67, T-74 |
