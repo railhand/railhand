@@ -121,6 +121,23 @@ test('TC-1826 without a project the check gives the warning with the reason, and
   assert.equal(only(view.messages, 'error', 'Done is in answered and in final').length, 1);
 });
 
+test('TC-1827 when nothing was checked the last info does not say that statuses and permissions were checked', async (t) => {
+  const end = {
+    level: 'info',
+    text: 'Transitions between statuses were not checked. Without a direct transition the story becomes BLOCKED while it runs (AC-1803.2).',
+  };
+  const noProject = await makeSection(t, new SettingsJira(), {});
+  const none = await noProject.section.run('validate', noProject.input({ scope: '@all', referenceProject: '' }), noProject.signal);
+  assert.deepEqual(none.messages.at(-1), end);
+
+  const jira = new SettingsJira();
+  jira.failing = true;
+  const down = await makeSection(t, jira, { projects: { PAY: {} } });
+  const failed = await down.section.changes(down.input(draftOfView(await down.section.open(down.input(), down.signal))), down.signal);
+  assert.deepEqual(failed.messages.at(-1), end);
+  assert.equal(failed.messages.filter((message) => message.text.includes('were checked')).length, 0);
+});
+
 test('TC-1827 when Jira does not answer the check gives one warning, E2 still runs by the text, and Generate may go on', async (t) => {
   const jira = new SettingsJira();
   jira.failing = true;

@@ -22,7 +22,7 @@ export interface ViewInput {
 }
 
 const INFO_TEXTS: readonly [string, string][] = [
-  ['info-labels', 'When NEEDS_REFINEMENT has no status, or the project has no answered status, the labels ai-needs-refinement and ai-refined are used (AC-1804.2).'],
+  ['info-labels', 'When NEEDS_REFINEMENT has no status, the labels ai-needs-refinement and ai-refined are used. When the project has no answered status, the label ai-refined is used (AC-1804.2).'],
   ['info-answered', 'The orchestrator never sets the answered status itself.'],
   ['info-restart', 'A change is used after a restart of railhand.'],
 ];
