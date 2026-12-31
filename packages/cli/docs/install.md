@@ -109,6 +109,7 @@ npm view @railhand/cli version
 2. Check that it runs:
 
    ```bash
+   railhand --version
    railhand --help
    ```
 

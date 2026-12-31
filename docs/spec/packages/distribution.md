@@ -27,6 +27,7 @@ The installable product: the `railhand` binary with all open source modules and 
 - AC-1001.4 (M7) `packages/cli/package.json` SHALL have `@railhand/pi` in `dependencies`, so `doctor` lists it (AC-1001.2).
 - AC-1001.5 (M7) THE package SHALL ship `examples/config/local-model.yaml` with `modules.agent: pi` and `localModel: { provider: splash }`, using only placeholder values. The file SHALL pass `railhand config show --config <file>` without any environment variable. `config show` makes no probe.
 - AC-1001.6 THE pack smoke test (gate G-10) SHALL install the tarball of each login plugin (`auth-oidc`, `auth-ldap`) with `plugin add` and load the installed plugin.
+- AC-1001.7 THE pack smoke test SHALL run `railhand --version` of the installed package and SHALL fail WHEN it does not print the `version` of `@railhand/cli` (AC-801.4).
 
 #### FR-1002 GitHub Actions example (M5)
 - AC-1002.1 `examples/github-actions/railhand.yml` SHALL have the triggers `schedule` (every 10 minutes), `workflow_dispatch` with the input `issue` and the input `action` (`run`, `resume` or `cancel`, default `run`), and optional `issue_comment` and `pull_request_review`. WHEN the action is `resume` or `cancel` THE workflow SHALL run `railhand resume <key> --issue <key>` or `railhand cancel <key> --issue <key>` for the input `issue`, because there is no running process that could read a request, and the job has the folder of that story only (AC-802.3). THE workflow SHALL install `gitleaks` in both jobs, because every start scans the skills of the prompt pack, and SHALL run the `install.cjs` of `@anthropic-ai/claude-code` after the install with `--ignore-scripts`, because the native binary of the agent is installed by it.
@@ -68,6 +69,7 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
 | TC-1001 | AC-1001.1, AC-1001.2 | `npm pack` of all packages, global install in a temp prefix | `railhand doctor` | all modules and packs listed (CI job `pack-smoke`, Linux) |
+| TC-1012 | AC-1001.7 | a fake `npm` and a fake `railhand` that prints another version than its package | `scripts/pack-smoke.ts` | the gate fails and names the printed text |
 | TC-1002 | AC-1001.3 | each example config with dummy env values | `config show` | exit 0 |
 | TC-1003 | AC-1002.1 to AC-1002.4 | the example workflow | a test parses the YAML | triggers, jobs, `concurrency`, cache keys, `if: always()` upload and the watchdog exist |
 | TC-1004 | AC-1003.1, AC-1003.2 | `docker build` in the CI job `docker` (Linux) | `docker run --rm image doctor` and `id -u` | doctor lists modules, UID 10001 |
@@ -88,5 +90,5 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 | FR-1003 | TC-1004, TC-1005 | T-33 |
 | FR-1004 | TC-1005, TC-1009 | T-33 |
 | NFR-03 | TC-1008 | T-86 |
-| FR-1001 | TC-1011 | T-87 |
+| FR-1001 | TC-1011, TC-1012 | T-87 |
 | FR-1004 | TC-1010 | T-87 |

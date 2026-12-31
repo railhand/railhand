@@ -23,6 +23,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-801.1 THE CLI SHALL parse arguments with `node:util` `parseArgs` and support the commands of section 3.1 with the global options `--config`, `--mode`, `--dry-run`, `--issue`, `--fresh-work-dir`, `--help`. A command with a fixed number of words (all commands of section 3.1 except `knowledge show`, `best-practices update` and `cleanup`) SHALL stop with exit code 2 and the usage line WHEN it gets another number of words. THE option `--dry-run` SHALL be accepted only by `run-once`. Every other command with `--dry-run`, also a module command, SHALL stop with exit code 2 and a message, because it would write for real (AC-301.3).
 - AC-801.2 THE CLI SHALL use the exit codes: 0 success, 1 a check or the command failed, 2 usage or config error, 130 stopped by `SIGINT`. A command that runs long work (`serve`, `run-once`, `plugin add`, `doctor` and the commands that use the runtime) stops its tools and units on `SIGINT` or `SIGTERM`. `SIGINT` gives exit code 130 and `SIGTERM` gives exit code 1. A stopped `doctor` prints no report.
 - AC-801.3 Commands added by plugins (`provides.commands`) SHALL appear in `--help` under the module ID, for example `railhand atlassian check-workflow`. WHEN a module command runs THE CLI SHALL first run the start checks of AC-209.1, so `modules.allowed` is honored, and SHALL NOT run `check()` (AC-209.2). A module that the config does not select gives exit code 2.
+- AC-801.4 WHEN the only argument is `--version` or `-v` THE CLI SHALL print the `version` of the `package.json` of the distribution (without one, of `core-engine`) and exit with 0. It SHALL read no config and load no plugin. With other words `--version <line>` stays the option of `best-practices update` (FR-510).
 
 #### FR-802 Lock and requests
 - AC-802.1 AT start of `serve` and `run-once` THE orchestrator SHALL create `<workDir>/.lock` with the process ID, the start time and the heartbeat time, with exclusive create. The file SHALL be created complete: the content goes to a temp file in the same folder, and a hard link gives it the lock name. The link fails when the name exists, so only one start wins and no reader sees an empty lock file. WHEN a running process holds it THE start SHALL stop with exit code 1 and a message with the PID.
@@ -209,6 +210,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
 | TC-801 | AC-801.1, AC-801.2 | unknown command `railhand foo`, `--help`, `--dry-run` on a command other than `run-once` (also a module command), a command with the wrong number of words, and SIGINT during `plugin add`, `doctor` (a tool call and a module `check()`) and a runtime command | CLI | exit 2 with usage, help lists all commands of 3.1. Exit 2 and a message for `--dry-run` and for the wrong number of words. SIGINT gives exit 130, stops the running tool and removes the handlers |
+| TC-876 | AC-801.4 | a distribution folder with its own `version`, no distribution folder, a config file that does not exist, and `--version` or `-v` after a command | `main`, `bin.js`, `--help` | the version of the distribution, else the one of `core-engine`, exit 0 and no config error. After a command the word is refused with exit 2. `--help` names `--version` |
 | TC-802 | AC-801.3 | a module with command `check-workflow`, and a config where `modules.allowed` does not list it | `--help`, then the command | line `atlassian check-workflow`. The command does not run when `modules.allowed` excludes the module |
 | TC-803 | AC-802.1 | a lock held by the live test process | second start | exit 1, message with the PID |
 | TC-804 | AC-802.2 | lock with a dead PID | start | lock replaced, process crash recorded |
@@ -284,7 +286,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 
 | FR | TC | Task |
 |---|---|---|
-| FR-801 | TC-801, TC-802 | T-11 |
+| FR-801 | TC-801, TC-802, TC-876 | T-11 |
 | FR-802 | TC-803, TC-805 to TC-807 (T-04), TC-804 (T-10), TC-808 (T-09), TC-875 | T-04, T-09, T-10 |
 | FR-803 | TC-809 to TC-811 (T-04), TC-812, TC-836 to TC-839 (T-11), TC-867 | T-04, T-11 |
 | FR-804 | TC-610, TC-813, TC-814, TC-868 | T-04 |

@@ -77,6 +77,7 @@ export function helpLines(moduleCommands: readonly ModuleCommandName[]): string[
     '  --list-due        run-once: print the keys of new starts and due stories, write nothing (with --json: a JSON array)',
     '  --setup           serve: run only the web page, so a person can fix the config in Settings. No story is handled',
     '  --help, -h        Print this text',
+    '  --version, -v     Print the version of railhand. Use it alone',
     '',
     'Exit codes: 0 success, 1 a check or the command failed, 2 usage or config error, 130 stopped by SIGINT',
   );

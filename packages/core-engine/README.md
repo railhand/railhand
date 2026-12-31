@@ -330,7 +330,7 @@ const modules = await startModules({ config: loaded.config, registry, command: '
 
 **Chosen details.**
 - Logs go to the output only for `serve` and `run-once`. The other commands write the log file `logs/railhand.log` only, so their output stays clean.
-- `--version` and `--all` are global flags of the parser (used by `best-practices update`). `--help` after a command prints the same help.
+- `--version` and `--all` are global flags of the parser (used by `best-practices update`). `--help` after a command prints the same help. `--version` or `-v` as the only argument prints the version of the distribution package (AC-801.4). `main` answers it before the parser runs.
 - SIGTERM during `run-once` gives exit code 1, because the work is not finished. SIGINT gives 130.
 - `Orchestrator` got `tick({ only })`, `limitTo(key)` and `signal(kind, key)`. A `check` request sets a flag, so the tick that handles it polls the tracker.
 - Not done: reload of the config value `killSwitch` while `serve` runs. The saved file `kill-switch.json` is read at the start of each tick.

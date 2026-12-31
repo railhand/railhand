@@ -11,8 +11,9 @@ import { consoleLog } from './lib/types.ts';
 
 /**
  * Pack smoke test (gate G-10, TC-1001, TC-1011). It packs the workspace packages with `npm pack`, installs the
- * `railhand` package from the tarballs into a fresh temp project, runs `railhand doctor`, checks that every bundled
- * module and both packs are listed as loaded from the distribution, and adds the login plugins with `plugin add`.
+ * `railhand` package from the tarballs into a fresh temp project, runs `railhand --version` and `railhand doctor`, checks
+ * that every bundled module and both packs are listed as loaded from the distribution, and adds the login plugins with
+ * `plugin add`.
  */
 
 /** What `packSmoke` needs. */
@@ -56,7 +57,7 @@ function railhandBin(project: string): string {
   return join(project, 'node_modules', '.bin', process.platform === 'win32' ? 'railhand.cmd' : 'railhand');
 }
 
-async function runInstalled(project: string, home: string, expected: readonly string[], options: SmokeOptions): Promise<string[]> {
+async function runInstalled(project: string, home: string, expected: readonly string[], cliVersion: string, options: SmokeOptions): Promise<string[]> {
   const cliDir = join(project, 'node_modules', ...(options.cliName ?? CLI_NAME).split('/'));
   const env = homeEnv(home, options);
   const findings: string[] = [];
@@ -64,6 +65,9 @@ async function runInstalled(project: string, home: string, expected: readonly st
   if (!(await exists(bin))) return [`npm made no bin link at ${bin}`];
   const help = await options.run(bin, ['--help'], { cwd: project, env });
   if (help.code !== 0) findings.push(`railhand --help ended with exit code ${String(help.code)}: ${help.stderr.trim()}`);
+  const version = await options.run(bin, ['--version'], { cwd: project, env });
+  // The built package reads its `package.json` itself, so a wrong path in `dist/` shows here.
+  if (version.code !== 0 || version.stdout.trim() !== cliVersion) findings.push(`railhand --version printed "${version.stdout.trim()}" with exit code ${String(version.code)}, not the version of ${options.cliName ?? CLI_NAME}`);
   const example = join(cliDir, 'examples', 'config', 'local-markdown.yaml');
   const show = await options.run(bin, ['config', 'show', '--config', example], { cwd: project, env });
   if (show.code !== 0) findings.push(`railhand config show of the installed example ended with exit code ${String(show.code)}: ${show.stderr.trim()}`);
@@ -133,6 +137,7 @@ export async function packSmoke(options: SmokeOptions): Promise<number> {
     return 1;
   }
   const expected = closure.filter((entry) => entry.plugin && entry.name !== cliName).map((entry) => entry.name);
+  const cliVersion = closure.find((entry) => entry.name === cliName)?.version ?? '';
   const tarDir = join(options.workDir, 'tarballs');
   await mkdir(tarDir, { recursive: true });
   const { tarballs, findings } = await packAll(packages, tarDir, options);
@@ -144,7 +149,7 @@ export async function packSmoke(options: SmokeOptions): Promise<number> {
   await mkdir(home, { recursive: true });
   await writeFile(join(project, 'package.json'), projectJson(cliName, installSet));
   if (findings.length === 0 && (await installProject(project, options))) {
-    findings.push(...(await runInstalled(project, home, expected, options)));
+    findings.push(...(await runInstalled(project, home, expected, cliVersion, options)));
     findings.push(...(await addLoginPlugins(project, home, tarballs, options)));
   } else if (findings.length === 0) findings.push('npm install failed');
   for (const line of findings) options.log(`FAIL: ${line}`);

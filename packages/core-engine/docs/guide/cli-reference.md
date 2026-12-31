@@ -13,6 +13,7 @@ You can put these options before or after the command. An unknown option stops t
 | `--config <file>` | The config file. The default is the variable `RAILHAND_CONFIG`, then `~/.railhand/config.yaml`. |
 | `--mode <mode>` | The run mode: `local`, `github-actions` or `service`. It replaces the `mode` of the config. |
 | `--help`, `-h` | Print the help text and exit with code 0. |
+| `--version`, `-v` | Print the version of `railhand` and exit with code 0. Use it alone, as in `railhand --version`. |
 
 Some options belong to one command. `railhand` stops with exit code 2 when you give such an option to another command.
 
