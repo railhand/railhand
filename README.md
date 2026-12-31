@@ -21,7 +21,7 @@ Turn a local Markdown file or a Jira issue into reviewed draft pull requests. Co
 **[All Docs](#documentation)**
 
 > [!NOTE]
-> **Release `0.2.0` is live.** All 20 `@railhand/*` packages are published on [npm](https://www.npmjs.com/package/@railhand/cli) with Sigstore provenance, and the Docker image is published on [GHCR](https://github.com/railhand/railhand/pkgs/container/railhand) (`ghcr.io/railhand/railhand:0.2.0`). Verified in CI on Linux, macOS and Windows (`3,128` package tests and `198` script tests), with live end-to-end runs for local Markdown, GitHub, Jira and Confluence, cloud agents, `pi`, and mixed local-model mode. See [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) and [e2e/SMOKE.md](e2e/SMOKE.md).
+> **Release `0.2.0` is live.** All 20 `@railhand/*` packages are published on [npm](https://www.npmjs.com/package/@railhand/cli) with Sigstore provenance, and the Docker image is published on [GHCR](https://github.com/railhand/railhand/pkgs/container/railhand) (`ghcr.io/railhand/railhand:0.2.0`). Verified in CI on Linux, macOS and Windows (more than `4,000` package tests and `250` script tests), with live end-to-end runs for local Markdown, GitHub, Jira and Confluence, cloud agents, `pi`, and mixed local-model mode. See [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) and [e2e/SMOKE.md](e2e/SMOKE.md).
 
 ## Why Railhand
 
