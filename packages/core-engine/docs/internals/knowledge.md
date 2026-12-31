@@ -93,7 +93,7 @@ The knowledge step saves `knowledgeVersions` in the story record once. Later uni
 
 ## The source clone
 
-`createSourceGit` in `source-git.ts` clones the default branch once. Later it runs `git fetch --prune`, `git checkout -f -B`, `git reset --hard` and `git clean -fd`. All calls use `safeGit`. It lists only regular files. A symlink or a submodule is never an input, and a file is read only after an `lstat` check.
+`createSourceGit` in `source-git.ts` clones the default branch once. Later it runs `git fetch --prune`, `git checkout -f -B`, `git reset --hard` and `git clean -ffd`. The profile commands run in this clone and can change files, so it gets the same reset after them. All calls use `safeGit`. It lists only regular files. A symlink or a submodule is never an input, and a file is read only after an `lstat` check.
 
 The clone is only a cache. When a `git` call fails because of a lock file that a killed process left, the clone is deleted and made again. A new clone also removes the temporary folders of this clone that a killed process left.
 

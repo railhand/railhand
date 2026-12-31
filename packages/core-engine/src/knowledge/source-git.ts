@@ -138,13 +138,28 @@ async function resetToOrigin(repo: RepoRef, dir: string, signal: AbortSignal | u
   const local = gitOptions(repo, signal, dir);
   await safeGit(['checkout', '-f', '-B', repo.defaultBranch, `origin/${repo.defaultBranch}`], local);
   await safeGit(['reset', '--hard', `origin/${repo.defaultBranch}`], local);
-  await safeGit(['clean', '-fd'], local);
+  // The second `f` also removes a new folder that is a git repository of its own.
+  await safeGit(['clean', '-ffd'], local);
   return (await safeGit(['rev-parse', `origin/${repo.defaultBranch}`], local)).trim();
 }
 
 /** A failed `git` call that names a lock file of the clone, such as `.git/index.lock`. The path is in the message in each language of git. */
 function isLockError(error: unknown): boolean {
   return isOrchError(error) && /\.git[\\/][^'\n]*\.lock\b/.test(error.message);
+}
+
+/**
+ * Runs `update` on an existing clone. A kill during a `git` call leaves its lock file, and then each later call fails. The clone is
+ * only a cache, so it is made again.
+ */
+async function updateOrClone(repo: RepoRef, dir: string, signal: AbortSignal | undefined, update: () => Promise<string>): Promise<string> {
+  try {
+    return await update();
+  } catch (error) {
+    if (!isLockError(error)) throw error;
+  }
+  await clone(repo, dir, signal);
+  return resetToOrigin(repo, dir, signal);
 }
 
 /**
@@ -156,16 +171,16 @@ export function createSourceGit(): KnowledgeGit {
   return {
     async sync(repo, dir, signal) {
       if (await isCloneOf(repo, dir, signal)) {
-        try {
+        return updateOrClone(repo, dir, signal, async () => {
           await safeGit(['fetch', '--prune', 'origin'], gitOptions(repo, signal, dir, true));
-          return await resetToOrigin(repo, dir, signal);
-        } catch (error) {
-          // A kill during a `git` call leaves its lock file, and then each later call fails. The clone is only a cache, so it is made again.
-          if (!isLockError(error)) throw error;
-        }
+          return resetToOrigin(repo, dir, signal);
+        });
       }
       await clone(repo, dir, signal);
       return resetToOrigin(repo, dir, signal);
+    },
+    async reset(repo, dir) {
+      await updateOrClone(repo, dir, undefined, () => resetToOrigin(repo, dir, undefined));
     },
     async listFiles(dir, branch) {
       return blobPaths(await safeGit(['ls-tree', '-r', '-z', `origin/${branch}`], { cwd: dir }));
