@@ -68,3 +68,20 @@ test('a text that only starts with the word "approve" is not an approval', () =>
     assert.deepEqual(parseAnswer(text), { kind: 'approve' }, text);
   }
 });
+
+test('TC-525 a text that only starts with the letter A is no approval', () => {
+  const texts = ['A question first: what does fullCheck run?', 'a moment, I must ask the team before this runs', 'A new JDK is needed, do not run yet', 'A looks good', '**A** looks good', '- a new JDK is needed'];
+  for (const text of texts) assert.deepEqual(parseAnswer(text), { kind: 'unknown' }, text);
+});
+
+test('TC-525 a note that refuses or asks to wait after the letter A is no approval', () => {
+  for (const text of ['A - no, wait', 'A, but not the lint command', 'A: do not run yet', "A) don't run this", 'A.\nWait for the team', 'A\n- not yet']) {
+    assert.deepEqual(parseAnswer(text), { kind: 'unknown' }, text);
+  }
+});
+
+test('TC-525 the letter A with a separator, a line break or Markdown marks is an approval', () => {
+  const texts = ['A', ' a ', 'A.', 'A)', 'A - the build is the same', 'A, thanks', 'A : ok', 'A\nnothing else changes', 'A \r\nthanks', '**A**', '*a*', '`A`', '__A__', '- A', '* **A**', '**A:** the build is the same', '**A**: fine', '- A: fine'];
+  for (const text of texts) assert.deepEqual(parseAnswer(text), { kind: 'approve' }, text);
+  assert.deepEqual(parseAnswer('**B**\nfullCheck: mvn -B verify'), { kind: 'change', commands: { fullCheck: 'mvn -B verify' } });
+});

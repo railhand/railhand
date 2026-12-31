@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -123,7 +123,7 @@ marker: railhand:TASK-0001:round-2
 ---
 # TASK-0001: questions, round 2
 
-How to answer: after each "Answer:" write the letter of the option that you choose, for example "B". If you choose "other", write its letter and your own text, for example "D: my own answer". A short note after the letter is fine. Then set status: answered.
+How to answer: after each "Answer:" write the letter of the option that you choose, for example "B". If you choose "other", write its letter and your own text, for example "D: my own answer". You can add a short note after a colon, for example "B: because of the contract". Then set status: answered.
 
 ## Q1. Currency of the discount
 Context: the story does not say which currency the endpoint returns.

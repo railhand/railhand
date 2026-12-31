@@ -96,7 +96,17 @@ export async function approvalRound(ctx: KnowledgeContext, dir: string, profile:
 /** What a person answered. */
 export type ParsedAnswer = { kind: 'approve' } | { kind: 'change'; commands: Record<string, string> } | { kind: 'unknown' };
 
-const LETTER = /^\s*([A-Ca-c])(?:\s*[:.,)-]\s*|\s+|$)([\s\S]*)$/;
+/**
+ * An option letter at the start of an answer (the rule of AC-304.5). After the letter comes the end of the text, a line break
+ * or one of `:.,)-`. A space alone is not enough: "A new JDK is needed" starts with a word, not with a choice.
+ */
+const LETTER = /^\s*([A-Ca-c])(?:[^\S\r\n]*[:.,)-]\s*|[^\S\r\n]*(?=[\r\n]|$))([\s\S]*)$/;
+
+/** Markdown marks around the first letter, as a person types them in a tracker: `**A**`, `*A:*`, `` `A` ``, and a list mark `- A`. */
+const MARKED_LETTER = /^\s*(?:[-*+][^\S\r\n]+)?(\*\*|__|\*|_|`)?([A-Ca-c](?![A-Za-z0-9])[:.,)]?)\1/;
+
+/** The start of a note that takes the choice back, such as "no, wait". The commands run on the host, so such an answer is no approval. */
+const REFUSAL = /^[\s*_>-]*(?:no|not|wait|stop|but|do not|don['’]t)\b/i;
 
 /**
  * The word "approve", followed by the end, a line break or one of `.,!:`.
@@ -106,10 +116,10 @@ const APPROVE_WORD = /^\s*approve(?:[.,!:]|[^\S\r\n]*(?:[\r\n]|$))/i;
 
 /** The question shows the options as letters (AC-304.5): A is "approve", B is "change", C is "other" and gives no answer (AC-512.5). */
 function withoutLetter(text: string): string | undefined {
-  const match = LETTER.exec(text);
+  const match = LETTER.exec(text.replace(MARKED_LETTER, '$2'));
   if (match?.[1] === undefined) return text;
   const letter = match[1].toLowerCase();
-  if (letter === 'c') return undefined;
+  if (letter === 'c' || (letter === 'a' && REFUSAL.test(match[2] ?? ''))) return undefined;
   return `${letter === 'a' ? 'approve' : 'change'}\n${match[2] ?? ''}`;
 }
 

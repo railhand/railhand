@@ -284,7 +284,7 @@ When requirements have open gaps, the story enters `NEEDS_REFINEMENT` and waits 
    ---
    # TASK-0001: questions, round 1
 
-   How to answer: after each "Answer:" write the letter of the option that you choose, for example "B". If you choose "other", write its letter and your own text, for example "D: my own answer". A short note after the letter is fine. Then set status: answered.
+   How to answer: after each "Answer:" write the letter of the option that you choose, for example "B". If you choose "other", write its letter and your own text, for example "D: my own answer". You can add a short note after a colon, for example "B: because of the contract". Then set status: answered.
 
    ## Q1. Which number format does the discount use?
    Context: The story does not say how to round a percent.
