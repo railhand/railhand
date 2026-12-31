@@ -137,7 +137,7 @@ railhand knowledge show
 railhand knowledge clear demo-service
 ```
 
-`best-practices status` shows how old the library files are. `best-practices update <tech> [--version <line>] | --all` runs an agent to write new files. It does not take the lock.
+`best-practices status` shows how old the library files are. `best-practices update <tech> [--version <line>] | --all` runs an agent to write new files. It does not take the lock. Without `--version` it updates the newest version line of the technology. `--all` takes no `--version`, because a version line belongs to one technology.
 
 ```bash
 railhand best-practices status

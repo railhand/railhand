@@ -272,3 +272,16 @@ test('TC-522 a new line with its file and its entry in the index is written, an 
   assert.equal(result.code, 0, result.errors);
   assert.deepEqual(result.written, ['kotlin/index.md', 'kotlin/2.5.md']);
 });
+
+test('TC-546 update without --version takes the line with the highest number, and --all refuses --version', async (t) => {
+  const rig = await makeRig(t);
+  rig.provider.files.clear();
+  rig.provider.files.set('kotlin/index.md', '---\ntechnology: kotlin\nversionModel: minor\nlines: ["2.2", "2.10", "2.9"]\nupdated: 2026-10-01\n---\n## Change log\n\n- first\n');
+  assert.equal(await bestPracticesCommand(['update', 'kotlin'], depsOf(rig), output()), 0);
+  assert.equal(rig.units.calls.find((entry) => entry.unit === 'update')?.call.variables.versionLine, '2.10');
+  // A version line belongs to one technology.
+  const io = output();
+  assert.equal(await bestPracticesCommand(['update', '--all', '--version', '2.2'], depsOf(rig), io), 2);
+  assert.match(io.errors.join('\n'), /Usage: railhand best-practices update <technology> \[--version <line>\] \| --all/);
+  assert.equal(rig.units.count('update'), 1);
+});
