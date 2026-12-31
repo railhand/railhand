@@ -352,7 +352,7 @@ export class Orchestrator {
     const { engine } = this;
     const dry = engine.options.dryRun === true;
     if (!dry) await this.loadKillSwitch();
-    if (!dry) await drainRequests(engine.core.workDir, (request) => handleRequest(this.#requestDeps, request), engine.options.clock, engine.masker);
+    if (!dry) await drainRequests(engine.core.workDir, (request) => handleRequest(this.#requestDeps, request, only), engine.options.clock, engine.masker);
     const polled = poll || this.#pollRequested;
     const startsResult = await this.#polled(polled, () => this.#runner.handleStarts(polled, only));
     const { handled } = startsResult;
