@@ -49,7 +49,7 @@ A failed login shows a page with the title `Login failed` and one short message.
 | Problem | Message or sign | Cause | Fix |
 |---|---|---|---|
 | Plugin already installed | `<plugins.dir>/railhand-auth-oidc already exists. Remove the folder first, then run plugin add again`, exit code 2 | The folder of the plugin exists. | Delete the folder `railhand-auth-oidc` in `plugins.dir`. Run `plugin add` again. |
-| Registry call fails | `npm pack failed for @railhand/auth-oidc@0.1.0: <npm text>`, exit code 1 | `npm` cannot reach the registry, or the version does not exist. | Fix the network or the version. Or install from a tarball. See [Overview](overview.md#what-you-need). |
+| Registry call fails | `npm pack failed for @railhand/auth-oidc@0.2.0: <npm text>`, exit code 1 | `npm` cannot reach the registry, or the version does not exist. | Fix the network or the version. Or install from a tarball. See [Overview](overview.md#what-you-need). |
 | Missing dependency | `<package> does not contain the runtime dependency <name> and has no npm-shrinkwrap.json. Nothing was installed`, exit code 2 | The package has a runtime dependency that it does not contain. This is the case for `auth-ldap` version `0.1.0`. | `auth-oidc` has no runtime dependency, so you do not get this message for it. Check the name of the package that you add. |
 | Block not known | `[step 9] oidc: unknown key oidc` | The plugin is not installed in the `plugins.dir` of this config. | Run `railhand plugin add` and `railhand plugin list`. Check `plugins.dir`. |
 | Variable not known | `[step 8] RAILHAND__OIDC__ISSUER: No config key matches this variable (none)` | The plugin is not installed, or the variable has a typo. | Install the plugin. Fix the name. |

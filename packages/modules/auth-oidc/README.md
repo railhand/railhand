@@ -20,7 +20,7 @@ In service mode the web page can start actions and turn on the kill switch, so o
 This plugin is not bundled in the `railhand` distribution. Install it with `railhand plugin add`. It needs the `web-ui` module, which is bundled:
 
 ```bash
-railhand plugin add @railhand/auth-oidc@0.1.0
+railhand plugin add @railhand/auth-oidc@0.2.0
 railhand doctor
 ```
 

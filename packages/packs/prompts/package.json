@@ -1,6 +1,6 @@
 {
   "name": "@railhand/prompts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Prompts, roles and skills of Railhand as Markdown files, with no code.",
   "type": "module",
   "license": "Apache-2.0",
@@ -62,7 +62,7 @@
     "test": "node --test --test-timeout=60000 --conditions=source \"test/**/*.test.ts\""
   },
   "devDependencies": {
-    "@railhand/core-api": "0.1.0",
-    "@railhand/core-engine": "0.1.0"
+    "@railhand/core-api": "0.2.0",
+    "@railhand/core-engine": "0.2.0"
   }
 }

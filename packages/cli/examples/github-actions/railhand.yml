@@ -47,7 +47,7 @@ permissions:
   contents: read
 
 env:
-  RAILHAND_VERSION: "0.1.0"
+  RAILHAND_VERSION: "0.2.0"
   # Placeholder. Replace it with the exact tested version, see the set up list above.
   RAILHAND_CLAUDE_CODE_VERSION: "X.Y.Z"
   RAILHAND_CONFIG: ${{ github.workspace }}/.github/railhand.yaml

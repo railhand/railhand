@@ -1,6 +1,6 @@
 {
   "name": "@railhand/web-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Optional web page with a control API client, kill switch and failure list.",
   "type": "module",
   "license": "Apache-2.0",
@@ -82,7 +82,7 @@
     "zod": ">=4.0.0 <5"
   },
   "devDependencies": {
-    "@railhand/core-api": "0.1.0",
-    "@railhand/core-testkit": "0.1.0"
+    "@railhand/core-api": "0.2.0",
+    "@railhand/core-testkit": "0.2.0"
   }
 }
