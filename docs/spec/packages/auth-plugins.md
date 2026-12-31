@@ -42,6 +42,7 @@ Two optional login plugins for the web UI, installed with `railhand plugin add`.
 - AC-1902.11 THE plugin SHALL keep the source table, the pair table and the user name table apart, each with a fixed maximum size, and SHALL remove the oldest entry first. An entry that is locked SHALL be removed only when no entry without a lock is left in that table.
 - AC-1902.12 THE plugin SHALL log a refused login with a reason and a keyed hash of the user name only, and SHALL NOT log a password or an address.
 - AC-1902.13 THE package SHALL bring its runtime dependencies inside its archive (`bundleDependencies`), so `plugin add` installs it without `npm ci` (AC-211.7).
+- AC-1902.14 THE archive of the package SHALL hold a license text for each package that it bundles: the license file of that package, or a section for it in `THIRD_PARTY_LICENSES.md` of this package, which is listed in `files` (D-133).
 
 ## 3. Design
 
@@ -100,6 +101,7 @@ A try is refused when one of the tables has a lock for its key. A refusal by the
 | TC-1917 | AC-1902.12 | a refusal by the source limit, with a typed password and an address | logs and error | no password text, no address, no clear user name |
 | TC-1918 | AC-1902.8 | IPv6 addresses of one /64 in short and long form, another /64, a zone id, and an IPv4 address mapped into IPv6 in dotted and hex form | `sourceKey` | one key for the same /64, another key for the other /64, no zone id in the key, the IPv4 key for the mapped address |
 | TC-1919 | AC-1902.13 | `package.json` of `auth-ldap` | read it | `bundleDependencies` names every entry of `dependencies`, which is `ldapts` |
+| TC-1920 | AC-1902.14 | the bundled packages of `auth-ldap` and what they need, as installed | read `package.json` and `THIRD_PARTY_LICENSES.md` | the file is in `files`, and each package without its own license file has a section with its name, version and license text |
 
 ## 5. Traceability
 
@@ -107,4 +109,4 @@ A try is refused when one of the tables has a lock for its key. A refusal by the
 |---|---|---|
 | FR-1901 | TC-1901 to TC-1904, TC-1909 | T-34 |
 | FR-1902 | TC-1905 to TC-1918 | T-35 |
-| FR-1902 | TC-1919 | T-87 |
+| FR-1902 | TC-1919, TC-1920 | T-87 |
