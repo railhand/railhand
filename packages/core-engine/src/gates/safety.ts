@@ -35,7 +35,7 @@ function diffSize(diff: readonly FileDiff[], max: number): Violation[] {
   return total > max ? [{ rule: 'diff-size', detail: `the diff has ${String(total)} added and deleted lines, the limit is ${String(max)}` }] : [];
 }
 
-/** `tooComplex` is the answer of a pattern that is not a real glob (D-145). */
+/** `tooComplex` is the answer of a pattern that is not a real glob (D-139). */
 function isUnder(path: string, entry: string, tooComplex = true): boolean {
   return globMatch(entry, path, tooComplex) || path.startsWith(`${entry.replace(/\/$/, '')}/`) || path === entry;
 }
