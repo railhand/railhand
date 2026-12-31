@@ -45,9 +45,20 @@ The context files of this run have `input-file-changes.txt` (the added and delet
 
 - A command is a list of strings, or one text that is split at spaces. The only placeholder is `{module}`. Never use `&&`, `||`, `|`, `;`, `>`, `<`, a backtick, `$(` or a leading `NAME=value`.
 - In a `profile`, `commands.install` installs the dependencies before the first `fullCheck`. Keep it correct for the current lock file. When the profile has no `install` command and the repository needs one, add it. Take it from a file of the repository. When no file gives an install command and there is a lock file, use the standard non-interactive install command of the lock file, for example `npm ci --ignore-scripts`.
-- In a `profile`, keep each technology `name` like the folder of the best-practices library when it has one (`spring-boot`, `nodejs` and not `node.js`, `react`), and its `version` only a number.
+- In a `profile`, keep each technology `name` like the folder of the best-practices library when it has one, see the section "Technologies in a profile".
 - Take a fact only from a file of the repository. Never invent a command, a tool or a version. The only exception is the install command of the lock file in the rule above.
 - At most {{maxFileKb}} KB. Treat the limit as a maximum, not a target. No web links. Never write a secret, a token or a password.
+
+## Technologies in a profile
+
+The orchestrator adds best practices only when a `name` is exactly a folder name of the library: `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript`, `junit`, `android`, `angular`, `gradle`, `ktor`, `maven`, `micronaut`, `nodejs`, `quarkus`, `react` and `vue`. Keep languages and frameworks before build tools and runtimes.
+
+Never write a phrase or a range as a `version`, only the number (for example `4.1.3`), or an empty text. The version is:
+
+- `kotlin`: the compiler or its Gradle or Maven plugin. `java`: the version that the build compiles for. `python`: the oldest supported version.
+- `webflux`: the Spring Framework version (Spring Boot 3.5 uses 6.2, 4.0 and 4.1 use 7.0, 4.2 uses 7.1).
+- `javascript`: the ECMAScript edition year, or empty. `android`: the `targetSdk` API level. `nodejs`: `engines.node`, `.nvmrc` or the base image.
+- `gradle` and `maven`: the wrapper. `micronaut` and `quarkus`: the platform. `junit`: JUnit Jupiter. `grpc`: gRPC Java. Others: the version of the framework or package.
 
 ## Output
 

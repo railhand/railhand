@@ -18,7 +18,7 @@ An AI agent writes better code when it knows the common good practices of the la
 
 The pack is part of the `railhand` distribution. [`@railhand/cli`](../../cli/README.md) lists it in `dependencies`, so a normal install of `railhand` has it. Nothing else is needed.
 
-To use your own rules, set `bestPracticesLibrary.overrideDir` (your rules replace rules of this pack by rule ID) or, in local mode, `bestPracticesLibrary.dir`. See [Configure](#configure). Another pack package must be named in `bestPracticesLibrary.pack` and must be found by its name from the module (the module uses `import.meta.resolve`). This pack is on the npm registry, and the first release is `0.1.0`.
+To use your own rules, set `bestPracticesLibrary.overrideDir` (your rules replace rules of this pack by rule ID) or, in local mode, `bestPracticesLibrary.dir`. See [Configure](#configure). The rewrite after the first release removed or replaced many rule IDs. An override of a removed ID has no effect, so compare your override files with the pack after an update. Another pack package must be named in `bestPracticesLibrary.pack` and must be found by its name from the module (the module uses `import.meta.resolve`). This pack is on the npm registry, and the first release is `0.1.0`.
 
 To work on this repository you need Node.js 24.12 or newer and npm 11.10 or newer:
 
@@ -61,7 +61,7 @@ To add a rule or a version line:
 4. Keep the files compact: `common.md` at most about 12 KB and a line file at most about 8 KB.
 5. Run the tests. They check the structure, the IDs, the front matter, the size, links and secrets.
 
-For a new technology, add its folder to `files` in `package.json` and to `TECHNOLOGIES` in `test/helpers.ts` first. Also add its name to the prompt `analyze-repository` of the [prompt pack](../prompts/README.md), because the engine adds rules only when the name in `profile.md` is the folder name. The test then fails until the folder is complete. A TC-2101 test compares every folder that has an `index.md` with the list `TECHNOLOGIES`, so the tests fail for a folder that is not in the list. Keep the list and the folders equal.
+For a new technology, add its folder to `files` in `package.json` and to `TECHNOLOGIES` in `test/helpers.ts` first. The test then fails until the folder is complete. A TC-2101 test compares every folder that has an `index.md` with the list `TECHNOLOGIES`, so the tests fail for a folder that is not in the list. Keep the list and the folders equal. Also add the name to the prompts `analyze-repository` and `refresh-knowledge` of the [prompt pack](../prompts/README.md), because the engine adds rules only when the name in `profile.md` is the folder name. The test TC-2105 checks this.
 
 ## Check and build
 

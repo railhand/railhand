@@ -30,7 +30,7 @@ TC-2104 has no milestone. A person does it in the pull request of T-18.
 
 ## Status on 2026-12-06
 
-All checkboxes of the sections below are checked. The result tables have the details.
+All checkboxes of the sections below are checked. The result tables have the details. Items that were added later, such as the review of new best practices (TC-2104), are not checked.
 
 | Section | Result | Last run | Open |
 |---|---|---|---|

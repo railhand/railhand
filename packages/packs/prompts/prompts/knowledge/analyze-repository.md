@@ -34,7 +34,7 @@ Give the full Markdown of each file in `result.json`. Each file starts with YAML
 
 ## Technologies
 
-The orchestrator adds best practices only when a `name` is exactly a folder name of the best-practices library. The library has these: `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript`, `junit`, `android`, `angular`, `gradle`, `ktor`, `maven`, `micronaut`, `nodejs`, `quarkus`, `react` and `vue`. Write `nodejs` and not `node.js`. Give another technology its usual name.
+The orchestrator adds best practices only when a `name` is exactly a folder name of the best-practices library. The library has these: `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript`, `junit`, `android`, `angular`, `gradle`, `ktor`, `maven`, `micronaut`, `nodejs`, `quarkus`, `react` and `vue`. Write `nodejs` and not `node.js`. Give another technology its usual name. List the technologies of the library before all other ones.
 
 Order the list by importance: languages and frameworks first, then build tools and runtimes. Only the first entries get best practices (`bestPractices.maxTechnologies`).
 
@@ -42,6 +42,9 @@ The `version` is only the version number, for example `21` or `4.1.3`, or an emp
 
 - `kotlin`: the compiler or the Kotlin Gradle or Maven plugin, never a library such as `kotlin-stdlib-common` or `kotlinx-coroutines`, because a library can be older than the compiler.
 - `junit`: the JUnit Jupiter artifact.
+- `java`: the version that the build compiles for (`release` or the toolchain), not the JDK that runs the build.
+- `python`: the oldest version that the project supports (`requires-python`).
+- `grpc`: the version of gRPC Java, not of `grpc-kotlin`.
 - For `webflux` give the Spring Framework version: Spring Boot 3.5 uses 6.2, 4.0 and 4.1 use 7.0, and 4.2 uses 7.1. Do not write the Spring Boot version there.
 - `javascript`: the ECMAScript edition year (for example `2025`) when a repository file states it, or an empty text when only the Node.js version is given.
 - `android`: the `targetSdk` API level of the app module, or the `compileSdk` of a library.

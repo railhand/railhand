@@ -133,6 +133,11 @@
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`nodejs`: the version of `engines.node`, `.nvmrc` or the base image' }
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`micronaut` and `quarkus`: the platform version' }
 - { prompt: refresh-knowledge, ac: AC-2002.2, phrase: 'keep each technology `name` like the folder of the best-practices library' }
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`java`: the version that the build compiles for' }
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`python`: the oldest version that the project supports' }
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`grpc`: the version of gRPC Java' }
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: 'List the technologies of the library before all other ones' }
+- { prompt: refresh-knowledge, ac: AC-2002.2, phrase: 'Never write a phrase or a range as a `version`' }
 
 # T-75 commands.install (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`install` installs the dependencies needed before the checks' }

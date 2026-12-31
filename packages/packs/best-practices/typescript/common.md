@@ -46,11 +46,6 @@ An `enum` creates run-time code and does not work with type stripping. Use a str
 Good: `type Color = "red" | "green";`
 Bad: `export const enum Color { Red, Green }`
 
-### BP-TYPESCRIPT-010 Do not lose promises in void callbacks
-A function type that returns `void` accepts an `async` function, so the compiler does not report the lost promise in event listeners, timers or `forEach`. Handle the error inside the callback.
-Good: `bus.on("job", (job) => { run(job).catch(report); });`
-Bad: `bus.on("job", async (job) => { await run(job); });`
-
 ### BP-TYPESCRIPT-012 Use typed linting
 Use typescript-eslint with `projectService: true` and at least `recommendedTypeChecked`, which holds `no-floating-promises`, `no-misused-promises` and rules against unsafe use of `any`. Also turn on `switch-exhaustiveness-check`, which no recommended or strict preset has.
 Good: `extends: [tseslint.configs.recommendedTypeChecked]`
@@ -60,11 +55,6 @@ Bad: `/* eslint-disable @typescript-eslint/no-unsafe-assignment */`
 `expectTypeOf` checks nothing at run time. Put type tests in files that `tsc` checks, or run Vitest with `--typecheck` for `*.test-d.ts` files. Use `// @ts-expect-error` for a call that must not compile.
 Good: `vitest --typecheck` with `expectTypeOf(toNumber).returns.toEqualTypeOf<number>()`
 Bad: the same `expectTypeOf` line in a test file that no compiler run includes.
-
-### BP-TYPESCRIPT-014 Check the paths in a shared tsconfig
-A relative path in an extended config starts at the folder of the file that contains it. Set `rootDir`, `outDir` and `include` in each package, or use `${configDir}` in the base.
-Good: `"outDir": "${configDir}/dist"` in `tsconfig.base.json`
-Bad: `"outDir": "dist"` in `tsconfig.base.json` at the repository root.
 
 ### BP-TYPESCRIPT-015 Use erasableSyntaxOnly for type stripping
 Node.js runs `.ts` files by removing their types. Set `erasableSyntaxOnly`, so that `enum`, namespaces with code, parameter properties, `import x = require()`, `export =` and `<T>value` are errors. Node.js 26 has no flag that transforms them.
@@ -151,6 +141,16 @@ The compiler keeps the narrowing of a property after a function call or an `awai
 Good: `await start(); if (this.conn) this.conn.send();`
 Bad: `if (this.conn) { await start(); this.conn.send(); }`
 
+### BP-TYPESCRIPT-033 Do not lose promises in void callbacks
+A function type that returns `void` accepts an `async` function, so the compiler does not report the lost promise in event listeners, timers or `forEach`. Handle the error inside the callback.
+Good: `bus.on("job", (job) => { run(job).catch(report); });`
+Bad: `bus.on("job", async (job) => { await run(job); });`
+
+### BP-TYPESCRIPT-034 Check the paths in a shared tsconfig
+A relative path in an extended config starts at the folder of the file that contains it. Set `rootDir`, `outDir` and `include` in each package, or use `${configDir}` in the base.
+Good: `"outDir": "${configDir}/dist"` in `tsconfig.base.json`
+Bad: `"outDir": "dist"` in `tsconfig.base.json` at the repository root.
+
 ## Change log
 
 - 2026-10-31: first version from the public TypeScript documentation.
@@ -159,3 +159,5 @@ Bad: `if (this.conn) { await start(); this.conn.send(); }`
 - 2026-11-22: rules 015 to 019 moved here from 5.9 (old IDs BP-TYPESCRIPT-5.9-001 to 005), because they are true for 5.9, 6.0 and 7.0 and the engine reads only one line file.
 - 2026-11-28: third fact check. All rules are true for 5.9, 6.0 and 7.0. Rule 015 now lists all constructs that `erasableSyntaxOnly` rejects.
 - 2027-01-02: review with the compilers 5.9.3 to 7.1.2. Removed 006 and 011 (team style) and 019 (covered by the JavaScript rules). Rules 003, 007, 008, 009, 010, 012, 013, 014, 017 and 018 are sharper. Rule 017 no longer says that the module setting fixes the target. Added 020 to 032.
+- 2027-01-02: BP-TYPESCRIPT-010 is now BP-TYPESCRIPT-033, because its topic is not the topic of the released rule.
+- 2027-01-02: BP-TYPESCRIPT-014 is now BP-TYPESCRIPT-034, because its topic is not the topic of the released rule.

@@ -52,8 +52,8 @@ The pack has 19 technologies now. The specification `docs/spec/packages/best-pra
 3. **Make the folder.** Add `<technology>/index.md`, `<technology>/common.md` and one file for each line. Follow [Format of a library file](file-format.md).
 4. **Add the folder to `files`.** Edit `packages/packs/best-practices/package.json` and add one line to the list `files`. Read the file again before you edit it.
 5. **Add the folder to `TECHNOLOGIES`.** Edit `packages/packs/best-practices/test/helpers.ts` and add one entry with the `folder`, the `tech` part of the rule IDs and the `model`. Until you do this, a TC-2101 test fails for the new folder.
-6. **Add the name to the prompt.** Add it to the list in `packages/packs/prompts/prompts/knowledge/analyze-repository.md`, say which version the agent writes, raise the `version` of the prompt and update the phrase in `packages/packs/prompts/test/required-phrases.yaml`. Without this step, the agent can write another name in `profile.md`, and the repository gets no rules.
-7. **Update the counts.** The files `README.md`, `AGENTS.md`, `docs/overview.md` and this page name the number of technologies or list them. Update them.
+6. **Add the name to the prompt.** Add it to the list in the prompts `analyze-repository.md` and `refresh-knowledge.md` in `packages/packs/prompts/prompts/knowledge/`, say which version the agent writes, raise the `version` of both prompts and update the phrase in `packages/packs/prompts/test/required-phrases.yaml`. The test TC-2105 checks the names. Without this step, the agent can write another name in `profile.md`, and the repository gets no rules.
+7. **Update the counts.** The files `README.md`, `AGENTS.md`, `docs/overview.md`, `package.json` (the description) and this page, and the packs row of the root `README.md`, name the number of technologies or list them. Update them.
 
 ## Add a new version line
 
