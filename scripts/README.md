@@ -2,7 +2,7 @@
 
 For contributors and CI. This folder has the repository checks and helper commands of the monorepo. They are written in TypeScript. Node.js runs the `.ts` files directly (type stripping), so there is no build step.
 
-Run the six repository checks together:
+Run the seven repository checks together:
 
 ```bash
 npm run check:repo
@@ -20,17 +20,18 @@ npm run test:scripts    # coverage thresholds: 90 % lines, 80 % branches
 
 ## Repository checks (gate G-04)
 
-`npm run check:repo` runs these six checks. Each one can also run alone.
+`npm run check:repo` runs these seven checks. Each one can also run alone.
 
 | Script | Command | What it does |
 |---|---|---|
-| `check-repo.ts` | `npm run check:repo` | Gate G-04. Runs the six checks below and exits with 1 when any has a finding. Option `--root <folder>` |
+| `check-repo.ts` | `npm run check:repo` | Gate G-04. Runs the seven checks below and exits with 1 when any has a finding. Option `--root <folder>` |
 | `blocked-words.ts` | `node scripts/blocked-words.ts` | NFR-02. Fails when a file name or a line has a word of the environment variable `BLOCKED_WORDS` (words separated by new lines or commas). Prints the path and the line number, never the word. Without the variable it prints "skipped" and exits with 0. With `BLOCKED_WORDS_REQUIRED=true` a missing variable is a finding (CI sets this on pushes to `main`) |
 | `package-docs.ts` | `node scripts/package-docs.ts` | NFR-09. Each workspace package needs a non-empty `README.md` and `AGENTS.md`, and a `LICENSE` with the Apache License 2.0. The `README.md` must have the `##` sections `Why this package exists`, `What it does`, `Install`, `Configure`, `Make changes` and `Check and build` in this order (other sections may sit anywhere, headings in code blocks do not count). Each finding names the package and the section |
 | `allowed-deps.ts` | `node scripts/allowed-deps.ts` | NFR-11 and NFR-13. Runtime libraries: `zod`, `yaml`, `marked`, and `ldapts` only in `auth-ldap`. Dev tools: `typescript`, `@types/node`, `eslint`, `@eslint/js`, `typescript-eslint`. Versions of `dependencies`, `devDependencies` and `optionalDependencies` must be exact. A dependency on a package of this repository must have the current version of that package |
 | `long-strings.ts` | `node scripts/long-strings.ts` | NFR-07. Fails when a non-test `.ts` file in `packages/` has a string or template literal over 400 characters |
 | `check-tc-ids.ts` | `node scripts/check-tc-ids.ts` | Test-strategy section 2. Checks the test case IDs in test names against `docs/spec/tc-index.json` and `docs/tasks-done.json` (see [`docs/tasks-done.json`](#docstasks-donejson) and [`docs/spec/tc-index.json`](#docsspectc-indexjson)) |
 | `check-docs.ts` | `node scripts/check-docs.ts` | FR-2301 to FR-2308. Checks the pages in the `docs/` folders of the packages (see below). A package is checked from the moment a task of its group (T-39 to T-44) is in `docs/tasks-done.json`, so until then the check has no finding |
+| `check-spec-refs.ts` | `node scripts/check-spec-refs.ts` | FR-2311 and TC-2320. Fails when a file names a requirement, criterion, test case, decision, task or assumption that `docs/spec/` does not define (see [Spec reference check](#spec-reference-check)) |
 
 All checks have the same shape: `check(root, env)` returns `{ name, findings, note? }`. A finding is one line with a path and a line number where that makes sense.
 
@@ -52,6 +53,15 @@ All checks have the same shape: `check(root, env)` returns `{ name, findings, no
 The facts come from `lib/docs-facts.ts`. It starts `lib/docs-probe.ts` in a child process of Node.js with `--conditions=source`, so `npm run check:repo` needs no build. The core keys and the commands use one process, and each module has its own process, and each example block has one process. A module folder without `src/index.ts` has no keys. `checkDocs` gets the facts in `options.facts`, and tests give their own.
 
 The rules for authors are in `packages/core-engine/docs/STYLE.md`. The example module itself is in `packages/core-engine/docs/examples/custom-notifier/`.
+
+## Spec reference check
+
+`check-spec-refs.ts` reads each file of the repository and looks for IDs of the spec (`FR-`, `AC-`, `TC-`, `NFR-`, `D-`, `OD-`, `T-` and `A-`). A finding is a broken reference: point it to the right item of the spec, or remove it.
+
+- A range such as `TC-101 to TC-104` needs both ends. The numbers between them may be unused.
+- An `FR-`, `AC-` or `TC-` number below 100 is an ID of a story, for example in a test fixture, so it is ignored.
+- A test that needs an ID that the spec does not have builds it from parts, for example `['TC', '999'].join('-')`.
+- The reports in `docs/validation/` are not read.
 
 ## Build and release checks
 

@@ -104,6 +104,12 @@ EACH module has four pages in `packages/modules/<id>/docs/`:
 #### FR-2310 Split into four repositories
 - AC-2310.1 THE task T-37 SHALL run `scripts/rewrite-doc-links.ts`, which changes each relative Markdown link that leaves the new repository into an absolute URL of the public repository on the default branch, and leaves links inside the repository and links to the shared files (`docs/spec`, `scripts`, the root files) as they are. The script gets the folder mapping of [architecture](../architecture.md) section 2.
 
+#### FR-2311 References to the spec
+- AC-2311.1 `scripts/check-spec-refs.ts` SHALL be part of `npm run check:repo` (G-04) as the check `check-spec-refs`. It SHALL fail WHEN a file of the repository names an ID that the spec does not define, and each finding SHALL name the file, the line and the ID. The kinds are `FR-`, `AC-`, `TC-`, `NFR-`, `D-`, `OD-`, `T-` and `A-`. It does not read `docs/validation/`, because the reports of the first review number their findings in their own way.
+- AC-2311.2 THE spec defines an `FR-` by its heading, an `AC-` by a list item that starts with it, an `NFR-` by its item in the requirements, a `TC-` by the first column of a table, a `D-`, `OD-` or `A-` by the first column of a table in the index `README.md`, and a `T-` by the task table of the plan.
+- AC-2311.3 THE check SHALL read each ID of a list, both ends of a range, and the short forms `AC-101.1 to .3`, `AC-101.1, 102.1` and `TC-101 to 104`. The numbers between the ends of a range need no definition. `AC-101` without a number after a dot names all criteria of one requirement, so it needs at least one of them.
+- AC-2311.4 THE check SHALL ignore an `FR-`, `AC-` or `TC-` ID with a number below 100, because it is an ID of a story (D-33), and the IDs in the sentence of the index that says which numbers are not used.
+
 ## 3. Design
 
 ### 3.1 Folder layout
@@ -117,7 +123,7 @@ packages/core-engine/docs/
   examples/custom-notifier/                  tested example module (AC-2308.5)
 packages/<package>/docs/                     pages of one package (sections 3.3 and 3.4)
 packages/modules/<id>/docs/                  module pages (section 3.4)
-scripts/check-docs.ts, scripts/rewrite-doc-links.ts
+scripts/check-docs.ts, scripts/check-spec-refs.ts, scripts/rewrite-doc-links.ts
 ```
 
 ### 3.2 Pages of the integration guide
@@ -213,6 +219,7 @@ State diagrams use the same `classDef` lines and `class A,B core`. `STYLE.md` ha
 |---|---|---|
 | Docs check | `checkDocs(root: string, options: { tasksDone: readonly string[]; facts?: DocsFacts }): Promise<string[]>` | A temp folder with a small fake repository |
 | Link rewrite | `rewriteDocLinks(files: Map<string, string>, mapping: RepoMapping): Map<string, string>` | none |
+| Spec references | `checkSpecRefs(root: string, env: NodeJS.ProcessEnv): Promise<CheckResult>` | A temp folder with a small spec |
 
 ## 4. Test cases
 
@@ -232,6 +239,7 @@ State diagrams use the same `classDef` lines and `class A,B core`. `STYLE.md` ha
 | TC-2312 | AC-2303.2, AC-2307.4 | a person who did not write the docs, a clean macOS computer, a clean Linux computer and a clean Windows computer | follows `getting-started-local.md` step by step on each OS | the person creates the config YAML, sets the GitHub and Claude Code tokens (including how to get the Claude Code OAuth token on that OS), answers a round with `status: answered`, approves the spec in `spec-review.md`, and uses `BOARD.md` or `ATTENTION.md` or `railhand lead status` to see the story state. `railhand doctor` passes and the first question round appears. Every step works as written, or the person lists the unclear steps |
 | TC-2313 | AC-2303.7 | the same person | follows `write-a-custom-module.md` from an empty folder | their own notifier is listed as loaded by `railhand doctor` and receives a notification in a test run |
 | TC-2314 | AC-2303.10, AC-2306.2, AC-2306.3, AC-2307.1 | a person who does not know the orchestrator, and five pages chosen by the person, among them `architecture.md`, `processing-workflow.md` and `replace-modules.md` | reads `architecture.md` first, then opens the pages on GitHub and in Obsidian, in a light and a dark theme | every diagram is drawn and readable, has at most 15 nodes, and the pages are easy to read (B1). After `architecture.md` alone, the person names the main parts, says how they are connected and explains how `markdown` is replaced by `atlassian`. The person lists each fact that `architecture.md` repeats from another page |
+| TC-2320 | AC-2311.1 to AC-2311.4 | a small spec, and files that name defined IDs, story IDs below 100, the unused numbers, and IDs that are not defined: alone, in a range, in a list and in short forms. A file of `docs/validation/` and a binary file | `checkSpecRefs` | one finding with file, line and ID for each ID that is not defined, and no other finding |
 
 AC-2303.4 to AC-2303.6, AC-2303.8, AC-2305.2 and AC-2307.5 are content rules. The review of T-45 checks them.
 
@@ -243,5 +251,6 @@ AC-2303.4 to AC-2303.6, AC-2303.8, AC-2305.2 and AC-2307.5 are content rules. Th
 | FR-2301, FR-2302, FR-2304, FR-2305 (the pages in the real repository) | TC-2310 | T-39, T-40, T-41, T-42, T-43, T-44, T-45, T-57 |
 | FR-2303, FR-2306, FR-2307 (read by a person) | TC-2312 (T-45), TC-2313 (T-45), TC-2314 (T-45) | T-45 |
 | FR-2310 | TC-2311 | T-37 |
+| FR-2311 | TC-2320 | T-00 |
 
 TC-2310 grows with the tasks: each task makes the check of its own packages real. TC-2312 to TC-2314 are manual and listed in the test strategy.
