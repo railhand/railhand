@@ -11,6 +11,8 @@ export interface StreamSummary {
   turns?: number;
   /** The last `session.error` event. */
   error?: { type: string; message: string; status?: number };
+  /** The text of the CLI when the run reached `--max-ai-credits`. */
+  creditLimit?: string;
   /** Set when the agent asked the user a question. */
   waiting?: { kind: 'question'; detail: string };
   /** A permission request that has no answer yet, as `<kind>: <text>`. */
@@ -70,6 +72,9 @@ export class StreamParser {
       case 'session.error':
         this.readError(data);
         break;
+      case 'session.warning':
+        this.readWarning(data);
+        break;
       case 'user_input.requested':
         this.state.waiting ??= { kind: 'question', detail: asString(data.question) ?? 'the agent asked the user a question' };
         break;
@@ -109,6 +114,11 @@ export class StreamParser {
       message: asString(data.message) ?? 'unknown error',
       ...(status === undefined ? {} : { status }),
     };
+  }
+
+  /** The only sign of the CLI 1.0.129 that the run reached its credit limit. The run still ends with exit code 0. */
+  private readWarning(data: Json): void {
+    if (data.warningType === 'session_limits') this.state.creditLimit = asString(data.message) ?? 'the session limit was reached';
   }
 
   private readPermissionRequest(data: Json): void {

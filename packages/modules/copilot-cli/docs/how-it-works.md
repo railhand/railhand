@@ -136,6 +136,7 @@ The module reads the output line by line. Each line goes to `agent.log` and to t
 | `permission.completed` | Closes the request. When the answer starts with `denied`, the kind of the tool goes to the list of denied tools. |
 | `tool.execution_complete` | With `success: false` and the text `denied due to the following rules`, the rule in backticks goes to the list of denied tools. |
 | `session.error` | Remembers the type, the message and the status of the error. |
+| `session.warning` of the type `session_limits` | The run reached `--max-ai-credits`. |
 | `result` | Takes the session ID and the exit code. It also reads the premium requests, but the module does not report them. |
 
 A run without questions, for example with `--deny-tool shell`, sends no permission events. The CLI refuses the tool and reports it only in `tool.execution_complete`, with the text `Permission to run this tool was denied due to the following rules: ` and the rule `shell` in backticks. The run ends with exit code 0, and the outcome is `completed` with a message that names the rule (AC-1304.4).
@@ -153,6 +154,8 @@ The module checks these rules in order. The first rule that fits wins.
 | A stall | `stalled`, `no output for too long` |
 | The time limit | `timeout`, `time limit reached` |
 | The engine stopped the run | `failed`, `the run was stopped` |
+| The credit limit, and `result.json` is missing | an error of kind `permanent` that names the limit and `agent.maxCostUsd` |
+| The credit limit, and `result.json` exists | `completed`. The message names the limit, and the engine checks the file |
 | A `result` event, exit code 0 and exit code 0 in the event | `completed`. The message names the denied tools, if any |
 | The process failed, a permission request has no answer and there is no error event | `waiting-for-input` |
 | `session.error` with status 429 or 5xx, a rate limit text, a network text (for example `ECONNRESET` or `fetch failed`) or a text of `copilotCli.transientPatterns` | an error of kind `transient` |
@@ -195,7 +198,7 @@ The module keeps nothing in memory between runs. It reads no environment variabl
 ### Time, retries and cost
 
 - `agent.timeoutMinutes` and `agent.stallMinutes` are passed to the process helper of the engine. It stops the process tree on a limit or on a stop of the engine.
-- The CLI has no turn limit, so `agent.maxTurns` does nothing for this module. `agent.maxCostUsd` becomes `--max-ai-credits` (at least 30).
+- The CLI has no turn limit, so `agent.maxTurns` does nothing for this module. `agent.maxCostUsd` becomes `--max-ai-credits` (at least 30). The limit is soft: the last model call can go past it. At the limit the CLI turns its tools off and ends with exit code 0. A run without `result.json` is then an error of kind `permanent`.
 - The module reports the cost of a run from the usage file of the CLI, so `limits.maxStoryCostUsd` counts it. When the file is missing or partial, one warning line is in `agent.log` and the cost of that run may be too low.
 - The module never retries. The Team Lead retries an error of kind `transient` after a wait, up to `teamLead.maxTransientRetries` times. It blocks the story at once for an error of kind `permanent`.
 - A new run always starts a new session.

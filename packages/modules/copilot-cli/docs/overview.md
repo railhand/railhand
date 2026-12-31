@@ -96,6 +96,7 @@ The tests use output that was recorded with the real CLI. The newest recordings 
 | A real 429 or 5xx answer | Hand-written files | No |
 | An edit run with real tools in 1.0.122 | none | No |
 | What a run loads, and the isolation of a run | Real runs of 1.0.129 on 2026-12-31 | Yes, on macOS only |
+| The credit limit of a run | `test/fixtures/1.0.129/credit-limit.jsonl` | Yes, on macOS only |
 
 The program starts with an empty environment, so the check of `railhand doctor` works. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
 

@@ -10,6 +10,8 @@ export interface Finished {
   aborted: boolean;
   /** True when `exec` stopped the process because it wrote nothing for too long. */
   stalled?: boolean;
+  /** True when the run folder has `result.json` after the run. */
+  wroteResult?: boolean;
   /** The last lines that the process wrote to stderr, joined with a space. */
   lastErrorLine?: string;
 }
@@ -127,11 +129,24 @@ function failedRun(done: Finished, rules: OutcomeRules): Decision {
   return { outcome: { status: 'failed', message: `copilot reported exit code ${String(summary.resultExitCode)}`, ...common(summary) } };
 }
 
+/**
+ * The CLI reached `--max-ai-credits` (AC-1304.11). Near the limit it turns the tools off, and it ends with exit code 0, so the run looks
+ * good. Without a result the work is not done, and a new try would reach the same limit, so only a change of the config helps.
+ */
+function reachedLimit(done: Finished, text: string): Decision {
+  if (done.wroteResult === true) {
+    return { outcome: { status: 'completed', message: 'the run reached the AI credit limit, the engine checks result.json', ...common(done.summary) } };
+  }
+  const message = `Copilot reached the AI credit limit of the run before it wrote result.json. Raise agent.maxCostUsd, which sets --max-ai-credits, or make the task smaller. The CLI says: ${text.slice(0, 300)}`;
+  return { error: { kind: 'permanent', message, details: {} } };
+}
+
 /** Maps the facts of a finished process to an outcome or an error. `rules` adds texts from the config (AC-1308.2). Pure. */
 export function decideOutcome(done: Finished, rules: OutcomeRules = NO_RULES): Decision {
   const first = early(done);
   if (first !== undefined) return first;
   const { summary, exitCode } = done;
+  if (summary.creditLimit !== undefined) return reachedLimit(done, summary.creditLimit);
   const reported = summary.resultExitCode ?? 0;
   if (summary.hasResult && exitCode === 0 && reported === 0) return completed(summary);
   return failedRun(done, rules);
@@ -144,6 +159,7 @@ export function maskFinished(done: Finished, ctx: Pick<ModuleContext, 'mask'>): 
   const masked = {
     ...summary,
     ...(summary.error === undefined ? {} : { error: { ...summary.error, message: mask(summary.error.message) } }),
+    ...(summary.creditLimit === undefined ? {} : { creditLimit: mask(summary.creditLimit) }),
   };
   return { ...done, summary: masked, ...(done.lastErrorLine === undefined ? {} : { lastErrorLine: mask(done.lastErrorLine) }) };
 }

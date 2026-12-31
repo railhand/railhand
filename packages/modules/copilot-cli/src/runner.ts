@@ -1,5 +1,5 @@
 import { createWriteStream } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { lstat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext, ToolProfile } from '@railhand/core-api';
 import { buildArgs, SKILLS_DIR, skillsEnv } from './args.ts';
@@ -88,6 +88,11 @@ async function openLog(ctx: RunnerContext, path: string): Promise<{ add(line: st
   };
 }
 
+/** True for a regular file at the path. The agent can write the run folder, so a link does not count. */
+async function isFile(path: string): Promise<boolean> {
+  return lstat(path).then((stats) => stats.isFile(), () => false);
+}
+
 /** Creates the `AgentRunner` for the GitHub Copilot CLI. */
 export function createCopilotRunner(options: CopilotRunnerOptions): AgentRunner {
   const { ctx } = options;
@@ -143,6 +148,7 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
       timedOut: result.timedOut,
       stalled: result.stalled === true,
       aborted: signal.aborted,
+      wroteResult: await isFile(join(input.runDir, 'result.json')),
       ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
     }, ctx), { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, { ...decision.error.details, ...cost });
