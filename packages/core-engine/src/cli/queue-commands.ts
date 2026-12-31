@@ -21,9 +21,13 @@ async function mayStartAgent(name: QueuedName, args: string[]): Promise<boolean>
   return name !== 'start' || !(await isFile(args[0] ?? ''));
 }
 
-/** One pass of ticks until no unit runs: what a command does when no `serve` process holds the lock. */
-function pass(ctx: CliContext, runtime: Runtime): Promise<number> {
-  return runOnce({ orch: runtime.orch, signals: ctx.proc, io: ctx.io, logger: runtime.logger, cleanup: () => runtime.orch.cleanup() });
+/**
+ * One pass of ticks until no unit runs: what a command does when no `serve` process holds the lock.
+ * With `issue` the pass and the cleanup handle only that story.
+ */
+function pass(ctx: CliContext, runtime: Runtime, issue?: string): Promise<number> {
+  const limit = issue === undefined ? {} : { issue };
+  return runOnce({ orch: runtime.orch, signals: ctx.proc, io: ctx.io, logger: runtime.logger, ...limit, cleanup: () => runtime.orch.cleanup(issue) });
 }
 
 async function cleanStories(ctx: CliContext, runtime: Runtime, key: string | undefined): Promise<number> {
@@ -47,8 +51,9 @@ async function act(ctx: CliContext, runtime: Runtime, name: QueuedName, args: st
       return 0;
     case 'resume':
     case 'cancel':
-      ctx.io.out(await orch.signal(name, first));
-      return pass(ctx, runtime);
+      // `--issue` is for a runner that has the folder of one story only, like a job of the GitHub Actions example.
+      ctx.io.out(await orch.signal(name, first, ctx.flags.issue));
+      return pass(ctx, runtime, ctx.flags.issue);
     case 'cleanup':
       return cleanStories(ctx, runtime, args[0]);
     case 'knowledge refresh':

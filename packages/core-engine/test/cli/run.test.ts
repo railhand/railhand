@@ -4,7 +4,7 @@ import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { StoryRecord } from '@railhand/core-api';
-import { buildStartRequest, tempDir } from '@railhand/core-testkit';
+import { buildPartRecord, buildStartRequest, tempDir } from '@railhand/core-testkit';
 import { QUEUED_MESSAGE } from '../../src/work/requests.ts';
 import { ensureWorkDir } from '../../src/work/layout.ts';
 import { acquireLock } from '../../src/work/lock.ts';
@@ -243,4 +243,28 @@ test('run-once --issue handles one story, and --dry-run prints JSON lines withou
   assert.equal((await cli.run(['run-once', '--issue', 'TASK-0002'])).code, 0);
   assert.equal((await cli.state.load('TASK-0002'))?.state, 'NEEDS_REFINEMENT');
   assert.equal((await cli.state.load('TASK-0001'))?.state, 'ANALYZING');
+});
+
+test('TC-875 resume and cancel with --issue run only that story, so the folder of no other story is needed', async (t) => {
+  for (const command of ['resume', 'cancel']) {
+    const cli = await makeCli(t);
+    await addStory(cli, readyRecord('BLOCKED', { key: 'TASK-0001', stateBefore: 'ANALYZING' }));
+    // This story has a unit that is ready. A pass without a limit would run it.
+    await addStory(cli, readyRecord('ANALYZING', { key: 'TASK-0002' }));
+    cli.knowledge.queuePrepare({ status: 'ready', versions: {} });
+    cli.units.queue('analyze-requirements', review({ questions: [question('Q1')] }));
+    assert.equal((await cli.run([command, 'TASK-0001', '--issue', 'TASK-0001'])).code, 0, command);
+    assert.notEqual((await cli.state.load('TASK-0001'))?.state, 'BLOCKED', command);
+    assert.equal((await cli.state.load('TASK-0002'))?.state, 'ANALYZING', command);
+  }
+});
+
+test('TC-875 resume with --issue refuses a key that is not this story, so the signal is not lost without a message', async (t) => {
+  const cli = await makeCli(t);
+  const part = buildPartRecord({ number: 1, state: 'BLOCKED', stateBefore: 'CODING', subTaskKey: 'TASK-0001-01' });
+  await addStory(cli, readyRecord('IMPLEMENTING', { key: 'TASK-0001', parts: [part] }));
+  const { code, io } = await cli.run(['resume', 'TASK-0001-01', '--issue', 'TASK-0001-01']);
+  assert.equal(code, 2);
+  assert.match(io.errors.join('\n'), /TASK-0001-01 belongs to the story TASK-0001/);
+  assert.equal((await cli.state.load('TASK-0001'))?.parts[0]?.state, 'BLOCKED');
 });

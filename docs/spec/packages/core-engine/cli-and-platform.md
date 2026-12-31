@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -27,7 +27,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 #### FR-802 Lock and requests
 - AC-802.1 AT start of `serve` and `run-once` THE orchestrator SHALL create `<workDir>/.lock` with the process ID, the start time and the heartbeat time, with exclusive create. The file SHALL be created complete: the content goes to a temp file in the same folder, and a hard link gives it the lock name. The link fails when the name exists, so only one start wins and no reader sees an empty lock file. WHEN a running process holds it THE start SHALL stop with exit code 1 and a message with the PID.
 - AC-802.2 WHEN the lock belongs to a process that no longer runs (`process.kill(pid, 0)` fails) THE orchestrator SHALL remove it and report a process crash (FR-706).
-- AC-802.3 WHEN a process holds the lock THE commands `check`, `start`, `review`, `resume`, `cancel`, `cleanup`, `knowledge refresh` and `knowledge clear` SHALL write `<workDir>/requests/<UTC time>-<random>.json` (command, arguments, user, time) atomically, print "Request saved, serve handles it at the next tick" and exit 0. WHEN no process holds the lock THEY SHALL take it, act, and release it.
+- AC-802.3 WHEN a process holds the lock THE commands `check`, `start`, `review`, `resume`, `cancel`, `cleanup`, `knowledge refresh` and `knowledge clear` SHALL write `<workDir>/requests/<UTC time>-<random>.json` (command, arguments, user, time) atomically, print "Request saved, serve handles it at the next tick" and exit 0. WHEN no process holds the lock THEY SHALL take it, act, and release it. WHEN `resume` or `cancel` acts in its own process with `--issue <key>` THE pass and the cleanup SHALL handle only that story, because a runner can have the folder of one story only (AC-1002.3). WHEN the story of the signal is not the `--issue` story THE command SHALL stop with exit code 2 and save no signal, because a pass that does not read the signal would lose it without a message.
 - AC-802.4 THE commands `lead status`, `knowledge show`, `config show`, `config schema`, `best-practices status`, `plugin list`, `doctor` and `health` SHALL only read files and SHALL NOT take the lock. THE command `cleanup unpack` SHALL NOT take the lock either, and it SHALL only write below `<workDir>/unpacked/`.
 - AC-802.5 `serve` SHALL wake a tick on `fs.watch` of `requests/` and SHALL also read the folder at each tick, handle each valid file once in name order, and move it to `requests/done/` with the result or to `requests/failed/` with the reason.
 - AC-802.6 INSIDE the process a lock per repository SHALL protect the knowledge refresh.
@@ -223,6 +223,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-813 | AC-804.1, AC-804.3, AC-804.4 | an external write of the executor, and a log line with a secret | run log | one JSON line with `time`, `user`, `tool`, `target`, `action`, `storyKey` and `result`, secrets masked, lines in call order |
 | TC-814 | AC-804.2, AC-804.3 | text with a secret value, `ghp_abc123`, `Bearer xyz`, `jdoe@example.com` | `mask` | `***`, `***`, `Bearer ***`, `j***@example.com` |
 | TC-868 | AC-804.5 | a failed command of Gates 2 to 4 and of `commands.install` that prints a secret, a failed CI check whose log has one, and a module that cuts an error text with one | gate run, observe, module outcome | no part of the secret in the log excerpt or the message, `***` in its place |
+| TC-875 | AC-802.3 | a `BLOCKED` story and a second story with a ready unit, then a sub-task key as `--issue` | `resume <key> --issue <key>` and `cancel <key> --issue <key>` | only the named story changes, and the sub-task key gives exit 2, names the story and changes nothing |
 | TC-815 | AC-805.1, AC-805.2 | on Windows CI: `npm.cmd --version` and an argument with `&` and spaces | `exec` | runs, argument reaches the script unchanged |
 | TC-816 | AC-805.3, AC-805.4 | a parent script that starts a child that sleeps, timeout 1 s (all three systems) | `exec` | both processes stopped within 5 s |
 | TC-817 | AC-806.1 | fake `rename` fails twice with `EBUSY` on `win32` | `atomicWrite` | success on the third try |
@@ -284,7 +285,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | FR | TC | Task |
 |---|---|---|
 | FR-801 | TC-801, TC-802 | T-11 |
-| FR-802 | TC-803, TC-805 to TC-807 (T-04), TC-804 (T-10), TC-808 (T-09) | T-04, T-09, T-10 |
+| FR-802 | TC-803, TC-805 to TC-807 (T-04), TC-804 (T-10), TC-808 (T-09), TC-875 | T-04, T-09, T-10 |
 | FR-803 | TC-809 to TC-811 (T-04), TC-812, TC-836 to TC-839 (T-11), TC-867 | T-04, T-11 |
 | FR-804 | TC-610, TC-813, TC-814, TC-868 | T-04 |
 | FR-805 | TC-815, TC-816 | T-04 |

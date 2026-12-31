@@ -113,10 +113,14 @@ interface SignalTarget {
 }
 
 /** `resume <key>` and `cancel <key>`: the signal goes to the next tick. The key is a story key or a sub-task key. */
-export async function signalCommand(deps: RequestDeps, kind: 'resume' | 'cancel', key: string | undefined): Promise<string> {
+export async function signalCommand(deps: RequestDeps, kind: 'resume' | 'cancel', key: string | undefined, onlyStory?: string): Promise<string> {
   if (key === undefined || key === '') throw usageError(`Usage: railhand ${kind} <key>`);
   const target = await findSignalTarget(deps, key);
   if (target === undefined) throw usageError(`"${key}" is not the key of a story or a sub-task that is tracked`);
+  // A pass that is limited to another story never reads this signal, and the signal is only in memory. So refuse it.
+  if (onlyStory !== undefined && target.record.key !== onlyStory) {
+    throw usageError(`${key} belongs to the story ${target.record.key}, but --issue is ${onlyStory}. Give --issue the key of that story`);
+  }
   const verb = kind === 'resume' ? 'resumed' : 'cancelled';
   if (FINAL_STATES.has(target.record.state)) throw usageError(`${target.record.key} is already ${target.record.state} and cannot be ${verb}`);
   if (kind === 'resume' && target.partState !== undefined && FINAL_STATES.has(target.partState)) {

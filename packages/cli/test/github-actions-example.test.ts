@@ -14,6 +14,7 @@ const text = readFileSync(workflowFile, 'utf8');
 
 interface Step {
   name?: string;
+  id?: string;
   uses?: string;
   if?: string;
   run?: string;
@@ -54,6 +55,11 @@ function stepsOf(name: string): Step[] {
   return job(name).steps;
 }
 
+/** The steps of the job `run` that restore or save a cache with one of the actions `actions/cache`, `/restore` or `/save`. */
+function cacheSteps(action: 'cache' | 'cache/restore' | 'cache/save'): Step[] {
+  return stepsOf('run').filter((step) => step.uses?.startsWith(`actions/${action}@`) === true);
+}
+
 test('TC-1003 the triggers are a schedule every 10 minutes, a manual start with the input issue, and the two optional events', () => {
   assert.ok(workflow.on.schedule.some((entry) => entry.cron === '*/10 * * * *'));
   assert.ok('issue' in workflow.on.workflow_dispatch.inputs);
@@ -82,7 +88,7 @@ test('TC-1003 the matrix job uses an App token, the work folder, both caches, a 
   const agent = steps.find((step) => (step.run ?? '').includes('railhand run-once'));
   assert.ok(agent !== undefined);
   assert.equal(agent.env?.RAILHAND__WORK_DIR, '${{ runner.temp }}/railhand');
-  const caches = steps.filter((step) => step.uses?.startsWith('actions/cache@') === true);
+  const caches = [...cacheSteps('cache/restore'), ...cacheSteps('cache')];
   const knowledge = caches.find((step) => step.with?.path?.includes('repos/*/knowledge') === true);
   assert.match(knowledge?.with?.key ?? '', /github\.repository.*steps\.week\.outputs\.iso/);
   const build = caches.find((step) => step.with?.path?.includes('~/.m2') === true);
@@ -341,6 +347,8 @@ test('TC-1006 the manual start has the input action (run, resume, cancel) that r
   assert.match(run, /railhand resume "\$\{ISSUE_KEY\}" --mode github-actions/);
   assert.match(run, /railhand cancel "\$\{ISSUE_KEY\}" --mode github-actions/);
   assert.match(run, /railhand run-once --mode github-actions --issue "\$\{ISSUE_KEY\}"/);
+  // The job has the folder of its own story only, so no other story may run in it.
+  for (const command of ['resume', 'cancel']) assert.match(run, new RegExp(`railhand ${command} "\\$\\{ISSUE_KEY\\}" [^\n]*--issue "\\$\\{ISSUE_KEY\\}"`));
   const list = stepsOf('list-due').map((step) => step.run ?? '').join('\n');
   assert.match(list, /ACTION/, 'an action other than run needs an issue');
 });
@@ -355,7 +363,7 @@ test('TC-1006 both jobs install gitleaks, and the install of the agent runs its 
 });
 
 test('TC-1006 the knowledge cache has a new key for each run and story, and keeps repository.md next to knowledge', () => {
-  const knowledge = stepsOf('run').find((step) => step.uses?.startsWith('actions/cache@') === true && step.with?.path?.includes('repos/*/knowledge') === true);
+  const knowledge = cacheSteps('cache/restore').find((step) => step.with?.path?.includes('repos/*/knowledge') === true);
   assert.ok(knowledge !== undefined);
   const path = knowledge.with?.path ?? '';
   assert.ok(path.includes('repos/*/repository.md'), 'a restored folder keeps its name');
@@ -367,7 +375,7 @@ test('TC-1006 the knowledge cache has a new key for each run and story, and keep
 });
 
 test('TC-1006 the story folder is cached for each story, because the spec of a story in SPEC_REVIEW is a file of that folder', () => {
-  const story = stepsOf('run').find((step) => step.uses?.startsWith('actions/cache@') === true && step.with?.path?.includes('railhand/stories/') === true);
+  const story = cacheSteps('cache/restore').find((step) => step.with?.path?.includes('railhand/stories/') === true);
   assert.ok(story !== undefined);
   assert.match(story.with?.path ?? '', /stories\/\$\{\{ matrix\.key \}\}/);
   assert.match(story.with?.key ?? '', /matrix\.key.*github\.run_id/);
@@ -403,4 +411,77 @@ test('TC-1003 the tools are installed before the build caches are restored, so a
   const restore = steps.findIndex((step) => step.with?.path?.includes('~/.npm') === true);
   assert.ok(install >= 0 && restore >= 0);
   assert.ok(install < restore, 'the build caches hold ~/.npm, which the builds of earlier stories wrote');
+});
+
+/** The restore and the save step of the Railhand state that has `part` in its path. */
+function stateCache(part: string): { restore: Step; save: Step } {
+  const restore = cacheSteps('cache/restore').find((step) => step.with?.path?.includes(part) === true);
+  const save = cacheSteps('cache/save').find((step) => step.with?.path?.includes(part) === true);
+  assert.ok(restore !== undefined && save !== undefined, `${part} has a restore step and a save step`);
+  return { restore, save };
+}
+
+test('TC-1006 the state of Railhand is saved also after a failed or cancelled run, and a re-run can save again', () => {
+  const steps = stepsOf('run');
+  const agent = steps.findIndex((step) => step.id === 'railhand');
+  const check = steps.findIndex((step) => step.id === 'state');
+  assert.ok(agent >= 0 && check > agent);
+  // Without the step `railhand` the folders are only what the restore gave, or parts of it. Then nothing is saved.
+  assert.equal(steps[check]?.if, "always() && steps.railhand.outcome != 'skipped'");
+  for (const [part, output] of [['railhand/stories/', 'story'], ['repos/*/knowledge', 'knowledge']] as const) {
+    const { restore, save } = stateCache(part);
+    assert.equal(save.if, `always() && steps.state.outputs.${output} == 'true'`);
+    assert.ok(steps.indexOf(restore) < agent && steps.indexOf(save) > check);
+    // The path is a part of the version of a cache, so another path would never be found again.
+    assert.equal(save.with?.path, restore.with?.path);
+    assert.ok(restore.id !== undefined);
+    assert.equal(save.with?.key, `\${{ steps.${restore.id}.outputs.cache-primary-key }}`);
+    assert.match(restore.with?.key ?? '', /github\.run_id.*github\.run_attempt/);
+    assert.doesNotMatch(restore.with?.['restore-keys'] ?? '', /run_id|run_attempt/, 'the newest state of an earlier run is found');
+  }
+  assert.equal(cacheSteps('cache').filter((step) => step.with?.path?.includes('railhand') === true).length, 0, 'actions/cache saves only after a successful job');
+});
+
+test('TC-1006 no cache holds the whole work folder, so the lock file of a killed job is never restored', () => {
+  const paths = [...cacheSteps('cache/restore'), ...cacheSteps('cache/save')].flatMap((step) => (step.with?.path ?? '').split('\n')).filter((line) => line !== '');
+  for (const path of paths) assert.match(path, /^\$\{\{ runner\.temp \}\}\/railhand\/(stories\/\$\{\{ matrix\.key \}\}|repos\/\*\/(knowledge|repository\.md))$/);
+});
+
+/** Runs the script of the step that checks the state, on a work folder with the given files. */
+function checkState(files: string[], outcome: string): { output: string; left: string[] } {
+  const dir = mkdtempSync(join(tmpdir(), 'railhand-state-'));
+  try {
+    const output = join(dir, 'github-output.txt');
+    writeFileSync(output, '');
+    const work = join(dir, 'work');
+    for (const file of files) {
+      mkdirSync(dirname(join(work, file)), { recursive: true });
+      // A name with a slash at the end is an empty folder.
+      if (!file.endsWith('/')) writeFileSync(join(work, file), 'x');
+      else mkdirSync(join(work, file), { recursive: true });
+    }
+    const script = stepsOf('run').find((step) => step.id === 'state')?.run;
+    assert.ok(script !== undefined);
+    const result = runBash(script, { GITHUB_OUTPUT: output, STATE_DIR: work.replaceAll('\\', '/'), ISSUE_KEY: 'PAY-1', RUN_OUTCOME: outcome });
+    assert.equal(result.status, 0, result.stderr);
+    return { output: readFileSync(output, 'utf8'), left: files.filter((file) => existsSync(join(work, file))) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('TC-1006 a missing or empty state folder is not saved, so it never replaces a good state', () => {
+  assert.equal(checkState([], 'failure').output, '');
+  assert.equal(checkState(['stories/PAY-1/logs/', 'repos/a/knowledge/'], 'failure').output, '');
+  assert.equal(checkState(['stories/PAY-2/spec.md'], 'success').output, '', 'the folder of another story is not saved');
+  assert.equal(checkState(['stories/PAY-1/spec.md'], 'failure').output, 'story=true\n');
+  assert.equal(checkState(['repos/a/repository.md'], 'cancelled').output, 'knowledge=true\n');
+  assert.equal(checkState(['stories/PAY-1/spec.md', 'repos/a/knowledge/map.md'], 'success').output, 'story=true\nknowledge=true\n');
+});
+
+test('TC-1006 after a run that did not succeed the agent logs are removed before the save, because a killed run did not mask them', () => {
+  const logs = ['stories/PAY-1/logs/agents/u1/agent.log', 'stories/PAY-1/PAY-1-01/logs/agents/u2/agent.log'];
+  const files = ['stories/PAY-1/spec.md', 'stories/PAY-1/logs/agents/u1/report.md', ...logs];
+  for (const outcome of ['failure', 'cancelled']) assert.deepEqual(checkState(files, outcome).left, files.slice(0, 2), outcome);
+  assert.deepEqual(checkState(files, 'success').left, files, 'a run that ended well has masked its logs');
 });

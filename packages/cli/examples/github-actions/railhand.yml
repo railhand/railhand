@@ -150,25 +150,30 @@ jobs:
       - name: Get the ISO week
         id: week
         run: echo "iso=$(date -u +%G-W%V)" >> "${GITHUB_OUTPUT}"
+      # The state of Railhand (knowledge and story folder) has a restore step here and a save step after the run.
+      # `actions/cache` saves only when the whole job succeeded, so a failed or cancelled run would lose its work.
       - name: Restore the repository knowledge
-        uses: actions/cache@v6
+        id: knowledge
+        uses: actions/cache/restore@v6
         with:
-          # A cache is never overwritten, so the key has the run and the story. A later run restores the newest one.
+          # A cache is never overwritten, so the key has the run, the story and the attempt (a re-run saves again).
+          # A later run restores the newest one through restore-keys.
           # repository.md keeps the folder name of the repository. Without it a restored folder gets a new name.
           path: |
             ${{ runner.temp }}/railhand/repos/*/knowledge
             ${{ runner.temp }}/railhand/repos/*/repository.md
-          key: railhand-knowledge-${{ github.repository }}-${{ steps.week.outputs.iso }}-${{ github.run_id }}-${{ matrix.key }}
+          key: railhand-knowledge-${{ github.repository }}-${{ steps.week.outputs.iso }}-${{ github.run_id }}-${{ matrix.key }}-${{ github.run_attempt }}
           restore-keys: |
             railhand-knowledge-${{ github.repository }}-${{ steps.week.outputs.iso }}-
             railhand-knowledge-${{ github.repository }}-
       - name: Restore the story folder
-        uses: actions/cache@v6
+        id: story
+        uses: actions/cache/restore@v6
         with:
           # The spec, the plan and the results of the units are files of the story folder. The tracker keeps the
           # record only. Without this cache the next run does not find the spec of a story in SPEC_REVIEW.
           path: ${{ runner.temp }}/railhand/stories/${{ matrix.key }}
-          key: railhand-story-${{ github.repository }}-${{ matrix.key }}-${{ github.run_id }}
+          key: railhand-story-${{ github.repository }}-${{ matrix.key }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             railhand-story-${{ github.repository }}-${{ matrix.key }}-
       - name: Install railhand and the agent
@@ -200,6 +205,7 @@ jobs:
           tar -xzf "${RUNNER_TEMP}/${file}" -C "${RUNNER_TEMP}" gitleaks
           sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
       - name: Run railhand for one story
+        id: railhand
         # The step limit is lower than the job limit, so the log upload and the cache save still have time.
         timeout-minutes: 90
         env:
@@ -216,10 +222,52 @@ jobs:
           # SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
           case "${ACTION:-run}" in
-            resume) railhand resume "${ISSUE_KEY}" --mode github-actions ;;
-            cancel) railhand cancel "${ISSUE_KEY}" --mode github-actions ;;
+            # --issue keeps the run on this story. The job has no folder for the other stories.
+            resume) railhand resume "${ISSUE_KEY}" --mode github-actions --issue "${ISSUE_KEY}" ;;
+            cancel) railhand cancel "${ISSUE_KEY}" --mode github-actions --issue "${ISSUE_KEY}" ;;
             *) railhand run-once --mode github-actions --issue "${ISSUE_KEY}" ;;
           esac
+      # Runs after a success, a failure, the step limit and a cancel. It does not run when the step `railhand` never
+      # started, because then nothing changed. A missing or empty folder is not saved, so it never replaces a good state.
+      # The lock file of the work folder is outside of the saved folders, so a killed job cannot block the next run.
+      - name: Check what can be saved
+        id: state
+        if: always() && steps.railhand.outcome != 'skipped'
+        env:
+          STATE_DIR: ${{ runner.temp }}/railhand
+          ISSUE_KEY: ${{ matrix.key }}
+          RUN_OUTCOME: ${{ steps.railhand.outcome }}
+        run: |
+          set -euo pipefail
+          story="${STATE_DIR}/stories/${ISSUE_KEY}"
+          if [ -d "${story}" ]; then
+            # Railhand hides secrets in agent.log when an agent run ends. A killed run did not do it, so remove the logs.
+            if [ "${RUN_OUTCOME}" != "success" ]; then
+              find "${story}" -type f -path '*/logs/agents/*' -name agent.log -delete
+            fi
+            if [ -n "$(find "${story}" -type f -print -quit)" ]; then
+              echo "story=true" >> "${GITHUB_OUTPUT}"
+            fi
+          fi
+          if [ -d "${STATE_DIR}/repos" ]; then
+            if [ -n "$(find "${STATE_DIR}/repos" -type f \( -path '*/knowledge/*' -o -name repository.md \) -print -quit)" ]; then
+              echo "knowledge=true" >> "${GITHUB_OUTPUT}"
+            fi
+          fi
+      - name: Save the repository knowledge
+        if: always() && steps.state.outputs.knowledge == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ runner.temp }}/railhand/repos/*/knowledge
+            ${{ runner.temp }}/railhand/repos/*/repository.md
+          key: ${{ steps.knowledge.outputs.cache-primary-key }}
+      - name: Save the story folder
+        if: always() && steps.state.outputs.story == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/railhand/stories/${{ matrix.key }}
+          key: ${{ steps.story.outputs.cache-primary-key }}
       - name: Upload the run log
         # Log files only. A run folder (logs/agents/) has the prompt and the context files with the story text, not masked.
         if: always()
