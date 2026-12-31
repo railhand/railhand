@@ -80,7 +80,7 @@ Before you start, you need these things:
 - A login for the program. In `local` mode, log in once with `claude`. In `github-actions` and `service` mode, you need a credential in an environment variable. It is `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The config names the variable and never holds the value.
 - Node.js 24.12 or newer for the `railhand` command.
 - For a local model: a server that you start yourself, for example `splash serve --model <Hugging Face repo ID>`, and the core block `localModel`. A local run needs no cloud login and has no cost.
-- No other tool. The module has no list of supported Claude Code versions, because the program changes often. The recorded test output comes from Claude Code 2.1.322 and 2.1.331.
+- No other tool. The module has no list of supported Claude Code versions, because the program changes often. The recorded test output comes from Claude Code 2.1.322, 2.1.331, 2.1.346 and 2.1.358.
 
 Warning: a real agent run uses the Anthropic API and costs money. Each run stops at `agent.maxCostUsd`, which is 10 USD by default. A story also stops at `limits.maxStoryCostUsd`, which is 50 USD by default. Set both values for your own budget before you start a story.
 
@@ -88,7 +88,7 @@ Run `railhand doctor` to check the setup. The page [Troubleshooting](troubleshoo
 
 ## What was checked
 
-The tests use output that was recorded with the real program. The newest recording was made on 2026-12-12 with Claude Code 2.1.331. The runs were small and used the cheapest model. The checked facts are:
+The tests use output that was recorded with the real program. The newest recording was made on 2026-12-31 with Claude Code 2.1.358. The runs were small and used a cheap model. The facts were first checked with 2.1.331, and the success, limit and wrong key runs again with 2.1.358. The checked facts are:
 
 | Fact | Result |
 |---|---|
@@ -102,7 +102,7 @@ The tests use output that was recorded with the real program. The newest recordi
 
 A run with a local model was checked on 2026-12-14 (test TC-2221, run 1) with `claude` 2.1.346, Splash 1.8.0 and the model `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M`. One feature story reached `HUMAN_REVIEW` with a draft pull request. The cost was 0 in all 12 agent runs. `claude` printed a cost of about 0.2 in its own log, and the engine wrote 0. A bug story and the provider `anthropic-compatible` were not checked with a real run.
 
-A stopped local server, a closed socket, an unknown host and a local server that answered 429, 503, 504 or 529 were tried with the real CLI 2.1.346 on 2026-12-15. They give `transient` errors. These facts are not checked: a real 429 or 5xx answer from the cloud API, and an edit run with real tools in 2.1.331. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
+A stopped local server, a closed socket, an unknown host and a local server that answered 429, 503, 504 or 529 were tried with the real CLI 2.1.346 on 2026-12-15. They give `transient` errors. These facts are not checked: a real 429 or 5xx answer from the cloud API, and an edit run with real tools in 2.1.331 or newer. The program updates itself often, so the versions change. If a new version prints a new login text, you can add it in the config. See [Configuration](configuration.md#settings-that-follow-the-cli).
 
 ## Next steps
 
