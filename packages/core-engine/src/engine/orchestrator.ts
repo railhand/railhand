@@ -183,8 +183,8 @@ export class Orchestrator {
   }
 
   /** `resume <key>` or `cancel <key>` without a running `serve`: the signal is used by the next tick. */
-  signal(kind: 'resume' | 'cancel', key: string | undefined): Promise<string> {
-    return signalCommand(this.#requestDeps, kind, key);
+  signal(kind: 'resume' | 'cancel', key: string | undefined, onlyStory?: string): Promise<string> {
+    return signalCommand(this.#requestDeps, kind, key, onlyStory);
   }
 
   /** Limits all later ticks, also the ones after a unit ended, to one story key (`run-once --issue KEY`). `undefined` removes the limit. */

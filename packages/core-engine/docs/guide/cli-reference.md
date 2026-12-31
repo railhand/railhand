@@ -19,7 +19,7 @@ Some options belong to one command. `railhand` stops with exit code 2 when you g
 | Option | Command | Meaning |
 |---|---|---|
 | `--dry-run` | `run-once` | Print each action as a JSON line and write nothing. |
-| `--issue <key>` | `run-once` | Handle only this story. |
+| `--issue <key>` | `run-once`, `resume`, `cancel` | Handle only this story. |
 | `--fresh-work-dir` | `run-once` | Use a new temporary folder as `workDir` and delete it after the run. |
 | `--list-due` | `run-once` | Print the keys of new starts and of due stories and write nothing. |
 | `--json` | `run-once --list-due` | Print the keys as one JSON array. |
@@ -99,6 +99,8 @@ railhand review https://github.com/yourcompany/demo-service/pull/42
 ```
 
 `resume <key>` and `cancel <key>` send a signal to a story or to a part. The key is a story key or a sub-task key that the orchestrator already tracks. The signal is handled at the next tick.
+
+When no `serve` process runs, the command then runs one pass for all stories that are due. With `--issue <key>` the pass handles only that story. Use it on a runner that has the folder of one story only, for example `railhand resume PAY-123 --issue PAY-123`. The value of `--issue` must be the story of the key, else the command stops with exit code 2. When `serve` runs, the command saves a request and `--issue` has no effect.
 
 ```bash
 railhand resume PAY-123

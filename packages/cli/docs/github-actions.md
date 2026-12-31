@@ -70,6 +70,7 @@ This job has one matrix entry for each key. Each entry runs for one story.
 - It uses `concurrency: railhand-<key>` and `max-parallel: 1`. The number must equal `limits.maxParallelRuns` in your config.
 - It gets a GitHub App token with `actions/create-github-app-token`.
 - It restores three caches: the knowledge of the repositories, the folder of the story and the build caches (`~/.m2`, `~/.gradle`, `~/.npm`). The story folder holds the spec and the results of the units. A story in `SPEC_REVIEW` cannot go on without it.
+- It saves the knowledge and the story folder also after a failed or cancelled run. See [How the state is saved](#how-the-state-is-saved). The build caches are saved only after a successful job.
 - It installs `@railhand/cli` and `@anthropic-ai/claude-code` with `--ignore-scripts`. Then it runs `install.cjs` of the agent package by hand, because `--ignore-scripts` skips the install of the native binary. The install comes before the restore of the build caches. The cache of `~/.npm` was written by builds of earlier stories, so the install of the tools must not read it. Keep this order.
 - The step "Run railhand for one story" has a limit of 90 minutes. The job has 120, so the upload of the log still has time.
 - It always uploads the log files as an artifact for 14 days: the folder `logs/` and the file `run-log.jsonl` of each story. The run folders of the agents are not uploaded, because their prompts and context files hold the text of the story and are not masked. The cache of the story folder holds these private files too, so use this workflow in a private repository only.
@@ -78,9 +79,21 @@ The last step depends on the input `action`:
 
 ```bash
 railhand run-once --mode github-actions --issue "${ISSUE_KEY}"
-railhand resume "${ISSUE_KEY}" --mode github-actions
-railhand cancel "${ISSUE_KEY}" --mode github-actions
+railhand resume "${ISSUE_KEY}" --mode github-actions --issue "${ISSUE_KEY}"
+railhand cancel "${ISSUE_KEY}" --mode github-actions --issue "${ISSUE_KEY}"
 ```
+
+The option `--issue` keeps `resume` and `cancel` on the story of the job, because the job has no folder for the other stories. So the input `issue` must be a story key. A sub-task key stops the command with a message that names the story. A `resume` of the story also resumes its blocked parts. The workflow cannot cancel one part.
+
+### How the state is saved
+
+The knowledge and the story folder have a step `actions/cache/restore` before the run and a step `actions/cache/save` after it. The save steps use `if: always()`. So the state is kept when the poll of the tracker fails, when the step reaches its limit of 90 minutes and when you cancel the job.
+
+- Nothing is saved when the step "Run railhand for one story" never started. A missing or empty folder is not saved.
+- When that step did not succeed, the workflow first deletes each `agent.log` of the story folder. A killed run did not hide the secrets in it.
+- The key has `github.run_attempt`, so a re-run of a job can save again. The next run restores the newest state.
+- The lock file of the work folder is not in a saved folder, so a killed job does not block the next run.
+- When the cache service fails during a restore, the run starts with an empty folder, the same as for a new story. Check the log of the restore step when a story lost its spec.
 
 ### Job after-review
 
@@ -110,7 +123,7 @@ The watchdog runs on the second schedule. It uses `GITHUB_TOKEN` with `permissio
    The example workflow does not pass `SLACK_WEBHOOK_URL`. When you turn on the `slack-webhook` module, add a secret with this name and pass it in the `env` of the steps that run `railhand`. The example workflow does not do it for you.
 
 5. Add the repository variable `RAILHAND_GITLEAKS_SHA256`. It holds the SHA-256 of the gitleaks archive `gitleaks_8.28.0_linux_x64.tar.gz`. The pinned values are in `scripts/gitleaks-checksums.json` of the repository.
-6. Pin each `uses:` line to a full commit SHA.
+6. Pin each `uses:` line to a full commit SHA. Use the same SHA for `actions/cache`, `actions/cache/restore` and `actions/cache/save`, because they are folders of one repository.
 7. Set `RAILHAND_CLAUDE_CODE_VERSION` in the `env` block of the workflow to the exact version of `@anthropic-ai/claude-code` that you tested. The value `X.Y.Z` is a placeholder on purpose, so the install fails until you change it.
 8. Check `RAILHAND_VERSION` in the same block. It is the version of `@railhand/cli` that the jobs install.
 
