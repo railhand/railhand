@@ -4,9 +4,9 @@ Use this page when the module `markdown` does not do what you expect. After it, 
 
 ## Check the module
 
-The module has a check that `railhand doctor` runs. The check does not change a file. It tests that the folder `markdown.dir` is readable and writable, and it counts your stories and inbox files. It also lists each person file that the module cannot read.
+The module has a check that `railhand doctor` runs. `doctor` does not create or change a file. It tests that the folder `markdown.dir` is readable and writable, and it counts your stories and inbox files. It also lists each person file that the module cannot read.
 
-Doctor starts the module first. A start creates the folder, the subfolders and the first files when they are missing. This is safe, because the module never overwrites a file.
+When the folder does not exist yet, the check is `ok` and says that the first `railhand serve`, `run-once` or `start` makes it. It fails when the folder cannot be made.
 
 1. Run the doctor:
 

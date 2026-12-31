@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { fixedClock, tempDir, testModuleContext, type FixedClock } from '@railhand/core-testkit';
 import { createRuntime, type Runtime } from '../src/runtime.ts';
+import { ensureLayout } from '../src/first-start.ts';
 import type { ParseFn } from '../src/doc-cache.ts';
 import type { MarkdownConfig } from '../src/config.ts';
 
@@ -15,7 +16,7 @@ export interface Fixture {
   parseCalls: string[];
 }
 
-/** Makes a runtime on a temp folder. `parseCalls` has the text start of each parsed file. */
+/** Makes a runtime on a temp folder with the first files. `parseCalls` has the text start of each parsed file. */
 export async function makeFixture(t: TestContext | undefined, block: Partial<MarkdownConfig['markdown']> = {}, wrap?: (parse: ParseFn) => ParseFn): Promise<Fixture> {
   const made = await tempDir(t);
   const dataDir = await tempDir(t);
@@ -26,7 +27,8 @@ export async function makeFixture(t: TestContext | undefined, block: Partial<Mar
     parseCalls.push(raw.slice(0, 40));
     return (wrap ?? ((p) => p))(parse)(raw);
   };
-  const runtime = await createRuntime({ markdown: { dir: made, keyPrefix: 'TASK', pollSeconds: 60, archiveAfterDays: 30, owner: 'jdoe', ...block } }, ctx, counting);
+  const runtime = createRuntime({ markdown: { dir: made, keyPrefix: 'TASK', pollSeconds: 60, archiveAfterDays: 30, owner: 'jdoe', ...block } }, ctx, counting);
+  await ensureLayout(ctx, runtime.env.layout);
   return { dir: runtime.env.layout.root, clock, runtime, parseCalls };
 }
 

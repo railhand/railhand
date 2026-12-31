@@ -16,13 +16,23 @@ export interface MarkdownTracker extends Required<IssueTracker> {
   startReview(url: string): Promise<string>;
 }
 
-/** `IssueTracker` on a folder of Markdown files (FR-1102 to FR-1110). */
-export function createTracker(env: Env, state: MarkdownStateStore): MarkdownTracker {
+/**
+ * `IssueTracker` on a folder of Markdown files (FR-1102 to FR-1110). `ready` makes the folder before the calls that start
+ * to write into it. `findStarts` does not call it, because `run-once --list-due` uses it and must write nothing.
+ */
+export function createTracker(env: Env, state: MarkdownStateStore, ready: () => Promise<void>): MarkdownTracker {
   return {
     findStarts: () => findStarts(env),
-    acceptStart: (req) => acceptStart(env, req),
+    async acceptStart(req) {
+      await ready();
+      return acceptStart(env, req);
+    },
     // The `since` value is not used. A story is changed when a person file differs from the values in `state.json`.
-    listChanged: () => pollStories(env, state),
+    // Each poll of `serve` and `run-once` calls this, so the folder is there after the first one.
+    async listChanged() {
+      await ready();
+      return pollStories(env, state);
+    },
     readIssue: (key) => readIssue(env, state, key),
     readSignals: (key) => readSignals(env, key),
     setStatus: (key, target) => setStatus(env, state, key, target),
@@ -45,7 +55,13 @@ export function createTracker(env: Env, state: MarkdownStateStore): MarkdownTrac
     // The account of the configured person is the default owner of a story (AC-1110.4).
     currentUser: () => Promise.resolve({ id: env.config.owner, name: env.config.owner }),
     clearRequest: (key) => clearRequest(env, state, key),
-    startFromFile: (file) => addStartFile(env, file),
-    startReview: (url) => addReviewRequest(env, url),
+    async startFromFile(file) {
+      await ready();
+      return addStartFile(env, file);
+    },
+    async startReview(url) {
+      await ready();
+      return addReviewRequest(env, url);
+    },
   };
 }

@@ -118,7 +118,7 @@ The folder is `markdown.dir`. The default is `~/railhand`. The table shows each 
 
 | Path | Written by | What it is |
 |---|---|---|
-| `README.md` | Module, once | How to start a story and how to answer. Written at the first start when it is missing. |
+| `README.md` | Module, once | How to start a story and how to answer. Written when it is missing, at the first poll of `serve` or `run-once`, or by `start` or `review`. |
 | `templates/story.md`, `bug.md`, `review.md` | Module, once | Start files for you to copy. Written with `README.md`. A change by you stays. |
 | `inbox/` | You | New story files with any file name. `railhand review` writes `review-<slug>.md` here. |
 | `stories/` | Module | One folder for each active story. |

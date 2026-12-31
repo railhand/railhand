@@ -43,8 +43,8 @@ The first tracker setup. Stories, questions, spec review, sub-tasks and state li
 ## 2. Requirements
 
 #### FR-1101 First start
-- AC-1101.1 WHEN `markdown.dir` has no `README.md` THE module SHALL create `README.md`, `templates/story.md`, `templates/bug.md`, `templates/review.md`, `inbox/`, `stories/` and `archive/`, and SHALL NOT overwrite an existing file.
-- Note. `railhand doctor` starts the module (`create()`) before it runs `check()`, so a doctor run on a new folder also makes the folder, the first files, `BOARD.md` and `ATTENTION.md`. Only `check()` itself writes nothing. A second run overwrites no person file.
+- AC-1101.1 WHEN `markdown.dir` has no `README.md` THE module SHALL create `README.md`, `templates/story.md`, `templates/bug.md`, `templates/review.md`, `inbox/`, `stories/` and `archive/` before its first write, and SHALL NOT overwrite an existing file. The first write is the first poll of `listChanged` (each tick of `serve` and `run-once` that polls), `acceptStart`, `start <file>` or `review <pr-url>`. THE module SHALL also write `BOARD.md` and `ATTENTION.md` then.
+- AC-1101.2 `create()` and `check()` of the module SHALL write no file and make no folder, because `railhand doctor` and other commands that only read call them (AC-802.4). `create()` SHALL fail with kind `permanent` WHEN `markdown.dir`, or the first folder above it that exists, is not a folder that the module can use. `check()` SHALL report a folder that does not exist yet as `ok` and say which commands make it.
 
 #### FR-1102 Start a story
 - AC-1102.1 WHEN a file in `inbox/` has `status: ready` and valid front matter (section 3.1) `findStarts` SHALL return a start request without a write, and `acceptStart` SHALL take the next key (`<keyPrefix>-NNNN`, one more than the highest key in `stories/` and `archive/`), move the file to `stories/<KEY>/story.md` and add `key: <KEY>`.
@@ -147,6 +147,7 @@ Answer:
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
 | TC-1101 | AC-1101.1 | empty dir, then a dir with an edited `README.md` | first start | all files created. Second: `README.md` unchanged |
+| TC-1118 | AC-1101.1, AC-1101.2 | a `markdown.dir` that does not exist, then one that is a file or lies below a file or in a folder without the write right | `create()`, `check()`, `findStarts`, `listChanged`, `start`, `review`, `acceptStart` | `create()`, `check()` and `findStarts` write nothing, the first write of the others makes all first files, and a folder that cannot be used fails |
 | TC-1102 | AC-1102.1 | `stories/TASK-0007`, `archive/TASK-0009`, an inbox file `ready` | poll | new key `TASK-0010`, file moved with `key` |
 | TC-1103 | AC-1102.2, AC-1102.3, AC-1102.5 | a `draft` file, a file with `type: epic` and a `type: pr-fix` file with no pull request URL | poll | draft ignored, the other two stay with a reason in `ATTENTION.md` |
 | TC-1104 | AC-1102.4 | `railhand review https://github.com/o/r/pull/42` | command | inbox file with `type: review`, `pullRequest` set, `status: ready` |
@@ -168,7 +169,7 @@ Answer:
 
 | FR | TC | Task |
 |---|---|---|
-| FR-1101 | TC-1101 | T-12 |
+| FR-1101 | TC-1101, TC-1118 | T-12 |
 | FR-1102 | TC-1102 to TC-1104 | T-12 |
 | FR-1103 | TC-1105 | T-12 |
 | FR-1104 | TC-1106 | T-12 |

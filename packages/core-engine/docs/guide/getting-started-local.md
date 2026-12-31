@@ -137,7 +137,7 @@ Legend: purple is your action, blue is `railhand`, pink is a Claude run and gray
 
 3. Optional: remove `notifiers: [desktop]` if you prefer console logs only.
 
-On first start, the `markdown` module builds `README.md`, `templates/`, `inbox/`, `stories/`, `archive/`, `BOARD.md` and `ATTENTION.md` inside `markdown.dir`.
+The first `railhand start` or `railhand serve` makes `README.md`, `templates/`, `inbox/`, `stories/`, `archive/`, `BOARD.md` and `ATTENTION.md` inside `markdown.dir`. `railhand doctor` makes nothing.
 
 ## Provide the GitHub and Claude Code tokens
 
