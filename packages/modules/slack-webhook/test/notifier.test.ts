@@ -41,7 +41,7 @@ describe('slack-webhook notify', () => {
     assert.match(post.headers['content-type'] ?? '', /^application\/json/);
   });
 
-  test('AC-1603.1 an entry for the project key wins over the default', async (t) => {
+  test('TC-1606 AC-1603.1 an entry for the project key wins over the default', async (t) => {
     const server = await fakeSlack(['/services/proj', '/services/default'], t);
     const ctx = await slackContext({ SLACK_PROJ: hookUrl(server, '/services/proj'), SLACK_DEFAULT: hookUrl(server, '/services/default') });
     const notifier = createSlackNotifier({ ctx, webhooks: { PROJ: 'SLACK_PROJ', default: 'SLACK_DEFAULT' } });
@@ -50,7 +50,7 @@ describe('slack-webhook notify', () => {
     assert.equal(server.requests.length, 1);
   });
 
-  test('AC-1603.1 without a project key the notifier uses the prefix of the story key, else the default', async (t) => {
+  test('TC-1606 AC-1603.1 without a project key the notifier uses the prefix of the story key, else the default', async (t) => {
     const server = await fakeSlack(['/services/proj', '/services/default'], t);
     const ctx = await slackContext({ SLACK_PROJ: hookUrl(server, '/services/proj'), SLACK_DEFAULT: hookUrl(server, '/services/default') });
     const notifier = createSlackNotifier({ ctx, webhooks: { PROJ: 'SLACK_PROJ', default: 'SLACK_DEFAULT' } });
@@ -97,7 +97,7 @@ describe('slack-webhook message', () => {
     assert.match(text, /Blocked &lt;!channel&gt; &lt;@U123ABC&gt; &amp; more/);
   });
 
-  test('AC-1603.1 line breaks inside a part become a space, so the message keeps three lines', async (t) => {
+  test('TC-1614 AC-1603.1 line breaks inside a part become a space, so the message keeps three lines', async (t) => {
     const server = await fakeSlack([HOOK_PATH], t);
     const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server) });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -116,7 +116,7 @@ describe('slack-webhook message', () => {
     assert.deepEqual(texts, ['PROJ', 'process-crash']);
   });
 
-  test('FR-1603 a very long text is cut', async (t) => {
+  test('TC-1614 FR-1603 a very long text is cut', async (t) => {
     const server = await fakeSlack([HOOK_PATH], t);
     const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server) });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
