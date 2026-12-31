@@ -225,12 +225,12 @@ test('exec ends with the program, also while a program that it started holds the
   }
 });
 
-test('exec stops what the program leaves in its process group', { skip: process.platform === 'win32' ? 'Windows has no process group' : false }, async (t) => {
+test('TC-881 exec stops what the program leaves in its process group', { skip: process.platform === 'win32' ? 'Windows has no process group' : false }, async (t) => {
   const { pid } = await leaveChild(t, 'quiet');
   await waitDead([pid], 4000);
 });
 
-test('exec stops a program that writes more than the output limit, and never cuts the output silently', async () => {
+test('TC-881 exec stops a program that writes more than the output limit, and never cuts the output silently', async () => {
   for (const stream of ['stdout', 'stderr']) {
     const flood = `setInterval(() => process.${stream}.write('x'.repeat(4000)), 5)`;
     await assert.rejects(exec(process.execPath, ['-e', flood], { env: ENV, maxOutputBytes: 10_000, timeoutMs: 30_000 }), {
