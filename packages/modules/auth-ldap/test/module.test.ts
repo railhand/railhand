@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { rootCertificates } from 'node:tls';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { describeModuleProviderContract, tempDir, testModuleContext } from '@railhand/core-testkit';
@@ -40,7 +41,7 @@ describe('create', () => {
     await assert.rejects(defaultProvider.create(config, ctx), /ldaps/);
   });
 
-  test('create refuses a filter that cannot be read and names its key, and accepts the forms of the docs', async () => {
+  test('TC-1926 create refuses a filter that cannot be read and names its key, and accepts the forms of the docs', async () => {
     const ctx = await testModuleContext({ mode: 'service', moduleId: 'ldap', secrets });
     const create = (patch: Record<string, string>) => defaultProvider.create(defaultProvider.configSchema.parse({ ldap: { ...BLOCK, ...patch } }), ctx);
     // A YAML value that is folded over two lines has a space between the two filters.
@@ -52,12 +53,12 @@ describe('create', () => {
     await create({ groupFilter: '(&(objectClass=posixGroup)(memberUid={username}))' });
   });
 
-  test('create fails when the service password variable is not set', async () => {
+  test('TC-1926 create fails when the service password variable is not set', async () => {
     const ctx = await testModuleContext({ mode: 'service', moduleId: 'ldap' });
     await assert.rejects(defaultProvider.create(defaultProvider.configSchema.parse({ ldap: BLOCK }), ctx), /RAILHAND_LDAP_PASSWORD/);
   });
 
-  test('create fails when the CA file cannot be read and accepts one that exists', async () => {
+  test('TC-1926 create fails when the CA file cannot be read and accepts one that exists', async () => {
     const ctx = await testModuleContext({ mode: 'service', moduleId: 'ldap', secrets });
     const missing = defaultProvider.configSchema.parse({ ldap: { ...BLOCK, caFile: join(ctx.dataDir, 'missing.pem') } });
     await assert.rejects(defaultProvider.create(missing, ctx), /CA file/);
@@ -65,6 +66,14 @@ describe('create', () => {
     await writeFile(join(dir, 'ca.pem'), '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n');
     const found = defaultProvider.configSchema.parse({ ldap: { ...BLOCK, caFile: join(dir, 'ca.pem') } });
     assert.equal((await defaultProvider.create(found, ctx)).adapters.length, 1);
+    let trusted: string[] | undefined;
+    const provider = makeProvider((connection) => {
+      trusted = connection.ca;
+      return sampleDirectory().connect;
+    });
+    await provider.create(found, ctx);
+    assert.equal(trusted?.length, rootCertificates.length + 1, 'the CA of the file is added to the built-in roots');
+    assert.match(trusted.at(-1) ?? '', /AAAA/);
   });
 });
 

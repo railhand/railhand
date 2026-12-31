@@ -59,7 +59,7 @@ test('TC-1906 the connector refuses a URL that is not ldaps', () => {
   assert.throws(() => createLdaptsConnect({ ...settings, url: 'ldap://x' }, fakeClient(newCalls())), /ldaps/);
 });
 
-test('the client always checks the certificate, uses TLS 1.2 or newer and has timeouts', () => {
+test('TC-1926 the client always checks the certificate, uses TLS 1.2 or newer and has timeouts', () => {
   const calls = newCalls();
   createLdaptsConnect({ ...settings, ca: ['PEM-TEXT'] }, fakeClient(calls))();
   const options = optionsOf(calls);
@@ -76,7 +76,7 @@ test('the client always checks the certificate, uses TLS 1.2 or newer and has ti
   assert.equal(optionsOf(plain).tlsOptions?.ca, undefined);
 });
 
-test('bind is true for a good bind, false for invalid credentials and an error for other problems', async () => {
+test('TC-1924 bind is true for a good bind, false for invalid credentials and an error for other problems', async () => {
   const calls = newCalls();
   assert.equal(await createLdaptsConnect(settings, fakeClient(calls))().bind('uid=a', 'pw'), true);
   assert.deepEqual(calls.binds, [['uid=a', 'pw']]);
@@ -140,12 +140,12 @@ test('TC-1908 a group list that the server cuts at its size limit is an error an
   await assert.rejects(namesOf(connection, 1000), TooManyEntriesError);
 });
 
-test('all pages of a long group list are read', async (t) => {
+test('TC-1925 all pages of a long group list are read', async (t) => {
   const connection = await realConnection(t, [{ names: ['a', 'b'], cookie: 'next' }, { names: ['c'] }]);
   assert.deepEqual(await namesOf(connection, 1000), ['a', 'b', 'c']);
 });
 
-test('more entries than the limit are an error', async (t) => {
+test('TC-1925 more entries than the limit are an error', async (t) => {
   const connection = await realConnection(t, [{ names: ['a', 'b'], cookie: 'next' }, { names: ['c', 'd'] }]);
   await assert.rejects(namesOf(connection, 3), TooManyEntriesError);
 });
@@ -163,14 +163,14 @@ test('a filter that the library cannot read fails with a text without the filter
   });
 });
 
-test('a bind that the directory refuses with another result code is false, so the try counts', async () => {
+test('TC-1924 a bind that the directory refuses with another result code is false, so the try counts', async () => {
   for (const refusal of [new InappropriateAuthError('48'), new UnwillingToPerformError('53'), new ConstraintViolationError('19')]) {
     const connection = createLdaptsConnect(settings, fakeClient(newCalls(), { bind: () => Promise.reject(refusal) }))();
     assert.equal(await connection.bind('uid=a', 'pw'), false, refusal.name);
   }
 });
 
-test('a search with a wrong base DN or without read rights is a SearchRefusedError', async () => {
+test('TC-1924 a search with a wrong base DN or without read rights is a SearchRefusedError', async () => {
   for (const refusal of [new NoSuchObjectError('32'), new InsufficientAccessError('50')]) {
     const connection = createLdaptsConnect(settings, fakeClient(newCalls(), { search: () => Promise.reject(refusal) }))();
     await assert.rejects(connection.search('dc=x', '(uid=a)', [], 2), SearchRefusedError, refusal.name);

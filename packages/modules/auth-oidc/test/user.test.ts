@@ -34,7 +34,7 @@ test('without oidc.groups every authenticated user gets in and groups can be emp
   assert.deepEqual((await login(s)).groups, []);
 });
 
-test('the user name falls back to preferred_username, then email, then sub', async (t) => {
+test('TC-1921 the user name falls back to preferred_username, then email, then sub', async (t) => {
   const oidc = await FakeOidc.start(t);
   const s = await setup(oidc);
   oidc.claims = { name: undefined, preferred_username: 'anna' };
@@ -48,7 +48,7 @@ test('the user name falls back to preferred_username, then email, then sub', asy
   assert.ok(!('email' in user));
 });
 
-test('an e-mail that the provider marks as not verified is not given to the core', async (t) => {
+test('TC-1921 an e-mail that the provider marks as not verified is not given to the core', async (t) => {
   const oidc = await FakeOidc.start(t);
   oidc.claims = { email_verified: false };
   const s = await setup(oidc);

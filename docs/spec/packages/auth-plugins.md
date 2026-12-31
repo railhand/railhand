@@ -22,14 +22,17 @@ Two optional login plugins for the web UI, installed with `railhand plugin add`.
 ## 2. Requirements
 
 #### FR-1901 `auth-oidc`
-- AC-1901.1 THE plugin SHALL read the discovery document of `oidc.issuer` (`/.well-known/openid-configuration`) and run the Authorization Code flow with PKCE (S256), `state` and `nonce`, and the client secret from `oidc.clientSecretEnv`.
+- AC-1901.1 THE plugin SHALL read the discovery document of `oidc.issuer` (`/.well-known/openid-configuration`) and run the Authorization Code flow with PKCE (S256), `state` and `nonce`, and the client secret from `oidc.clientSecretEnv`. The issuer of the discovery document SHALL equal `oidc.issuer`. THE plugin SHALL refuse a provider whose discovery document lists response types without `code`, signature algorithms without RS256 and ES256, PKCE methods without S256, or client authentication methods without `client_secret_basic` and `client_secret_post`. A login SHALL end within 10 minutes. THE plugin SHALL follow no redirect of the provider. It sends the secret with `client_secret_basic`, or with `client_secret_post` WHEN the provider offers only that.
 - AC-1901.2 THE plugin SHALL check the ID token: issuer, audience (`oidc.clientId`), RS256 or ES256 signature (the algorithm follows the key type of the JWK: `RSA` gives RS256, `EC` gives ES256) with the JWKS key of its `kid` (with `node:crypto` `createPublicKey` from the JWK and `verify`), `exp` with 60 s clock skew, and `nonce`.
-- AC-1901.3 THE plugin SHALL cache the JWKS keys and load them again once for an unknown `kid`.
+- AC-1901.3 THE plugin SHALL cache the JWKS keys and the discovery document for one hour. For an unknown `kid` it SHALL load the keys again, at most once in 30 seconds. A login that comes while the keys load waits for that load.
 - AC-1901.4 WHERE `oidc.groups` is set THE plugin SHALL allow only users whose `groups` claim has at least one of them, else return kind `permanent` "Access denied".
 - AC-1901.5 THE plugin SHALL have no JWT library and SHALL be tested with a local fake OIDC server (any provider that follows OIDC Core 1.0 works).
+- AC-1901.6 THE plugin SHALL also refuse an ID token with an `azp` that is not `oidc.clientId`, without `azp` WHEN `aud` has more than one value, with `nbf` or `iat` more than 60 s in the future, without `sub` or with a `sub` over 255 characters, with a `crit` header, or with more than 32,768 characters. It SHALL use only RSA keys of 2048 bit or more and EC P-256 keys.
+- AC-1901.7 THE user ID is `sub`. The name is the first of `name`, `preferred_username`, the verified email and `sub`. `name`, `preferred_username` and `email` are trimmed and cut at 200 characters. THE plugin SHALL leave out the email WHEN `email_verified` is present and is not the boolean `true`, because the tracker maps the email to a person. The groups are the `groups` claim, a list or one text.
+- AC-1901.8 `check()` SHALL read the discovery document and the keys. It SHALL fail WHEN the secret variable is not set or there is no usable key. It SHALL warn WHEN the path of `oidc.redirectUrl` is not `/login/callback`, and WHEN the provider lists its scopes and one of `oidc.scopes` is not in the list.
 
 #### FR-1902 `auth-ldap`
-- AC-1902.1 THE plugin SHALL show a login form, bind with the service account (`ldap.bindDn`, `ldap.bindPasswordEnv`), search the user with `ldap.userFilter` (with `{username}` escaped by RFC 4515 rules) and `ldap.groupFilter`, then bind with the user's DN and password.
+- AC-1902.1 THE plugin SHALL show a login form, bind with the service account (`ldap.bindDn`, `ldap.bindPasswordEnv`), search the user with `ldap.userFilter` (with `{username}` escaped by RFC 4515 rules, and joined with the `groupFilter` of the AND form, AC-1902.6), bind with the DN of the user and the password, and then search the groups (group search form, AC-1902.7).
 - AC-1902.2 THE plugin SHALL allow only `ldaps://` URLs.
 - AC-1902.3 THE plugin SHALL never store or log the password.
 - AC-1902.4 WHEN a user has 5 failed logins in 15 minutes from one source (AC-1902.9) THE plugin SHALL refuse new tries for that user name from that source for 15 minutes. A request without `remoteAddress` counts as one shared source.
@@ -43,10 +46,18 @@ Two optional login plugins for the web UI, installed with `railhand plugin add`.
 - AC-1902.12 THE plugin SHALL log a refused login with a reason and a keyed hash of the user name only, and SHALL NOT log a password or an address.
 - AC-1902.13 THE package SHALL bring its runtime dependencies inside its archive (`bundleDependencies`), so `plugin add` installs it without `npm ci` (AC-211.7).
 - AC-1902.14 THE archive of the package SHALL hold a license text for each package that it bundles: the license file of that package, or a section for it in `THIRD_PARTY_LICENSES.md` of this package, which is listed in `files` (D-133).
+- AC-1902.15 THE plugin SHALL refuse, before any call to the directory, an empty user name or password (an empty password is an anonymous bind on many servers), a user name over 256 characters or with a control character, and a password over 1024 characters or with NUL. It trims the user name. For the limits of failed logins, names that differ only in letter case, Unicode form (NFKC) or number of spaces are one name.
+- AC-1902.16 A bind that the directory refuses with result code 19, 48, 49 or 53 SHALL count as a failed login. A refused service account or a refused search (wrong `baseDn`, no read right) SHALL give "The login service is not set up correctly". Another directory problem SHALL give kind `transient`. A setup problem and a directory problem SHALL NOT count as a failed login.
+- AC-1902.17 WHEN `userFilter` finds more than one entry THE login SHALL be refused like a wrong password. The group search SHALL read all pages. More than 1000 groups SHALL fail the login as a directory problem.
+- AC-1902.18 THE start SHALL fail WHEN a filter cannot be read as an LDAP filter, WHEN `caFile` cannot be read or has no PEM certificate, or WHEN the bind password variable is not set. THE plugin SHALL always check the certificate and the host name with TLS 1.2 or newer. `caFile` adds to the built-in roots of Node.js.
 
 ## 3. Design
 
-Config blocks: `oidc` (`issuer`, `clientId`, `clientSecretEnv`, `redirectUrl`, `scopes` default `[openid, profile, email, groups]`, `groups[]`), `ldap` (`url`, `bindDn`, `bindPasswordEnv`, `baseDn`, `userFilter`, `groupFilter`, `caFile` optional). Files: `src/index.ts`, `src/provider.ts`, plus `src/jwt.ts`, `src/jwks.ts`, `src/pkce.ts` (oidc) or `src/escape.ts`, `src/login-limiter.ts` (ldap).
+Config blocks: `oidc` (`issuer`, `clientId`, `clientSecretEnv`, `redirectUrl`, `scopes` default `[openid, profile, email, groups]`, `groups[]`), `ldap` (`url`, `bindDn`, `bindPasswordEnv`, `baseDn`, `userFilter`, `groupFilter` optional, `caFile` optional, `idAttribute` default `uid`, `nameAttribute` default `cn`, `mailAttribute` default `mail`, `groupNameAttribute` default `cn`, `allowedGroups` default `[]`, `timeoutSeconds` default 10, from 1 to 120).
+
+The user ID of `ldap` is `idAttribute`, else the DN. The name is `nameAttribute`, else the ID. The email is `mailAttribute`. A group is shown by `groupNameAttribute`, else its DN. `allowedGroups` matches a name or a DN without regard to case.
+
+Files of `auth-oidc`: `src/index.ts`, `config.ts`, `provider.ts`, `discovery.ts`, `remote.ts`, `token.ts`, `saved.ts`, `id-token.ts`, `claims.ts`, `jwt.ts`, `jwks.ts`, `pkce.ts` and `url.ts`. Files of `auth-ldap`: `src/index.ts`, `config.ts`, `provider.ts`, `connection.ts`, `ldapts-client.ts`, `directory.ts`, `input.ts`, `login-guard.ts`, `login-limiter.ts`, `escape.ts` and `error-text.ts`.
 
 **The two forms of `ldap.groupFilter`.** The form depends on the placeholders in the text. `userFilter` always needs `{username}`.
 
@@ -76,15 +87,15 @@ A try is refused when one of the tables has a lock for its key. A refusal by the
 - `auth-ldap` `check()` text for an unreachable directory is `The directory at <host> is not reachable: <reason>`. For an `AggregateError` (a host with an IPv4 and an IPv6 address, where all fail) the reason joins the messages of the inner errors, or their error codes when a message is empty. It is never empty. The text for a missing password variable at `doctor` comes from `create()`: `The environment variable X (ldap.bindPasswordEnv) is not set`.
 - `auth-ldap` behind a reverse proxy: the source of a login is the address that `web-ui` gives. Without `web.trustedProxies` of `web-ui` it is the address of the proxy, so all users share one source limit (AC-1902.8).
 - `auth-ldap` in the AND form gives the user no groups. With `web.roles` set, every such user is a `viewer` (AC-1705.3).
-- `auth-ldap` brings `ldapts` inside its package (AC-1902.13). It needs a `railhand` of the same release or a newer one, because an older `plugin add` asks for `npm-shrinkwrap.json`. Version `0.1.0` has neither the file nor the bundled dependency and cannot be installed. `auth-oidc` has no runtime dependency.
+- `auth-ldap` brings `ldapts` inside its package (AC-1902.13). It needs a `railhand` of the same release or a newer one, because an older `plugin add` asks for `npm-shrinkwrap.json`. The version `0.1.0` that is published on npm has neither the file nor the bundled dependency and cannot be installed. `auth-oidc` has no runtime dependency.
 
 ## 4. Test cases
 
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
-| TC-1901 | AC-1901.1, AC-1901.5 | fake OIDC server | `begin` | redirect URL has `code_challenge_method=S256`, `state`, `nonce` |
-| TC-1902 | AC-1901.2 | tokens with a wrong audience, an expired `exp`, a wrong `nonce`, a bad signature, and a good one | `complete` | four failures, one user |
-| TC-1903 | AC-1901.3 | token with a new `kid` after key rotation | `complete` | one JWKS reload, success |
+| TC-1901 | AC-1901.1, AC-1901.5 | fake OIDC server, also with another issuer, a redirect, no S256, only `client_secret_post` and saved login data over 10 minutes old | `begin`, `complete` | redirect URL has `code_challenge_method=S256`, `state`, `nonce`. The wrong documents, the redirect and the old data are refused, and the secret goes in the body |
+| TC-1902 | AC-1901.2, AC-1901.6 | tokens with a wrong audience, an expired `exp`, a wrong `nonce`, a bad signature, each case of AC-1901.6, and a good one | `complete` | a failure for each bad token, one user |
+| TC-1903 | AC-1901.3 | token with a new `kid` after key rotation, repeated unknown `kid`s, and a fixed clock over one hour | `complete` | one JWKS reload, success. No reload storm, and both documents are read again after one hour |
 | TC-1904 | AC-1901.4 | `groups: [orch-users]`, user groups `[other]` | `complete` | "Access denied" |
 | TC-1905 | AC-1902.1 | user name `a*)(uid=*` | search filter | escaped as `a\2a\29\28uid=\2a` |
 | TC-1906 | AC-1902.2, AC-1902.5 | `url: ldap://x` | start | fails |
@@ -102,11 +113,17 @@ A try is refused when one of the tables has a lock for its key. A refusal by the
 | TC-1918 | AC-1902.8 | IPv6 addresses of one /64 in short and long form, another /64, a zone id, and an IPv4 address mapped into IPv6 in dotted and hex form | `sourceKey` | one key for the same /64, another key for the other /64, no zone id in the key, the IPv4 key for the mapped address |
 | TC-1919 | AC-1902.13 | `package.json` of `auth-ldap` | read it | `bundleDependencies` names every entry of `dependencies`, which is `ldapts` |
 | TC-1920 | AC-1902.14 | the bundled packages of `auth-ldap` and what they need, as installed | read `package.json` and `THIRD_PARTY_LICENSES.md` | the file is in `files`, and each package without its own license file has a section with its name, version and license text |
+| TC-1921 | AC-1901.7 | claims without `name`, with `email_verified` `false` or a text, and groups as one text | `complete` | the name, email and groups of AC-1901.7 |
+| TC-1922 | AC-1901.8 | a good provider, an empty secret variable, a provider that does not answer or has no usable key, and a redirect URL and scopes that do not fit | `check()` | ok, three failures, then warnings |
+| TC-1923 | AC-1902.15 | an empty, too long or control character user name, an empty or bad password, and names that differ in case and spaces | `complete`, `limiterKey` | refused with no connection, and one key for the same name |
+| TC-1924 | AC-1902.16 | binds refused with the codes 19, 48, 49 and 53, a refused service account, a refused search and an unreachable directory | `complete` | a failed login for the codes, else the setup text or `transient`, which do not count |
+| TC-1925 | AC-1902.17 | two entries for one name, a group list of several pages, and more entries than the limit | `complete`, search | refused like a wrong password, all groups read, and an error for too many |
+| TC-1926 | AC-1902.18 | a filter that cannot be read, a missing `caFile`, a good one and a missing password variable | `create`, connect | the start fails for the first, second and last. The CA is added to the built-in roots, and TLS 1.2 is the oldest version |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
-| FR-1901 | TC-1901 to TC-1904, TC-1909 | T-34 |
-| FR-1902 | TC-1905 to TC-1918 | T-35 |
+| FR-1901 | TC-1901 to TC-1904, TC-1909, TC-1921, TC-1922 | T-34 |
+| FR-1902 | TC-1905 to TC-1918, TC-1923 to TC-1926 | T-35 |
 | FR-1902 | TC-1919, TC-1920 | T-87 |

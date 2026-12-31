@@ -70,7 +70,7 @@ describe('create and check', () => {
     assert.match(result.message, /not configured/);
   });
 
-  test('check reads the discovery, the keys and the secret name, and writes nothing', async (t) => {
+  test('TC-1922 check reads the discovery, the keys and the secret name, and writes nothing', async (t) => {
     const oidc = await FakeOidc.start(t);
     const s = await setup(oidc);
     const result = await provider.check({ adapters: [{ port: 'AuthProvider', id: 'oidc', adapter: s.provider }] });
@@ -79,7 +79,7 @@ describe('create and check', () => {
     assert.ok(!result.message.includes(CLIENT_SECRET));
   });
 
-  test('check fails when the secret variable is empty, and the message names only the variable', async (t) => {
+  test('TC-1922 check fails when the secret variable is empty, and the message names only the variable', async (t) => {
     const oidc = await FakeOidc.start(t);
     const s = await setup(oidc, {}, {});
     const result = await provider.check({ adapters: [{ port: 'AuthProvider', id: 'oidc', adapter: s.provider }] });
@@ -87,7 +87,7 @@ describe('create and check', () => {
     assert.match(result.message, /OIDC_CLIENT_SECRET/);
   });
 
-  test('check fails when the provider does not answer or has no usable signing key', async (t) => {
+  test('TC-1922 check fails when the provider does not answer or has no usable signing key', async (t) => {
     const oidc = await FakeOidc.start(t);
     oidc.published = [];
     const s = await setup(oidc);
@@ -99,7 +99,7 @@ describe('create and check', () => {
     assert.equal((await provider.check({ adapters: [{ port: 'AuthProvider', id: 'oidc', adapter: down }] })).ok, false);
   });
 
-  test('check warns when the redirect URL does not end with /login/callback or scopes are not listed', async (t) => {
+  test('TC-1922 check warns when the redirect URL does not end with /login/callback or scopes are not listed', async (t) => {
     const oidc = await FakeOidc.start(t);
     oidc.discovery = { scopes_supported: ['openid', 'email'] };
     const s = await setup(oidc, { redirectUrl: 'http://127.0.0.1:8787/other' });
@@ -110,7 +110,7 @@ describe('create and check', () => {
     assert.match(text, /groups/);
   });
 
-  test('check fails when the provider does not support the code flow or a usable algorithm', async (t) => {
+  test('TC-1922 check fails when the provider does not support the code flow or a usable algorithm', async (t) => {
     const oidc = await FakeOidc.start(t);
     const run = async (extra: Record<string, unknown>): Promise<boolean> => {
       oidc.discovery = extra;
