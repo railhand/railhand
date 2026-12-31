@@ -3,8 +3,11 @@ import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { AgentRunInput, ModuleContext } from '@railhand/core-api';
 
-/** The keys of the user's `config.json` that sign in. `authTokens` is set only without a system keychain (CLI 1.0.129). */
-const LOGIN_KEYS = ['loggedInUsers', 'lastLoggedInUser', 'authTokens'];
+/**
+ * The keys of the user's `config.json` that sign in. The token is in the system keychain. `authTokens`, or `copilotTokens` of an
+ * older sign-in, holds it only without a keychain. The CLI 1.0.129 reads both.
+ */
+const LOGIN_KEYS = ['loggedInUsers', 'lastLoggedInUser', 'authTokens', 'copilotTokens'];
 /**
  * The keys of the user's `settings.json` that a run keeps: the proxy, without which some computers cannot reach the service,
  * the URLs that the user blocks, and the choice to not update the program. None of them adds a tool or a text for the agent.

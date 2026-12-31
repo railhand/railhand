@@ -121,7 +121,7 @@ The built-in MCP servers are off too. The connectors of your GitHub account are 
 
 A run in the checkout still loads the instructions and the skills of that repository, because they are files of your team. The CLI does not trust the folder, so it runs no hooks, MCP servers or plugins of it.
 
-The module copies into the new config folder only `loggedInUsers`, `lastLoggedInUser` and `authTokens` of your `config.json`, and `proxyUrl`, `proxyKerberosServicePrincipal`, `deniedUrls` and `autoUpdate` of your `settings.json`. It adds `connectors: false` to that file. Your own folder is `COPILOT_HOME` of the run environment, else `~/.copilot`. The module never changes it. For a review request it also writes `permissions-config.json`, which lets the file tools read the checkout and loads nothing from it.
+The module copies into the new config folder only `loggedInUsers`, `lastLoggedInUser`, `authTokens` and `copilotTokens` of your `config.json`, and `proxyUrl`, `proxyKerberosServicePrincipal`, `deniedUrls` and `autoUpdate` of your `settings.json`. It adds `connectors: false` to that file. Your own folder is `COPILOT_HOME` of the run environment, else `~/.copilot`. The module never changes it. For a review request it also writes `permissions-config.json`, which lets the file tools read the checkout and loads nothing from it.
 
 These facts were checked with the CLI 1.0.129. Linux and Windows were not checked.
 

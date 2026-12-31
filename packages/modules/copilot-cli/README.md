@@ -136,7 +136,7 @@ A run in the checkout of a story still loads the instructions (`AGENTS.md`, `.gi
 
 What the module copies from your own folder (`COPILOT_HOME` of the run environment, else `~/.copilot`), and nothing else:
 
-- from `config.json`: `loggedInUsers`, `lastLoggedInUser` and `authTokens`. The token is in the system keychain. `authTokens` is set only on a computer without a keychain.
+- from `config.json`: `loggedInUsers`, `lastLoggedInUser`, `authTokens` and `copilotTokens`. The token is in the system keychain. `authTokens`, or `copilotTokens` of an older sign-in, holds it only on a computer without a keychain.
 - from `settings.json`: `proxyUrl`, `proxyKerberosServicePrincipal`, `deniedUrls` and `autoUpdate`.
 
 The module adds `connectors: false` to the `settings.json` of the run.

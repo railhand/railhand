@@ -98,6 +98,14 @@ test('TC-1346 the config folder gets only the sign-in and the settings that conn
   assert.equal(await readFile(join(user, 'settings.json'), 'utf8'), settings);
 });
 
+test('TC-1346 a sign-in that an older CLI stored under copilotTokens is kept', async (t) => {
+  const setup = await setupRun(t);
+  const older = { loggedInUsers: LOGIN.loggedInUsers, lastLoggedInUser: LOGIN.lastLoggedInUser, copilotTokens: { 'https://github.com:jdoe': 'fake-token-for-the-test' } };
+  await put(join(setup.ctx.paths.home, '.copilot', 'config.json'), JSON.stringify(older));
+  const dump = await dumpRun(setup);
+  assert.deepEqual(json(dump.home['config.json']), older);
+});
+
 test('TC-1346 the login comes from COPILOT_HOME of the run when it is set', async (t) => {
   const setup = await setupRun(t);
   await put(join(setup.ctx.paths.home, '.copilot', 'config.json'), JSON.stringify({ lastLoggedInUser: { login: 'other' } }));

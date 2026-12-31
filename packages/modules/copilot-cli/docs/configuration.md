@@ -134,7 +134,7 @@ Each run has its own config folder, so your settings in `~/.copilot` do not reac
 
 | File | Keys | Why |
 |---|---|---|
-| `config.json` | `loggedInUsers`, `lastLoggedInUser`, `authTokens` | The sign-in. The token is in the system keychain. `authTokens` is set only without a keychain. |
+| `config.json` | `loggedInUsers`, `lastLoggedInUser`, `authTokens`, `copilotTokens` | The sign-in. The token is in the system keychain. `authTokens`, or `copilotTokens` of an older sign-in, holds it only without a keychain. |
 | `settings.json` | `proxyUrl`, `proxyKerberosServicePrincipal` | A computer behind a proxy needs them. |
 | `settings.json` | `deniedUrls`, `autoUpdate` | Your blocked URLs stay blocked, and your choice about updates of the CLI stays. |
 
