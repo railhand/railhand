@@ -167,6 +167,8 @@ export class TickRunner {
         await writeStoryFiles(paths, record, (repository) => names.folderOf(repository));
       }
       const observed = await observeStory(record, this.#ports, options.clock.now());
+      const { brokenSpec } = observed.observation;
+      if (brokenSpec !== undefined) logger.warn('The spec of the story could not be read', { storyKey: key, error: brokenSpec });
       const { instant, units } = splitActions(decide(record, observed.observation, workflow, options.clock.now()));
       return { record, obs: observed.observation, outcomes: observed.outcomes, instant, units };
     } catch (error) {

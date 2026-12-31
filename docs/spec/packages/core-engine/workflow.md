@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -254,7 +254,7 @@ General rules: a story that is not `DONE` or `CANCELLED` can go to `CANCELLED` w
 
 A write that is not idempotent and that the engine cannot find in the external system is sent once and is not repeated by the HTTP helper (`retries: 0`, AC-812.2): the PR review create (also its second call of AC-1208.2), the thread reply, the draft PR create, the Jira sub-task create, the Jira comment and the Jira attachment upload. When such a write fails, the engine repeats the whole action, and the lookup of the table above finds the marker of a write that did happen (D-47).
 
-Persisted story files (D-20): A JSON file that the engine wrote in the story folder (`delivery.json`, the outcome files, `tasks.json`, `spec/spec.json`, `spec/links.json`, `gate-reports.json`) and that is broken or has the wrong shape is a `permanent` error that names the file. Only a missing file means "empty". WHEN the tick cannot read such a file it logs "The story could not be read" with the file name and skips that story. The `lead status` snapshot, the breaker file and the story list of the web page skip a bad file or entry on purpose, because they only show it. A bad `knowledge-answers.json` only means that the approval question is asked again.
+Persisted story files (D-20): A JSON file that the engine wrote in the story folder (`delivery.json`, the outcome files, `tasks.json`, `spec/spec.json`, `spec/links.json`, `gate-reports.json`) and that is broken or has the wrong shape is a `permanent` error that names the file. Only a missing file means "empty". WHEN the tick cannot read such a file it logs "The story could not be read" with the file name and skips that story. A broken `spec/spec.json` is the exception: the tick reads the rest of the story, so `cancel`, `resume` and `needs-refinement` still work, and a story that is not `BLOCKED`, `CANCELLED` or `DONE` becomes `BLOCKED` with a notification that names `spec/spec.json` and no path. The tick logs the error as a warning. The `lead status` snapshot, the breaker file and the story list of the web page skip a bad file or entry on purpose, because they only show it. A bad `knowledge-answers.json` only means that the approval question is asked again.
 
 ### 4.3 File layout
 
@@ -368,6 +368,7 @@ Tests of `decide` use a record and an observation from the helpers in `test/buil
 | TC-367 | D-20 | a broken `spec.json`, `links.json` and `gate-reports.json`, the same files missing, and a story with a broken `links.json` in the web page | the readers and `listStories` | a broken file is a `permanent` error with the file name, a missing one is empty, and the story list still shows the story without the spec link |
 | TC-368 | AC-302.6 | a start request that fails once, one whose issue cannot be read, and one with a permanent error | ticks | the next poll tries again and no story is made for an issue that was not read, and a permanent error ends the request |
 | TC-369 | AC-317.4 | a status write that fails for a story, a sub-task and a cancelled story, a used `resume` request and a later block or review, and a removed sub-task | ticks | the status is written later, the old request resumes nothing, and a removed sub-task keeps no open write |
+| TC-370 | D-20, AC-318.1, AC-318.2 | a story in `SPEC_REVIEW` with a broken `spec.json`, then `resume` and `cancel`. A second story in `IMPLEMENTING` with a broken `spec.json` and a `cancel` that is not used yet | ticks | `BLOCKED` with one notification without a path, no second one in the next tick, `BLOCKED` again after `resume`, then `CANCELLED`. The second story becomes `CANCELLED` with no block notification |
 | TC-2316 | AC-814.2, AC-303.3 | a story without a repository and an `analyze-requirements` result with `targetRepository: railhand/railhand` and catalog `{railhand: "public:railhand/railhand"}`, and a story whose record already has the canonical repository | decide | `set-state SPEC_DRAFTING` with `patch.repository` `public:railhand/railhand`, no `post-questions`, `write-requirements` gets the canonical value, and a record that already has the value gets no second patch |
 | TC-2317 | AC-814.2, AC-814.4 | an answered `Q-REPOSITORY` round with the answers `A: https://github.com/railhand/railhand`, `Q1: other, https://github.com/railhand/railhand`, `railhand`, `public:railhand/railhand` and `railhand/railhand` | decide | one `set-state` to `ANALYZING` with `patch.repository` `public:railhand/railhand`, and `record-decisions` keeps the exact answer text |
 | TC-2318 | AC-814.3, AC-814.4 | answers to `Q-REPOSITORY` that are a random word, a URL of another host, an SSH URL, an unknown host ID, an ambiguous short form or empty, then new questions at the round limit, a story without a repository, and stories in `ANALYZING` and `SPEC_DRAFTING` with a saved value that no configured code host reads | decide | no `patch.repository`, the decision keeps the answer, the limit gives `BLOCKED`, and the question names a URL, `host:owner/name` and `repositories.catalog`. A saved bad value gives no knowledge step and a new `Q-REPOSITORY` |
@@ -381,6 +382,6 @@ Tests of `decide` use a record and an observation from the helpers in `test/buil
 | FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353, TC-368 | T-06 |
 | FR-303, FR-814 | TC-2316 to TC-2319 | T-79 |
 | FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-361 (T-78), TC-362 (T-81), TC-367 (T-07) | T-07, T-69, T-73, T-78, T-81 |
-| FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71), TC-359 (T-78), TC-363 (T-82), TC-364, TC-365, TC-369 (T-07) | T-07, T-71, T-78, T-82 |
+| FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71), TC-359 (T-78), TC-363 (T-82), TC-364, TC-365, TC-369, TC-370 (T-07) | T-07, T-71, T-78, T-82 |
 | FR-320 | TC-337 to TC-340, TC-344 | T-23 |
 | FR-321 | TC-346 to TC-349 | T-23 |
