@@ -43,14 +43,15 @@ export class SlackWebhookNotifier implements Notifier {
   }
 
   /**
-   * Posts the notification. It does nothing, with a debug line, when no webhook is named for the project (AC-1603.1).
+   * Posts the notification. It does nothing, with an info line, when no webhook is named for the project (AC-1603.1).
    * It rejects when the variable is empty or the call fails, so the dispatcher logs a warning.
    * No message of an error has the URL, because the URL is a secret.
    */
   async notify(n: Notification): Promise<void> {
     const variable = this.variableFor(n);
     if (variable === undefined) {
-      this.ctx.logger.debug('No webhook is named for this notification, so it is not sent to Slack', { project: projectKeyOf(n) ?? null });
+      // Not `debug`: the logger of the CLI starts at `info`, and a person has to see why no message came.
+      this.ctx.logger.info('No webhook is named for this notification, so it is not sent to Slack', { project: projectKeyOf(n) ?? null });
       return;
     }
     const url = await this.ctx.secrets.get(variable);

@@ -119,7 +119,7 @@ describe('slack-webhook project lookup', () => {
     const notifier = createSlackNotifier({ ctx, webhooks: {} });
     await notifier.notify(buildNotification({ projectKey: 'constructor' }));
     assert.equal(server.requests.length, 0);
-    assert.equal(ctx.logs.filter((entry) => entry.level === 'debug').length, 1);
+    assert.equal(ctx.logs.filter((entry) => entry.level === 'info').length, 1);
   });
 });
 

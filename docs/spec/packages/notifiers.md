@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-11-08
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -35,7 +35,7 @@ Other notifiers: `markdown-attention` ([markdown](../packages/markdown.md)), `ji
 - AC-1602.4 THE program of AC-1602.1 SHALL get only these environment variables, when they are set: `PATH`, `HOME`, `DISPLAY`, `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`, `SystemRoot`, `USERPROFILE` and `LANG`, plus the two variables of the Windows toast. It SHALL never get a token or a variable of the orchestrator.
 
 #### FR-1603 `slack-webhook` (M3)
-- AC-1603.1 THE notifier SHALL post `{ "text": "<key>: <title>\n<action>\n<where>" }` as JSON to the URL from the environment variable named in `slackWebhook.webhooks[<project key>]`, else `slackWebhook.webhooks.default`, else it SHALL skip the notification and log a debug line. The logger of the CLI (`cli/runtime.ts`) starts at the level `info`, so this debug line is not written in a normal run.
+- AC-1603.1 THE notifier SHALL post `{ "text": "<key>: <title>\n<action>\n<where>" }` as JSON to the URL from the environment variable named in `slackWebhook.webhooks[<project key>]`, else `slackWebhook.webhooks.default`, else it SHALL skip the notification and log an `info` line with the project. The line is not `debug`, because the logger of the CLI (`cli/runtime.ts`) starts at the level `info`.
 - AC-1603.2 THE message SHALL have no personal data other than the story key and the title, and no mention.
 - AC-1603.3 `check()` SHALL fail WHEN a named variable is empty, and SHALL NOT send a message.
 - AC-1603.4 WHEN the post fails THE error SHALL keep its `kind`, `httpStatus` and `retryAfterMs`, so a Slack answer 429 with `Retry-After` is `transient` with the wait time. The kind follows the HTTP status: 400, 401, 403, 404 and 422 are `permanent`, 408, 429 and 5xx are `transient` (a 403 with a wait time from the headers is a rate limit and also `transient`), and any other status is `unknown`. A failure without a status (a network error or a timeout) is `transient`. The message SHALL NOT have the webhook URL, because the URL is a secret.
@@ -57,6 +57,7 @@ Files: `core-engine/src/notify/console.ts`, `core-engine/src/notify/dispatch.ts`
 | TC-1604 | AC-1602.1, AC-1602.2 | notification title `a"; rm -rf ~; "b` on each platform (fake `exec`) | `desktop` | the exact argument lists of AC-1602.1, and the title text appears only as one argument (macOS, Linux) or in `RAILHAND_NOTIFY_TEXT` (Windows) |
 | TC-1605 | AC-1602.3 | no `notify-send` | `check()` | warning, check passes |
 | TC-1606 | AC-1603.1, AC-1603.2 | project `PROJ` without entry, `default` set, fake HTTP server | `slack-webhook` | one POST to the default URL with the text of AC-1603.1 |
+| TC-1609 | AC-1603.1 | no entry for the project and no `default` | `slack-webhook` | no POST and one `info` line |
 | TC-1607 | AC-1603.3 | `default` variable empty | `check()` | fails, no POST |
 | TC-1608 | AC-1601.4 | a notifier that throws | dispatch | warning logged, other notifiers still called |
 
@@ -66,4 +67,4 @@ Files: `core-engine/src/notify/console.ts`, `core-engine/src/notify/dispatch.ts`
 |---|---|---|
 | FR-1601 | TC-1601 to TC-1603, TC-1608 | T-16 |
 | FR-1602 | TC-1604, TC-1605 | T-16 |
-| FR-1603 | TC-1606, TC-1607 | T-27 |
+| FR-1603 | TC-1606, TC-1607, TC-1609 | T-27 |

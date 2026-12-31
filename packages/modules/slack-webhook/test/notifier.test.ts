@@ -61,15 +61,15 @@ describe('slack-webhook notify', () => {
     assert.equal(server.requestsTo('POST', '/services/default').length, 2);
   });
 
-  test('AC-1603.1 without an entry and without a default the notification is skipped with a debug line', async (t) => {
+  test('TC-1609 AC-1603.1 without an entry and without a default the notification is skipped with an info line', async (t) => {
     const server = await fakeSlack([], t);
     const ctx = await slackContext({});
     const notifier = createSlackNotifier({ ctx, webhooks: { OTHER: 'SLACK_OTHER' } });
     await notifier.notify(buildNotification({ projectKey: 'PROJ' }));
     assert.equal(server.requests.length, 0);
-    const debug = ctx.logs.filter((entry) => entry.level === 'debug');
-    assert.equal(debug.length, 1);
-    assert.match(debug[0]?.message ?? '', /no webhook/i);
+    // The logger of the CLI starts at the level `info`, so a line below it would not be seen.
+    assert.deepEqual(ctx.logs.map((entry) => entry.level), ['info']);
+    assert.match(ctx.logs[0]?.message ?? '', /no webhook/i);
   });
 
 });

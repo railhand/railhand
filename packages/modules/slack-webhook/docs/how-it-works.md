@@ -54,7 +54,7 @@ The provider reads the block `slackWebhook` and makes one notifier with the map 
 `notify` runs these steps:
 
 1. Find the project key. It is `projectKey` of the notification, else the part of the story key before the last dash.
-2. Find the variable name in `slackWebhook.webhooks`. An entry of the project wins over `default`. If there is none, write the `debug` line `No webhook is named for this notification, so it is not sent to Slack` with the project, and end without an error.
+2. Find the variable name in `slackWebhook.webhooks`. An entry of the project wins over `default`. If there is none, write the `info` line `No webhook is named for this notification, so it is not sent to Slack` with the project, and end without an error.
 3. Read the value of the variable. If it is empty or not set, throw a `permanent` error that names the variable.
 4. Check the value. It must be an `https` URL. An `http` URL is allowed only for the hosts `127.0.0.1`, `localhost` and `[::1]`. Otherwise throw a `permanent` error that names the variable and never shows the value.
 5. Send one `POST` with the header `content-type: application/json` and the body `{"text": "<message>"}`.
@@ -115,9 +115,9 @@ The module writes no file and reads no file. It keeps no state between two calls
 |---|---|---|
 | Environment variable | read | The webhook URL, by the name from the config. |
 | Webhook URL | write | One `POST` for each notification, and one more after a `transient` error. |
-| Log | write | The `debug` line for a skipped notification. The dispatcher writes the warning for a failure. |
+| Log | write | The `info` line for a skipped notification. The dispatcher writes the warning for a failure. |
 
-The log file is `<workDir>/logs/railhand.log`. The logger of `railhand` writes from the level `info`, so the `debug` line is not written. See [Troubleshooting](troubleshooting.md#common-problems).
+The log file is `<workDir>/logs/railhand.log`. The `info` line of a skipped notification is written there. See [Troubleshooting](troubleshooting.md#common-problems).
 
 ## Limits and safety
 
