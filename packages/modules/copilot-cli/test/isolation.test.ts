@@ -80,19 +80,19 @@ test('TC-1345 the config folder is removed when the run ends in an error, and a 
   await assertGone(home);
 });
 
-test('TC-1346 the config folder gets only the sign-in and the settings that connect or restrict the program', async (t) => {
+test('TC-1346 the config folder gets only the sign-in and the settings that connect or restrict the program, and connectors are off', async (t) => {
   const setup = await setupRun(t);
   const user = join(setup.ctx.paths.home, '.copilot');
   const config = await put(join(user, 'config.json'), `// User settings belong in settings.json.\n// This file is managed automatically.\n${JSON.stringify({ ...LOGIN, trustedFolders: ['/'], installedPlugins: [{ name: 'personal' }], firstLaunchAt: 'x' })}`);
   const kept = { proxyUrl: 'http://proxy.yourcompany.example:3128', proxyKerberosServicePrincipal: 'HTTP/proxy', deniedUrls: ['yourcompany.atlassian.net'], autoUpdate: false };
-  const settings = await put(join(user, 'settings.json'), JSON.stringify({ ...kept, model: 'm', hooks: {}, enabledPlugins: { 'a@b': true }, allowedUrls: ['github.com'], sandbox: { auth: { gh: true } } }));
+  const settings = await put(join(user, 'settings.json'), JSON.stringify({ ...kept, model: 'm', connectors: true, hooks: {}, enabledPlugins: { 'a@b': true }, allowedUrls: ['github.com'], sandbox: { auth: { gh: true } } }));
   await put(join(user, 'mcp-config.json'), '{"mcpServers": {"personal": {}}}');
   await put(join(user, 'copilot-instructions.md'), 'Personal instructions.\n');
   await put(join(user, 'skills', 'personal', 'SKILL.md'), 'x\n');
   const dump = await dumpRun(setup);
   assert.deepEqual(Object.keys(dump.home).sort(), ['config.json', 'settings.json']);
   assert.deepEqual(json(dump.home['config.json']), LOGIN);
-  assert.deepEqual(json(dump.home['settings.json']), kept);
+  assert.deepEqual(json(dump.home['settings.json']), { ...kept, connectors: false });
   if (process.platform !== 'win32') assert.deepEqual(dump.modes, { '.': '700', 'config.json': '600', 'settings.json': '600' });
   assert.equal(await readFile(join(user, 'config.json'), 'utf8'), config);
   assert.equal(await readFile(join(user, 'settings.json'), 'utf8'), settings);
@@ -114,11 +114,15 @@ test('TC-1346 a missing or broken config file of the user does not stop the run,
   const setup = await setupRun(t);
   const warnings: string[] = [];
   const runner = createCopilotRunner({ ctx: { ...setup.ctx, logger: { ...setup.ctx.logger, warn: (message) => warnings.push(message) } }, command: setup.fake.command });
-  assert.deepEqual((await dumpRun({ ...setup, runner })).home, {});
+  const none = await dumpRun({ ...setup, runner });
+  assert.deepEqual(Object.keys(none.home), ['settings.json']);
+  assert.deepEqual(json(none.home['settings.json']), { connectors: false });
   assert.deepEqual(warnings, []);
   await put(join(setup.ctx.paths.home, '.copilot', 'config.json'), '{ not json');
   await put(join(setup.ctx.paths.home, '.copilot', 'settings.json'), '[1]');
-  assert.deepEqual((await dumpRun({ ...setup, runner })).home, {});
+  const broken = await dumpRun({ ...setup, runner });
+  assert.deepEqual(Object.keys(broken.home), ['settings.json']);
+  assert.deepEqual(json(broken.home['settings.json']), { connectors: false });
   assert.equal(warnings.length, 2);
   assert.match(warnings.join(' '), /config\.json.*settings\.json/);
 });

@@ -122,9 +122,10 @@ A run must not load your own settings, skills, plugins and MCP servers (AC-606.5
 | What | How |
 |---|---|
 | Your own MCP servers, hooks, skills, agents, instructions, plugins, trusted folders, saved permissions and past sessions | `COPILOT_HOME` is a new folder of the run below `<workDir>/modules/copilot-cli/runs/`. It is removed after the run |
+| The connectors of your GitHub account (services that you connected to it) | The `settings.json` of the run has `connectors: false` |
 | The built-in GitHub MCP server | `--disable-builtin-mcps` |
 | The copy of the session history to your GitHub account (on by default) | `--sync-session=off` |
-| Tools that can start a program of the checkout or reach GitHub | `--excluded-tools=lsp,task,run_dynamic_workflow,dynamic_workflows_manage,lexical_code_search,semantic_code_search` |
+| Tools that can start a program of the checkout, reach GitHub or read your past sessions in the cloud | `--excluded-tools=lsp,task,run_dynamic_workflow,dynamic_workflows_manage,lexical_code_search,semantic_code_search,session_store_sql` |
 | Hooks, MCP servers, plugins and settings of the checkout | The folder is not trusted. `COPILOT_ALLOW_ALL=false`, because the value `true` trusts it |
 | Extensions of the checkout | `GITHUB_COPILOT_PROMPT_MODE_EXTENSIONS=false` |
 | The login shell of your profile | `COPILOT_DISABLE_LOGIN_SHELL_ENV=1` |
@@ -138,6 +139,8 @@ What the module copies from your own folder (`COPILOT_HOME` of the run environme
 - from `config.json`: `loggedInUsers`, `lastLoggedInUser` and `authTokens`. The token is in the system keychain. `authTokens` is set only on a computer without a keychain.
 - from `settings.json`: `proxyUrl`, `proxyKerberosServicePrincipal`, `deniedUrls` and `autoUpdate`.
 
+The module adds `connectors: false` to the `settings.json` of the run.
+
 So your own `model`, `effortLevel`, `fusionTier`, sandbox and other settings do not apply to a run. Set the model with `agent.model`. To keep the shell sandbox of the CLI in code runs, add `--sandbox` to `copilotCli.extraArgs` (not checked). Models that you added with `/model` (`providers.json`) are not used. The files are written with mode 0600 and removed after the run. When the orchestrator is killed, the folder of that run stays until the same unit runs again.
 
 Checked with the CLI 1.0.129 on 2026-12-31:
@@ -148,6 +151,9 @@ Checked with the CLI 1.0.129 on 2026-12-31:
 - The shell tool read the login shell. A variable of `~/.bash_profile` reached the agent, and the `PATH` of the profile came before the `git` wrapper.
 - `--add-dir <checkout>` loads the skills and agents of the checkout, so the module does not use it for a review request. `permissions-config.json` with `allowed_directories` gives file access only. This file format is not documented. When a newer CLI changes it, the CLI refuses the reads of a review, and nothing of the checkout is loaded.
 - A sign-in of `copilot login` is found in the new folder only with the keys of `config.json`. Without them the CLI asks `gh`, and the engine blocks `gh`.
+- The tool `session_store_sql` sends the query of the model to the cloud session history of your account. It needs no permission, also in a read-only run. It was found with a fake model and a fake GitHub API. With the tool excluded, the CLI answers that the tool does not exist and sends no request.
+- The CLI can ask the connectors service of your account at the start of a run, when GitHub turns this feature on. With `connectors: false` it does not ask. This was checked with the feature flags of the CLI turned on and a fake GitHub API.
+- Memory of your account is off in a run without questions, unless `copilotCli.extraArgs` has `--enable-memory`.
 
 Not checked: Linux and Windows.
 

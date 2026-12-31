@@ -11,8 +11,10 @@ export const SKILLS_ENV = 'COPILOT_SKILLS_DIRS';
  * - `lsp` starts the command of `.github/lsp.json` of the checkout, also in a folder that is not trusted and without the shell tool.
  * - `task` and the workflow tools start custom agents of the checkout, and the CLI then starts the `mcp-servers` of the agent file.
  * - The code search tools search GitHub with the sign-in of the user, which the `gh` wrapper cannot block.
+ * - `session_store_sql` reads the past sessions of the user in the cloud, of every repository, with the same sign-in and without a
+ *   permission, so also a review request could copy them into its answer.
  */
-const EXCLUDED_TOOLS = ['lsp', 'task', 'run_dynamic_workflow', 'dynamic_workflows_manage', 'lexical_code_search', 'semantic_code_search'];
+const EXCLUDED_TOOLS = ['lsp', 'task', 'run_dynamic_workflow', 'dynamic_workflows_manage', 'lexical_code_search', 'semantic_code_search', 'session_store_sql'];
 
 /** Options of `buildArgs` that the config sets. */
 export interface ArgsConfig {

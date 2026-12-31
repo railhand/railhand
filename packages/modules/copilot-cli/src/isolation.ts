@@ -10,6 +10,11 @@ const LOGIN_KEYS = ['loggedInUsers', 'lastLoggedInUser', 'authTokens'];
  * the URLs that the user blocks, and the choice to not update the program. None of them adds a tool or a text for the agent.
  */
 const SETTINGS_KEYS = ['proxyUrl', 'proxyKerberosServicePrincipal', 'deniedUrls', 'autoUpdate'];
+/**
+ * The settings that every run gets (AC-1304.9). Connectors are services that the user connected to the GitHub account. The CLI
+ * can get their tools with the sign-in, so an empty config folder and `--disable-builtin-mcps` do not stop them.
+ */
+const FIXED_SETTINGS = { connectors: false };
 
 /**
  * Turns off what the environment of a run could switch on (AC-1304.8):
@@ -54,6 +59,12 @@ async function writePrivate(path: string, data: object): Promise<void> {
   await writeFile(path, JSON.stringify(data), { mode: 0o600 });
 }
 
+/** The values of these keys in a JSON file of the user. A key that the file does not have is left out. */
+async function copiedKeys(ctx: IsolationContext, path: string, keys: readonly string[]): Promise<Record<string, unknown>> {
+  const data = await readObject(ctx, path);
+  return Object.fromEntries(keys.filter((key) => data[key] !== undefined).map((key) => [key, data[key]]));
+}
+
 /**
  * Makes the config folder of the run (`COPILOT_HOME`, AC-1304.9). The CLI then finds no MCP servers, hooks, skills, agents,
  * instructions, plugins, trusted folders or saved permissions of the user. Only the keys above are copied.
@@ -62,11 +73,10 @@ async function writeConfigFolder(ctx: IsolationContext, env: Record<string, stri
   const own = env.COPILOT_HOME;
   const user = own === undefined || own === '' ? join(ctx.paths.home, '.copilot') : own;
   await mkdir(home, { mode: 0o700 });
-  for (const [file, keys] of [['config.json', LOGIN_KEYS], ['settings.json', SETTINGS_KEYS]] as const) {
-    const data = await readObject(ctx, join(user, file));
-    const kept = keys.filter((key) => data[key] !== undefined);
-    if (kept.length > 0) await writePrivate(join(home, file), Object.fromEntries(kept.map((key) => [key, data[key]])));
-  }
+  const login = await copiedKeys(ctx, join(user, 'config.json'), LOGIN_KEYS);
+  if (Object.keys(login).length > 0) await writePrivate(join(home, 'config.json'), login);
+  const settings = await copiedKeys(ctx, join(user, 'settings.json'), SETTINGS_KEYS);
+  await writePrivate(join(home, 'settings.json'), { ...settings, ...FIXED_SETTINGS });
 }
 
 /**

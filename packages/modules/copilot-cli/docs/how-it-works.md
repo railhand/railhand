@@ -55,7 +55,7 @@ The module calls `copilot` with an argument list and no shell. The first part is
 ```text
 -p "Read <runDir>/prompt.md and follow the instructions in it." --add-dir <runDir> --output-format json --no-ask-user
 --max-ai-credits <n> --usage-output-file <runDir>/copilot-usage.json --disable-builtin-mcps
---excluded-tools=lsp,task,run_dynamic_workflow,dynamic_workflows_manage,lexical_code_search,semantic_code_search
+--excluded-tools=lsp,task,run_dynamic_workflow,dynamic_workflows_manage,lexical_code_search,semantic_code_search,session_store_sql
 --sync-session=off
 ```
 
@@ -105,7 +105,7 @@ Legend: green is the module, yellow is a folder or a file, pink is the agent and
 
 | Variable | Value | Why |
 |---|---|---|
-| `COPILOT_HOME` | a new folder below `<workDir>/modules/copilot-cli/runs/` | No MCP servers, hooks, skills, agents, instructions, plugins, trusted folders or sessions of the user |
+| `COPILOT_HOME` | a new folder below `<workDir>/modules/copilot-cli/runs/` | No MCP servers, hooks, skills, agents, instructions, plugins, trusted folders, sessions or connectors of the user |
 | `COPILOT_ALLOW_ALL` | `false` | The value `true` trusts the folder, and then hooks, MCP servers and plugins of the checkout run |
 | `COPILOT_DISABLE_LOGIN_SHELL_ENV` | `1` | The login shell brings variables of your profile to the agent and puts the real `git` first |
 | `GITHUB_COPILOT_PROMPT_MODE_EXTENSIONS` | `false` | Extensions of a project are JavaScript files that the CLI runs |
@@ -115,12 +115,13 @@ The excluded tools are these:
 - `lsp` starts the command of `.github/lsp.json`, also without the shell tool.
 - `task` and the two workflow tools start custom agents. An agent of the checkout can name `mcp-servers`.
 - The two code search tools search GitHub with your sign-in.
+- `session_store_sql` reads your past sessions in the cloud, of every repository, with your sign-in and without a permission.
 
-The built-in MCP servers are off too. The CLI copies the session history to your GitHub account by default, so each run has `--sync-session=off`. A config cannot remove these flags with `copilotCli.toolFlags`.
+The built-in MCP servers are off too. The connectors of your GitHub account are also off, because the `settings.json` of the run has `connectors: false`. The CLI copies the session history to your GitHub account by default, so each run has `--sync-session=off`. A config cannot remove these flags with `copilotCli.toolFlags`.
 
 A run in the checkout still loads the instructions and the skills of that repository, because they are files of your team. The CLI does not trust the folder, so it runs no hooks, MCP servers or plugins of it.
 
-The module copies into the new config folder only `loggedInUsers`, `lastLoggedInUser` and `authTokens` of your `config.json`, and `proxyUrl`, `proxyKerberosServicePrincipal`, `deniedUrls` and `autoUpdate` of your `settings.json`. Your own folder is `COPILOT_HOME` of the run environment, else `~/.copilot`. The module never changes it. For a review request it also writes `permissions-config.json`, which lets the file tools read the checkout and loads nothing from it.
+The module copies into the new config folder only `loggedInUsers`, `lastLoggedInUser` and `authTokens` of your `config.json`, and `proxyUrl`, `proxyKerberosServicePrincipal`, `deniedUrls` and `autoUpdate` of your `settings.json`. It adds `connectors: false` to that file. Your own folder is `COPILOT_HOME` of the run environment, else `~/.copilot`. The module never changes it. For a review request it also writes `permissions-config.json`, which lets the file tools read the checkout and loads nothing from it.
 
 These facts were checked with the CLI 1.0.129. Linux and Windows were not checked.
 

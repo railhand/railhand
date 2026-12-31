@@ -9,7 +9,7 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 ## Boundaries
 
 - Skills come from `COPILOT_SKILLS_DIRS` (D-13). The module has the `costReport` capability (D-12): the cost comes from the usage file of the CLI (`--usage-output-file`, `src/usage.ts`).
-- Every run is isolated (`src/isolation.ts`, D-127): its own `COPILOT_HOME`, the excluded tools and the fixed variables. Never remove one of them without a real run that proves the CLI no longer needs it. A review request never starts in its checkout.
+- Every run is isolated (`src/isolation.ts`, D-127): its own `COPILOT_HOME`, the excluded tools, the fixed settings and the fixed variables. Never remove one of them without a real run that proves the CLI no longer needs it. A review request never starts in its checkout.
 - Read-only runs rely on `--deny-tool shell` and on the read-only guard of the engine (D-31). Never remove the guard assumption. The config key `copilotCli.toolFlags` can replace the flags of a profile (D-86), and the guard still applies.
 - The keys `copilotCli.authPatterns` and `copilotCli.transientPatterns` only add error texts. The built-in rules stay in the code.
 - A new fact about the CLI needs a recorded run or a `--help` check first. Say in the docs what is checked and what is not. Not checked: a login by token variable alone, a real 429 or 5xx, and an edit run with real tools in 1.0.122.
