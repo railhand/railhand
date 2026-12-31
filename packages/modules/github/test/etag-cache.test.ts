@@ -55,6 +55,15 @@ test('TC-1214 a changed resource gives a new ETag and the new body', async (t) =
   assert.equal((await host.readPullRequest(REPO, 7)).title, 'Title v2');
 });
 
+test('TC-1214 an answer over 500,000 characters is not kept, so the next read asks for the whole body again', async (t) => {
+  const pull = JSON.parse(await readFile(fixture('pull-draft.json'), 'utf8')) as object;
+  const big = etagRoute(`${PULLS}/7`, () => ({ json: { ...pull, body: 'x'.repeat(500_001) } }));
+  const { host, server } = await makeHost(t, [big, ...pullRoutes().slice(1)]);
+  await host.readPullRequest(REPO, 7);
+  await host.readPullRequest(REPO, 7);
+  assert.deepEqual(server.requestsTo('GET', `${PULLS}/7`).map((request) => request.headers['if-none-match']), [undefined, undefined]);
+});
+
 test('TC-1215 repoInfo is read once in 5 minutes, and again after that', async (t) => {
   const clock = fixedClock('2026-10-28T10:00:00Z');
   const { host, server } = await makeHost(
@@ -81,11 +90,18 @@ function brokenAnswer(): Response {
   return new Response(new ReadableStream({ start: (controller) => { controller.error(new TypeError('terminated')); } }));
 }
 
-test('a broken answer body is a transient OrchError', async (t) => {
+test('TC-1218 a broken answer body is a transient OrchError', async (t) => {
   const { host, ctx } = await makeHost(t, []);
   ctx.http = { ...ctx.http, request: () => Promise.resolve(brokenAnswer()), text: () => brokenAnswer().text() };
   const transient = (error: Error & { kind?: string }): boolean => error.name === 'OrchError' && error.kind === 'transient' && !error.message.includes('per_page');
   await assert.rejects(host.listReviews(REPO, 7), transient);
   const check = { id: '4', name: 'build', status: 'completed' as const, url: 'https://github.com/o/r/actions/runs/9001/job/4', source: 'check-run' as const };
   await assert.rejects(host.readCheckLog(REPO, check, 10), transient);
+});
+
+test('TC-1218 a list is read for at most 100 pages', async (t) => {
+  const endless: FakeHttpRoute = { method: 'GET', path: `${PULLS}/7/reviews`, reply: (request) => ({ json: [], headers: { link: nextLink(request, Number(request.query.page ?? '1') + 1) } }) };
+  const { host, server } = await makeHost(t, [endless]);
+  assert.deepEqual(await host.listReviews(REPO, 7), []);
+  assert.equal(server.requests.length, 100);
 });

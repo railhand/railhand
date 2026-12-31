@@ -122,7 +122,7 @@ test('TC-1211 the body of the second call ends with the hidden marker when nothi
   assert.equal(sent.body, `Review text\n\n- \`src/greeting.ts:2\`: Validate the name.\n- \`src/server.ts:4\`: Rename this.\n\n${HIDDEN}`);
 });
 
-test('listReviews gives the submitted reviews with id, author, body and time, and skips pending ones', async (t) => {
+test('TC-1216 listReviews gives the submitted reviews with id, author, body and time, and skips pending ones', async (t) => {
   const { host } = await makeHost(t, [fixtureRoute('GET', REVIEWS, 'reviews-list.json')]);
   const reviews = await host.listReviews(REPO, 7);
   assert.deepEqual(
