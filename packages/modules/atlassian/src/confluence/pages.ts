@@ -21,6 +21,8 @@ export interface PageRef {
   version: number;
   prop?: PageProp;
   propVersion?: number;
+  /** Set when the property has a `schemaVersion` above 1. Such a page is not a page without a mark (D-20). */
+  newer?: { schemaVersion: number; key?: unknown };
 }
 
 interface RawPage {
@@ -38,15 +40,35 @@ interface RawList {
 
 const CONTENT = '/rest/api/content';
 
-function refOf(raw: RawPage): PageRef {
-  const property = raw.metadata?.properties?.[PROPERTY_KEY];
+type RawProperty = NonNullable<NonNullable<RawPage['metadata']>['properties']>[string];
+
+/** What the property `railhand-key` says: a mark of this version, a mark of a newer one, or nothing. */
+function markOf(property: RawProperty | undefined): Pick<PageRef, 'prop' | 'propVersion' | 'newer'> {
   const value = property?.value as Partial<PageProp> | undefined;
-  const ref: PageRef = { id: raw.id, title: raw.title, version: raw.version?.number ?? 1 };
-  if (value?.schemaVersion === 1 && typeof value.key === 'string' && value.role !== undefined) {
-    ref.prop = value as PageProp;
-    ref.propVersion = property?.version?.number ?? 1;
-  }
-  return ref;
+  const schemaVersion: unknown = value?.schemaVersion;
+  if (typeof schemaVersion === 'number' && schemaVersion > 1) return { newer: { schemaVersion, key: value?.key } };
+  if (value?.schemaVersion !== 1 || typeof value.key !== 'string' || value.role === undefined) return {};
+  return { prop: value as PageProp, propVersion: property?.version?.number ?? 1 };
+}
+
+function refOf(raw: RawPage): PageRef {
+  return { id: raw.id, title: raw.title, version: raw.version?.number ?? 1, ...markOf(raw.metadata?.properties?.[PROPERTY_KEY]) };
+}
+
+/**
+ * Stops with a `permanent` error when a page of this story was written by a newer version, so it is never adopted,
+ * read as missing or overwritten (AC-1808.6). The page belongs to the story by the key of its property, or by the
+ * title that would be adopted. A newer page of another story does not stop this one.
+ */
+export function requireKnownVersion(session: JiraSession, pages: readonly PageRef[], key: string, title?: string): void {
+  const page = pages.find((entry) => entry.newer !== undefined && (entry.newer.key === key || entry.title === title));
+  if (page?.newer === undefined) return;
+  const { schemaVersion } = page.newer;
+  throw session.ctx.error(
+    'permanent',
+    `The property ${PROPERTY_KEY} of the Confluence page ${page.id} ("${page.title}") has schemaVersion ${String(schemaVersion)}. This module reads version 1. Update railhand.`,
+    { pageId: page.id, property: PROPERTY_KEY, schemaVersion },
+  );
 }
 
 /** The pages under a parent page, with their `railhand-key` property. It follows the paging of Confluence. */
@@ -126,6 +148,7 @@ async function writeProperty(session: JiraSession, id: string, value: PageProp, 
  * A page with the same content gets no new version. Returns the page ID.
  */
 export async function upsertPage(session: JiraSession, input: UpsertInput): Promise<string> {
+  requireKnownVersion(session, input.siblings, input.mark.key, input.title);
   const existing = findExisting(input);
   const value: PageProp = { schemaVersion: 1, ...input.mark, contentHash: hashOf(input.title, input.body) };
   const storage = { storage: { value: input.body, representation: 'storage' } };

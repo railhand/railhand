@@ -69,6 +69,7 @@ The second tracker setup, for Jira Cloud and Confluence Cloud of any site. Site 
 - AC-1808.3 `readReview` SHALL read the status of the root page and return `approved` for `confluence.status.approved` (default "Approved"), `changes-requested` for `confluence.status.changes` (default "Changes requested"), else `pending`, plus the footer and inline comments of all spec pages. Resolved comments SHALL be left out. An inline comment starts with the text that it marks.
 - AC-1808.4 AT start and in `check-workflow` THE adapter SHALL check that the three status names exist in the space (D-23).
 - AC-1808.5 `startNewReview` SHALL set the status of the root page back to `confluence.status.review`. `readReview` and `startNewReview` of a story that was never published SHALL fail with kind `permanent`.
+- AC-1808.6 A page whose property `railhand-key` has a `schemaVersion` above 1 SHALL NOT count as a page without the property. WHEN such a page has the story key in its property, or the title of a page that `publishSpec` is about to write, THE module SHALL fail with kind `permanent` that names the page, and SHALL NOT write it (D-20, D-153).
 
 #### FR-1809 Authentication
 - AC-1809.1 `api-token` SHALL use basic auth with `emailEnv` and `tokenEnv`, and a scoped token SHALL use `https://api.atlassian.com/ex/jira/{cloudId}` and `.../ex/confluence/{cloudId}` as base URLs. `api-token` SHALL take the cloud ID from `atlassian.auth.cloudId` of the config and SHALL NOT call `accessible-resources`: without `cloudId` it uses `siteUrl` (a normal, unscoped token). `accessible-resources` applies to the OAuth methods only: `oauth2-3lo` calls it once at login, and `oauth2-client-credentials` calls it when `cloudId` is not set. WHEN that answer is not a list of sites with a text `id` and a text `url`, THE module SHALL fail with a `permanent` error (D-53).
@@ -249,6 +250,7 @@ The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Cl
 | TC-1831 | AC-1802.4 | a bad property (a `schemaVersion` of 2, or a wrong shape) on one issue, a good start or story on another, and a part of the bad story | `findStarts`, `listChanged` and `listActive`, and `findStarts` with a Jira error that is not about the property | the bad issues are skipped with a `warn` line that has the issue and the property, the other issues are returned, no write is made, and the other error is still thrown |
 | TC-1832 | AC-1806.1 | bold inside bold, italic inside italic and strike inside strike, also in a list item | convert to ADF | one text node with one mark of each type |
 | TC-1833 | AC-1809.2 | Linux, a fake `xdg-open` that runs the "browser" in the foreground, and one that starts it in the background and ends | `atlassian login` | the login ends with exit 0 and no message, the browser process still runs, and `ctx.exec` is not used |
+| TC-1834 | AC-1808.6 | published pages of a story, then a `schemaVersion` of 2 in the property of the root page or of a part page, with and without the story key | publish, read, new review, and publish of another story | `permanent` with the page ID and no write of the story. The other story is published |
 | TC-1835 | AC-1807.3 | a fake Jira and Confluence that answer 502 to one write that is not idempotent, and 409 to a page update | the write | one request with `retries: 0`, and the error is `transient` |
 
 ## 5. Traceability
@@ -262,7 +264,7 @@ The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Cl
 | FR-1805 | TC-1810 (T-25), TC-1816 (T-25), TC-1817 (T-26), TC-1819, TC-1820 | T-25, T-26 |
 | FR-1806 | TC-1811 (T-25, T-26), TC-1832 (T-25) | T-25 (ADF), T-26 (storage format) |
 | FR-1807 | TC-1812 (T-25), TC-1835 (T-25, T-26) | T-25, T-26 |
-| FR-1808 | TC-1813, TC-1818 | T-26 |
+| FR-1808 | TC-1813, TC-1818, TC-1834 | T-26 |
 | FR-1809 | TC-1814 (T-25, T-26, T-32), TC-1833 (T-26) | T-25 (`api-token`), T-26 (`oauth2-3lo`), T-32 (`oauth2-client-credentials`) |
 | FR-1810 | TC-1815, TC-1821 | T-25 |
 | FR-1811 | TC-1822 to TC-1830 | T-50 |

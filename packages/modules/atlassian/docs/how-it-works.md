@@ -181,6 +181,7 @@ The engine can repeat an action, so each write must be safe to repeat.
 - The module never sets the answered status and never deletes a Confluence page. A part that a later spec drops keeps its page.
 - The module never removes a link that a person made.
 - A property with a `schemaVersion` above 1, or with an unknown shape, is a `permanent` error. The module never treats such an issue as new and never overwrites it. The poll skips such an issue and writes a warning. `load` of that story still fails until a person fixes the property.
+- A Confluence page of the story with a `railhand-key` property of a `schemaVersion` above 1 is a `permanent` error. The module never adopts or overwrites such a page.
 - A part slug must match `^[a-z0-9][a-z0-9-]{0,62}$`, because it comes from an agent result.
 - A link or an image in a Jira text keeps its link only for `http`, `https` and `mailto`. Other targets become plain text.
 - The browser login uses a random `state` value and a server on `127.0.0.1` that stops after the login. The browser program gets only a short list of environment variables.

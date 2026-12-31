@@ -3,7 +3,7 @@ import { test, type TestContext } from 'node:test';
 import type { DocsStore, ModuleCommand } from '@railhand/core-api';
 import { buildSpecFiles } from '@railhand/core-testkit';
 import provider from '../src/index.ts';
-import { FakeConfluence } from './fake-confluence.ts';
+import { FakeConfluence, type FakePage } from './fake-confluence.ts';
 import { FakeJira } from './fake-jira.ts';
 import { makeModule, type Made } from './helpers.ts';
 
@@ -181,6 +181,52 @@ test('TC-1813 an index without a heading gives the root title with the word Spec
   const { docs } = await makeDocs(t, fake);
   await docs.publishSpec(KEY, buildSpecFiles({ index: 'Text without a heading.\n' }));
   assert.ok(fake.byTitle('PAY-1: Spec'), fake.made().map((page) => page.title).join(', '));
+});
+
+/** Gives the property of a page the version of a later module. */
+function makeNewer(page: FakePage | undefined, keepKey = true): FakePage {
+  assert.ok(page);
+  const property = page.properties.get('railhand-key');
+  assert.ok(property);
+  const { key, ...rest } = property.value as { key: string };
+  property.value = { ...rest, ...(keepKey ? { key } : {}), schemaVersion: 2 };
+  return page;
+}
+
+function refusesPage(page: FakePage): (error: Error & { kind?: string }) => boolean {
+  return (error) => error.kind === 'permanent' && error.message.includes(page.id) && error.message.includes('schemaVersion 2');
+}
+
+test('TC-1834 a page of a newer version stops publish and review of its story and is never written', async (t) => {
+  const fake = new FakeConfluence();
+  const { docs, server } = await makeDocs(t, fake);
+  await docs.publishSpec(KEY, buildSpecFiles());
+  const root = makeNewer(fake.byTitle('PAY-1: Spec'));
+  const writes = (): number => server.requests.filter((request) => request.method !== 'GET').length;
+  const before = writes();
+  const changed = buildSpecFiles({ index: '# Spec\n\nChanged.\n' });
+  await assert.rejects(docs.publishSpec(KEY, changed), refusesPage(root));
+  await assert.rejects(docs.readReview(KEY), refusesPage(root));
+  await assert.rejects(docs.startNewReview(KEY), refusesPage(root));
+  assert.equal(writes(), before);
+  // Another story under the same base page is not stopped.
+  await docs.publishSpec('PAY-2', buildSpecFiles({ index: '# PAY-2 Other\n' }));
+});
+
+test('TC-1834 a newer page without the story key is found by its title, and a newer part page stops the review', async (t) => {
+  const fake = new FakeConfluence();
+  const { docs } = await makeDocs(t, fake);
+  await docs.publishSpec(KEY, buildSpecFiles());
+  const root = makeNewer(fake.byTitle('PAY-1: Spec'), false);
+  const body = root.body;
+  await assert.rejects(docs.publishSpec(KEY, buildSpecFiles({ index: '# Spec\n\nChanged.\n' })), refusesPage(root));
+  assert.equal(root.body, body);
+
+  const other = new FakeConfluence();
+  const second = await makeDocs(t, other);
+  await second.docs.publishSpec(KEY, buildSpecFiles());
+  const part = makeNewer(other.byTitle('PAY-1 part 01: Add endpoint'));
+  await assert.rejects(second.docs.readReview(KEY), refusesPage(part));
 });
 
 test('TC-1811 an HTML comment of the orchestrator, such as the marker of a decision, is not shown on a Confluence page', async (t) => {
