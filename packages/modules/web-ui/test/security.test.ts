@@ -100,7 +100,7 @@ test('TC-1705 web.host other than 127.0.0.1 in local mode stops the start', asyn
   for (const host of ['0.0.0.0', 'localhost', '192.168.1.5', '::1']) {
     const config = provider.configSchema.parse({ web: { host } });
     await assert.rejects(() => provider.create(config, ctx), /web\.host must be 127\.0\.0\.1 in local mode/, host);
-    const ui = new WebUiServer({ web: WebBlockSchema.parse({ host, port: 0 }), mode: 'local', clock: ctx.clock, logger: ctx.logger, notifier: new WebNotifier(ctx.clock) });
+    const ui = new WebUiServer({ web: WebBlockSchema.parse({ host, port: 0 }), mode: 'local', clock: ctx.clock, logger: ctx.logger, notifier: new WebNotifier(ctx.clock), isOrchError });
     await assert.rejects(() => ui.start(new FakeControlApi(), new FakeAuthProvider()), /web\.host must be 127\.0\.0\.1/);
   }
   const ok = await provider.create(provider.configSchema.parse({ web: { port: 0 } }), ctx);
@@ -112,11 +112,11 @@ test('TC-1706 service mode with auth none stops the start with a message', async
   const config = provider.configSchema.parse({ web: { auth: 'none', publicUrl: 'https://orch.yourcompany.example', sessionSecretEnv: 'WEB_SECRET' } });
   await assert.rejects(() => provider.create(config, ctx), /web\.auth "none" is allowed only in local mode/);
   const web = WebBlockSchema.parse({ auth: 'none', port: 0, publicUrl: 'https://orch.yourcompany.example', sessionSecretEnv: 'WEB_SECRET' });
-  const ui = new WebUiServer({ web, mode: 'service', clock: ctx.clock, logger: ctx.logger, notifier: new WebNotifier(ctx.clock), secret: 'x'.repeat(40) });
+  const ui = new WebUiServer({ web, mode: 'service', clock: ctx.clock, logger: ctx.logger, notifier: new WebNotifier(ctx.clock), isOrchError, secret: 'x'.repeat(40) });
   await assert.rejects(() => ui.start(new FakeControlApi(), new FakeAuthProvider()), /only in local mode/);
   // A provider "none" with web.auth ldap is refused too.
   const ldap = WebBlockSchema.parse({ auth: 'ldap', port: 0, publicUrl: 'https://orch.yourcompany.example', sessionSecretEnv: 'WEB_SECRET' });
-  const second = new WebUiServer({ web: ldap, mode: 'service', clock: ctx.clock, logger: ctx.logger, notifier: new WebNotifier(ctx.clock), secret: 'x'.repeat(40) });
+  const second = new WebUiServer({ web: ldap, mode: 'service', clock: ctx.clock, logger: ctx.logger, notifier: new WebNotifier(ctx.clock), isOrchError, secret: 'x'.repeat(40) });
   await assert.rejects(() => second.start(new FakeControlApi(), new FakeAuthProvider()), /only in local mode/);
 });
 
@@ -145,7 +145,7 @@ test('without the web block no adapter is made and no server starts', async () =
 
 test('stop closes the server and start cannot run twice', async () => {
   const ctx = await testModuleContext({ mode: 'local', moduleId: 'web-ui' });
-  const ui = new WebUiServer({ web: WebBlockSchema.parse({ port: 0 }), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), logger: ctx.logger, notifier: new WebNotifier(ctx.clock) });
+  const ui = new WebUiServer({ web: WebBlockSchema.parse({ port: 0 }), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), logger: ctx.logger, notifier: new WebNotifier(ctx.clock), isOrchError });
   const first = await ui.start(new FakeControlApi(), new FakeAuthProvider());
   assert.match(first.url, /^http:\/\/127\.0\.0\.1:\d+$/);
   await assert.rejects(() => ui.start(new FakeControlApi(), new FakeAuthProvider()), /already running/);
@@ -158,7 +158,7 @@ test('stop closes the server and start cannot run twice', async () => {
 test('TC-1706 the port in use gives an error', async (t) => {
   const h = await startHarness(t);
   const ctx = await testModuleContext({ mode: 'local' });
-  const ui = new WebUiServer({ web: WebBlockSchema.parse({ port: h.port }), mode: 'local', clock: ctx.clock, logger: ctx.logger, notifier: new WebNotifier(ctx.clock) });
+  const ui = new WebUiServer({ web: WebBlockSchema.parse({ port: h.port }), mode: 'local', clock: ctx.clock, logger: ctx.logger, notifier: new WebNotifier(ctx.clock), isOrchError });
   await assert.rejects(() => ui.start(new FakeControlApi(), new FakeAuthProvider()), /EADDRINUSE/);
 });
 

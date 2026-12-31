@@ -6,7 +6,6 @@ import { sendJson } from './headers.ts';
 import { isFor, type WebNotifier } from './notifier.ts';
 import { roleAllows, roleOf, type WebAction } from './permissions.ts';
 import type { WebBlock } from './config.ts';
-import { isOrchErrorShape } from './orch-error.ts';
 import type { Session, SessionManager } from './session.ts';
 
 /** One line of the audit log (AC-1705.2). */
@@ -37,6 +36,8 @@ export interface ApiEnv {
   trustedProxies?: WebBlock['trustedProxies'];
   /** Hides secrets in an error text before it is cut (AC-804.5). */
   mask?: (text: string) => string;
+  /** `ctx.isOrchError`: the text of such an error may reach the page (D-46). */
+  isOrchError: (value: unknown) => boolean;
   audit(event: AuditEvent): void;
 }
 
@@ -165,7 +166,7 @@ async function change(call: ApiCall, action: WebAction, target: string | undefin
   } catch (error) {
     const detail = userMessage(error, env.mask);
     env.audit({ ...base, ok: false, detail });
-    throw new HttpError(400, isOrchErrorShape(error) ? detail : 'The action failed');
+    throw new HttpError(400, env.isOrchError(error) ? detail : 'The action failed');
   }
 }
 

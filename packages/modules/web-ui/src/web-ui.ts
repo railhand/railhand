@@ -16,6 +16,8 @@ export interface WebUiOptions {
   logger: ModuleLogger;
   /** Hides secrets in an error text before it is cut (AC-804.5). */
   mask?: (text: string) => string;
+  /** `ctx.isOrchError`: the text of such an error is meant for people and reaches the page (D-46). */
+  isOrchError: (value: unknown) => boolean;
   notifier: WebNotifier;
   /** The session secret from `web.sessionSecretEnv`, when set. */
   secret?: string;
@@ -86,6 +88,7 @@ export class WebUiServer implements WebUi {
       notifier,
       files,
       logger,
+      isOrchError: this.#options.isOrchError,
       ...(this.#options.mask === undefined ? {} : { mask: this.#options.mask }),
       clock,
       ...roles,

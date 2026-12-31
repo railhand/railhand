@@ -5,7 +5,6 @@ import { addressOf } from './client-address.ts';
 import { originOf, type Origins } from './csrf.ts';
 import { sendRedirect, sendText } from './headers.ts';
 import { continuePage, loginFormPage, messagePage } from './login-page.ts';
-import { isOrchErrorShape } from './orch-error.ts';
 import type { SessionManager } from './session.ts';
 
 const HTML = 'text/html; charset=utf-8';
@@ -18,6 +17,8 @@ export interface LoginEnv {
   logger: ModuleLogger;
   /** Hides secrets in an error text before it is cut (AC-804.5). */
   mask?: (text: string) => string;
+  /** `ctx.isOrchError`: the text of such an error may reach the page (D-46). */
+  isOrchError: (value: unknown) => boolean;
   /** The `web.trustedProxies` list (AC-1705.4). */
   trustedProxies?: readonly string[];
 }
@@ -54,7 +55,7 @@ function failureText(error: unknown, env: LoginEnv): string {
 
 /** The text for the user. Only the text of an `OrchError` is shown. */
 function shownText(error: unknown, env: LoginEnv): string {
-  return isOrchErrorShape(error) ? failureText(error, env) : 'The login failed';
+  return env.isOrchError(error) ? failureText(error, env) : 'The login failed';
 }
 
 /** A logged-in user: sets the session cookie and removes the login cookie. */
