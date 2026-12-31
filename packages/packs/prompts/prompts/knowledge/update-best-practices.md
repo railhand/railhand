@@ -1,6 +1,6 @@
 ---
 id: update-best-practices
-version: 2
+version: 3
 description: Updates the best-practices files of one technology from public sources
 role: architect
 skills: []
@@ -37,6 +37,8 @@ The current file for this line (it may be empty):
 3. Write each rule as a block with an ID, the rule in full, and a short good and a short bad example:
    - IDs in `common.md` look like `BP-KOTLIN-001`. IDs in a line file look like `BP-<TECH>-<LINE>-NNN`. Follow the style of the IDs in the current file.
    - Keep the IDs of rules that stay. Give a new rule the next free ID.
+   - Never reuse the ID of a removed rule, and never change the topic of a rule ID, because a team replaces a rule by its ID. For advice on another topic, remove the old rule and give the new rule the next free ID.
+   - Name each removed ID in the `## Change log`, so that nobody uses it again.
 4. Each rule file has YAML front matter with `technology` and `updated`. The orchestrator sets the real value of `updated`. A rule file has a `## Rules` section and a `## Change log` section.
    When a new version line or a new release appears, also update `index.md` (`lines`, `latest` and `checked`).
 5. Write in your own words. Do not copy long text from a page.
@@ -44,6 +46,7 @@ The current file for this line (it may be empty):
 
 ## Rules for the files
 
+- Keep the files compact: `common.md` at most about 12 KB, a line file at most about 8 KB. When a file is near this size, shorten or remove a rule before you add one.
 - At most 20 KB for a file. The engine checks this limit before it saves. Do not write web links. Never write a secret.
 - When nothing new is found, return `changed: false` and `files: []`.
 

@@ -106,6 +106,8 @@
 # AC-2002.9 update-best-practices
 - { prompt: update-best-practices, ac: AC-2002.9, phrase: 'only public names and versions of technologies in search queries' }
 - { prompt: update-best-practices, ac: AC-2002.9, phrase: 'Never put code or internal names in a search query' }
+- { prompt: update-best-practices, ac: AC-2002.9, phrase: '`common.md` at most about 12 KB, a line file at most about 8 KB' }
+- { prompt: update-best-practices, ac: AC-2002.9, phrase: 'Never reuse the ID of a removed rule, and never change the topic of a rule ID' }
 
 # resolve-conflicts (validation M-2, listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9) (the sides of a rebase)
 - { prompt: resolve-conflicts, ac: AC-2002.2, phrase: 'The block between `<<<<<<< HEAD` and `=======` is the newest default branch' }
@@ -123,6 +125,13 @@
 
 # AC-503.4 analyze-repository JavaScript edition year (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: 'ECMAScript edition year' }
+
+# AC-503.4, AC-509.1 analyze-repository technology names, versions and order (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript`, `junit`, `android`, `angular`, `gradle`, `ktor`, `maven`, `micronaut`, `nodejs`, `quarkus`, `react` and `vue`' }
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: 'languages and frameworks first, then build tools and runtimes' }
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`android`: the `targetSdk` API level' }
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`nodejs`: the version of `engines.node`, `.nvmrc` or the base image' }
+- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`micronaut` and `quarkus`: the platform version' }
 
 # T-75 commands.install (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`install` installs the dependencies needed before the checks' }
