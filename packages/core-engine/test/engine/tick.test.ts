@@ -277,7 +277,7 @@ test('a knowledge step that a killed process left is known as a running unit, so
   assert.deepEqual(await scanRunningUnits(h.workDir), []);
 });
 
-test('a cancel ends in CANCELLED when the comment on the pull request fails, and the comment is tried once', async (t) => {
+test('TC-335 a cancel ends in CANCELLED when the comment on the pull request fails, and the comment is tried once', async (t) => {
   const h = await makeEngine(t);
   const pr = await h.host.openDraftPullRequest(REPO, { title: 't', body: 'b', head: 'ai/task-0001-01', base: 'main' });
   const part = buildPartRecord({ number: 1, state: 'BLOCKED', stateBefore: 'PR_REVIEW', subTaskKey: 'TASK-0001-01', branch: 'ai/task-0001-01', pr: { number: pr.number, url: pr.url } });
@@ -319,7 +319,7 @@ test('a Team Lead block whose tracker message fails does not run again in a loop
   assert.equal((await h.state.load(KEY))?.state, 'BLOCKED');
 });
 
-test('a failed status write of a cancelled story is not repeated in a loop, and it is done when the tracker is back', async (t) => {
+test('TC-369 a failed status write of a cancelled story is not repeated in a loop, and it is done when the tracker is back', async (t) => {
   const h = await makeEngine(t);
   await h.addStory(buildRecord('BLOCKED', { stateBefore: 'ANALYZING' }));
   const write = h.tracker.setStatus.bind(h.tracker);

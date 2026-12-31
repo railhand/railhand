@@ -640,7 +640,7 @@ test('a trailer of the same unit ID in the default branch does not stop the comm
   assert.equal((await gitOut(h, 'status', '--porcelain')).trim(), '');
 });
 
-test('a continue with markers in a conflicted file returns the file and commits nothing', async (t) => {
+test('TC-333 a continue with markers in a conflicted file returns the file and commits nothing', async (t) => {
   const h = await pushed(t, 'README.md', 'mine\n');
   await pushToDefault(h, 'README.md', 'theirs\n');
   await h.executor.execute([{ kind: 'rebase', storyKey: KEY, part: 1, step: 'start', round: 1 }]);

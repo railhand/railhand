@@ -31,7 +31,7 @@ async function started(t: TestContext): Promise<Harness> {
 const statuses = (h: Harness): unknown[] => h.tracker.calls.of('setStatus').map((call) => call.args[1]);
 const cleared = (h: Harness): number => h.tracker.calls.of('clearRequest').length;
 
-test('a status write that failed is sent again at a later tick', async (t) => {
+test('TC-369 a status write that failed is sent again at a later tick', async (t) => {
   const h = await started(t);
   failStatus(h);
   const report = await h.executor.execute([change('BLOCKED', 'The same failure', 'k1')]);
@@ -48,7 +48,7 @@ test('a status write that failed is sent again at a later tick', async (t) => {
   assert.deepEqual((await h.tick(KEY)).actions, []);
 });
 
-test('a resume request is cleared after the status write that failed was done, not before', async (t) => {
+test('TC-369 a resume request is cleared after the status write that failed was done, not before', async (t) => {
   const h = await started(t);
   await h.executor.execute([change('BLOCKED', 'a limit', 'k1')]);
   h.tracker.pushSignal(KEY, { kind: 'resume', at: h.clock.now().toISOString() });
@@ -63,7 +63,7 @@ test('a resume request is cleared after the status write that failed was done, n
   assert.deepEqual((await h.record(KEY)).due, []);
 });
 
-test('a used resume request does not resume a later block, and a new resume does', async (t) => {
+test('TC-369 a used resume request does not resume a later block, and a new resume does', async (t) => {
   const h = await started(t);
   await h.executor.execute([change('BLOCKED', 'a limit', 'k1')]);
   h.tracker.pushSignal(KEY, { kind: 'resume', at: h.clock.now().toISOString() });
@@ -85,7 +85,7 @@ test('a used resume request does not resume a later block, and a new resume does
   assert.equal((await h.record(KEY)).state, 'ANALYZING');
 });
 
-test('a failed status write of a sub-task is sent again with the status of the part', async (t) => {
+test('TC-369 a failed status write of a sub-task is sent again with the status of the part', async (t) => {
   const h = await setupStory(t, 'IMPLEMENTING', [partOf(1, { state: 'CODING' })]);
   failStatus(h);
   await h.executor.execute([{ kind: 'set-part-state', storyKey: KEY, part: 1, to: 'BLOCKED', stateBefore: 'CODING', reason: 'the gates failed', idempotencyKey: 'p1' }]);
@@ -96,7 +96,7 @@ test('a failed status write of a sub-task is sent again with the status of the p
   assert.deepEqual(record.due, []);
 });
 
-test('a used resume request does not resume a part that blocked after it', async (t) => {
+test('TC-369 a used resume request does not resume a part that blocked after it', async (t) => {
   const record = buildRecord('IMPLEMENTING', { parts: [partOf(1, { state: 'BLOCKED', stateBefore: 'CODING' })] });
   record.due = [{ unit: `${KEY}:used-request`, time: '2026-10-28T10:00:00.000Z' }, { unit: `${KEY}-01:blocked-later`, time: '2026-10-28T10:00:00.000Z' }];
   const h = await makeHarness(t);
@@ -108,7 +108,7 @@ test('a used resume request does not resume a part that blocked after it', async
   assert.ok(!actions.some((action) => action.kind === 'set-part-state' && action.reason === 'resume'));
 });
 
-test('a removed sub-task keeps no open status write, so a later sync cannot reopen it', async (t) => {
+test('TC-369 a removed sub-task keeps no open status write, so a later sync cannot reopen it', async (t) => {
   const h = await setupStory(t, 'IMPLEMENTING', [partOf(1, { state: 'CODING' })]);
   failStatus(h);
   await h.executor.execute([{ kind: 'set-part-state', storyKey: KEY, part: 1, to: 'BLOCKED', stateBefore: 'CODING', reason: 'the gates failed', idempotencyKey: 'p1' }]);
@@ -117,7 +117,7 @@ test('a removed sub-task keeps no open status write, so a later sync cannot reop
   assert.deepEqual(h.executor.openStatusStories(), []);
 });
 
-test('a used resume request does not review a story again that was reviewed after it, when no status write worked', async (t) => {
+test('TC-369 a used resume request does not review a story again that was reviewed after it, when no status write worked', async (t) => {
   const h = await started(t);
   const reviewDone: Action = { kind: 'set-state', storyKey: KEY, to: 'REVIEWED', reason: 'review done', idempotencyKey: 'r1' };
   await h.executor.execute([reviewDone]);

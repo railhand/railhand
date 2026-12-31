@@ -71,6 +71,20 @@ test('TC-317 a dependency cycle after the review gives a fix-plan round', () => 
   assert.equal(must(actions, 'run-unit').promptId, 'fix-plan');
 });
 
+test('TC-317 a dependency cycle at the fix round limit blocks the part and not the story', () => {
+  const plan1 = { plan: 'p', tasks: [task('T1', { touches: ['a.kt'] })] };
+  const counters = { gateRounds: cfg.limits.maxFixRounds, ciRounds: 0, botRounds: 0, rebaseRounds: 0, replans: 0 };
+  const record = storyWith('PLANNING', [part(1, 'PLAN_REVIEW', { counters }), part(2, 'PLANNED', { dependsOn: [1] })]);
+  const spec = buildSpec();
+  const first = spec.parts[0];
+  assert.ok(first !== undefined);
+  first.dependsOn = [2];
+  const obs = obsWith({ 1: { number: 1, plan: plan1 } }, { spec, outcomes: [partUnit(1, 'review-plan', { findings: [], summary: 's' })] });
+  const actions = decide(record, obs, cfg, NOW);
+  assert.equal(must(actions, 'set-part-state').to, 'BLOCKED');
+  assert.ok(!findAll(actions, 'set-state').some((action) => action.to === 'BLOCKED'));
+});
+
 test('TC-315 an approved changed spec: part 2 changed, part 3 removed, part 4 done, part 1 unchanged', () => {
   const spec = buildSpec({
     parts: [1, 2, 4].map((number) => ({ number, title: `Part ${String(number)}`, slug: `part-${String(number)}`, delivers: 'x', content: number === 2 ? 'new text' : `text ${String(number)}`, requirementIds: ['REQ-001'], acceptanceCriteriaIds: [], testCaseIds: [], dependsOn: [] })),

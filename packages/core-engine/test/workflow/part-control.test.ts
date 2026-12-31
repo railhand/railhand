@@ -132,7 +132,7 @@ test('resume resets the spec loop that was blocked before the limit', () => {
   assert.deepEqual(state.patch?.counters, { specFixRounds: 0 });
 });
 
-test('a resolve-conflicts run with a planProblem blocks the part and does not continue the rebase', () => {
+test('TC-333 a resolve-conflicts run with a planProblem blocks the part and does not continue the rebase', () => {
   const planProblem = { reason: 'the default branch removed the class that the plan changes', missing: ['PriceService'] };
   const conflict = partRebase(1, ['docs/api.md'], 1);
   const actions = decide(rebasing(1), obsWith({}, { outcomes: [conflict, partUnit(1, 'resolve-conflicts', { ...result, planProblem })] }), cfg, NOW);
