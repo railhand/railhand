@@ -173,7 +173,7 @@ test('TC-429 a file over the limit that gitleaks gets is named as not scanned', 
   assert.deepEqual(staged, { staged: [], skipped: ['big.bin'], failed: [] });
 });
 
-test('TC-439 a binary file adds no lines to the size of the diff, also after it is committed, changed or deleted', async (t) => {
+test('TC-439 a file that git tracks counts its lines also with a NUL byte, a new file with a binary name counts none', async (t) => {
   // Bytes like a PNG: NUL bytes and many line ends. Each file has other bytes, so git sees no rename.
   const image = (name: string): string => `\u0000PNG${`\u0000${name}\n`.repeat(1500)}`;
   const repo = await makeRepo(t, { 'src/A.kt': 'class A\n', 'old.png': image('old'), 'changed.png': image('changed') });
@@ -181,12 +181,28 @@ test('TC-439 a binary file adds no lines to the size of the diff, also after it 
   await writeFiles(repo, { 'logo.png': image('logo'), 'notes.txt': 'one\ntwo\n' });
   await runGit(['add', '-A'], { cwd: repo });
   await runGit(['commit', '-m', 'part'], { cwd: repo });
-  await writeFiles(repo, { 'changed.png': `${image('changed')}more\n` });
+  await writeFiles(repo, { 'changed.png': `${image('changed')}more\n`, 'new.PNG': image('new') });
   await rm(join(repo, 'old.png'));
   const diff = await collectDiff(repo, 'main');
-  assert.deepEqual(diff.files.map((file) => [file.path, file.addedCount, file.removedCount]).sort(), [['changed.png', 0, 0], ['logo.png', 0, 0], ['notes.txt', 2, 0], ['old.png', 0, 0]]);
-  // The lines stay, so the other checks still read them.
-  assert.ok((diff.files.find((file) => file.path === 'logo.png')?.added.length ?? 0) > 1000);
-  const gate = at(await runGates(await gateInput(t, repo, { gates: [5], plan: { part: 1, touches: ['*.png', 'notes.txt'], task: 't' } }), gateDeps({ exec: new FakeExec().fn })), 0);
-  assert.equal(gate.checks.find((entry) => entry.id === 'diff-size')?.status, 'PASSED', gate.reason);
+  assert.deepEqual(diff.files.map((file) => [file.path, file.addedCount, file.removedCount]).sort(), [['changed.png', 1, 0], ['logo.png', 1500, 0], ['new.PNG', 0, 0], ['notes.txt', 2, 0], ['old.png', 0, 1500]]);
+  // The lines of a tracked file stay, so the other checks still read them.
+  assert.equal(diff.files.find((file) => file.path === 'logo.png')?.added.length, 1500);
+  const gate = at(await runGates(await gateInput(t, repo, { gates: [5], plan: { part: 1, touches: ['*.png', '*.PNG', 'notes.txt'], task: 't' } }), gateDeps({ exec: new FakeExec().fn })), 0);
+  assert.equal(gate.checks.find((entry) => entry.id === 'diff-size')?.status, 'FAILED', gate.reason);
+});
+
+test('TC-442 a NUL byte takes no source or test file out of the checks of Gate 5, also a new one', async (t) => {
+  const code = 'const b = 1;\n'.repeat(600);
+  const repo = await makeRepo(t, { 'web/tracked.ts': 'const a = 1;\n' });
+  await writeFiles(repo, {
+    'web/tracked.ts': `${code}// \0\n`,
+    'web/new.ts': `// \0\n${code}`,
+    'web/new.test.ts': "// \0\ntest('a', (t) => t.skip());\n",
+    'web/large.test.ts': `// \0${'x'.repeat(1_100_000)}\nt.skip();\n`,
+  });
+  const diff = await collectDiff(repo, 'main');
+  assert.deepEqual(diff.files.map((file) => [file.path, file.addedCount, file.added.length]).sort(), [['web/large.test.ts', 2, 2], ['web/new.test.ts', 2, 2], ['web/new.ts', 601, 601], ['web/tracked.ts', 601, 601]]);
+  const gate = at(await runGates(await gateInput(t, repo, { gates: [5], plan: { part: 1, touches: ['web/'], task: 't' } }), gateDeps({ exec: new FakeExec().fn })), 0);
+  assert.equal(gate.checks.find((entry) => entry.id === 'diff-size')?.status, 'FAILED', gate.reason);
+  assert.deepEqual(gate.violations?.filter((entry) => entry.rule === 'test-skip').map((entry) => entry.path).sort(), ['web/large.test.ts', 'web/new.test.ts']);
 });

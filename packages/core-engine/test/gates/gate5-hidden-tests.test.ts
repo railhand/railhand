@@ -97,9 +97,9 @@ test('TC-438 a new file over 1 MB is read by the checks of Gate 5, and stays out
   assert.equal(result.addsDependency, true);
 });
 
-test('TC-438 a large new file with a NUL byte stays binary without lines', async (t) => {
+test('TC-438 a large new file with a NUL byte and a binary name stays without lines', async (t) => {
   const repo = await makeRepo(t);
-  await writeFiles(repo, { 'web/data.test.ts': `\u0000${LARGE}t.skip();\n` });
+  await writeFiles(repo, { 'web/data.png': `\u0000${LARGE}t.skip();\n` });
   const diff = await collectDiff(repo, 'main');
-  assert.deepEqual(diff.files.map((file) => [file.path, file.added.length, file.addedCount]), [['web/data.test.ts', 0, 0]]);
+  assert.deepEqual(diff.files.map((file) => [file.path, file.added.length, file.addedCount]), [['web/data.png', 0, 0]]);
 });

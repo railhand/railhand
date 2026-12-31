@@ -69,7 +69,7 @@ The orchestrator runs every gate itself and never trusts what an agent reports. 
 - AC-407.1 THE gate SHALL run `commands.architecture` and be `FAILED` on a non-zero exit code.
 
 #### FR-408 Gate 5
-- AC-408.1 WHEN the diff has more than `gates.maxDiffLines` (default 1000) added plus deleted lines THE gate SHALL be `FAILED`. A file with a NUL byte is binary and its lines SHALL count as 0, whether git tracks the file or not, so a file counts the same before and after the commit. The content decides, not the attributes of the repository.
+- AC-408.1 WHEN the diff has more than `gates.maxDiffLines` (default 1000) added plus deleted lines THE gate SHALL be `FAILED`. A NUL byte SHALL NOT take a source or test file out of this limit or out of the other checks of the diff. THE lines of a file that git tracks SHALL count, also when the file is binary. A new file that git does not track yet SHALL be read and counted the same way, unless it has a NUL byte and its name has an ending of a known binary format (for example `.png`, `.pdf` or `.jar`). The lines of such a file are not read and count as 0.
 - AC-408.2 WHEN the diff changes a file under `.github/`, a path of `protectedPaths`, a path of `overrides.md` or a generated folder THE gate SHALL be `FAILED`. A rename counts with its old and its new path. An entry without a wildcard also covers the files below a folder of that name.
 - AC-408.3 WHEN the diff deletes a test file, lowers the number of test cases of a test file, or adds a skip marker (patterns per language in `test-patterns.yaml` of core-engine: for example `@Disabled`, `@Ignore`, `it.skip`, `@pytest.mark.skip`) THE gate SHALL be `FAILED`. The gate SHALL also fail WHEN a test file is renamed to a name that is not a test file name. A test case in a comment SHALL NOT count, also when the diff adds only the start and the end of a block comment around old tests, so THE gate SHALL compare the old and the new text of each changed test file. In Python a triple quoted string is such a comment. A comment mark inside a string or a regular expression SHALL NOT start a comment.
 - AC-408.4 THE gate SHALL scan the diff with `gitleaks stdin --redact --ignore-gitleaks-allow` (D-14), so a `gitleaks:allow` comment hides nothing, and an allowlist of the base config still works. WHEN a leak is found it SHALL be `FAILED` with the file and line, and SHALL NOT log the secret. THE scan SHALL use the `.gitleaks.toml` of the base commit (`git show <merge base>:.gitleaks.toml`), written to a temp file outside the checkout and given with `--config`, and never the file of the checkout, because the agent can write it (D-48). WHEN the base commit has no such file THE scan SHALL use the defaults of gitleaks. THE program SHALL run in a temp folder, which also holds the report, and the folder SHALL be deleted after the scan.
@@ -168,10 +168,11 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | TC-435 | AC-401.6 | `implement-part` of a part with a checkout, a failing install, then the gates on the same state | the executor, the gate adapter | the install runs before the agent, a failure does not stop the agent, the gates do not run it again |
 | TC-436 | AC-401.6 | a run that was stopped | the gate adapter, `run-code-gates` | `commands.install` gets the stop signal, and no outcome is saved, so the gates run again |
 | TC-437 | AC-408.3 | old tests that get a new block comment around them (JavaScript, Java, Kotlin, Python), also in a renamed file. A second case: comment marks inside strings, a regular expression and a line comment | Gate 5 | the first is `FAILED` with fewer test cases, the second is `PASSED` |
-| TC-438 | AC-408.8 | an untracked test file and `package.json` over 1 MB with a skip marker and a new dependency, and such a file with a NUL byte | the diff, Gate 5 | the lines are read and are not in the diff text, the gate is `FAILED` and sees the dependency. The binary file has no lines |
-| TC-439 | AC-408.1 | files like a PNG (NUL bytes and over 1000 line ends) that a commit adds, a later change and a delete, and a text file | the diff, Gate 5 | the binary files count 0 lines and keep their lines for the other checks, and the size check passes |
+| TC-438 | AC-408.8 | an untracked test file and `package.json` over 1 MB with a skip marker and a new dependency, and such a file with a NUL byte and a binary name | the diff, Gate 5 | the lines are read and are not in the diff text, the gate is `FAILED` and sees the dependency. The binary file has no lines |
+| TC-439 | AC-408.1 | files like a PNG (NUL bytes and over 1000 line ends) that a commit adds, a later change and a delete, a new one that git does not track, and a text file | the diff, Gate 5 | the files that git tracks count their lines, the new one with the name `.PNG` counts 0, and the size check is `FAILED` |
 | TC-440 | AC-408.2, AC-408.6, AC-405.3 | a pattern with 7 brace groups in `touches`, in `touches` of another part, in `protectedPaths` and in `generatedPaths` | `checkSafety`, the files that are not in the coverage report | the file is not in `touches`, the conflict and the protected path are found, and the new file still counts for coverage |
 | TC-441 | AC-412.1, AC-703.5 | a pull request of a story, first without and then with the `budget-not-verified` mark | `open-or-update-pr` | only the second body has the warning that the story cost limit is not verified |
+| TC-442 | AC-408.1, AC-408.3 | a tracked source file with a NUL byte and 600 changed lines, a new source file with a NUL byte and 600 lines, and new test files with a NUL byte and a skip marker, one of them over 1 MB | the diff, Gate 5 | all their lines are read and counted, the size check and the test check are `FAILED` |
 
 ## 5. Traceability
 
@@ -184,7 +185,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | FR-405 | TC-411, TC-412 | T-08 |
 | FR-406 | TC-413 to TC-415 | T-08 |
 | FR-407 | TC-416 | T-08 |
-| FR-408 | TC-417 to TC-421, TC-429, TC-437 to TC-440 | T-08 |
+| FR-408 | TC-417 to TC-421, TC-429, TC-437 to TC-440, TC-442 | T-08 |
 | FR-409 | TC-422 to TC-424 | T-08 |
 | FR-410 | TC-425 | T-08 |
 | FR-411 | TC-426 | T-08 |

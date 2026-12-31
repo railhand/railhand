@@ -1,7 +1,6 @@
 import { createReadStream } from 'node:fs';
 import { lstat, readFile, readlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isRegularFileInside } from '../platform/regular-file.ts';
 import { safeGit } from '../platform/safe-git.ts';
 import { parseHeaderPaths, quotePath, readPathToken } from './diff-paths.ts';
 
@@ -121,18 +120,24 @@ const MAX_UNTRACKED_BYTES = 1_000_000;
 /** The lines of a new file over this size are only counted. It is also the limit of the secret scan of a file (AC-408.7). */
 export const MAX_LINES_BYTES = 50_000_000;
 
+/**
+ * Endings of binary formats. The gates do not read a new file with a NUL byte only when its name has such an ending, so a NUL byte
+ * cannot hide a source or test file from them (AC-408.1). A tracked file always has its lines, because `git diff --text` gives them.
+ */
+const BINARY_NAME = /\.(?:7z|a|apk|avif|bin|bmp|br|bz2|class|dll|docx|dylib|ear|eot|exe|gif|gz|heic|icns|ico|jar|jks|jpe?g|mov|mp3|mp4|o|ogg|otf|p12|parquet|pdf|pfx|png|pptx|pyc|so|sqlite|tar|tgz|tiff?|ttf|war|wasm|wav|webm|webp|whl|woff2?|xlsx|xz|zip|zst)$/i;
+
 function binaryEntry(path: string): string {
   return `diff --git ${quotePath(`a/${path}`)} ${quotePath(`b/${path}`)}\nnew file mode 100644\nBinary files /dev/null and ${quotePath(`b/${path}`)} differ\n`;
 }
 
-/** The number of lines of a large file, read in parts. A binary file (it has a NUL byte) and a file that cannot be read give 0. */
+/** The number of lines of a large file, read in parts. A binary file and a file that cannot be read give 0. */
 async function countLines(file: string): Promise<number> {
   let lines = 0;
   let last: number | undefined;
   try {
     for await (const chunk of createReadStream(file)) {
       const part = chunk as Buffer;
-      if (part.includes(0)) return 0;
+      if (part.includes(0) && BINARY_NAME.test(file)) return 0;
       for (let at = part.indexOf('\n'); at >= 0; at = part.indexOf('\n', at + 1)) lines += 1;
       last = part.at(-1);
     }
@@ -151,12 +156,12 @@ interface LargeFile {
 
 /**
  * Reads the lines of a large file, so the checks of the gates see them, for example a skipped test (AC-408.3).
- * A binary file (it has a NUL byte) and a file that cannot be read have no lines.
+ * A binary file (a NUL byte and a binary name) and a file that cannot be read have no lines.
  */
 async function readLargeFile(file: string, size: number): Promise<LargeFile> {
   if (size > MAX_LINES_BYTES) return { added: [], addedCount: await countLines(file) };
   const content = await readFile(file, 'utf8').catch(() => undefined);
-  if (content === undefined || content.includes('\0')) return { added: [], addedCount: 0 };
+  if (content === undefined || (content.includes('\0') && BINARY_NAME.test(file))) return { added: [], addedCount: 0 };
   const added = linesOf(content).map((text, index) => ({ line: index + 1, text: text.endsWith('\r') ? text.slice(0, -1) : text }));
   return { added, addedCount: added.length };
 }
@@ -176,7 +181,7 @@ async function untrackedEntry(checkout: string, path: string): Promise<Untracked
   // The entry is "binary" in the text, so the text stays small, and the secret scan reads the file from disk.
   if (info.size > MAX_UNTRACKED_BYTES) return { text: binaryEntry(path), large: await readLargeFile(full, info.size) };
   const content = await readFile(full, 'utf8').catch(() => undefined);
-  if (content === undefined || content.length > MAX_UNTRACKED_BYTES || content.includes('\0')) return { text: binaryEntry(path) };
+  if (content === undefined || content.length > MAX_UNTRACKED_BYTES || (content.includes('\0') && BINARY_NAME.test(path))) return { text: binaryEntry(path) };
   if (content.length > 0) return { text: syntheticAdd(path, content) };
   return { text: `diff --git ${quotePath(`a/${path}`)} ${quotePath(`b/${path}`)}\nnew file mode 100644\n` };
 }
@@ -192,25 +197,6 @@ async function untrackedDiff(checkout: string): Promise<{ text: string; large: M
     if (entry.large !== undefined) large.set(path, entry.large);
   }
   return { text: parts.join(''), large };
-}
-
-/** True when the file of the checkout has a NUL byte. A link and a missing file have none. */
-async function hasNulByte(checkout: string, path: string): Promise<boolean> {
-  const full = join(checkout, path);
-  if (!(await isRegularFileInside(checkout, full))) return false;
-  for await (const chunk of createReadStream(full)) if ((chunk as Buffer).includes(0)) return true;
-  return false;
-}
-
-/**
- * A file with a NUL byte is binary, so its lines do not count for the size of the diff (AC-408.1). A new file that git does not
- * track yet counts the same way, so a file counts the same before and after the commit. The content decides, not `.gitattributes`.
- * The lines stay, so the other checks of the gates still read them.
- */
-async function withoutBinaryCount(checkout: string, file: FileDiff): Promise<FileDiff> {
-  if (file.addedCount + file.removedCount === 0) return file;
-  const binary = file.removed.some((line) => line.text.includes('\0')) || (file.status !== 'deleted' && (await hasNulByte(checkout, file.path)));
-  return binary ? { ...file, addedCount: 0, removedCount: 0 } : file;
 }
 
 /** The diff of the part against the merge base, as text and as parsed files. */
@@ -230,9 +216,7 @@ export async function collectDiff(checkout: string, baseRef: string): Promise<Co
   const untracked = await untrackedDiff(checkout);
   // A large untracked file has no lines in the text, but the gates read and count its lines (AC-408.1, AC-408.3).
   const added = parseDiff(untracked.text).map((file) => ({ ...file, ...untracked.large.get(file.path) }));
-  const changed: FileDiff[] = [];
-  for (const file of parseDiff(tracked)) changed.push(await withoutBinaryCount(checkout, file));
-  return { mergeBase, text: tracked + untracked.text, files: [...changed, ...added] };
+  return { mergeBase, text: tracked + untracked.text, files: [...parseDiff(tracked), ...added] };
 }
 
 /** Where a line of the diff text (1-based, as a tool reports it for standard input) is in the repository. Gives `undefined` for a header line. */
