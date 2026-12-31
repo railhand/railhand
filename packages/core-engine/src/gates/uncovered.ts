@@ -19,7 +19,8 @@ export interface NeverCovered {
 }
 
 function isGenerated(path: string, entries: readonly string[]): boolean {
-  return entries.some((entry) => globMatch(entry, path) || path.startsWith(`${entry.replace(/\/$/, '')}/`));
+  // A match hides the file from the coverage check, so a pattern that is not a real glob matches nothing.
+  return entries.some((entry) => globMatch(entry, path, false) || path.startsWith(`${entry.replace(/\/$/, '')}/`));
 }
 
 function neverInReport(path: string, known: NeverCovered): boolean {

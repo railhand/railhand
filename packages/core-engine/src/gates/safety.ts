@@ -35,8 +35,9 @@ function diffSize(diff: readonly FileDiff[], max: number): Violation[] {
   return total > max ? [{ rule: 'diff-size', detail: `the diff has ${String(total)} added and deleted lines, the limit is ${String(max)}` }] : [];
 }
 
-function isUnder(path: string, entry: string): boolean {
-  return globMatch(entry, path) || path.startsWith(`${entry.replace(/\/$/, '')}/`) || path === entry;
+/** `tooComplex` is the answer of a pattern that is not a real glob (D-145). */
+function isUnder(path: string, entry: string, tooComplex = true): boolean {
+  return globMatch(entry, path, tooComplex) || path.startsWith(`${entry.replace(/\/$/, '')}/`) || path === entry;
 }
 
 function protectedPaths(diff: readonly FileDiff[], profile: GateProfile, overrides: readonly string[]): Violation[] {
@@ -113,8 +114,8 @@ function dirOf(path: string): string {
   return index < 0 ? '' : path.slice(0, index + 1);
 }
 
-function inTouches(path: string, touches: readonly string[]): boolean {
-  return touches.some((entry) => isUnder(path, entry));
+function inTouches(path: string, touches: readonly string[], tooComplex: boolean): boolean {
+  return touches.some((entry) => isUnder(path, entry, tooComplex));
 }
 
 function buildFileOfLock(path: string, patterns: TestPatterns): string | undefined {
@@ -131,10 +132,11 @@ function touchRules(diff: readonly FileDiff[], plan: PartPlan, others: readonly 
     // A rename changes the old path too (AC-408.6), so both paths must be in touches.
     for (const path of [file.path, ...(file.oldPath === undefined ? [] : [file.oldPath])]) {
       const lockOf = buildFileOfLock(path, options.patterns);
-      const allowed = inTouches(path, plan.touches) || options.formatChanged.includes(path) || (lockOf !== undefined && inTouches(lockOf, plan.touches));
+      // Here a match allows the change, and for the other parts below a match means a conflict, the careful answer of each.
+      const allowed = inTouches(path, plan.touches, false) || options.formatChanged.includes(path) || (lockOf !== undefined && inTouches(lockOf, plan.touches, false));
       if (allowed) continue;
       violations.push({ rule: 'touches', path, detail: `${path} is not in the touches of part ${String(plan.part)}` });
-      for (const other of others) if (other.part !== plan.part && inTouches(path, other.touches)) conflicts.push({ path, part: other.part });
+      for (const other of others) if (other.part !== plan.part && inTouches(path, other.touches, true)) conflicts.push({ path, part: other.part });
     }
   }
   return { violations, conflicts };

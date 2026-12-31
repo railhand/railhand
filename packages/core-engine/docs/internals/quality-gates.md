@@ -92,7 +92,7 @@ A path in a diff header can be quoted. `diff-paths.ts` is the only reader of the
 
 The rules of `gitleaks` come from the `.gitleaks.toml` of the merge base, never from the checkout, because the agent can write that file. For the same reason a `gitleaks:allow` comment does not hide a secret (`--ignore-gitleaks-allow`). To allow a test value, add it to the allowlist in `.gitleaks.toml` of the base branch. The report never holds the secret.
 
-The matcher for paths is `glob.ts`. It supports `*`, `**`, `?` and `{a,b}`. A pattern that is too long or has too many options matches every path, which is the careful answer.
+The matcher for paths is `glob.ts`. It supports `*`, `**`, `?` and `{a,b}`. A pattern that is too long or has too many options matches every path, which is the careful answer. Where a match allows a change (`touches`) or hides a file from the coverage (`generatedPaths`), such a pattern matches nothing.
 
 ## Gates 0, 1 and 6
 
