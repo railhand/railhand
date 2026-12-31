@@ -4,6 +4,8 @@ import { chmod, mkdtemp, rm, symlink, truncate, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
+import { runGit } from '@railhand/core-testkit';
+import { collectDiff } from '../../src/gates/diff.ts';
 import { runGates } from '../../src/gates/runner.ts';
 import { printableRuns, stageBinaries } from '../../src/gates/secrets-binary.ts';
 import { exec as realExec } from '../../src/platform/exec.ts';
@@ -169,4 +171,22 @@ test('TC-429 a file over the limit that gitleaks gets is named as not scanned', 
   t.after(() => rm(target, { recursive: true, force: true }));
   const staged = await stageBinaries(repo, [{ path: 'big.bin', status: 'added', binary: true }], target);
   assert.deepEqual(staged, { staged: [], skipped: ['big.bin'], failed: [] });
+});
+
+test('TC-439 a binary file adds no lines to the size of the diff, also after it is committed, changed or deleted', async (t) => {
+  // Bytes like a PNG: NUL bytes and many line ends. Each file has other bytes, so git sees no rename.
+  const image = (name: string): string => `\u0000PNG${`\u0000${name}\n`.repeat(1500)}`;
+  const repo = await makeRepo(t, { 'src/A.kt': 'class A\n', 'old.png': image('old'), 'changed.png': image('changed') });
+  await runGit(['switch', '-c', 'part'], { cwd: repo });
+  await writeFiles(repo, { 'logo.png': image('logo'), 'notes.txt': 'one\ntwo\n' });
+  await runGit(['add', '-A'], { cwd: repo });
+  await runGit(['commit', '-m', 'part'], { cwd: repo });
+  await writeFiles(repo, { 'changed.png': `${image('changed')}more\n` });
+  await rm(join(repo, 'old.png'));
+  const diff = await collectDiff(repo, 'main');
+  assert.deepEqual(diff.files.map((file) => [file.path, file.addedCount, file.removedCount]).sort(), [['changed.png', 0, 0], ['logo.png', 0, 0], ['notes.txt', 2, 0], ['old.png', 0, 0]]);
+  // The lines stay, so the other checks still read them.
+  assert.ok((diff.files.find((file) => file.path === 'logo.png')?.added.length ?? 0) > 1000);
+  const gate = at(await runGates(await gateInput(t, repo, { gates: [5], plan: { part: 1, touches: ['*.png', 'notes.txt'], task: 't' } }), gateDeps({ exec: new FakeExec().fn })), 0);
+  assert.equal(gate.checks.find((entry) => entry.id === 'diff-size')?.status, 'PASSED', gate.reason);
 });

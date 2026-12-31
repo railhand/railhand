@@ -69,7 +69,7 @@ The orchestrator runs every gate itself and never trusts what an agent reports. 
 - AC-407.1 THE gate SHALL run `commands.architecture` and be `FAILED` on a non-zero exit code.
 
 #### FR-408 Gate 5
-- AC-408.1 WHEN the diff has more than `gates.maxDiffLines` (default 1000) added plus deleted lines THE gate SHALL be `FAILED`.
+- AC-408.1 WHEN the diff has more than `gates.maxDiffLines` (default 1000) added plus deleted lines THE gate SHALL be `FAILED`. A file with a NUL byte is binary and its lines SHALL count as 0, whether git tracks the file or not, so a file counts the same before and after the commit. The content decides, not the attributes of the repository.
 - AC-408.2 WHEN the diff changes a file under `.github/`, a path of `protectedPaths`, a path of `overrides.md` or a generated folder THE gate SHALL be `FAILED`.
 - AC-408.3 WHEN the diff deletes a test file, lowers the number of test cases of a test file, or adds a skip marker (patterns per language in `test-patterns.yaml` of core-engine: for example `@Disabled`, `@Ignore`, `it.skip`, `@pytest.mark.skip`) THE gate SHALL be `FAILED`. A test case in a comment SHALL NOT count, also when the diff adds only the start and the end of a block comment around old tests, so THE gate SHALL compare the old and the new text of each changed test file. In Python a triple quoted string is such a comment. A comment mark inside a string or a regular expression SHALL NOT start a comment.
 - AC-408.4 THE gate SHALL scan the diff with `gitleaks stdin` (D-14), and WHEN a leak is found it SHALL be `FAILED` with the file and line, and SHALL NOT log the secret. THE scan SHALL use the `.gitleaks.toml` of the base commit (`git show <merge base>:.gitleaks.toml`), written to a temp file outside the checkout and given with `--config`, and never the file of the checkout, because the agent can write it (D-48). WHEN the base commit has no such file THE scan SHALL use the defaults of gitleaks. THE program SHALL run in a temp folder, which also holds the report, and the folder SHALL be deleted after the scan.
@@ -169,6 +169,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | TC-436 | AC-401.6 | a run that was stopped | the gate adapter, `run-code-gates` | `commands.install` gets the stop signal, and no outcome is saved, so the gates run again |
 | TC-437 | AC-408.3 | old tests that get a new block comment around them (JavaScript, Java, Kotlin, Python), also in a renamed file. A second case: comment marks inside strings, a regular expression and a line comment | Gate 5 | the first is `FAILED` with fewer test cases, the second is `PASSED` |
 | TC-438 | AC-408.8 | an untracked test file and `package.json` over 1 MB with a skip marker and a new dependency, and such a file with a NUL byte | the diff, Gate 5 | the lines are read and are not in the diff text, the gate is `FAILED` and sees the dependency. The binary file has no lines |
+| TC-439 | AC-408.1 | files like a PNG (NUL bytes and over 1000 line ends) that a commit adds, a later change and a delete, and a text file | the diff, Gate 5 | the binary files count 0 lines and keep their lines for the other checks, and the size check passes |
 
 ## 5. Traceability
 
@@ -181,7 +182,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | FR-405 | TC-411, TC-412 | T-08 |
 | FR-406 | TC-413 to TC-415 | T-08 |
 | FR-407 | TC-416 | T-08 |
-| FR-408 | TC-417 to TC-421, TC-429, TC-437, TC-438 | T-08 |
+| FR-408 | TC-417 to TC-421, TC-429, TC-437 to TC-439 | T-08 |
 | FR-409 | TC-422 to TC-424 | T-08 |
 | FR-410 | TC-425 | T-08 |
 | FR-411 | TC-426 | T-08 |

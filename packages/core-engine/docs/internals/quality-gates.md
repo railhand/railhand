@@ -83,7 +83,7 @@ A path in a diff header can be quoted. `diff-paths.ts` is the only reader of the
 
 `checkSafety` in `safety.ts` is a pure function over the diff, the profile and the plan. `runGate5` adds the secret scan. The checks are:
 
-1. The diff size against `gates.maxDiffLines`.
+1. The diff size against `gates.maxDiffLines`. A file with a NUL byte is binary and counts 0 lines.
 2. A change under `.github/`, in `protectedPaths`, in a path of `overrides.md` or in a generated folder.
 3. A deleted test file, fewer test cases in a file, or a new skip marker. The patterns per language are in `test-patterns.yaml`. A test that is turned into a comment counts as removed, also when only the start and the end of a block comment are new. For this `comments.ts` removes the comments from the old and the new text of each changed test file, and `test-sources.ts` reads these texts together with the diff.
 4. A new dependency in a build or lock file. Then `commands.licenses` runs.

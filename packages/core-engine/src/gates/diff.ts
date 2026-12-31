@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { lstat, readFile, readlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isRegularFileInside } from '../platform/regular-file.ts';
 import { safeGit } from '../platform/safe-git.ts';
 import { parseHeaderPaths, quotePath, readPathToken } from './diff-paths.ts';
 
@@ -193,6 +194,25 @@ async function untrackedDiff(checkout: string): Promise<{ text: string; large: M
   return { text: parts.join(''), large };
 }
 
+/** True when the file of the checkout has a NUL byte. A link and a missing file have none. */
+async function hasNulByte(checkout: string, path: string): Promise<boolean> {
+  const full = join(checkout, path);
+  if (!(await isRegularFileInside(checkout, full))) return false;
+  for await (const chunk of createReadStream(full)) if ((chunk as Buffer).includes(0)) return true;
+  return false;
+}
+
+/**
+ * A file with a NUL byte is binary, so its lines do not count for the size of the diff (AC-408.1). A new file that git does not
+ * track yet counts the same way, so a file counts the same before and after the commit. The content decides, not `.gitattributes`.
+ * The lines stay, so the other checks of the gates still read them.
+ */
+async function withoutBinaryCount(checkout: string, file: FileDiff): Promise<FileDiff> {
+  if (file.addedCount + file.removedCount === 0) return file;
+  const binary = file.removed.some((line) => line.text.includes('\0')) || (file.status !== 'deleted' && (await hasNulByte(checkout, file.path)));
+  return binary ? { ...file, addedCount: 0, removedCount: 0 } : file;
+}
+
 /** The diff of the part against the merge base, as text and as parsed files. */
 export interface CollectedDiff {
   mergeBase: string;
@@ -210,7 +230,9 @@ export async function collectDiff(checkout: string, baseRef: string): Promise<Co
   const untracked = await untrackedDiff(checkout);
   // A large untracked file has no lines in the text, but the gates read and count its lines (AC-408.1, AC-408.3).
   const added = parseDiff(untracked.text).map((file) => ({ ...file, ...untracked.large.get(file.path) }));
-  return { mergeBase, text: tracked + untracked.text, files: [...parseDiff(tracked), ...added] };
+  const changed: FileDiff[] = [];
+  for (const file of parseDiff(tracked)) changed.push(await withoutBinaryCount(checkout, file));
+  return { mergeBase, text: tracked + untracked.text, files: [...changed, ...added] };
 }
 
 /** Where a line of the diff text (1-based, as a tool reports it for standard input) is in the repository. Gives `undefined` for a header line. */
