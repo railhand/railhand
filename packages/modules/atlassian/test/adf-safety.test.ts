@@ -109,3 +109,18 @@ test('TC-1811 a linked image keeps only the outer link', () => {
   const adf = markdownToAdf('[![build](https://img.yourcompany.example/b.svg)](https://ci.yourcompany.example/run)');
   assert.deepEqual(allNodes(adf).filter((node) => node.type === 'text').map((node) => [node.text, node.marks]), [['build', [{ type: 'link', attrs: { href: 'https://ci.yourcompany.example/run' } }]]]);
 });
+
+test('TC-1832 a mark inside the same mark gives one mark, because Jira refuses a text with two', () => {
+  const marksOf = (markdown: string): { text: string | undefined; marks: string[] }[] =>
+    markdownToAdf(markdown).content.flatMap(inlineNodes).map((node) => ({ text: node.text, marks: (node.marks ?? []).map((mark) => mark.type) }));
+  assert.deepEqual(marksOf('**a __b__ c**'), [{ text: 'a b c', marks: ['strong'] }]);
+  assert.deepEqual(marksOf('*a _b_ c*'), [{ text: 'a b c', marks: ['em'] }]);
+  assert.deepEqual(marksOf('~~a ~b~ c~~'), [{ text: 'a b c', marks: ['strike'] }]);
+  assert.deepEqual(marksOf('**a _b __c__ d_ e**'), [
+    { text: 'a ', marks: ['strong'] },
+    { text: 'b c d', marks: ['strong', 'em'] },
+    { text: ' e', marks: ['strong'] },
+  ]);
+  // The bold of a table cell and of a list item is converted by the same function.
+  assert.deepEqual(marksOf('- **a __b__**'), [{ text: 'a b', marks: ['strong'] }]);
+});

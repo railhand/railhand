@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-06
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -49,7 +49,7 @@ The second tracker setup, for Jira Cloud and Confluence Cloud of any site. Site 
 - AC-1805.4 THE comment of a question round SHALL tell the person to write the number of the question and the letter of the chosen option (for example `Q1: B`), and to write the letter of "other" with an own text (for example `Q2: D, my own answer`). `readAnswers` returns the exact words of the person.
 
 #### FR-1806 Markdown conversion
-- AC-1806.1 THE module SHALL convert Markdown to ADF (Jira) and to the Confluence storage format with the `marked` lexer and own renderers for headings, paragraphs, lists, tables, code blocks, inline code, links, bold and italic.
+- AC-1806.1 THE module SHALL convert Markdown to ADF (Jira) and to the Confluence storage format with the `marked` lexer and own renderers for headings, paragraphs, lists, tables, code blocks, inline code, links, bold and italic. In ADF one text SHALL NOT have two marks of one type, for example for bold inside bold (`**a __b__ c**`), because Jira refuses it. The outer mark stays.
 - AC-1806.2 A `mermaid` code block SHALL become a code block with language `mermaid`, or the macro named in `confluence.mermaidMacro` when set.
 - AC-1806.3 A Markdown link SHALL become a link in the Confluence storage format only WHEN its scheme is `http`, `https` or `mailto`, or it has no scheme (a relative link or `#`). Any other scheme gives the link text without a link. In ADF the rule is stricter, because a link mark needs an absolute address: only `http`, `https` and `mailto` keep the link, and any other link, also a relative one, becomes plain text. The same rules apply to the address of an image.
 - AC-1806.4 A text that is only an HTML comment, such as the hidden marker `<!-- railhand:... -->` of the orchestrator, SHALL NOT appear in the Confluence storage format, so a person never sees it on a page.
@@ -234,6 +234,7 @@ The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Cl
 | TC-1829 | AC-1811.13 | `transitionFields` rows `Done/resolution/text/Done`, `Done/storyPoints/number/3`, `Done/flag/boolean/true`, a row `x/number/abc`, a row `yes/boolean`, an empty field, two rows `Done/resolution`, and a config value `{ Done: { labels: [a, b] } }` | `validate` and `changes` | the values `Done`, `3` and `true` with their types, five errors with `fieldId: transitionFields`, and `labels: [a, b]` in the block unchanged |
 | TC-1830 | AC-1811.14 | a fake HTTP server that records the methods, the variable `RAILHAND_ATLASSIAN_TOKEN=secret-token-123`, and a status request that waits 30 s | `open`, `load-from-jira`, `validate`, `changes`, and an abort of the signal during the slow request | only `GET` requests, no JSON of a result holds `secret-token-123`, and the abort ends the call at once |
 | TC-1831 | AC-1802.4 | a bad property (a `schemaVersion` of 2, or a wrong shape) on one issue, a good start or story on another, and a part of the bad story | `findStarts` and `listChanged`, and `findStarts` with a Jira error that is not about the property | the bad issues are skipped with a `warn` line that has the issue and the property, the other issues are returned, no write is made, and the other error is still thrown |
+| TC-1832 | AC-1806.1 | bold inside bold, italic inside italic and strike inside strike, also in a list item | convert to ADF | one text node with one mark of each type |
 
 ## 5. Traceability
 
@@ -244,7 +245,7 @@ The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Cl
 | FR-1803 | TC-1806 to TC-1808 | T-25 |
 | FR-1804 | TC-1809 | T-25 |
 | FR-1805 | TC-1810 (T-25), TC-1817 (T-26), TC-1819, TC-1820 | T-25, T-26 |
-| FR-1806 | TC-1811 | T-25 (ADF), T-26 (storage format) |
+| FR-1806 | TC-1811 (T-25, T-26), TC-1832 (T-25) | T-25 (ADF), T-26 (storage format) |
 | FR-1807 | TC-1812 | T-25 |
 | FR-1808 | TC-1813, TC-1818 | T-26 |
 | FR-1809 | TC-1814 | T-25 (`api-token`), T-26 (`oauth2-3lo`), T-32 (`oauth2-client-credentials`) |
