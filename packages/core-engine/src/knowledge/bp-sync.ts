@@ -30,9 +30,13 @@ function warnOld(ctx: KnowledgeContext, refs: readonly LibraryFileRef[]): void {
   }
 }
 
+/** The command that makes the missing library file of a version line. */
+function updateCommand(tech: Technology, line: string): string {
+  return `railhand best-practices update ${tech.name} --version ${line}`;
+}
+
 async function notifyMissing(ctx: KnowledgeContext, tech: Technology, line: string): Promise<void> {
-  const command = `railhand best-practices update ${tech.name} --version ${line}`;
-  ctx.warnings.push(`The best-practices file for ${tech.name} ${line} is missing. Run: ${command}`);
+  const command = updateCommand(tech, line);
   await ctx.options.notifier?.notify({
     kind: 'best-practices-missing',
     storyKey: ctx.story.key,
@@ -122,6 +126,8 @@ async function mergeOne(ctx: KnowledgeContext, store: KnowledgeStore, refs: read
   const used = [chosen.commonRef, chosen.lineRef].filter((ref): ref is LibraryFileRef => ref !== undefined);
   warnOld(ctx, used);
   if (chosen.unparsed) warnUnknown(ctx, tech, chosen);
+  // Each step warns, so the report of each pull request has the line (AC-412.1). The notification comes once, with the write below.
+  if (!chosen.exact) ctx.warnings.push(`The best-practices file for ${tech.name} ${chosen.line} is missing. Run: ${updateCommand(tech, chosen.line)}`);
   const libraryFiles = used.map(refKey);
   const name = `best-practices/${tech.name}.md`;
   const existing = await store.read(name);
