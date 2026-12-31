@@ -62,7 +62,7 @@ A failed login shows a page with the title `Login failed` and one short message.
 | Unknown key | `oidc.foo: unknown key oidc.foo` | The block is strict. | Remove the key or fix the spelling. |
 | Groups from a variable | `oidc.groups: Invalid input: expected array, received string (env:RAILHAND__OIDC__GROUPS)` | A variable holds one group without brackets. | Write a YAML list, for example `[railhand-users]`. |
 | Web page rules | `The web page cannot start: web.publicUrl is required in service mode, ...` | The module `web-ui` needs more keys in `service` mode. | See the [README of web-ui](../../web-ui/README.md). |
-| No web page | `The web page did not start` with `The login method "oidc" is not running. Install its plugin or change web.auth` | The config has no block `oidc`. `serve` goes on without the page. | Add the block `oidc`. |
+| No web page | `Web page problem: web.auth is "oidc", but the config has no block "oidc", ...` in `doctor`, or `The web page did not start` with `The login method "oidc" is not running. ...` in the log of `serve` | The config has no block `oidc`. `serve` goes on without the page. | Add the block `oidc`. |
 
 ### Start of the login
 

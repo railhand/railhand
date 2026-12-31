@@ -77,7 +77,8 @@ export function liveWebOf(block: { auth?: string }, adapters: readonly AdapterIn
   if (ui === undefined) return { problem: 'The config has a web block, but the web-ui module is not running' };
   const authId = block.auth ?? 'none';
   const auth = adapters.find((entry) => entry.port === 'AuthProvider' && entry.id === authId)?.adapter as AuthProvider | undefined;
-  if (auth === undefined) return { problem: `The login method "${authId}" is not running. Install its plugin or change web.auth` };
+  // The start checks already refuse a missing plugin, so the usual reason is a plugin without its config block.
+  if (auth === undefined) return { problem: `The login method "${authId}" is not running. Check that its plugin is installed and that the config has the block of the plugin, or change web.auth` };
   return { ui, auth };
 }
 

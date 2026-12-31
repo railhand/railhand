@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -69,7 +69,7 @@ A try is refused when one of the tables has a lock for its key. A refusal by the
 **Notes from the review of the code (module checks and edge cases).**
 
 - `auth-oidc` accepts a plain `http` URL for a loopback host (`127.0.0.1`, `localhost` or `[::1]`) in the config check, for `oidc.issuer` and for `oidc.redirectUrl`, in any mode. In `service` mode the plugin refuses a plain `http` issuer and plain `http` endpoints of the discovery document when it starts a login and in `check()`. It does not refuse a loopback `http` `redirectUrl` in `service` mode.
-- `auth-oidc` and `auth-ldap` give no adapter when their block is missing, and their `check()` returns `ok` (with a note) in that case, because a module cannot see `web.auth`. With `web.auth: oidc` or `web.auth: ldap` and no block, `railhand doctor` passes, `serve` starts without the web page and logs `The login method "<id>" is not running. Install its plugin or change web.auth`.
+- `auth-oidc` and `auth-ldap` give no adapter when their block is missing, and their `check()` returns `ok` (with a note) in that case, because a module cannot see `web.auth`. The engine sees it: with `web.auth: oidc` or `web.auth: ldap` and no block, `railhand doctor` prints a `Web page problem:` line and exits with code 1 (AC-212.3). `serve` starts without the web page and logs `The login method "<id>" is not running. Check that its plugin is installed and that the config has the block of the plugin, or change web.auth`.
 - `ctx.http` retries a `transient` error up to 3 times (`ModuleContext.http`), also the POST to the token endpoint of `auth-oidc`.
 - `web-ui` always shows the warning `Login method <name> needs its plugin package` in `check()` when `web.auth` is not `none`, also when the plugin works, because it cannot see the other modules.
 - `auth-ldap` `check()` text for an unreachable directory is `The directory at <host> is not reachable: <reason>`. For an `AggregateError` (a host with an IPv4 and an IPv6 address, where all fail) the reason joins the messages of the inner errors, or their error codes when a message is empty. It is never empty. The text for a missing password variable at `doctor` comes from `create()`: `The environment variable X (ldap.bindPasswordEnv) is not set`.

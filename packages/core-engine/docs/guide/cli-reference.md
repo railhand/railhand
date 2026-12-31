@@ -170,7 +170,7 @@ railhand plugin list
 
 ### Check the setup
 
-`doctor` checks the plugins, runs the `check()` of each selected module and looks for `git` and `gitleaks`. It exits with code 1 when a check fails, a tool is missing or `gitleaks` is older than 8.19.
+`doctor` checks the plugins, runs the `check()` of each selected module and looks for `git` and `gitleaks`. It exits with code 1 when a check fails, a tool is missing, `gitleaks` is older than 8.19, or `web.auth` names a login method that no module offers.
 
 `health` reads the file `<workDir>/heartbeat`. It exits with code 0 when the heartbeat is younger than three poll intervals (at least five minutes). Otherwise it exits with code 1. Docker uses it as a health check.
 

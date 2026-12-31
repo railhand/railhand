@@ -6,6 +6,7 @@ import { pluginListCommand } from '../../src/commands/plugin-list.ts';
 import type { ExecFn } from '../../src/plugins/add.ts';
 import { startChecks } from '../../src/plugins/start-checks.ts';
 import { startModules } from '../../src/plugins/start-modules.ts';
+import { moduleManifest, type FakePlugin } from '../plugins/helpers.ts';
 import { CONFIG, output, prepare } from './helpers.ts';
 
 function toolExec(versions: { git?: string; gitleaks?: string }): ExecFn {
@@ -187,4 +188,60 @@ test('TC-230 doctor warns when neither the config nor git has a full identity, a
     assert.equal(result.code, ok.code);
   }
   assert.equal(none.lines.some((line) => line.startsWith('Git author:')), false);
+});
+
+/** A module with the block `key`. `adapters` is the source of the adapters that `create` gives for its config. */
+function loginModule(id: string, key: string, provides: string, adapters: string): FakePlugin {
+  const code = `import { z } from 'zod';
+export default {
+  id: '${id}',
+  configSchema: z.strictObject({ ${key}: z.looseObject({}).optional() }),
+  create: async (config) => ({ adapters: ${adapters} }),
+  check: async () => ({ ok: true, message: 'fine' }),
+};
+`;
+  const manifest = moduleManifest(id, { configKeys: [key], provides: { adapters: [{ port: 'AuthProvider', id: provides }] } });
+  return { name: `pkg-${id}`, manifest, linkZod: true, code };
+}
+
+/** Like `web-ui` with `none`, and like a login plugin that makes no adapter without its block. */
+const LOGIN_PLUGINS = [
+  loginModule('web-ui', 'web', 'none', `[{ port: 'AuthProvider', id: 'none', adapter: {} }]`),
+  loginModule('oidc', 'oidc', 'oidc', `config.oidc === undefined || config.oidc.off ? [] : config.oidc.broken ? (() => { throw new Error('broken block'); })() : [{ port: 'AuthProvider', id: 'oidc', adapter: {} }]`),
+];
+
+async function loginDoctor(t: Parameters<typeof prepare>[0], blocks: string) {
+  const { prepared } = await prepare(t, `${CONFIG}${blocks}`, {}, { plugins: LOGIN_PLUGINS });
+  const { loaded, registry } = prepared;
+  const modules = await startModules({ config: loaded.config, registry, command: 'doctor', platform: 'linux', createContext: (id) => testModuleContext({ moduleId: id }) });
+  const out = output();
+  const code = await doctorCommand({ prepared, exec: toolExec({ git: '2.45.1', gitleaks: '8.20.0' }), startErrors: [], modules, env: {} }, out);
+  return { code, problems: out.lines.filter((line) => line.startsWith('Web page problem: ')), text: out.lines.join('\n') };
+}
+
+test('TC-286 doctor fails when web.auth names a login method and the config has no block for it', async (t) => {
+  const { code, problems } = await loginDoctor(t, 'web: { auth: oidc }\n');
+  assert.equal(code, 1);
+  assert.deepEqual(problems, ['Web page problem: web.auth is "oidc", but the config has no block "oidc", so serve starts without the web page. Add the block or change web.auth']);
+});
+
+test('TC-286 doctor fails when the login module has its block and still offers no login method', async (t) => {
+  const { code, problems } = await loginDoctor(t, 'web: { auth: oidc }\noidc: { off: true }\n');
+  assert.equal(code, 1);
+  assert.deepEqual(problems, ['Web page problem: web.auth is "oidc", but the module of this login method does not offer it, so serve starts without the web page. Check its config or change web.auth']);
+});
+
+test('TC-286 doctor names no web page problem when the login method runs, is none or there is no web block', async (t) => {
+  for (const blocks of ['web: { auth: oidc }\noidc: { issuer: x }\n', 'web: {}\n', 'web: { auth: none }\n', '']) {
+    const { code, problems } = await loginDoctor(t, blocks);
+    assert.deepEqual(problems, [], blocks);
+    assert.equal(code, 0, blocks);
+  }
+});
+
+test('TC-286 doctor reports a login module that does not start only as its failed check', async (t) => {
+  const { code, problems, text } = await loginDoctor(t, 'web: { auth: oidc }\noidc: { broken: true }\n');
+  assert.equal(code, 1);
+  assert.match(text, /oidc: FAILED \(broken block\)/);
+  assert.deepEqual(problems, []);
 });

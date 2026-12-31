@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -90,6 +90,7 @@ Additional rules (D-36, NFR-05):
 #### FR-212 `doctor` and `plugin list`
 - AC-212.1 `railhand plugin list` SHALL print each plugin with version, SHA-256 of its package folder (computed only when it is printed), contributions, replacements, and each file of the override folders.
 - AC-212.2 `railhand doctor` SHALL print the same, the `zod` version of each plugin, the result of each `check()`, and the versions of `git` and `gitleaks`, and SHALL exit with code 1 when `gitleaks` is missing or older than 8.19. It SHALL also print the line `Notifiers: <IDs>` with the notifiers that are on, `console` first and then the ones of `modules.notifiers` and the ones that the tracker adds (`markdown-attention`, `jira-mention`). WHEN no notifier except `console` is on, it SHALL print a `warning:` line that says nobody is told about a question, a spec to review or a blocked story, and the exit code SHALL stay as it is. Each tool call SHALL have a time limit of 10 seconds. WHEN a tool fails for another reason than a missing program, the line SHALL give the reason. A `SIGINT` or `SIGTERM` SHALL stop the tool calls and the `exec` and `http` calls of the module checks (AC-801.2).
+- AC-212.3 WHEN `web.auth` names a login method, its module started and made no `AuthProvider` with that ID, THE command `doctor` SHALL print the line `Web page problem: web.auth is "<auth>", but the config has no block "<key>", so serve starts without the web page. Add the block or change web.auth` and SHALL exit with code 1. WHEN the module has all its blocks THE line SHALL say that the module of the login method does not offer it. A plugin that is not installed stays a start problem (AC-209.1) and a module that did not start stays a failed check, so no second line comes for them. This is not a start check: `serve` still starts without the web page and `run-once` needs no web page (D-131).
 
 #### FR-214 Module settings host (M5.1)
 The core side of the page "Settings" (D-64 to D-80). The contract is in [core-api](../core-api.md) section 3.11. The host has no state between calls (D-77).
@@ -412,6 +413,7 @@ localModel:
 | TC-223 | AC-210.3 | the five error setups of AC-210.3 | build registry | one error each |
 | TC-224 | AC-211.1, AC-211.2 | tarball with dependencies and no shrinkwrap, and one with a shrinkwrap | `plugin add` | first exits 2 and leaves no folder, second creates the folder and runs `npm ci` (fake `exec`) |
 | TC-225 | AC-212.1, AC-212.2 | `gitleaks` reports version 8.18.0 | `doctor` | exit 1 and a line that names the minimum 8.19 |
+| TC-286 | AC-212.3 | `web.auth: oidc` with a login module that makes no adapter without its block: without the block, with the block, with a block that `create` refuses. And `web.auth: none`, `web: {}` and no `web` block | `doctor` | exit 1 and the `Web page problem:` line that names the block. No line and exit 0 with the block and without a login method. Only the failed module check for the refused block |
 | TC-228 | AC-213.1 | a config with `user.name` and `user.email`, a config with only one of them, and a given `gitUser` option | `gitUserOf` | the name and the e-mail of the config, `undefined` for one key, and the option wins |
 | TC-230 | AC-213.4 | `user.name` and `user.email` set. Both unset and a git config with both values. Both unset and a git config with none, and only `user.name` set | `doctor` | `Git author: user.name and user.email of the config`. `Git author: the git config of this machine`. The warning line, no value of the identity in any line, and the same exit code in all four cases |
 | TC-231 | AC-604.4, AC-604.5, AC-204.1 | `agent.effort: medium`, `agent.model: m1` and `roles.developer.effort: high` in the file, then `RAILHAND__AGENT__EFFORT=low` and `RAILHAND__ROLES__QUALITY_ENGINEER__EFFORT=default` | load | the values are in `agent` and in `roles`, and both defaults are empty when nothing is set |
@@ -479,6 +481,7 @@ localModel:
 | FR-210 | TC-222, TC-223 | T-03 |
 | FR-211 | TC-224 | T-03 |
 | FR-212 | TC-225, TC-227 | T-03 |
+| FR-212 | TC-286 | T-34, T-35 |
 | FR-213 | TC-228, TC-229, TC-230, TC-353 | T-03 |
 | FR-214 | TC-232 to TC-238, TC-249, TC-250 | T-47 |
 | FR-215 | TC-239 to TC-244 | T-47 |

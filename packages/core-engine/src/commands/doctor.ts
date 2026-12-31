@@ -5,6 +5,7 @@ import { localModelDoctorLines } from '../local-model/checks.ts';
 import type { LocalModelStart } from '../local-model/start.ts';
 import { snapshotEnv } from '../runs/sandbox.ts';
 import type { ExecFn } from '../plugins/add.ts';
+import { webBlock } from '../plugins/selection.ts';
 import type { StartedModules } from '../plugins/start-modules.ts';
 import type { StartError } from '../plugins/types.ts';
 import type { PreparedStart } from '../plugins/start.ts';
@@ -131,9 +132,29 @@ async function printGitAuthor(options: DoctorOptions, io: CommandIo): Promise<vo
 }
 
 /**
+ * Prints why `serve` would start without the web page: the module of the login method in `web.auth` started and made no
+ * login method, as `auth-oidc` and `auth-ldap` do without their block (AC-212.3). No module can see this, because each one
+ * reads only its own block. A missing plugin is a start check and a failed module is a module check, so they are not
+ * repeated here. Returns true when a line was printed.
+ */
+function printWebLogin(options: DoctorOptions, io: CommandIo): boolean {
+  const { config } = options.prepared.loaded;
+  const auth = webBlock(config)?.auth;
+  if (auth === undefined) return false;
+  const module = options.modules.live.find(({ plugin }) => plugin.manifest.provides.adapters.some((adapter) => adapter.port === 'AuthProvider' && adapter.id === auth));
+  if (module === undefined || module.instance.adapters.some((entry) => entry.port === 'AuthProvider' && entry.id === auth)) return false;
+  const missing = module.plugin.manifest.configKeys.filter((key) => config[key] === undefined).map((key) => `"${key}"`);
+  const reason = missing.length > 0 ? `the config has no block ${missing.join(', ')}` : `the module of this login method does not offer it`;
+  const fix = missing.length > 0 ? 'Add the block' : 'Check its config';
+  io.out(`Web page problem: web.auth is "${auth}", but ${reason}, so serve starts without the web page. ${fix} or change web.auth`);
+  return true;
+}
+
+/**
  * `railhand doctor` (AC-212.2): the same as `plugin list`, the `zod` version of each plugin, the
  * result of each module check, the notifiers that are on, the source of the git author, start errors, and the versions of `git` and `gitleaks`.
- * Exit code 1 when `gitleaks` or `git` is missing, `gitleaks` is older than 8.19, or a check or start rule fails.
+ * Exit code 1 when `gitleaks` or `git` is missing, `gitleaks` is older than 8.19, a check or start rule fails, or the login
+ * method of the web page is missing.
  */
 export async function doctorCommand(options: DoctorOptions, io: CommandIo): Promise<number> {
   const { registry } = options.prepared;
@@ -144,6 +165,7 @@ export async function doctorCommand(options: DoctorOptions, io: CommandIo): Prom
   }
   for (const line of describeOverrides(registry)) io.out(line);
   printModuleChecks(options, io);
+  const webFailed = printWebLogin(options, io);
   const localFailed = printLocalModel(options, io);
   printNotifiers(options, io);
   await printGitAuthor(options, io);
@@ -151,5 +173,5 @@ export async function doctorCommand(options: DoctorOptions, io: CommandIo): Prom
   for (const problem of problems) io.out(`Start problem: ${problem.message}`);
   const toolsOk = await printTools(options, io);
   const checksOk = options.modules.checks.every((check) => check.ok);
-  return toolsOk && checksOk && problems.length === 0 && !localFailed ? 0 : 1;
+  return toolsOk && checksOk && problems.length === 0 && !localFailed && !webFailed ? 0 : 1;
 }
