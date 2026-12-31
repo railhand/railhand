@@ -29,11 +29,13 @@ test('TC-1301 read-only call has the exact flags, the result.json write rule and
   assert.ok(!args.includes('--bare'));
 });
 
-test('a run in an untrusted checkout keeps project sources, adds the checkout as --add-dir, and uses runDir as cwd', () => {
+test('TC-1310 a run in an untrusted checkout does not add the checkout as --add-dir and uses runDir as cwd', () => {
   const run = input({ untrustedCheckout: true });
   const args = buildArgs(run, {});
   assert.deepEqual(args.slice(args.indexOf('--setting-sources'), args.indexOf('--setting-sources') + 2), ['--setting-sources', 'project']);
-  assert.deepEqual(args.slice(args.indexOf('--add-dir'), args.indexOf('--add-dir') + 4), ['--add-dir', RUN_DIR, '--add-dir', '/work/checkout']);
+  // Claude Code loads skills, agents and commands from every `--add-dir` folder, so the checkout of a stranger is not one.
+  assert.deepEqual(args.slice(args.indexOf('--add-dir'), args.indexOf('--settings')), ['--add-dir', RUN_DIR]);
+  assert.ok(!args.includes('/work/checkout'));
   assert.equal(processCwd(run), RUN_DIR);
   assert.ok(args.includes('--strict-mcp-config'));
   assert.equal(args[args.indexOf('--settings') + 1], '/work/run/claude-settings.json');

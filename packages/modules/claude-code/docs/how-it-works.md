@@ -81,7 +81,7 @@ The tool list depends on the tool profile, which the engine takes from the promp
 
 The rule `Edit(//<path>)` lets the agent write one file. Claude Code gates the Write tool with `Edit` path rules. On Windows, the path `C:\a\b` becomes `Edit(//c/a/b)`. The profile `edit-build` has `Bash` without a pattern, so the agent can run any shell command in the sandbox. A wrapper module can replace the lists with code. The config can do it too with `claudeCode.allowedTools`, which replaces the list of one profile. A replaced list of `read-only` or `web-research` still gets the rule for `result.json`. The read-only guard of the engine still applies.
 
-A review request is special. The checkout holds the pull request of another person, so the engine sets `untrustedCheckout` (D-56). The module then runs `claude` with its working folder set to the run directory. It passes `--add-dir <runDir> --add-dir <checkout>`. The settings and `CLAUDE.md` of the checkout are not loaded. The agent can still read the files of the checkout. Other runs use the checkout as the working folder and one `--add-dir`.
+A review request is special. The checkout holds the pull request of another person, so the engine sets `untrustedCheckout` (D-56). The module then runs `claude` with its working folder set to the run directory. It passes only `--add-dir <runDir>`. The CLI loads the skills, agents and commands of every added folder, so the checkout is never one. The settings and `CLAUDE.md` of the checkout are not loaded either. The agent can still read the files of the checkout with absolute paths, and `prompt.md` names the checkout. Other runs use the checkout as the working folder.
 
 ### Skills check
 

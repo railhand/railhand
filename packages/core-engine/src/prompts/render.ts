@@ -46,6 +46,11 @@ export interface PromptDocument {
   runDir: string;
   resultFile: string;
   schemaFile: string;
+  /**
+   * The absolute path of a checkout that the agent module may not add to the agent, because it holds the pull request of
+   * another person (D-56). Then `prompt.md` is the place that tells the agent where the code is. Not set for other runs.
+   */
+  checkout?: string;
   /** The absolute paths of the context files. */
   contextFiles: readonly string[];
   skills: readonly PromptSkill[];
@@ -59,6 +64,7 @@ function section(title: string, text: string): string {
 
 function fileLines(doc: PromptDocument): string {
   const lines = [`Run directory: ${doc.runDir}`, `Result file: ${doc.resultFile}`, `Output schema: ${doc.schemaFile}`];
+  if (doc.checkout !== undefined) lines.push(`Checkout: ${doc.checkout}`);
   if (doc.contextFiles.length === 0) return lines.join('\n');
   return [...lines, '', 'Context files:', ...doc.contextFiles.map((file) => `- ${file}`)].join('\n');
 }

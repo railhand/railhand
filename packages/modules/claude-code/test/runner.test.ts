@@ -176,7 +176,7 @@ test('TC-1310 the CLI sees only the given env and the isolation flags', async (t
   assert.ok(!dump.args.includes('--bare'));
 });
 
-test('TC-1310 an untrusted checkout runs in runDir and adds the checkout as --add-dir', async (t) => {
+test('TC-1310 an untrusted checkout runs in runDir and is not an --add-dir folder', async (t) => {
   const setup = await setupRun(t);
   const dumpTo = join(setup.root, 'dump.json');
   await setup.fake.configure({ fixture: 'success.jsonl', dumpTo });
@@ -184,10 +184,9 @@ test('TC-1310 an untrusted checkout runs in runDir and adds the checkout as --ad
   const dump = await readDump(dumpTo);
   assert.equal(dump.cwd, setup.runDir);
   assert.equal(dump.args[dump.args.indexOf('--setting-sources') + 1], 'project');
-  const firstAdd = dump.args.indexOf('--add-dir');
-  assert.equal(dump.args[firstAdd + 1], setup.runDir);
-  assert.equal(dump.args[firstAdd + 2], '--add-dir');
-  assert.equal(dump.args[firstAdd + 3], setup.cwd);
+  assert.equal(dump.args[dump.args.indexOf('--add-dir') + 1], setup.runDir);
+  assert.equal(dump.args.filter((arg) => arg === '--add-dir').length, 1);
+  assert.ok(!dump.args.includes(setup.cwd));
 });
 
 test('TC-1302 version() reads claude --version and capabilities describe the module', async (t) => {

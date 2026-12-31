@@ -68,6 +68,8 @@ export async function prepareRun(services: RunServices, spec: RunSpec): Promise<
     runDir: spec.runDir,
     resultFile: join(spec.runDir, 'result.json'),
     schemaFile,
+    // A module may keep the checkout of a stranger out of the folders of the agent, so the prompt names it (AC-603.4).
+    ...(spec.untrustedCheckout === true && spec.checkout !== undefined ? { checkout: spec.checkout } : {}),
     contextFiles,
     skills,
     skillsLoadedByAgent: agent.capabilities.skills !== false,
