@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -58,12 +58,12 @@ The orchestrator runs every gate itself and never trusts what an agent reports. 
 #### FR-405 New code coverage
 - AC-405.1 THE core SHALL compute the new code coverage as covered added lines divided by coverable added lines of the git diff against the merge base, using the `CoverageReader` of `coverageFormat`. THE diff SHALL be read with fixed prefixes (`a/` and `b/`), with `--text` (so an attribute of the repository cannot hide a file as binary), without external diff drivers and text conversion, and with the system attributes disabled (D-37). It SHALL be read once per round, after Gate 2 and before Gate 3, so that the build output of the tests is not in it.
 - AC-405.2 WHEN the value is under `gates.newCodeCoverage` (default 90 %) THE gate SHALL be `FAILED`.
-- AC-405.3 IF no installed reader has the format, or the report file is missing after the build, THEN the check SHALL be `NOT_VERIFIED` and the report SHALL name the missing reader or file.
+- AC-405.3 IF no installed reader has the format, or the report file is missing after the build, THEN the check SHALL be `NOT_VERIFIED` and the report SHALL name the missing reader or file. IF no other rule makes the check fail, and a changed file is not in the report although the report has files with the same extension, THEN the check SHALL also be `NOT_VERIFIED` and SHALL name such files (at most 20 names and the number of the others), because a skipped file must not give `PASSED`. A file counts only when it has added lines. Deleted files, test files (the test patterns of Gate 5 and the test source folders `src/test`, `src/testFixtures` and `src/*Test`), `generatedPaths` of the profile, `package-info.java` and `module-info.java` do not count. Other files without coverable code (for example a Java interface or an annotation) do count, because the gate cannot tell them from a file that the report lost.
 
 #### FR-406 CRAP score
 - AC-406.1 THE core SHALL compute `CRAP = CC² × (1 − coverage)³ + CC` for each method that overlaps a changed line, with `CC` from the coverage model, else from `commands.complexity` output (JSON lines `{ "path", "method", "firstLine", "complexity" }`).
 - AC-406.2 WHEN a method has a CRAP score over `gates.maxCrap` (default 8) THE gate SHALL be `FAILED`, and the excerpt of the gate report (which the fix agent reads) SHALL list the methods sorted by CRAP score, highest first.
-- AC-406.3 IF no complexity data exists THEN THE CRAP check SHALL be `NOT_VERIFIED`.
+- AC-406.3 IF no complexity data exists THEN THE CRAP check SHALL be `NOT_VERIFIED`. THE same SHALL apply when no method is over the limit and a changed file is not in the coverage report (the files of AC-405.3), and the reason SHALL name these files.
 
 #### FR-407 Gate 4
 - AC-407.1 THE gate SHALL run `commands.architecture` and be `FAILED` on a non-zero exit code.
@@ -141,7 +141,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | TC-409 | AC-404.1, AC-404.2, AC-404.4, AC-405.1 | profile `fastTest: mvn -pl {module} -am test`, fix round in module `api`, old `jacoco.xml` present, and later a failing `fullCheck`. Also a profile path `.git` and a path with tracked files, the same places through a committed link or with another case, a path in a submodule and in another git repository below the checkout root, and a test that writes build output | Gate 3 | old file deleted before the run, command `mvn -pl api -am test`. The failing `fullCheck` gives `FIXING` and gate round +1. `.git`, the tracked path and the paths in another repository are not deleted and give `ERROR`, also through a link or with another case. The build output is not in the diff |
 | TC-410 | AC-404.3 | `skipTests: [smoke]` | report | line "smoke: not run" |
 | TC-411 | AC-405.1, AC-405.2 | 10 coverable added lines, 8 covered, threshold 90 | coverage | 80 %, `FAILED` |
-| TC-412 | AC-405.3 | `coverageFormat: lcov`, no lcov reader | Gate 3 | coverage `NOT_VERIFIED`, report names "no CoverageReader for lcov" |
+| TC-412 | AC-405.3, AC-406.3 | `coverageFormat: lcov`, no lcov reader. Also a changed `.kt` file that the report with `.kt` files does not have, and new test, generated and `package-info.java` files | Gate 3 | coverage `NOT_VERIFIED`, report names "no CoverageReader for lcov". The missing file gives coverage and CRAP `NOT_VERIFIED` with its name, the other files keep `PASSED` |
 | TC-413 | AC-406.1 | CC 4, coverage 0.5 | `crap` | 6.0 |
 | TC-414 | AC-406.2 | methods with CRAP 30, 12, 5 | Gate 3, then the gate report | `FAILED`, the report excerpt lists 30 then 12 |
 | TC-415 | AC-406.3 | model without complexity, no `complexity` command | Gate 3 | CRAP `NOT_VERIFIED` |
