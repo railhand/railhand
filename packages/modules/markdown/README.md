@@ -123,7 +123,7 @@ None. The module reads no secret and calls no external system.
 
 ## `doctor`
 
-`railhand doctor` writes nothing. A folder that does not exist yet is `ok`, and the line says that the first `railhand serve`, `run-once` or `start` makes it. These commands also make the subfolders, the first files, `BOARD.md` and `ATTENTION.md` before they write their first story file, and they never overwrite a person file. The check fails when the folder is not readable and writable, or when it cannot be made. It prints the number of stories and inbox files, and it lists every person file that the module cannot read as a warning.
+`railhand doctor` writes nothing. A folder that does not exist yet is `ok`, and the line says that the first `railhand serve`, `run-once` or `start` makes it. These commands also make the subfolders, the first files, `BOARD.md` and `ATTENTION.md` before they write their first story file, and they never overwrite a person file. The check fails when the folder is not readable and writable, or when it cannot be made, for example below a link to a place that does not exist (a drive that is not mounted). It prints the number of stories and inbox files, and it lists every person file that the module cannot read as a warning.
 
 ## Limits per system
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { access, chmod, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { tempDir, testModuleContext } from '@railhand/core-testkit';
@@ -81,6 +81,28 @@ test('TC-1118 create refuses a folder that cannot be made', async (t) => {
     const config = provider.configSchema.parse({ markdown: { dir, owner: 'jdoe' } });
     await assert.rejects(provider.create(config, ctx), { message: /cannot be used: .*file is not a folder/, kind: 'permanent' }, dir);
   }
+});
+
+test('TC-1118 a link without a target fails in create and in check, also above the folder, and a link to a folder is fine', async (t) => {
+  const { home, ctx } = await setup(t);
+  const link = join(home, 'link');
+  // A junction needs no extra right on Windows. Other systems ignore the type.
+  for (const dir of [link, join(link, 'below')]) {
+    const config = provider.configSchema.parse({ markdown: { dir, owner: 'jdoe' } });
+    const instance = await provider.create(config, ctx);
+    // The target is gone, for example a drive that is not mounted.
+    await symlink(join(home, 'gone'), link, 'junction');
+    await assert.rejects(provider.create(config, ctx), { message: /cannot be used: .*link is a link to a place that does not exist/, kind: 'permanent' }, dir);
+    const result = await provider.check(instance);
+    assert.equal(result.ok, false, dir);
+    assert.match(result.message, /link to a place that does not exist/);
+    await rm(link);
+  }
+  assert.deepEqual(await readdir(home), []);
+  await mkdir(join(home, 'target'));
+  await symlink(join(home, 'target'), link, 'junction');
+  const config = provider.configSchema.parse({ markdown: { dir: link, owner: 'jdoe' } });
+  assert.equal((await provider.check(await provider.create(config, ctx))).ok, true);
 });
 
 test('TC-1118 a folder without the write right fails in create and in check', { skip: !CAN_LOCK_FOLDERS }, async (t) => {

@@ -1,5 +1,5 @@
 import type { ModuleContext } from '@railhand/core-api';
-import { access, constants, mkdir, readFile } from 'node:fs/promises';
+import { access, constants, lstat, mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { statOrUndefined, writeTextIfMissing } from './files.ts';
 import type { Layout } from './layout.ts';
@@ -11,6 +11,10 @@ export async function readTemplate(name: string): Promise<string> {
 
 const TEMPLATE_FILES = ['story.md', 'bug.md', 'review.md'] as const;
 
+async function isLink(path: string): Promise<boolean> {
+  return lstat(path).then((stats) => stats.isSymbolicLink(), () => false);
+}
+
 /**
  * Why the folder cannot be used, or `undefined`. It writes nothing, so `create` and `check` can call it, also in `doctor`
  * (AC-1101.2). A folder that does not exist yet is fine when the nearest folder above it is writable.
@@ -19,6 +23,8 @@ export async function folderProblem(root: string): Promise<string | undefined> {
   let path = root;
   let info = await statOrUndefined(path);
   while (info === undefined && dirname(path) !== path) {
+    // A link whose target is gone, for example on a drive that is not mounted. No folder can be made through it.
+    if (await isLink(path)) return `The folder ${root} cannot be used: ${path} is a link to a place that does not exist`;
     path = dirname(path);
     info = await statOrUndefined(path);
   }
