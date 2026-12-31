@@ -15,7 +15,7 @@ export function rebaseComment(files: readonly string[], base: string): string {
   return `The branch was rebased onto \`${base}\`.\n\n${list}`;
 }
 
-/** The round of the newest rebase step that is pending. It does not change when the record is saved, so a repeat after a kill has the same key (W-M2). */
+/** The round of the newest rebase step that is pending. It does not change when the record is saved, so a repeat after a kill has the same key. */
 function rebaseRoundOf(pc: PartContext): number {
   return Math.max(0, ...pc.outcomes.filter((outcome) => outcome.step === 'rebase').map((outcome) => outcome.round));
 }

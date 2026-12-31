@@ -87,7 +87,7 @@ export async function markApplied(ctx: ExecContext, storyKey: string, unitId: st
 }
 
 /**
- * Uses the failed outcome, so `decide` runs the unit again with the next round (workflow part 1, "Failures").
+ * Uses the failed outcome, so `decide` runs the unit again with the next round (AC-702.1).
  * The wait entry of the unit is removed. The same save does all changes.
  */
 export async function consumeFailure(ctx: ExecContext, storyKey: string, failure: Failure): Promise<void> {

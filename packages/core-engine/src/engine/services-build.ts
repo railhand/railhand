@@ -61,7 +61,7 @@ export interface BuiltServices {
 
 const NO_PROVIDER: Pick<BestPracticesProvider, 'id' | 'list' | 'read'> = { id: 'none', list: () => Promise.resolve([]), read: () => Promise.resolve(undefined) };
 
-/** The names of the model credentials: the `authEnv` of the config blocks of the selected agent module only (FR-606, D-C6). */
+/** The names of the model credentials: the `authEnv` of the config blocks of the selected agent module only (FR-606). */
 export function modelCredentials(config: Record<string, unknown>, configKeys: readonly string[]): string[] {
   const names: string[] = [];
   for (const key of configKeys) {

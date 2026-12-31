@@ -67,7 +67,7 @@ async function advisorReport(ctx: ExecContext, record: StoryRecord, failure: Fai
 async function blockPart(ctx: ExecContext, record: StoryRecord, partNumber: number, ids: string[], reason: string): Promise<void> {
   const part = record.parts.find((candidate) => candidate.number === partNumber);
   if (part === undefined || part.state === 'BLOCKED') return;
-  // The part keeps the state that a part in FIXING or REBASING came from, so `resume` can restore it (W-M3).
+  // The part keeps the state that a part in FIXING or REBASING came from, so `resume` can restore it (AC-318.2).
   const nested = (part.state === 'FIXING' || part.state === 'REBASING') && part.stateBefore !== undefined ? [returnMarkerOf(record, partNumber, part.stateBefore)] : [];
   const idempotencyKey = partMarker(record.key, 'state-blocked', partNumber, record.history.length);
   await setPartState(ctx, { kind: 'set-part-state', storyKey: record.key, part: partNumber, to: 'BLOCKED', stateBefore: part.state, reason, handle: [...ids, ...nested], idempotencyKey });
@@ -90,7 +90,7 @@ function reportOf(ctx: ExecContext, record: StoryRecord, action: BlockLeadAction
 
 /** Tells the people and the tracker (AC-705.1). */
 async function announce(ctx: ExecContext, record: StoryRecord, failure: Failure, report: string): Promise<void> {
-  // The key comes from the unit of the saved decision, so a repeat after a kill finds the key that it saved (W-M2).
+  // The key comes from the unit of the saved decision, so a repeat after a kill finds the key that it saved.
   const key = `${marker(record.key, 'blocked')}-${failureId(failure.unitId)}`;
   const owner = ownerOf(record);
   const text = { title: `${record.key} is blocked`, action: 'Read the report, then resume or cancel the story', report };

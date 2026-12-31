@@ -82,7 +82,7 @@ export function storyKeyOf(action: Action): string {
  * The unit ID, the step and the part of a failed action. An action that starts a unit has the ID of the unit, so the wait that the
  * Team Lead saves holds the unit when it is ready again, and each new try is a new failure (AC-702.1, AC-702.5).
  * Another action that is an external write gets the ID of its try, `<story>[-<part>]:<kind>:<try>`. The executor does not run it
- * again before the saved wait is over, so the Team Lead counts each failed try (H1 of the validation).
+ * again before the saved wait is over, so the Team Lead counts each failed try (AC-702.1).
  */
 function stepOf(action: Action, key: string, record: StoryRecord | undefined): { unitId: string; step: string; partNumber?: number } {
   if (!isUnitStart(action)) {

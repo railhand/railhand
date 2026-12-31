@@ -45,7 +45,7 @@ async function prFacts(deps: PartObserveDeps, record: StoryRecord, part: PartRec
   return { pr, requiredChecks: info.requiredChecks, requireUpToDate: info.requireUpToDate, checks, checkLogs, threads, ...(botReview === undefined ? {} : { botReview }) };
 }
 
-/** The facts of every part of a story: plan files, delivery, signals of the sub-task and the pull request (workflow part 2). */
+/** The facts of every part of a story: plan files, delivery, signals of the sub-task and the pull request (workflow section 4.1). */
 export async function observeParts(deps: PartObserveDeps, record: StoryRecord): Promise<Record<number, PartObservation>> {
   const result: Record<number, PartObservation> = {};
   const repo = record.repository === undefined ? undefined : parseRepoRef(record.repository);

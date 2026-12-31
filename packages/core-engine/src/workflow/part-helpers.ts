@@ -118,7 +118,7 @@ export function returnMarkerOf(record: Pick<StoryRecord, 'key' | 'handled'>, par
   return `railhand:${record.key}:part-${nn}-return-${String(used + 1)}-${state}`;
 }
 
-/** The state that the last block of the part kept from `FIXING` or `REBASING` (W-M3 of the validation), or `undefined`. */
+/** The state that the last block of the part kept from `FIXING` or `REBASING`, or `undefined`. */
 export function returnStateOf(record: Pick<StoryRecord, 'handled'>, partNumber: number): PartState | undefined {
   const nn = String(partNumber).padStart(2, '0');
   let best: { n: number; state: string } | undefined;
