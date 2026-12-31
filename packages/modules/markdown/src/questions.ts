@@ -22,7 +22,7 @@ export function renderRound(key: string, round: QuestionRound, created: string):
     { key, round: round.round, status: 'open', created, marker: round.marker, questions: round.questions.map((question) => question.id) },
     '',
   );
-  const lines = [`# ${key}: questions, round ${String(round.round)}`, '', 'How to answer: after each "Answer:" write the letter of the option that you choose, for example "B". If you choose "other", write its letter and your own text, for example "D: my own answer". A short note after the letter is fine. Then set status: answered.', ''];
+  const lines = [`# ${key}: questions, round ${String(round.round)}`, '', 'How to answer: after each "Answer:" write the letter of the option that you choose, for example "B". If you choose "other", write its letter and your own text, for example "D: my own answer". You can add a short note after a colon, for example "B: because of the contract". Then set status: answered.', ''];
   round.questions.forEach((question, index) => {
     lines.push(`## Q${String(index + 1)}. ${oneLine(question.title)}`, `Context: ${oneLine(question.context)}`);
     question.options.forEach((option, number) => {

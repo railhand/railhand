@@ -60,29 +60,18 @@ function localToolArgs(input: AgentRunInput, config: ArgsConfig): string[] {
 /**
  * Working directory of the `claude` process (D-56).
  * A review request uses `runDir` so project settings and `CLAUDE.md` of the checkout are not loaded.
- * The checkout is still reachable through `--add-dir` (see `buildArgs`).
+ * The checkout is not an `--add-dir` folder. The read tools reach it with absolute paths, and `prompt.md` names it (AC-603.4).
  */
 export function processCwd(input: AgentRunInput): string {
   return input.untrustedCheckout === true ? stripSlash(input.runDir) : input.cwd;
 }
 
 /**
- * `--add-dir` entries for one run (AC-1301.1, D-56).
- * Skills load from `runDir` only when `--setting-sources` includes `project`.
- * A review request also lists the checkout so tools can read it without loading its `CLAUDE.md`.
- */
-function addDirArgs(input: AgentRunInput, runDir: string): string[] {
-  const args = ['--add-dir', runDir];
-  if (input.untrustedCheckout === true) {
-    const checkout = stripSlash(input.cwd);
-    if (checkout !== runDir) args.push('--add-dir', checkout);
-  }
-  return args;
-}
-
-/**
  * Builds the argument list of one `claude` call (AC-1301.1, D-11). It never has `--bare`.
  * The prompt is not an argument. The runner sends it on stdin.
+ *
+ * The only `--add-dir` folder is `runDir`, which holds the skills of the run. Claude Code loads the skills, agents and commands
+ * of every added folder, so the checkout of a review request must never be one of them (D-56).
  */
 export function buildArgs(input: AgentRunInput, config: ArgsConfig): string[] {
   const runDir = stripSlash(input.runDir);
@@ -96,7 +85,7 @@ export function buildArgs(input: AgentRunInput, config: ArgsConfig): string[] {
     ...(input.localModel === undefined ? ['--max-budget-usd', String(input.maxCostUsd)] : []),
     '--permission-mode', 'dontAsk',
     ...(input.localModel === undefined ? ['--allowedTools', allowedToolsFor(input, config).join(',')] : localToolArgs(input, config)),
-    ...addDirArgs(input, runDir),
+    '--add-dir', runDir,
     '--settings', `${runDir}/${SETTINGS_FILE}`,
     ...(input.model === undefined || input.model === '' ? [] : ['--model', input.model]),
     ...(input.effort === undefined || input.effort === '' ? [] : ['--effort', input.effort]),

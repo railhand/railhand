@@ -126,3 +126,37 @@ test('TC-1504 a 20 MB report is read in at most 5 seconds', async (t) => {
 describe('TC-1505 CoverageReader contract', () => {
   describeCoverageReaderContract('JacocoReader', makeReader, { reportPath: join(FIXTURES, 'sample.xml') });
 });
+
+/** Reads a report with one source file and gives `name:firstLine-lastLine` of each method. The classes are given as XML. */
+async function ranges(t: Parameters<typeof writeReport>[0], classes: string): Promise<string[]> {
+  const xml = smallReport(`<package name="a">${classes}<sourcefile name="F.kt"><line nr="30" mi="0" ci="1"/></sourcefile></package>`);
+  const model = await (await makeReader()).read(await writeReport(t, xml));
+  return (model.files[0]?.methods ?? []).map((method) => `${method.name}:${String(method.firstLine)}-${String(method.lastLine)}`);
+}
+
+/** One `<class>` of `F.kt` with methods given as `[name, first line]`. */
+function classXml(name: string, methods: [string, number][]): string {
+  const body = methods.map(([method, line]) => `<method name="${method}" desc="()V" line="${String(line)}"/>`).join('');
+  return `<class name="${name}" sourcefilename="F.kt">${body}</class>`;
+}
+
+test('TC-1501 a lambda or local function does not end the range of the outer method', async (t) => {
+  for (const nested of ['lambda$run$0', 'run$lambda$0', 'run$lambda$1$lambda$0', 'run$lambda-0', 'run$check']) {
+    const found = await ranges(t, classXml('a/F', [['run', 2], [nested, 5], ['next', 20]]));
+    assert.deepEqual(found, ['run:2-19', `${nested}:5-19`, 'next:20-30'], nested);
+  }
+});
+
+test('TC-1501 a method of an anonymous or local class does not end the range of the outer method', async (t) => {
+  for (const inner of ['a/F$1', 'a/F$run$1', 'a/F$1Local', 'a/F$run$$inlined$map$1']) {
+    const found = await ranges(t, classXml('a/F', [['run', 2], ['next', 20]]) + classXml(inner, [['invoke', 5], ['other', 8]]));
+    assert.deepEqual(found, ['run:2-19', 'invoke:5-7', 'other:8-19', 'next:20-30'], inner);
+  }
+});
+
+test('TC-1501 an internal Kotlin function and a method of a named class still end the range before them', async (t) => {
+  const internal = await ranges(t, classXml('a/F', [['run', 2], ['help$app_main', 10]]));
+  assert.deepEqual(internal, ['run:2-9', 'help$app_main:10-30']);
+  const companion = await ranges(t, classXml('a/F', [['run', 2]]) + classXml('a/F$Companion', [['create', 10]]));
+  assert.deepEqual(companion, ['run:2-9', 'create:10-30']);
+});

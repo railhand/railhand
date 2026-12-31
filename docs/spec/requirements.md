@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -70,7 +70,7 @@ External facts checked on 2026-10-25 with the official docs. They shape decision
 | npm `min-release-age` is an integer number of days (`7`, not `7d`), from npm 11.10.0. | https://docs.npmjs.com/cli/v11/using-npm/config |
 | zod 4 has `z.toJSONSchema()` and `z.strictObject()`. | https://zod.dev/json-schema |
 | TypeScript 5.8 or newer has `erasableSyntaxOnly` and `rewriteRelativeImportExtensions`. | https://nodejs.org/api/typescript.html |
-| Claude Code CLI has `-p`, `--output-format stream-json` (with `--verbose`), `--setting-sources` (`user`, `project`, `local`), `--strict-mcp-config`, `--max-turns`, `--max-budget-usd`, `--add-dir`, `--resume`, `--model`, `--allowedTools`, `--permission-mode`. Skills from `.claude/skills/` of an `--add-dir` folder load when `project` is in `--setting-sources`. `--add-dir` does not load that folder's `CLAUDE.md` unless `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` is set. `--bare` skips CLAUDE.md discovery and drops Claude.ai OAuth (API key or `apiKeyHelper` only). The last stream line (`result`) has `total_cost_usd` and `session_id`. | https://code.claude.com/docs/en/cli-reference , https://code.claude.com/docs/en/agent-sdk/claude-code-features , https://code.claude.com/docs/en/large-codebases |
+| Claude Code CLI has `-p`, `--output-format stream-json` (with `--verbose`), `--setting-sources` (`user`, `project`, `local`), `--strict-mcp-config`, `--max-turns`, `--max-budget-usd`, `--add-dir`, `--resume`, `--model`, `--allowedTools`, `--permission-mode`. Skills from `.claude/skills/` of an `--add-dir` folder load when `project` is in `--setting-sources`, and so do its agents and commands (checked with CLI 2.1.358 on 2026-12-31). `--add-dir` does not load that folder's `CLAUDE.md` unless `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` is set. `--bare` skips CLAUDE.md discovery and drops Claude.ai OAuth (API key or `apiKeyHelper` only). The last stream line (`result`) has `total_cost_usd` and `session_id`. | https://code.claude.com/docs/en/cli-reference , https://code.claude.com/docs/en/agent-sdk/claude-code-features , https://code.claude.com/docs/en/large-codebases |
 | Cursor CLI: binary `agent` (alias `cursor-agent`), `-p`, `--output-format stream-json`, `--force`, `--model`. No cost in the output. Skills only from fixed folders such as `.cursor/skills` and `.agents/skills`. | https://cursor.com/docs/cli/reference/output-format |
 | Copilot CLI: `-p`, `--allow-tool`, `--deny-tool`, `--model`, `--output-format json` (JSON lines), `--no-ask-user`. Extra skills from `COPILOT_SKILLS_DIRS`. No cost in the output. | https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference |
 | Copilot code review is requested with `POST /repos/{owner}/{repo}/pulls/{n}/requested_reviewers` and `reviewers: ["copilot-pull-request-reviewer[bot]"]`. The call can return 201 and still drop the bot. GraphQL fallback: `requestReviewsByLogin` with `botLogins`. | https://docs.github.com/en/copilot/how-tos/use-copilot-agents/request-a-code-review/use-code-review |

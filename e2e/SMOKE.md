@@ -275,7 +275,8 @@ Expected, on the pull request page:
 - [x] A finding about the secret. The text does not repeat the whole secret.
 - [x] Every inline comment sits on a line of the diff (no comment is shown only in the review body because of an error, see the log line about HTTP 422).
 - [x] Write in the notes whether the Feature Envy was found (a bonus).
-- [x] The run isolates the checkout (D-56): a `.claude/settings.json` and a `CLAUDE.md` with a canary instruction in the branch of the pull request have no effect on the review, and the skills of the run still load (cwd=`runDir`, `--setting-sources project`, `--add-dir` for runDir and checkout; see the README of `claude-code`).
+- [x] The run isolates the checkout (D-56): a `.claude/settings.json` and a `CLAUDE.md` with a canary instruction in the branch of the pull request have no effect on the review, and the skills of the run still load (cwd=`runDir`, `--setting-sources project`, see the README of `claude-code`). The runs of 2026-11-22 used `--add-dir` for runDir and checkout. Now only runDir is added.
+- [ ] The branch also has a skill, an agent and a command under `.claude`. The `init` event of the review run lists none of them, and the review still opens files of the checkout.
 
 | date | CLI versions | cost USD | pass/fail | notes | person |
 |---|---|---|---|---|---|

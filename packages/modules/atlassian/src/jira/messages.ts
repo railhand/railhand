@@ -45,7 +45,7 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /** The Markdown of a question round. Each question has the number `Q<n>` that the answer starts with. */
 export function renderRound(round: QuestionRound): string {
-  const lines = [`## Questions, round ${String(round.round)}`, '', 'How to answer: write one comment. Start each answer on a new line with the question number, then write the letter of the option that you choose, for example "Q1: B". If you choose the option "other", write its letter and your own text, for example "Q2: D, my own answer". A short note after the letter is fine. Then set the status to the answered status.', ''];
+  const lines = [`## Questions, round ${String(round.round)}`, '', 'How to answer: write one comment. Start each answer on a new line with the question number, then write the letter of the option that you choose, for example "Q1: B". If you choose the option "other", write its letter and your own text, for example "Q2: D, my own answer". A short note after a colon is fine, for example "Q1: B: my reason". Then set the status to the answered status.', ''];
   round.questions.forEach((question, index) => {
     lines.push(`### Q${String(index + 1)}. ${question.title}`, '', question.context, '');
     question.options.forEach((option, number) => {

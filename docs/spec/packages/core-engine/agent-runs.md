@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -47,7 +47,7 @@ flowchart LR
 - AC-603.1 THE store SHALL find a prompt by `id` (the file name) in any sub-folder, with the lookup order of FR-210, and the start SHALL fail on a duplicate ID.
 - AC-603.2 THE renderer SHALL replace `{{name}}` with the variable value, and the start check SHALL fail WHEN a prompt uses a variable that is not in its `variables` list or that the code does not provide.
 - AC-603.3 THE start check SHALL fail WHEN a prompt that the core or a loaded module needs is missing, an `outputSchema` is unknown, a `role` is unknown, or the pack's `coreApi` major differs.
-- AC-603.4 THE rendered `prompt.md` SHALL be: the role charter, the prompt body, the untrusted-input notice (FR-2001), `extraContext`, `leadHint` when set, and the list of context files.
+- AC-603.4 THE rendered `prompt.md` SHALL be: the role charter, the prompt body, the untrusted-input notice (FR-2001), `extraContext`, `leadHint` when set, and the list of context files. WHEN the run has `untrustedCheckout`, the files of the run SHALL also have the line `Checkout: <absolute path>`, because an agent module may keep this checkout out of the folders of the agent (D-56).
 - AC-603.5 EACH run SHALL log the prompt ID, prompt version, pack name and version, content SHA-256, role, and the name and hash of each skill.
 
 #### FR-604 Roles
@@ -183,6 +183,7 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | TC-608 | AC-603.3 | pack with `coreApi: 2`, core is 1 | start check | error |
 | TC-609 | AC-603.4 | role charter, `extraContext` and `leadHint` set | render | the parts appear in the order of AC-603.4 |
 | TC-610 | AC-603.5 | a run | run log | one event with prompt ID, version, pack, hash, role, skill hashes |
+| TC-645 | AC-603.4, D-56 | a unit with `untrustedCheckout` and one without, both with a checkout | run | only the first `prompt.md` has `Checkout: <path>`, also in its `repair-result` run |
 | TC-611 | AC-604.1, AC-604.4 | role file `model: a`, config `roles.quality-engineer.model: b`, agent with `model` capability | run | model `b` |
 | TC-612 | AC-604.2 | override sets `review-spec` role to `architect` | start check | error names the pair |
 | TC-613 | AC-604.3 | role file of `developer` with the extra key `tools: [web]` | start | start fails with "unknown key tools" (role files are strict). Without the key, `implement-part` runs with `edit-build` and no web tool |
@@ -224,7 +225,7 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 |---|---|---|
 | FR-601 | TC-601 to TC-603, TC-636 | T-05, T-59 |
 | FR-602 | TC-604, TC-605, TC-628 | T-05 |
-| FR-603 | TC-606 to TC-610 | T-05 |
+| FR-603 | TC-606 to TC-610, TC-645 | T-05 |
 | FR-604 | TC-611 to TC-613, TC-625 to TC-627 | T-05 |
 | FR-605 | TC-614 to TC-616 | T-05 |
 | FR-606 | TC-617 to TC-619, TC-621 to TC-624, TC-1310 (AC-606.5) | T-05, T-14 |

@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -27,7 +27,7 @@ Each module starts one coding agent CLI as a subprocess (no SDK), follows the ru
 ## 2. Requirements
 
 #### FR-1301 `claude-code` call
-- AC-1301.1 THE module SHALL call `claude -p --output-format stream-json --verbose --setting-sources project --strict-mcp-config --max-turns <n> --max-budget-usd <usd> --permission-mode dontAsk --allowedTools <list> --add-dir <runDir> --settings <runDir>/claude-settings.json`, where `claude-settings.json` is `{"disableAllHooks": true}` (D-29), with `--model <m>` when set, and `--effort <level>` when the input has an effort, and SHALL pass the prompt as the content of `prompt.md` on stdin. It SHALL NOT pass `--bare` (D-11). WHEN `AgentRunInput.untrustedCheckout` is true THE module SHALL also pass `--add-dir <checkout>` and SHALL set the process cwd to `<runDir>` so skills from `--add-dir` still load under `project` sources while a `.claude/settings.json` or `CLAUDE.md` of the checkout is not loaded (D-56).
+- AC-1301.1 THE module SHALL call `claude -p --output-format stream-json --verbose --setting-sources project --strict-mcp-config --max-turns <n> --max-budget-usd <usd> --permission-mode dontAsk --allowedTools <list> --add-dir <runDir> --settings <runDir>/claude-settings.json`, where `claude-settings.json` is `{"disableAllHooks": true}` (D-29), with `--model <m>` when set, and `--effort <level>` when the input has an effort, and SHALL pass the prompt as the content of `prompt.md` on stdin. It SHALL NOT pass `--bare` (D-11). WHEN `AgentRunInput.untrustedCheckout` is true THE module SHALL set the process cwd to `<runDir>` and SHALL NOT pass the checkout in any argument, so no skill, agent, command, `.claude/settings.json` or `CLAUDE.md` of the checkout is loaded. The read tools reach the checkout with absolute paths (D-56, AC-603.4).
 - AC-1301.2 THE allowed tools SHALL be: `read-only` gives `Read`, `Grep`, `Glob` and a path rule that allows Write of `<runDir>/result.json` only. `edit-build` gives `Read`, `Grep`, `Glob`, `Edit`, `Write`, `Bash`. `web-research` gives `Read`, `WebSearch`, `WebFetch` and the same result path rule. The path rule SHALL be `Edit(//<absolute path>)` (Claude Code gates the Write tool with Edit path rules, not `Write(path)`), checked by the unit tests.
 - AC-1301.3 THE module SHALL read stdout line by line through the `onLine` callback of `ctx.exec`, pass each line to `onOutput`, take `session_id` from the `system` `init` event, and take `total_cost_usd`, `num_turns` and `is_error` from the last `result` event.
 - AC-1301.4 WHEN the `init` event does not list every skill name of the run THE outcome SHALL be `failed` with the message "skills not loaded: <names>".
@@ -257,7 +257,7 @@ pi:
 | TC-1307 | AC-1303.1, AC-1303.2 | no `agent` on `PATH`, `cursor-agent` present | run | `cursor-agent` used, no cost, skills listed in `prompt.md` |
 | TC-1308 | AC-1304.1, AC-1304.2 | `edit-build` input | run with fake `copilot` | `COPILOT_SKILLS_DIRS` set, `--no-ask-user` present, JSON lines parsed |
 | TC-1309 | AC-1306.1 | wrapper adds `extraEnv: {X: "1"}` | run | fake binary sees `X=1` |
-| TC-1310 | AC-1307.1, AC-606.5, AC-1301.1, D-56 | `process.env` has `SECRET_X`, input env has not | run | fake binary does not see `SECRET_X`, args have `--setting-sources project --strict-mcp-config`. With `untrustedCheckout` true, cwd is `runDir` and args have `--add-dir <runDir> --add-dir <checkout>` |
+| TC-1310 | AC-1307.1, AC-606.5, AC-1301.1, D-56 | `process.env` has `SECRET_X`, input env has not | run | fake binary does not see `SECRET_X`, args have `--setting-sources project --strict-mcp-config`. With `untrustedCheckout` true, cwd is `runDir`, the only `--add-dir` is `<runDir>` and no argument names the checkout |
 | TC-1312 | AC-1307.3 | a fixture with a token, an email and `/Users/jdoe` | `scrub-fixture` | all three replaced by placeholders |
 | TC-1313 | AC-1301.1, AC-604.5 | an input with model `sonnet[1m]` and effort `high`, one with an effort and no model, and one without effort | `buildArgs` | `--model sonnet[1m] --effort high` in this order, `--effort` without a model, and no `--effort` when the input has none. The capabilities list `low`, `medium`, `high`, `xhigh` and `max` |
 | TC-1314 | AC-1304.1, AC-604.5 | an input with model `gpt-5` and effort `xhigh`, and one without effort | `buildArgs` | `--model gpt-5 --reasoning-effort xhigh`, and no `--reasoning-effort` without an effort. The capabilities list the seven levels of the CLI. `cursor-cli` has no `effortLevels` |

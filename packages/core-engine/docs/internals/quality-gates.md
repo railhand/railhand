@@ -76,7 +76,7 @@ A path in a diff header can be quoted. `diff-paths.ts` is the only reader of the
 
 - In `fix` mode the gate runs `fastTest` once for each changed module. The modules come from the optional `modules` list of `profile.md`. In `pre-pr` mode it runs `fullCheck` once.
 - Before the gate runs, the engine deletes the coverage report and the test result folders of the profile. It refuses a path outside the checkout, under `.git`, or with tracked files. It also refuses a path in a submodule or another git repository below the checkout root, because `git ls-files` of the checkout does not list the files there.
-- New code coverage is the covered added lines divided by the coverable added lines. A `CoverageReader` of the module for the report format gives the model.
+- New code coverage is the covered added lines divided by the coverable added lines. A `CoverageReader` of the module for the report format gives the model. A changed file can be missing in the report although the report has its extension. Then coverage and CRAP are `NOT_VERIFIED` when nothing failed, and the reason names the file. Test files, deleted files, `generatedPaths`, `package-info.java` and `module-info.java` do not count.
 - The CRAP score is `CC² × (1 − coverage)³ + CC` for each method that overlaps an added line. The report lists the methods over `gates.maxCrap`, the highest first.
 
 ## Gate 5, safety

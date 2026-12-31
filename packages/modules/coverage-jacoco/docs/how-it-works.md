@@ -36,7 +36,7 @@ The engine gives the module the full path of the report inside the checkout. The
 | `PASSED` | `new code coverage 95.0 %, the limit is 90 %` |
 | `PASSED` | `no coverable added lines` |
 | `FAILED` | `new code coverage 62.5 % is under 90 %` |
-| `NOT_VERIFIED` | `no coverageFormat in profile`, `no coverageReport in profile`, `no CoverageReader for <format>` or `the coverage report <path> is missing after the build` |
+| `NOT_VERIFIED` | `no coverageFormat in profile`, `no coverageReport in profile`, `no CoverageReader for <format>` `the coverage report <path> is missing after the build` or `changed files are not in the coverage report: <files>` |
 | `ERROR` | `cannot read the jacoco report: <message of the module>` |
 
 `NOT_VERIFIED` never blocks. `FAILED` starts a fix round. `ERROR` goes to the Team Lead.
@@ -58,7 +58,7 @@ The method reads the file as text and returns a `CoverageModel`. A report with `
 3. For each `<line>` of the source file, it reads `nr`, `ci` and `mi`. A line with `ci` above 0 is covered, also when some instructions are missed. A line with `ci` 0 and `mi` above 0 is missed. A line with both at 0 is in no list. A line with `nr` below 1 is ignored.
 4. For each `<method>`, it reads `name` and `line` and the two counters `LINE` and `COMPLEXITY` of the method.
 5. It joins the methods of all classes that have the same `sourcefilename` in the package with the source file. Methods of inner classes and lambdas come in this way too. A method without a `line` attribute is skipped. JaCoCo gives none to abstract and synthetic methods.
-6. It sorts the methods by `firstLine`. A method ends on the line before the next method that starts later. The last method ends on the last `<line>` of the file.
+6. It sorts the methods by `firstLine`. A method ends on the line before the next method that starts later. The last method ends on the last `<line>` of the file. A lambda, a local function or a method of an anonymous or local class does not end the range of the method around it. The reader knows them by their JVM names (`lambda$name$0`, `name$lambda$0`, `name$local`, a class such as `Foo$1`).
 
 For each method, the model has these values:
 
@@ -66,7 +66,7 @@ For each method, the model has these values:
 |---|---|
 | `name` | The `name` attribute, for example `greet` or `<init>` |
 | `firstLine` | The `line` attribute |
-| `lastLine` | The line before the next method, or the last line of the file |
+| `lastLine` | The line before the next method (nested methods do not count for an outer method), or the last line of the file |
 | `lineCoverage` | `covered / (covered + missed)` of the `LINE` counter. A method without this counter, or with 0 lines, gets 0. |
 | `complexity` | `covered + missed` of the `COMPLEXITY` counter. A method without the counter has no `complexity`. |
 
@@ -84,7 +84,7 @@ For each added line of the diff, the engine looks at the entry:
 - A line in `missedLines` counts as coverable only.
 - Any other line, such as a comment or a blank line, does not count.
 
-New code coverage is the covered added lines divided by the coverable added lines. A changed file that is not in the report adds nothing to either number. The CRAP score uses `complexity` and `lineCoverage` of each method that has an added line. See [Quality gates](../../../core-engine/docs/internals/quality-gates.md#gate-3-the-tests).
+New code coverage is the covered added lines divided by the coverable added lines. A changed file that is not in the report adds nothing to either number. When the report has files with the same extension and nothing failed, the result is `NOT_VERIFIED` (test files, generated files, `package-info.java` and `module-info.java` do not count). The CRAP score uses `complexity` and `lineCoverage` of each method that has an added line. See [Quality gates](../../../core-engine/docs/internals/quality-gates.md#gate-3-the-tests).
 
 ### `check()`
 
