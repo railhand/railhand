@@ -28,7 +28,7 @@ railhand doctor
 Service mode needs a login plugin, which is not bundled. Install one with `railhand plugin add`:
 
 ```bash
-railhand plugin add @railhand/auth-oidc@0.1.0   # or @railhand/auth-ldap@0.1.0
+railhand plugin add @railhand/auth-oidc@0.2.0   # or @railhand/auth-ldap@0.2.0
 ```
 
 See the README of [auth-oidc](../auth-oidc/README.md) and [auth-ldap](../auth-ldap/README.md).

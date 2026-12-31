@@ -269,7 +269,7 @@ spec:
         fsGroup: 10001
       containers:
         - name: railhand
-          image: registry.yourcompany.example/yourcompany/railhand:0.1.0
+          image: registry.yourcompany.example/yourcompany/railhand:0.2.0
           env:
             - name: RAILHAND_CONFIG
               value: /etc/railhand/config.yaml
@@ -310,7 +310,7 @@ The `Recreate` strategy and one replica are needed because the process holds a l
 The image is generic. Add the agent CLI, the JDK, Maven or Gradle in an image of your team that starts from it. Switch back to the user 10001 at the end.
 
 ```dockerfile
-FROM yourcompany/railhand:0.1.0
+FROM yourcompany/railhand:0.2.0
 USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openjdk-17-jdk-headless maven \

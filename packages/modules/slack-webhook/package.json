@@ -1,6 +1,6 @@
 {
   "name": "@railhand/slack-webhook",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Notifier that posts to a Slack incoming webhook.",
   "type": "module",
   "license": "Apache-2.0",
@@ -46,8 +46,8 @@
     "zod": ">=4.0.0 <5"
   },
   "devDependencies": {
-    "@railhand/core-api": "0.1.0",
-    "@railhand/core-testkit": "0.1.0"
+    "@railhand/core-api": "0.2.0",
+    "@railhand/core-testkit": "0.2.0"
   },
   "railhand": {
     "kind": "module",

@@ -21,7 +21,7 @@ Turn a local Markdown file or a Jira issue into reviewed draft pull requests. Co
 **[All Docs](#documentation)**
 
 > [!NOTE]
-> **Release `0.1.0` is live.** All 20 `@railhand/*` packages are published on [npm](https://www.npmjs.com/package/@railhand/cli) with Sigstore provenance, and the Docker image is published on [GHCR](https://github.com/railhand/railhand/pkgs/container/railhand) (`ghcr.io/railhand/railhand:0.1.0`). Verified in CI on Linux, macOS and Windows (`3,128` package tests and `198` script tests), with live end-to-end runs for local Markdown, GitHub, Jira and Confluence, cloud agents, `pi`, and mixed local-model mode. See [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) and [e2e/SMOKE.md](e2e/SMOKE.md).
+> **Release `0.2.0` is live.** All 20 `@railhand/*` packages are published on [npm](https://www.npmjs.com/package/@railhand/cli) with Sigstore provenance, and the Docker image is published on [GHCR](https://github.com/railhand/railhand/pkgs/container/railhand) (`ghcr.io/railhand/railhand:0.2.0`). Verified in CI on Linux, macOS and Windows (more than `4,000` package tests and `250` script tests), with live end-to-end runs for local Markdown, GitHub, Jira and Confluence, cloud agents, `pi`, and mixed local-model mode. See [docs/IMPLEMENTATION-STATUS.md](docs/IMPLEMENTATION-STATUS.md) and [e2e/SMOKE.md](e2e/SMOKE.md).
 
 ## Why Railhand
 
@@ -205,7 +205,7 @@ Restart `railhand serve` and open the address that the process prints, for examp
 For container deployments, pull the base image from GitHub Container Registry. The image is public, so you do not need to log in. It is built only for `linux/amd64`, so keep `--platform` in the command. Without it, the pull fails on an `arm64` computer, for example a Mac with Apple Silicon:
 
 ```bash
-docker pull --platform linux/amd64 ghcr.io/railhand/railhand:0.1.0
+docker pull --platform linux/amd64 ghcr.io/railhand/railhand:0.2.0
 ```
 
 On an `arm64` computer, add `--platform linux/amd64` to `docker run` too. Docker then shows no warning about the platform.

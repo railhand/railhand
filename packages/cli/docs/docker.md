@@ -48,7 +48,7 @@ The Dockerfile has three stages. The stage `gitleaks` downloads the release and 
 
 ## Build the image
 
-This build makes an image with the code of your clone, so it installs the packages from tarballs. Release `0.1.0` also has the image `ghcr.io/railhand/railhand:0.1.0`. The image is public, so you can pull it without a login. It is built only for `linux/amd64`. Pull it with `docker pull --platform linux/amd64 ghcr.io/railhand/railhand:0.1.0`. On an `arm64` computer, for example a Mac with Apple Silicon, add the same `--platform` option to `docker run`. The script `scripts/docker-context.ts` makes the build context. Do not use the repository folder as the build context.
+This build makes an image with the code of your clone, so it installs the packages from tarballs. Release `0.2.0` also has the image `ghcr.io/railhand/railhand:0.2.0`. The image is public, so you can pull it without a login. It is built only for `linux/amd64`. Pull it with `docker pull --platform linux/amd64 ghcr.io/railhand/railhand:0.2.0`. On an `arm64` computer, for example a Mac with Apple Silicon, add the same `--platform` option to `docker run`. The script `scripts/docker-context.ts` makes the build context. Do not use the repository folder as the build context.
 
 1. Build the packages and make the context. Run these commands in the root of the clone.
 
@@ -136,12 +136,12 @@ The folder `/app/plugins` is the value of `RAILHAND__PLUGINS__DIR`. It is writab
 - Build your own image that starts from this one and run `railhand plugin add` in a `RUN` line. The image already runs as the user 10001, which can write to `/app/plugins`.
 
 ```bash
-docker run --rm -v railhand-plugins:/app/plugins yourcompany/railhand:local plugin add @railhand/auth-oidc@0.1.0
+docker run --rm -v railhand-plugins:/app/plugins yourcompany/railhand:local plugin add @railhand/auth-oidc@0.2.0
 ```
 
 ```dockerfile
 FROM yourcompany/railhand:local
-RUN railhand plugin add @railhand/auth-oidc@0.1.0
+RUN railhand plugin add @railhand/auth-oidc@0.2.0
 ```
 
 Both commands take the plugin from the npm registry, where version `0.1.0` of `auth-oidc` is published. For code that is not released, use a tarball. The agent CLI and the toolchains of your team go into your own image in the same way. Switch to `USER root` for the install and back to `USER 10001:10001` at the end. See the example in the [README of the cli package](../README.md).

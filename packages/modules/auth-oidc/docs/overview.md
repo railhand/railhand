@@ -117,7 +117,7 @@ Before you configure `auth-oidc`, prepare these items:
 Install the plugin once into `plugins.dir` (`~/.railhand/plugins` by default):
 
 ```bash
-railhand plugin add @railhand/auth-oidc@0.1.0
+railhand plugin add @railhand/auth-oidc@0.2.0
 ```
 
 > [!WARNING]

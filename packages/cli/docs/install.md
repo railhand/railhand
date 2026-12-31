@@ -184,7 +184,7 @@ The login modules `auth-oidc` and `auth-ldap` are not bundled. The web page need
 Install the plugin by name:
 
 ```bash
-railhand plugin add @railhand/auth-oidc@0.1.0
+railhand plugin add @railhand/auth-oidc@0.2.0
 ```
 
 For code that is not released, build a tarball in a clone. Then add the tarball. Run the first two commands in the root of the clone:
@@ -192,7 +192,7 @@ For code that is not released, build a tarball in a clone. Then add the tarball.
 ```bash
 npm run build
 npm pack --workspace @railhand/auth-oidc
-node packages/cli/dist/bin.js plugin add ./railhand-auth-oidc-0.1.0.tgz
+node packages/cli/dist/bin.js plugin add ./railhand-auth-oidc-0.2.0.tgz
 ```
 
 The package `auth-ldap` brings its library `ldapts` inside the package. Version `0.1.0` does not, so `plugin add` stops with exit code 2. For a tarball of `auth-ldap` from a clone, run `node scripts/bundle-deps.ts` before `npm pack`. See the [README of auth-ldap](../../modules/auth-ldap/README.md). The overviews of the two modules are [auth-oidc](../../modules/auth-oidc/docs/overview.md) and [auth-ldap](../../modules/auth-ldap/docs/overview.md).
