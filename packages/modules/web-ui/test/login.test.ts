@@ -17,7 +17,7 @@ function formLogin(h: Harness, cookie: string, fields: string, origin = h.origin
   });
 }
 
-test('service mode: the page sends the browser to the login, and the form login works', async (t) => {
+test('TC-1703 TC-1704 service mode: the page sends the browser to the login, and the form login works', async (t) => {
   const auth = new FormAuth();
   const h = await startHarness(t, { mode: 'service', auth });
   const page = await send(h.port, { path: '/', headers: { Host: h.host } });
@@ -51,7 +51,7 @@ test('service mode: the page sends the browser to the login, and the form login 
   assert.match(sessionLine, /SameSite=Strict/);
   assert.match(sessionLine, /Path=\//);
   assert.doesNotMatch(sessionLine, /Domain/);
-  assert.equal(String(good.headers['strict-transport-security']).startsWith('max-age='), true);
+  assert.equal(good.headers['strict-transport-security'], 'max-age=31536000');
 
   h.cookie = cookieOf(good);
   const status = await h.api('GET', '/api/status');
@@ -90,7 +90,7 @@ test('service mode: the redirect login keeps the state and ends with a page that
   assert.equal((await send(h.port, { method: 'POST', path: '/login/callback', headers: { Host: h.host, Origin: h.origin } })).status, 404);
 });
 
-test('service mode: a Host header other than the public URL is refused, and a story file path is refused', async (t) => {
+test('TC-1706 TC-1711 service mode: a Host header other than the public URL is refused, and a story file path is refused', async (t) => {
   const h = await startHarness(t, { mode: 'service', auth: new FormAuth() });
   assert.equal((await send(h.port, { path: '/health', headers: { Host: '127.0.0.1' } })).status, 403);
   assert.equal((await send(h.port, { path: '/health', headers: { Host: h.host } })).status, 200);
@@ -106,7 +106,7 @@ test('service mode: a Host header other than the public URL is refused, and a st
   assert.equal((await h.api('POST', '/api/issues', { input: 'https://github.yourcompany.example/org/repo/pull/5' })).status, 200);
 });
 
-test('the log path of a failure and the paths of notifications are sent in local mode only', async (t) => {
+test('TC-1732 the log path of a failure and the paths of notifications are sent in local mode only', async (t) => {
   for (const mode of ['local', 'service'] as const) {
     const h = await startHarness(t, mode === 'local' ? {} : { mode, auth: new FormAuth() });
     h.control.getFailure = (id) => Promise.resolve({ id, time: 'x', step: 's', what: 'error', kind: 'permanent', message: 'm', attempt: 1, status: 'blocked', logExcerpt: '', logPath: '/home/me/run.log', history: [] });
@@ -147,7 +147,7 @@ test('a login error that is not an OrchError is not shown to the user, but it is
   assert.ok(redirect.ctx.logs.some((entry) => JSON.stringify(entry.fields).includes(LEAK_TEXT)), 'the real text is in the log');
 });
 
-test('the login form page lets the browser send its Origin with the form, and the callback page does not', async (t) => {
+test('TC-1702 the login form page lets the browser send its Origin with the form, and the callback page does not', async (t) => {
   // With `Referrer-Policy: no-referrer` a browser sends `Origin: null` with a form POST. No Node client shows this.
   const meta = /<meta name="referrer" content="same-origin">/;
   const h = await startHarness(t, { mode: 'service', auth: new FormAuth() });

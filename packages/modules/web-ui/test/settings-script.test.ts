@@ -51,7 +51,7 @@ async function openSection() {
   return { page, choose, release, name, fieldsOff };
 }
 
-test('a late answer of an older settings call does not replace the newer choice', async () => {
+test('TC-1723 a late answer of an older settings call does not replace the newer choice', async () => {
   const { choose, release, name } = await openSection();
   await choose('B');
   await choose('C');
@@ -61,13 +61,29 @@ test('a late answer of an older settings call does not replace the newer choice'
   assert.equal(name(), 'name of C');
 });
 
-test('the settings fields are off while a call runs, so no typed value is lost', async () => {
+test('TC-1723 the settings fields are off while a call runs, so no typed value is lost', async () => {
   const { choose, release, fieldsOff } = await openSection();
   assert.equal(fieldsOff(), false);
   await choose('B');
   assert.equal(fieldsOff(), true);
   await release('B');
   assert.equal(fieldsOff(), false);
+});
+
+test('TC-1723 a changed field removes the result of Generate', async () => {
+  const page = await openApp((request: PageRequest) => {
+    if (request.path === '/api/settings') return { body: { sections: [SECTION] } };
+    if (request.path.endsWith('/open')) return viewOf('A');
+    if (!request.path.endsWith('/generate')) return undefined;
+    return { body: { ok: true, blocks: [], messages: [], note: 'Copy the blocks', target: { file: 'config.yaml', exists: true } } };
+  }, '#settings');
+  page.document.byId('settings-section').buttons('Generate')[0]?.click();
+  await page.settle();
+  assert.match(page.document.byId('settings-result').textContent, /Copy the blocks/);
+  const name = page.document.byId('settings-field-name');
+  name.value = 'other';
+  name.dispatch('change');
+  assert.equal(page.document.byId('settings-result').textContent, '');
 });
 
 /** A section whose `refresh` action discards the draft, like the scope of the Jira section. */

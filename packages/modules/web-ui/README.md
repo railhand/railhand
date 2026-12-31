@@ -242,7 +242,8 @@ AC-1703.4, views and refresh:
 AC-1703.5, Stories view:
 - [ ] The table shows key (a link when the story has a URL), summary, owner, state chip, who acts now, last update, spec and PR links, queue position and reason, block reason, a badge with the open failures.
 - [ ] The button "Details" of a row opens the parts of the story and the Team Lead report of a blocked story.
-- [ ] "My issues" and "Needs my attention" change the list.
+- [ ] "My issues" and "Needs my attention" change the list, and "Needs my attention" shows only your stories. Without a tracker user the page says "No tracker user was found for you".
+- [ ] With a login method the button "Sign out" shows, without one it does not.
 - [ ] "Add issue" shows the answer in plain words. The input `PROJ-1234` shows "No permission to edit PROJ-1234".
 - [ ] "Check now", "Cancel" and "Resume" work for a row. The kill switch button asks first and then turns the switch on and off, and a red banner shows while it is on.
 

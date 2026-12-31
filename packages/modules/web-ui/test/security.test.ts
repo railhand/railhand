@@ -120,7 +120,7 @@ test('TC-1706 service mode with auth none stops the start with a message', async
   await assert.rejects(() => second.start(new FakeControlApi(), new FakeAuthProvider()), /only in local mode/);
 });
 
-test('service mode needs https publicUrl, a session secret of 32 characters and an env variable', async () => {
+test('TC-1706 service mode needs https publicUrl, a session secret of 32 characters and an env variable', async () => {
   const base = { auth: 'ldap', publicUrl: 'https://orch.yourcompany.example', sessionSecretEnv: 'WEB_SECRET' };
   const strong = await testModuleContext({ mode: 'service', secrets: { WEB_SECRET: 'x'.repeat(40) } });
   const weak = await testModuleContext({ mode: 'service', secrets: { WEB_SECRET: 'short' } });
@@ -155,14 +155,14 @@ test('stop closes the server and start cannot run twice', async () => {
   await assert.rejects(() => fetch(first.url));
 });
 
-test('the port in use gives an error', async (t) => {
+test('TC-1706 the port in use gives an error', async (t) => {
   const h = await startHarness(t);
   const ctx = await testModuleContext({ mode: 'local' });
   const ui = new WebUiServer({ web: WebBlockSchema.parse({ port: h.port }), mode: 'local', clock: ctx.clock, logger: ctx.logger, notifier: new WebNotifier(ctx.clock) });
   await assert.rejects(() => ui.start(new FakeControlApi(), new FakeAuthProvider()), /EADDRINUSE/);
 });
 
-test('a start that the config does not allow gives an error with a kind', async () => {
+test('TC-1706 a start that the config does not allow gives an error with a kind', async () => {
   const ctx = await testModuleContext({ mode: 'local', moduleId: 'web-ui' });
   const instance = await provider.create(provider.configSchema.parse({ web: { port: 0, auth: 'ldap' } }), ctx);
   const server = instance.adapters.find((entry) => entry.port === 'WebUi')?.adapter as WebUiServer;
@@ -172,7 +172,7 @@ test('a start that the config does not allow gives an error with a kind', async 
   );
 });
 
-test('a second start and a port in use through the provider give an OrchError of kind permanent', async (t) => {
+test('TC-1706 a second start and a port in use through the provider give an OrchError of kind permanent', async (t) => {
   const used = await startHarness(t);
   const ctx = await testModuleContext({ mode: 'local', moduleId: 'web-ui' });
   const serverOf = async (port: number): Promise<WebUiServer> => {

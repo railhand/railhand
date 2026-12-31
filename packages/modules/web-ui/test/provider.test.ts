@@ -61,7 +61,7 @@ test('the notifier keeps the last 100 notifications, newest first, without the r
   assert.ok((notifier.list()[0]?.title.length ?? 0) < 400);
 });
 
-test('AC-1703.10 isFor matches by id or email and never by display name, and no recipient means everybody', () => {
+test('TC-1732 AC-1703.10 isFor matches by id or email and never by display name, and no recipient means everybody', () => {
   const base = { time: 't', kind: 'blocked' as const, title: 'T', action: 'A', where: '' };
   const user = { id: 'u1', name: 'Una', email: 'Una@yourcompany.example', groups: [] };
   assert.equal(isFor({ ...base, recipients: [] }, user), true);
@@ -71,7 +71,7 @@ test('AC-1703.10 isFor matches by id or email and never by display name, and no 
   assert.equal(isFor({ ...base, recipients: [{ id: 'z', name: 'z' }] }, user), false);
 });
 
-test('a session of a user with many groups stays small and an end session cannot come back', () => {
+test('TC-1703 TC-1712 a session of a user with many groups stays small and an end session cannot come back', () => {
   const clock = fixedClock('2026-10-28T10:00:00Z');
   const sessions = new SessionManager({ key: Buffer.from('k'.repeat(32)), clock, hours: 1, secure: false });
   const groups = Array.from({ length: 500 }, (_unused, index) => `group-${String(index)}-${'x'.repeat(90)}`);
