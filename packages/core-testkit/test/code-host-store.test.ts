@@ -34,11 +34,11 @@ async function bareRepo(): Promise<string> {
   return bare;
 }
 
-describe('TC-909 a FakeCodeHost with its own store passes the CodeHost contract', () => {
+describe('TC-910 a FakeCodeHost with its own store passes the CodeHost contract', () => {
   describeCodeHostContract('StoredHost', async () => new StoredHost(textStore(), await bareRepo()), { repo: REPO, head: 'ai/part-1', repositoryUrl: 'https://github.yourcompany.example/yourcompany/sample' });
 });
 
-test('TC-909 two FakeCodeHost instances with one store see the same pull requests, threads, checks and logs', async () => {
+test('TC-910 two FakeCodeHost instances with one store see the same pull requests, threads, checks and logs', async () => {
   const store = textStore();
   const bare = await bareRepo();
   const first = new StoredHost(store, bare);

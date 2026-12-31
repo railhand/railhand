@@ -87,15 +87,13 @@ steps:
 | TC-905 | AC-902.3 | scenario without `review-plan` | run `review-plan` | failure names `review-plan` and the file |
 | TC-906 | AC-903.1, AC-903.2 | route with 429 then 200 | two calls, then one unknown call | statuses 429, 200, and the test fails on the unknown call |
 | TC-907 | AC-904.1 | `fixedClock('2026-10-25T10:00:00Z')`, `advance(60000)` | `now()` | `2026-10-25T10:01:00.000Z` |
-| TC-909 | AC-902.6 | a `FakeCodeHost` with a store that keeps only text, and `fake-github` of the end-to-end tests | the `CodeHost` contract, two instances with one store, a bot review whose time has no milliseconds | all contract tests pass, the second instance sees the pull requests, threads, checks and logs of the first one, and the review times are compared as times |
+| TC-910 | AC-902.6 | a `FakeCodeHost` with a store that keeps only text, and `fake-github` of the end-to-end tests | the `CodeHost` contract, two instances with one store, a bot review whose time has no milliseconds | all contract tests pass, the second instance sees the pull requests, threads, checks and logs of the first one, and the review times are compared as times |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-901 | TC-901 to TC-903, TC-909 | T-02 |
-| FR-902 | TC-901, TC-904, TC-905, TC-908 | T-02 |
-| FR-901 | TC-901 to TC-903 | T-02 |
-| FR-902 | TC-901, TC-904, TC-905, TC-908, TC-909 | T-02 |
+| FR-902 | TC-901, TC-904, TC-905, TC-908, TC-910 | T-02 |
 | FR-903 | TC-906 | T-02 |
 | FR-904 | TC-907 | T-02 |

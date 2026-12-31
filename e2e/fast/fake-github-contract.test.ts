@@ -23,11 +23,11 @@ async function fileCodeHost(stateFile?: string): Promise<FileCodeHost> {
 }
 
 // The fake code host of the e2e tests must behave as `FakeCodeHost` of core-testkit, so it passes the same contract.
-describe('TC-909 fake-github passes the CodeHost contract', () => {
+describe('TC-910 fake-github passes the CodeHost contract', () => {
   describeCodeHostContract('FileCodeHost', () => fileCodeHost(), { repo: REPO, head: 'ai/part-1', repositoryUrl: 'https://github.yourcompany.example/yourcompany/node-mini' });
 });
 
-test('TC-909 fake-github compares review times as times, and a person can change its state file', async () => {
+test('TC-910 fake-github compares review times as times, and a person can change its state file', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'railhand-fake-gh-state-'));
   folders.push(dir);
   const stateFile = join(dir, 'state.json');
