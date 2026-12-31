@@ -101,7 +101,7 @@ railhand review https://github.com/yourcompany/demo-service/pull/42
 
 `resume <key>` and `cancel <key>` send a signal to a story or to a part. The key is a story key or a sub-task key that the orchestrator already tracks. The signal is handled at the next tick.
 
-When no `serve` process runs, the command then runs one pass for all stories that are due. With `--issue <key>` the pass handles only that story. Use it on a runner that has the folder of one story only, for example `railhand resume PAY-123 --issue PAY-123`. The value of `--issue` must be the story of the key, else the command stops with exit code 2. When `serve` runs, the command saves a request and `--issue` has no effect. A pass with `--issue` leaves the `start`, `resume`, `cancel` and `cleanup` requests of other stories in `requests/`. A later tick handles them.
+When no `serve` process runs, the command then runs one pass for all stories that are due. With `--issue <key>` the pass handles only that story. Use it on a runner that has the folder of one story only, for example `railhand resume PAY-123 --issue PAY-123`. The value of `--issue` must be the story of the key, else the command stops with exit code 2. When `serve` runs, the command saves a request and `--issue` has no effect.
 
 ```bash
 railhand resume PAY-123
@@ -199,7 +199,7 @@ Normally you use the short core commands `start` and `review` and not the two `m
 |---|---|
 | `0` | Success. |
 | `1` | A check or the command failed. Also used when another process holds the lock, and when `SIGTERM` stops a command other than a running `serve`. |
-| `2` | Usage error or config error, for example an unknown option, a wrong number of words, a skill that does not exist or a module that the config does not select. |
+| `2` | Usage error or config error, for example an unknown option, a wrong number of words or a module that the config does not select. |
 | `130` | You stopped the command with `SIGINT` (`Ctrl+C`). |
 
 Commands that run long work stop their tools and agent runs on `SIGINT` or `SIGTERM`, also while they still start. A running `serve` saves its state, releases the lock and exits within 25 seconds. It exits with code 0 after `SIGTERM`.
