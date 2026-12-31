@@ -91,6 +91,14 @@ test('TC-1305 a crashed run reports the last stderr lines, not only the last lin
   assert.match(outcome.message ?? '', /exit code 1: second line third line fourth line$/);
 });
 
+test('TC-1305 a login or network text on an earlier stderr line still decides the kind of the error', async (t) => {
+  const setup = await setupRun(t);
+  for (const [first, kind] of [['Invalid API key', 'permanent'], ['connect ECONNREFUSED 127.0.0.1:8000', 'transient']] as const) {
+    await setup.fake.configure({ exitCode: 1, stderr: `${first}\nsecond line\nthird line` });
+    assert.equal((await expectOrchError(() => setup.runner.run(setup.input, NEVER))).kind, kind, first);
+  }
+});
+
 test('TC-1305 an error result with exit code 1 that is no API or login error is crashed, has the cost, and the text 403 alone is no login error', async (t) => {
   const setup = await setupRun(t, { fake: { fixture: 'error-during-execution.jsonl', exitCode: 1 } });
   const outcome = await setup.runner.run(setup.input, NEVER);
