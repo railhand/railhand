@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Finding, LastFailure, StoryRecord } from '@railhand/core-api';
+import type { GateReport } from '../engine/services.ts';
 import type { RunLogEvent } from '../log/run-log.ts';
 import { planProblemFailure, planProblemMarker } from '../workflow/plan-problem.ts';
 import { blocking } from '../workflow/step-helpers.ts';
@@ -14,9 +15,18 @@ export function findingFingerprint(finding: Pick<Finding, 'ruleId' | 'quote' | '
   return createHash('sha256').update(`${finding.ruleId}\n${finding.location?.path ?? ''}\n${quote}`).digest('hex').slice(0, 16);
 }
 
-/** One measure of a fix loop: failed gates plus `CRITICAL` and `HIGH` findings, and the fingerprints of those findings. */
+/**
+ * The findings of a report that a fix round has to remove. A finding of a plugin review check never fails a gate and never
+ * changes what comes next (AC-607.2), so a finding that stays must not make the loop look stuck.
+ */
+function coreFindings(report: GateReport): Finding[] {
+  if (report.reviews === undefined) return report.findings;
+  return [...(report.scriptFindings ?? []), ...report.reviews.filter((review) => review.origin === 'core').flatMap((review) => review.findings)];
+}
+
+/** One measure of a fix loop: failed gates plus `CRITICAL` and `HIGH` findings of the core, and the fingerprints of those findings. */
 function measure(outcome: GatesDone): { count: number; fingerprints: string[] } {
-  const findings = blocking(outcome.results.flatMap((report) => report.findings));
+  const findings = blocking(outcome.results.flatMap(coreFindings));
   const failed = outcome.results.filter((report) => report.status === 'FAILED').length;
   return { count: failed + findings.length, fingerprints: findings.map((finding) => findingFingerprint(finding)) };
 }

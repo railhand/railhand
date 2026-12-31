@@ -86,7 +86,7 @@ Additional rules (D-37, they extend D-29):
 
 #### FR-607 Plugin review checks (M2)
 - AC-607.1 THE Quality Engineer (or the role of the check) SHALL run each review check of the registry whose `appliesTo` matches a changed file, as a read-only run with output schema `findings`.
-- AC-607.2 A review check SHALL only add findings and SHALL NOT change a gate result or the next state.
+- AC-607.2 A review check SHALL only add findings and SHALL NOT change a gate result or the next state. So the no-progress rule of the Team Lead (AC-703.3) does not count its findings. WHEN its run fails, the review gets one `MEDIUM` finding `REVIEW-CHECK-NOT-RUN` and goes on.
 
 #### FR-608 Runs with a local model (M7, task T-55)
 - AC-608.1 WHILE `localModel` is set, EVERY call of `AgentRunner.run` SHALL get `AgentRunInput.localModel` (the target) and `AgentRunInput.model` (AC-219.2 of [config-and-plugins](config-and-plugins.md) for its role). This holds for workflow units, gates, the knowledge step, the Team Lead advisor, review checks and repair runs. Only the module context of the module named in `modules.agent` SHALL have `localModel` (`provider`, `baseUrl`).
@@ -202,6 +202,7 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | TC-623 | AC-606.7 | a rebase stopped by a conflict, an agent adds an `exec` line to the todo list | `continueRebase`, and the git state guard | the call is refused and the command does not run, a plain todo list goes on, the guard restores the todo list |
 | TC-624 | AC-606.7 | a global git config with `http.sslVerify = false` | `safeGit config --get http.sslVerify` | `true` |
 | TC-620 | AC-607.1, AC-607.2 | a review check returning one `HIGH` finding | Gate 6 | finding added, no other result changed |
+| TC-646 | AC-607.2, AC-703.3 | a Gate 6 with a core `HIGH` and a plugin `HIGH` finding, then a round that passes with only the plugin finding. Also two failed rounds with other core findings and the same plugin finding | the fix loops of the story | the passed round ends the loop. The plugin finding is not counted and does not come back as a finding of the loop |
 | TC-629 | AC-608.1 | `FakeAgentRunner` with `localModelApis: [anthropic-messages]`, a `splash` target with `local-model-1`, a unit with a repair run, and an advisor run | run | 3 inputs, each with the target and `model: local-model-1`. Only the context of the agent module has `localModel` |
 | TC-630 | AC-608.2 | `claudeCode.authEnv: ANTHROPIC_API_KEY`, `localModel.apiKeyEnv: SPLASH_API_KEY`, `agent.buildCredentials: [ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, NPM_TOKEN]`, and all four variables in `process.env`. Then platform `win32` with the names `anthropic_api_key` and `Claude_Code_OAuth_Token` | build the run environment | `SPLASH_API_KEY` and `NPM_TOKEN` are kept, `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` are dropped. On `win32` both names in other case are dropped too |
 | TC-631 | AC-608.3 | `HTTPS_PROXY=http://proxy.yourcompany.example:3128` and `NO_PROXY=internal.yourcompany.example` with `http://127.0.0.1:8000`, then `https://llm.yourcompany.example`, then `NO_PROXY=*`, then `no_proxy=" a.yourcompany.example , a.yourcompany.example,,localhost"` and no `NO_PROXY`, then `http://[fd00::5]:8000`, then no proxy variable | `withLocalNoProxy` | `internal.yourcompany.example,127.0.0.1,localhost,::1` in `NO_PROXY` and `no_proxy`, then `llm.yourcompany.example` added, then `*` unchanged, then `a.yourcompany.example,localhost,127.0.0.1,::1` in both, then `fd00::5` added, then nothing changed |
@@ -230,5 +231,5 @@ Known variables: `issueKey`, `issueText`, `comments`, `repoKnowledge`, `glossary
 | FR-605 | TC-614 to TC-616 | T-05 |
 | FR-606 | TC-617 to TC-619, TC-621 to TC-624, TC-1310 (AC-606.5) | T-05, T-14 |
 | FR-606 | TC-641 to TC-643, TC-644 | T-86 |
-| FR-607 | TC-620 | T-23 |
+| FR-607 | TC-620, TC-646 | T-23 |
 | FR-608 | TC-629 to TC-635, TC-2222 (T-55), TC-637, TC-638 (T-63), TC-639 (T-67), TC-640 (T-74) | T-55, T-63, T-67, T-74 |
