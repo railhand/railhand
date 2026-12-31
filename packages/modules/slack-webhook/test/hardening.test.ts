@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { join, sep } from 'node:path';
 import { describe, test } from 'node:test';
 import { isOrchError } from '@railhand/core-api';
 import { buildNotification, startFakeHttp } from '@railhand/core-testkit';
+import { slackText } from '../src/message.ts';
 import { createSlackNotifier } from '../src/notifier.ts';
 import { fakeSlack, HOOK_PATH, hookUrl, slackContext, withCoreRetries } from './helpers.ts';
 
@@ -147,6 +149,25 @@ describe('slack-webhook URL rule', () => {
 });
 
 describe('slack-webhook message safety', () => {
+  test('TC-1614 a path below the home folder is sent with ~, so the account name does not reach Slack', async (t) => {
+    const server = await fakeSlack([HOOK_PATH], t);
+    const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server) });
+    const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
+    const { home } = ctx.paths;
+    await notifier.notify(buildNotification({ title: `Stopped in ${home}`, action: `Read ${home}/work/logs, not ${home}-old/x`, where: join(home, 'railhand', 'BOARD.md') }));
+    const url = `https://github.yourcompany.example${home}/pull/7`;
+    await notifier.notify(buildNotification({ where: url }));
+    assert.equal(postedText(server), `TASK-0001: Stopped in ~\nRead ~/work/logs, not ${home}-old/x\n~${sep}railhand${sep}BOARD.md`);
+    assert.ok(postedText(server, 1).endsWith(url), 'a URL is not changed');
+  });
+
+  test('TC-1614 a Windows path is shortened in any letter case and with both separators', () => {
+    const n = buildNotification({ action: 'Read c:/users/JDoe/notes.md', where: 'C:\\Users\\jdoe\\railhand' });
+    assert.equal(slackText(n, 'C:\\Users\\jdoe\\'), 'TASK-0001: Questions for TASK-0001\nRead ~/notes.md\n~\\railhand');
+    // A home folder that is the root of the disk would turn every slash into `~`, so nothing is replaced.
+    assert.equal(slackText(buildNotification({ where: '/srv/a' }), '/').split('\n')[2], '/srv/a');
+  });
+
   test('mention characters in the action, the place and the key never stay as markup', async (t) => {
     const server = await fakeSlack([HOOK_PATH], t);
     const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server) });

@@ -13,7 +13,7 @@ flowchart TB
   subgraph S1["1. Select Webhook and Validate URL"]
     direction LR
     KEY["Extract project key<br/>from masked Notification"]:::core --> SEL{"Webhook in<br/>slackWebhook?"}:::module
-    SEL -->|none| SKIP(["Debug log only<br/>nothing sent"]):::done
+    SEL -->|none| SKIP(["Info log only<br/>nothing sent"]):::done
     SEL -->|project or default| SEC["Read URL via ctx.secrets<br/>require https://"]:::module
     SEC -->|missing or plain http| BAD["Permanent error<br/>URL never logged"]:::blocked
   end
@@ -61,7 +61,7 @@ The provider reads the block `slackWebhook` and makes one notifier with the map 
 
 ### The message
 
-The text has three lines. The first has the key, a colon and the title. The second has the action and the third has the place. The key is the story key, else the project key, else the kind of the notification. The place is a page or issue URL, or a local path when the story has no URL. This real output comes from a fake server on `127.0.0.1`, with the story key `PROJ-12` and a title that holds markup:
+The text has three lines. The first has the key, a colon and the title. The second has the action and the third has the place. The key is the story key, else the project key, else the kind of the notification. The place is a page or issue URL, or a local path when the story has no URL. The module writes the home folder of the computer as `~`, for example `~/railhand/stories/TASK-0001/story.md`, so the account name does not reach Slack. This real output comes from a fake server on `127.0.0.1`, with the story key `PROJ-12` and a title that holds markup:
 
 ```json
 {"text":"PROJ-12: Spec &lt;!channel&gt; &amp; &lt;@U123&gt; ready\nAnswer the questions\nhttps://github.yourcompany.example/yourcompany/repo/pull/7"}

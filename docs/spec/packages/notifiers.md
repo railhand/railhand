@@ -41,7 +41,7 @@ Other notifiers: `markdown-attention` ([markdown](../packages/markdown.md)), `ji
 - AC-1603.4 WHEN the post fails THE error SHALL keep its `kind`, `httpStatus` and `retryAfterMs`, so a Slack answer 429 with `Retry-After` is `transient` with the wait time. The kind follows the HTTP status: 400, 401, 403, 404 and 422 are `permanent`, 408, 429 and 5xx are `transient` (a 403 with a wait time from the headers is a rate limit and also `transient`), and any other status is `unknown`. A failure without a status (a network error or a timeout) is `transient`. The message SHALL NOT have the webhook URL, because the URL is a secret.
 - AC-1603.5 THE notifier SHALL send the post once with one retry (`retries: 1` of `ctx.http`) and a timeout of 10 seconds. A Slack post cannot be looked up, so a retry after a lost answer can give a second message. This is the one write of the orchestrator that has a retry, and the repeat is accepted (D-47). The dispatcher never repeats a failed notification.
 - AC-1603.6 THE URL from the environment variable SHALL be an `https` URL. An `http` URL is accepted only for a loopback host (`127.0.0.1`, `localhost` or `[::1]`), for a local fake server, because plain `http` would send the secret path in clear text. Another value is a `permanent` error at the post, and `check()` fails for it.
-- AC-1603.7 THE parts of the text SHALL each be one line (control characters become a space), and the characters `&`, `<` and `>` SHALL be escaped, so `<!channel>` or `<@U123>` in a title never becomes a mention. Each part has its own length limit and a cut part ends with `...`, so the whole text is at most 3000 characters. The first part is the story key, else the project key, else the kind of the notification. The part `<where>` is what the engine sends: a page or issue URL, or a local path (the story folder) when the story has no URL.
+- AC-1603.7 THE parts of the text SHALL each be one line (control characters become a space), and the characters `&`, `<` and `>` SHALL be escaped, so `<!channel>` or `<@U123>` in a title never becomes a mention. Each part has its own length limit and a cut part ends with `...`, so the whole text is at most 3000 characters. The first part is the story key, else the project key, else the kind of the notification. The part `<where>` is what the engine sends: a page or issue URL, or a local path when there is no URL, for example the story folder or the process log. A local path below the home folder of the computer holds the account name, so the module SHALL write the home folder as `~` in the title, the action and the place (D-152). A URL stays as it is.
 
 ## 3. Design
 
@@ -57,9 +57,10 @@ Files: `core-engine/src/notify/console.ts`, `core-engine/src/notify/dispatch.ts`
 | TC-1604 | AC-1602.1, AC-1602.2 | notification title `a"; rm -rf ~; "b` on each platform (fake `exec`) | `desktop` | the exact argument lists of AC-1602.1, and the title text appears only as one argument (macOS, Linux) or in `RAILHAND_NOTIFY_TEXT` (Windows) |
 | TC-1605 | AC-1602.3 | no `notify-send` | `check()` | warning, check passes |
 | TC-1606 | AC-1603.1, AC-1603.2 | project `PROJ` without entry, `default` set, fake HTTP server | `slack-webhook` | one POST to the default URL with the text of AC-1603.1 |
-| TC-1609 | AC-1603.1 | no entry for the project and no `default` | `slack-webhook` | no POST and one `info` line |
 | TC-1607 | AC-1603.3 | `default` variable empty | `check()` | fails, no POST |
 | TC-1608 | AC-1601.4 | a notifier that throws | dispatch | warning logged, other notifiers still called |
+| TC-1609 | AC-1603.1 | no entry for the project and no `default` | `slack-webhook` | no POST and one `info` line |
+| TC-1614 | AC-1603.2, AC-1603.7 | a title, an action and a place with the home folder, a URL, a Windows path in another letter case, markup, long parts and line breaks | `slack-webhook` | the home folder is `~`, the URL is unchanged, markup is escaped, each part is one line and is cut to its limit |
 
 ## 5. Traceability
 
@@ -67,4 +68,4 @@ Files: `core-engine/src/notify/console.ts`, `core-engine/src/notify/dispatch.ts`
 |---|---|---|
 | FR-1601 | TC-1601 to TC-1603, TC-1608 | T-16 |
 | FR-1602 | TC-1604, TC-1605 | T-16 |
-| FR-1603 | TC-1606, TC-1607, TC-1609 | T-27 |
+| FR-1603 | TC-1606, TC-1607, TC-1609, TC-1614 | T-27 |
