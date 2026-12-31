@@ -35,6 +35,20 @@ test('a lead status without a running process says what only a running serve kno
   assert.deepEqual(merged.running, []);
 });
 
+test('TC-728 without a serve process, or without its snapshot, the note does not say that the breaker states are empty', async (t) => {
+  const workDir = await tempDir(t);
+  const clock = fixedClock(NOW.toISOString());
+  const none = await mergeLiveStatus(EMPTY, { workDir, clock, pollSeconds: 60 });
+  const lock = await acquireLock(workDir, process.pid, clock);
+  assert.ok('heartbeat' in lock);
+  const noSnapshot = await mergeLiveStatus(EMPTY, { workDir, clock, pollSeconds: 60 });
+  await lock.release();
+  for (const note of [(none.notes ?? []).join(' '), (noSnapshot.notes ?? []).join(' ')]) {
+    assert.match(note, /breaker states come from breakers\.json/);
+    assert.doesNotMatch(note, /breaker states are shown as empty/);
+  }
+});
+
 test('with a live process the status shows its running units, the queue and the breakers from the snapshot, without the story text', async (t) => {
   const workDir = await tempDir(t);
   const clock = fixedClock(NOW.toISOString());
