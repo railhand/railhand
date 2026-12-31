@@ -34,7 +34,7 @@ Legend: blue is the core, pink is the AI advisor and teal is the saved result.
 
 `LeadSnapshot` (`lead/types.ts`) has the stories, the ready units, the running units, the state of the breakers and the systems that had a success since the last tick. The tick builds it in `TickRunner.snapshot`.
 
-The result is a list of `LeadAction` values. The order is: failures, closed failure records, loops without progress, breaker changes, then the units to start. The function `leadToActions` turns them into actions for the executor, and `src/actions/lead-actions.ts` runs them. Each decision is saved in the story record before its action runs, so a crash repeats the action and never loses the decision.
+The result is a list of `LeadAction` values. The order is: failures, closed failure records, loops without progress, breaker changes, then the units to start. The function `leadToActions` turns them into actions for the executor, and `src/actions/lead-actions.ts` runs them. Each decision is saved in the story record before its action runs, so a crash repeats the action and never loses the decision. Each decision is also a `lead-decision` event of the run log, also each start of a unit (`LEAD-START` or `LEAD-STARVATION`).
 
 With `killSwitch` set, `decideLead` only returns `stop-run` actions and starts nothing.
 

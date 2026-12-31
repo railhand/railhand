@@ -1,5 +1,7 @@
+import type { RunLogEvent } from '../log/run-log.ts';
 import type { Action } from '../workflow/actions.ts';
-import type { ExecutableLeadAction, LeadAction } from './types.ts';
+import { tierReason } from './priority.ts';
+import type { ExecutableLeadAction, LeadAction, StartLeadAction } from './types.ts';
 
 /** The `storyKey` of a Team Lead action that belongs to no story. The executor uses it only to group failures. */
 export const PROCESS_KEY = '(process)';
@@ -20,4 +22,13 @@ export function leadToActions(actions: readonly LeadAction[]): Action[] {
     else out.push({ kind: 'lead', storyKey: leadStoryKey(action), action });
   }
   return out;
+}
+
+/** The `lead-decision` event of a unit that starts, with its rule, its reason and its inputs (AC-701.3). */
+export function startEventOf(start: StartLeadAction): RunLogEvent {
+  const { unit } = start;
+  const rule = start.rule ?? 'LEAD-START';
+  const reason = rule === 'LEAD-STARVATION' ? 'The unit waited longer than teamLead.maxReadyHours, so it runs first.' : tierReason(unit);
+  const inputs = { tier: unit.tier, storyPriority: unit.storyPriority, readySince: unit.readySince };
+  return { kind: 'lead-decision', storyKey: unit.storyKey, unit: unit.id, rule, action: 'start', reason, inputs };
 }

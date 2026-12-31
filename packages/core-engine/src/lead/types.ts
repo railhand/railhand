@@ -24,6 +24,7 @@ export type LeadRule =
   | 'LEAD-ADVICE-LIMIT'
   | 'LEAD-ADVISOR-FAILED'
   | 'LEAD-STARVATION'
+  | 'LEAD-START'
   | 'ai';
 
 /** What to do after a failure of a kind (`teamLead.onError`). */
@@ -199,7 +200,7 @@ export interface LeadSnapshot {
 export interface StartLeadAction {
   type: 'start';
   unit: ReadyUnit;
-  /** `LEAD-STARVATION` when the unit waited too long. */
+  /** `LEAD-STARVATION` when the unit waited too long, else it starts in its turn of the queue (`LEAD-START`). */
   rule?: LeadRule;
 }
 

@@ -7,7 +7,8 @@ import type { LeadStatusData } from '../commands/lead-status.ts';
 import { readBreakers } from '../lead/breaker-file.ts';
 import { installCrashHandlers, recordProcessCrash, scanRunningUnits } from '../lead/crash.ts';
 import type { CrashProcess } from '../lead/crash.ts';
-import type { ReadyUnit } from '../lead/types.ts';
+import { startEventOf } from '../lead/to-actions.ts';
+import type { ReadyUnit, StartLeadAction } from '../lead/types.ts';
 import type { LockInfo } from '../work/lock.ts';
 import { drainRequests, writeRequest } from '../work/requests.ts';
 import { cleanupReport } from '../work/cleanup.ts';
@@ -375,19 +376,14 @@ export class Orchestrator {
     this.#clearSignals(items, failed, tracked);
     const snapshot = await this.#runner.snapshot(items, this.#successes.splice(0), failed);
     const decision = this.#runner.decideLead(snapshot);
-    const started: string[] = [];
+    let started: string[] = [];
     let leadRan = 0;
     if (dry) {
-      await engine.executor.execute(decision.now.concat(decision.starts.flatMap((unit) => unit.actions)));
+      await engine.executor.execute(decision.now.concat(decision.starts.flatMap((start) => start.unit.actions)));
     } else {
       const lead = await engine.executor.execute(decision.now);
       leadRan = lead.executed;
-      for (const unit of decision.starts) {
-        // The kill switch can change while the actions above run (AC-703.7).
-        if (lead.failedStories.includes(unit.storyKey) || this.#stopping || engine.leadCfg.killSwitch) continue;
-        this.#launch(unit);
-        started.push(unit.id);
-      }
+      started = await this.#startUnits(decision.starts, lead.failedStories);
       this.#waiting = snapshot.ready.filter((unit) => !started.includes(unit.id));
     }
     this.#lastActed = ran.executed + leadRan;
@@ -419,6 +415,20 @@ export class Orchestrator {
       const story = signals.storyOf(key);
       if (!failed.has(story) && (read.has(story) || !tracked.has(story))) signals.clear(key);
     }
+  }
+
+  /** Starts the units of the Team Lead and logs each start as a decision (AC-701.3). Returns the IDs of the started units. */
+  async #startUnits(starts: readonly StartLeadAction[], failedStories: readonly string[]): Promise<string[]> {
+    const launched: StartLeadAction[] = [];
+    for (const start of starts) {
+      const { unit } = start;
+      // The kill switch can change while the actions above run (AC-703.7).
+      if (failedStories.includes(unit.storyKey) || this.#stopping || this.engine.leadCfg.killSwitch) continue;
+      this.#launch(unit);
+      launched.push(start);
+    }
+    for (const start of launched) await this.engine.runLog(start.unit.storyKey).append(startEventOf(start));
+    return launched.map((start) => start.unit.id);
   }
 
   #launch(unit: ReadyUnit): void {

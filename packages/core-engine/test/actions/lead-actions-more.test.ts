@@ -91,3 +91,13 @@ test('a half-open breaker handles a failed test unit', () => {
   assert.equal(stepBreaker(half, { newFailures: 0, successes: 0 }, cfg, after(11 * 60_000)).state.testUnit, undefined);
   assert.equal(stepBreaker({ ...half, status: 'open', since: NOW.toISOString() }, { newFailures: 0, successes: 0 }, cfg, after(11 * 60_000)).state.status, 'half-open');
 });
+
+test('TC-739 the decision after the advisor keeps the rule that asked it (LEAD-STALL) in its inputs', async (t) => {
+  const h = await makeLeadHarness(t, buildRecord('SPEC_DRAFTING'));
+  const failure = failureOf({ outcome: 'stalled' });
+  h.fake.queue({ action: 'retry', reason: 'try again', report: 'r' });
+  await h.run([{ type: 'ask', storyKey: 'TASK-0001', failure, rule: 'LEAD-STALL', counters: { fixRounds: 0, adviceCalls: 0, transientRetries: 0, restarts: 0, replans: 0 }, inputs: { unit: failure.unitId } }]);
+  const decision = (await h.log()).find((event) => event.kind === 'lead-decision' && event.action === 'retry');
+  assert.equal(decision?.rule, 'ai');
+  assert.deepEqual(decision.inputs, { unit: 'TASK-0001:fix-spec:1', askRule: 'LEAD-STALL' });
+});

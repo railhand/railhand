@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -32,7 +32,7 @@ flowchart LR
 #### FR-701 Tick
 - AC-701.1 THE function `decideLead(snapshot: LeadSnapshot, cfg: LeadConfig, now: Date): LeadAction[]` SHALL be pure, and each tick SHALL decide from the current snapshot only (level-triggered), so a lost wake-up, a duplicate tick or a restart changes nothing.
 - AC-701.2 THE orchestrator SHALL run one tick after each poll in `serve`, one per `run-once`, one at once after a work unit ends, and one when a request file arrives.
-- AC-701.3 EACH decision SHALL be logged in `run-log.jsonl` with the rule ID (for example `LEAD-TRANSIENT`) or `ai`, the reason and the inputs.
+- AC-701.3 EACH decision, also each start of a unit, SHALL be logged in `run-log.jsonl` with the rule ID (for example `LEAD-TRANSIENT`) or `ai`, the reason and the inputs. A start has the rule `LEAD-START`, or `LEAD-STARVATION` after `teamLead.maxReadyHours`. A decision that the advisor made keeps the rule that asked it (`LEAD-ASK` or `LEAD-STALL`) in the inputs as `askRule`.
 - AC-701.4 A tick reads all its stories first and starts units later. A unit that ends in between has an outcome that the tick did not read, so THE tick SHALL NOT start a unit that ended after the tick began. The next tick starts from the outcome. Without this rule one unit can run twice (for example `resolve-conflicts` or a review, twice the cost) when many stories are active.
 
 #### FR-702 Failure handling
@@ -88,7 +88,7 @@ flowchart LR
 
 ### 3.2 Rule IDs
 
-`LEAD-TRANSIENT`, `LEAD-TRANSIENT-LIMIT`, `LEAD-PERMANENT`, `LEAD-ASK`, `LEAD-LIMIT`, `LEAD-ORPHAN`, `LEAD-STALL`, `LEAD-INPUT`, `LEAD-NO-PROGRESS`, `LEAD-RESTART-LIMIT`, `LEAD-BUDGET`, `LEAD-BREAKER`, `LEAD-KILL-SWITCH`, `LEAD-SAME-FAILURE`, `LEAD-ADVICE-LIMIT`, `LEAD-ADVISOR-FAILED`, `LEAD-STARVATION`.
+`LEAD-TRANSIENT`, `LEAD-TRANSIENT-LIMIT`, `LEAD-PERMANENT`, `LEAD-ASK`, `LEAD-LIMIT`, `LEAD-ORPHAN`, `LEAD-STALL`, `LEAD-INPUT`, `LEAD-NO-PROGRESS`, `LEAD-RESTART-LIMIT`, `LEAD-BUDGET`, `LEAD-BREAKER`, `LEAD-KILL-SWITCH`, `LEAD-SAME-FAILURE`, `LEAD-ADVICE-LIMIT`, `LEAD-ADVISOR-FAILED`, `LEAD-STARVATION`, `LEAD-START`.
 
 ### 3.3 File layout
 
@@ -155,12 +155,13 @@ flowchart LR
 | TC-736 | AC-706.6 | open records of the actions `lead`, `report-failure` and `accept-start` and of a unit `fix-spec`, and a successful unit `write-spec` | tick, once with a unit that ended after the records and once before them | after: one `close-record` for each record of an action without a unit and none for `fix-spec`. Before: none |
 | TC-737 | AC-706.5 | a story with failure records `retrying`, `waiting` and `blocked` | `set-state` to `DONE` | the first two are `resolved` with the reason "The story is done.", the `blocked` record is unchanged |
 | TC-738 | AC-702.1 | `git` against a server on `127.0.0.1` that answers 503 or 401, refuses the connection or never answers, an aborted call, the environment of `git` and typical error texts. The test reads no system and no global git config | `runGit`, `gitEnv`, `classifyGitFailure` | 401 is `permanent`, the other failures are `transient`, an abort is reported, no prompt is possible, network commands get a long time limit, and no credential helper of the computer runs |
+| TC-739 | AC-701.3 | a unit that waited more than 8 hours, a new ready unit, and a stalled failure that asks the advisor | ticks and the executor | each start is a `lead-decision` with `LEAD-STARVATION` or `LEAD-START`, its reason and inputs. The decision of the advisor has `askRule: LEAD-STALL` in its inputs |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
-| FR-701 | TC-701, TC-703 (T-10), TC-702, TC-732 (T-11) | T-10, T-11 |
+| FR-701 | TC-701, TC-703, TC-739 (T-10), TC-702, TC-732 (T-11) | T-10, T-11 |
 | FR-702 | TC-704 to TC-710, TC-729, TC-730, TC-738 | T-10 |
 | FR-703 | TC-711 to TC-716 | T-10 |
 | FR-704 | TC-717 to TC-721 (T-10), TC-722 (T-11) | T-10, T-11 |
