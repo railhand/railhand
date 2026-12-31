@@ -85,7 +85,7 @@ A path in a diff header can be quoted. `diff-paths.ts` is the only reader of the
 
 1. The diff size against `gates.maxDiffLines`. A NUL byte takes no source or test file out of it. Only a new file that git does not track, with a NUL byte and a binary name, counts 0 lines.
 2. A change under `.github/`, in `protectedPaths`, in a path of `overrides.md` or in a generated folder.
-3. A deleted test file, fewer test cases in a file, or a new skip marker. The patterns per language are in `test-patterns.yaml`. A test that is turned into a comment counts as removed, also when only the start and the end of a block comment are new. For this `comments.ts` removes the comments from the old and the new text of each changed test file, and `test-sources.ts` reads these texts together with the diff.
+3. A deleted test file, fewer test cases in a file, or a new skip marker. The patterns per language are in `test-patterns.yaml`. A test that is turned into a comment counts as removed, also when only the start and the end of a block comment are new. For this `comments.ts` removes the comments from the old and the new text of each changed test file, and `test-sources.ts` reads these texts together with the diff. The reader takes one pass over a text: a test file of a reviewed pull request can be made to be slow, and the reader blocks the process.
 4. A new dependency in a build or lock file. Then `commands.licenses` runs.
 5. A changed file that is not in the `touches` list of the plan. A file that belongs to another running part adds a dependency.
 6. A secret in the diff. `gitleaks stdin` scans the text, and `gitleaks dir` scans binary files in a temp folder.
