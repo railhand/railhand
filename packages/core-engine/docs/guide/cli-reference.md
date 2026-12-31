@@ -199,7 +199,7 @@ Normally you use the short core commands `start` and `review` and not the two `m
 |---|---|
 | `0` | Success. |
 | `1` | A check or the command failed. Also used when another process holds the lock, and when `SIGTERM` stops a command other than a running `serve`. |
-| `2` | Usage error or config error, for example an unknown option, a wrong number of words or a module that the config does not select. |
+| `2` | Usage error or config error, for example an unknown option, a wrong number of words, a skill that does not exist or a module that the config does not select. |
 | `130` | You stopped the command with `SIGINT` (`Ctrl+C`). |
 
 Commands that run long work stop their tools and agent runs on `SIGINT` or `SIGTERM`, also while they still start. A running `serve` saves its state, releases the lock and exits within 25 seconds. It exits with code 0 after `SIGTERM`.
