@@ -75,6 +75,7 @@ The second tracker setup, for Jira Cloud and Confluence Cloud of any site. Site 
   - PKCE is not used (D-57). The client secret stays in the local process, the redirect goes to 127.0.0.1 only, and the `state` value is checked.
   - WHEN the refresh of the access token fails with kind `transient` (429, 5xx or a network error), THE error SHALL stay `transient`, so a short outage does not ask for a new login. Any other failure SHALL be a `permanent` error with the text to run `railhand atlassian login` again.
   - WHEN the token file has a `schemaVersion` other than 1, THE module SHALL stop with a `permanent` error and SHALL NOT replace the file, neither at a request nor at a login (D-20). A missing file, a broken file or a file without a version is "no login", and a new login writes it.
+  - On a computer that is not macOS or Windows THE login SHALL start `xdg-open` detached in its own process group, without pipes, and SHALL NOT stop it, because `xdg-open` can run the browser as its child (D-134). It SHALL NOT wait for the end of `xdg-open` after the login. WHEN `xdg-open` cannot start or ends with an error, THE login SHALL tell the person to open the URL by hand and SHALL go on.
 - AC-1809.3 `oauth2-client-credentials` (M5) SHALL get a token with the client ID and secret variables and get a new one 5 minutes before the 60 minutes expire.
 - AC-1809.4 `check()` SHALL call `GET /rest/api/3/myself` and the Confluence space of the base page.
 
@@ -235,6 +236,7 @@ The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Cl
 | TC-1830 | AC-1811.14 | a fake HTTP server that records the methods, the variable `RAILHAND_ATLASSIAN_TOKEN=secret-token-123`, and a status request that waits 30 s | `open`, `load-from-jira`, `validate`, `changes`, and an abort of the signal during the slow request | only `GET` requests, no JSON of a result holds `secret-token-123`, and the abort ends the call at once |
 | TC-1831 | AC-1802.4 | a bad property (a `schemaVersion` of 2, or a wrong shape) on one issue, a good start or story on another, and a part of the bad story | `findStarts` and `listChanged`, and `findStarts` with a Jira error that is not about the property | the bad issues are skipped with a `warn` line that has the issue and the property, the other issues are returned, no write is made, and the other error is still thrown |
 | TC-1832 | AC-1806.1 | bold inside bold, italic inside italic and strike inside strike, also in a list item | convert to ADF | one text node with one mark of each type |
+| TC-1833 | AC-1809.2 | Linux, a fake `xdg-open` that runs the "browser" in the foreground, and one that starts it in the background and ends | `atlassian login` | the login ends with exit 0 and no message, the browser process still runs, and `ctx.exec` is not used |
 
 ## 5. Traceability
 
@@ -248,6 +250,6 @@ The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Cl
 | FR-1806 | TC-1811 (T-25, T-26), TC-1832 (T-25) | T-25 (ADF), T-26 (storage format) |
 | FR-1807 | TC-1812 | T-25 |
 | FR-1808 | TC-1813, TC-1818 | T-26 |
-| FR-1809 | TC-1814 | T-25 (`api-token`), T-26 (`oauth2-3lo`), T-32 (`oauth2-client-credentials`) |
+| FR-1809 | TC-1814 (T-25, T-26, T-32), TC-1833 (T-26) | T-25 (`api-token`), T-26 (`oauth2-3lo`), T-32 (`oauth2-client-credentials`) |
 | FR-1810 | TC-1815, TC-1816, TC-1821 | T-25 |
 | FR-1811 | TC-1822 to TC-1830 | T-50 |

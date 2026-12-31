@@ -1,3 +1,4 @@
+import { spawn, type SpawnOptions } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -17,12 +18,24 @@ import {
 } from '../auth/oauth2-3lo.ts';
 import type { AtlassianConfig } from '../config.ts';
 
+/** The part of a started program that the login watches. */
+export interface StartedProgram {
+  once(event: 'error', listener: (error: Error) => void): unknown;
+  once(event: 'exit', listener: (code: number | null) => void): unknown;
+  unref(): void;
+}
+
+/** Starts a program. The default is `spawn`. */
+export type StartProgram = (command: string, args: string[], options: SpawnOptions) => StartedProgram;
+
 /** Options of the login. Tests change them (the browser seam, the fake token server, the time limit). */
 export interface LoginOptions {
   endpoints?: OAuthEndpoints;
   platform?: string;
-  /** Opens the URL in the browser. The default runs `open`, `xdg-open` or `rundll32`. */
-  openBrowser?: (url: string) => Promise<void>;
+  /** Opens the URL in the browser. The default runs `open`, `xdg-open` or `rundll32`. `loginEnded` aborts when nobody waits any more. */
+  openBrowser?: (url: string, loginEnded: AbortSignal) => Promise<void>;
+  /** Starts `xdg-open` (Linux). Default `spawn`. */
+  start?: StartProgram;
   /** How long the login waits for the browser. Default 5 minutes. */
   timeoutMs?: number;
   /** The environment that the browser program may use. Default `process.env`. Only the variables of `BROWSER_ENV` are passed on. */
@@ -52,10 +65,33 @@ export function browserCommand(url: string, platform: string): { command: string
   return { command: 'xdg-open', args: [url] };
 }
 
-function defaultBrowser(ctx: ModuleContext, platform: string, env: Readonly<Record<string, string | undefined>>): (url: string) => Promise<void> {
-  return async (url) => {
+/**
+ * Starts a program and never stops it. `xdg-open` can run the browser as its own child, and `ctx.exec` stops the whole process group
+ * of a program, so the browser would close. So the program gets its own group and no pipes. The promise ends with the program, or with
+ * the login, because `xdg-open` can live as long as the browser.
+ */
+function openDetached(start: StartProgram, command: string, args: string[], env: Record<string, string>, loginEnded: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = start(command, args, { env, detached: true, stdio: 'ignore' });
+    child.once('error', reject);
+    child.once('exit', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${command} exited with code ${String(code ?? -1)}`));
+    });
+    loginEnded.addEventListener('abort', () => {
+      resolve();
+    });
+    child.unref();
+  });
+}
+
+function defaultBrowser(ctx: ModuleContext, platform: string, options: LoginOptions): (url: string, loginEnded: AbortSignal) => Promise<void> {
+  return async (url, loginEnded) => {
     const { command, args } = browserCommand(url, platform);
-    const result = await ctx.exec(command, args, { timeoutMs: 10_000, env: allowedEnv(env) });
+    const env = allowedEnv(options.env ?? process.env);
+    // `open` (macOS) and `rundll32` (Windows) give the URL to the system and end at once. The browser is not their child.
+    if (platform !== 'darwin' && platform !== 'win32') return openDetached(options.start ?? spawn, command, args, env, loginEnded);
+    const result = await ctx.exec(command, args, { timeoutMs: 10_000, env });
     if (result.exitCode !== 0) throw new Error(`${command} exited with code ${String(result.exitCode)}`);
   };
 }
@@ -188,9 +224,9 @@ async function waitForCode(ctx: ModuleContext, callback: CallbackServer, timeout
 }
 
 /** Opens the browser. A failure only prints a hint, because the URL is on the screen. It never rejects. */
-async function openUrl(open: (url: string) => Promise<void>, url: string, io: CommandIo): Promise<void> {
+async function openUrl(open: () => Promise<void>, io: CommandIo): Promise<void> {
   try {
-    await open(url);
+    await open();
   } catch (error) {
     io.err(`The browser did not open (${(error as Error).message}). Open the URL by hand.\n`);
   }
@@ -220,14 +256,17 @@ async function runLogin(config: AtlassianConfig, auth: OAuth3loConfig, ctx: Modu
   const state = randomBytes(16).toString('hex');
   const callback = await listen(ctx, auth.callbackPort, state);
   let opened: Promise<void> = Promise.resolve();
+  const ended = new AbortController();
   try {
     const url = authorizeUrl(endpoints, auth, client.clientId, callback.redirectUri, state);
     io.out(`Open this URL in the browser and allow the access:\n${url}\n`);
     // The browser call runs next to the wait. The browser page waits for the token exchange.
-    opened = openUrl(options.openBrowser ?? defaultBrowser(ctx, options.platform ?? process.platform, options.env ?? process.env), url, io);
+    const open = options.openBrowser ?? defaultBrowser(ctx, options.platform ?? process.platform, options);
+    opened = openUrl(() => open(url, ended.signal), io);
     const code = await waitForCode(ctx, callback, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     await exchange(config, ctx, io, callback, code, client, options);
   } finally {
+    ended.abort();
     await stop(callback);
     await opened;
   }

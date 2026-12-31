@@ -119,7 +119,7 @@ The notifier `jira-mention` posts one comment on the Jira issue of the story for
 ### Commands
 
 - `railhand atlassian check-workflow <project>` checks the status map and the rights of one project. The page [Troubleshooting](troubleshooting.md) shows its output. With `confluence.basePageId` it also checks the three Confluence status names.
-- `railhand atlassian login` is for `oauth2-3lo`. It opens the browser, waits for the redirect on `127.0.0.1` and saves the tokens. It waits 5 minutes at most.
+- `railhand atlassian login` is for `oauth2-3lo`. It opens the browser, waits for the redirect on `127.0.0.1` and saves the tokens. It waits 5 minutes at most. On Linux it starts `xdg-open` in its own process group and never stops it, so a browser that `xdg-open` started stays open.
 
 ## Files and data
 

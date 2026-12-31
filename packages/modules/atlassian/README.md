@@ -151,7 +151,7 @@ atlassian:
   userEmail: jdoe@yourcompany.example
 ```
 
-6. Export the two variables and run `railhand atlassian login`. The browser opens. If it does not open, copy the address that the terminal prints. Choose the site of your `siteUrl` (not another site) and accept. When the browser says that the login is done, the terminal shows the result.
+6. Export the two variables and run `railhand atlassian login`. The browser opens. If it does not open, copy the address that the terminal prints. On Linux the module starts `xdg-open` in its own process group and never stops it, so the browser stays open. Choose the site of your `siteUrl` (not another site) and accept. When the browser says that the login is done, the terminal shows the result.
 7. Run `railhand doctor`. It must print your name and the Confluence space.
 
 The tokens are saved in the file `oauth.json` in the folder `modules/atlassian` of the work folder (`workDir`). The file has the mode 600. The access token lives 60 minutes and the module renews it by itself. If you do not use the orchestrator for about 90 days, the renewal stops and you must run the login again.

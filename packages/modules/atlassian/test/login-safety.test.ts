@@ -4,11 +4,11 @@ import { connect, createServer } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { CommandIo, ExecOptions, ExecResult } from '@railhand/core-api';
+import type { CommandIo } from '@railhand/core-api';
 import { tokenFilePath } from '../src/auth/oauth2-3lo.ts';
 import { makeLoginCommand, type LoginOptions } from '../src/commands/login.ts';
 import provider from '../src/index.ts';
-import { CLIENT_ID_ENV, CLIENT_SECRET_ENV, fileOf, makeRig, SITE, type OAuthRig } from './oauth-rig.ts';
+import { CLIENT_ID_ENV, CLIENT_SECRET_ENV, fakeStart, fileOf, makeRig, SITE, type OAuthRig, type StartCall } from './oauth-rig.ts';
 
 const OAUTH = { method: 'oauth2-3lo', clientIdEnv: CLIENT_ID_ENV, clientSecretEnv: CLIENT_SECRET_ENV, callbackPort: 0 };
 
@@ -69,17 +69,12 @@ const stateOf = (authorize: string): string => new URL(authorize).searchParams.g
 
 test('the browser starts with a small allow list of variables and no secret', async (t) => {
   const rig = await makeRig(t);
-  const calls: (ExecOptions | undefined)[] = [];
+  const calls: StartCall[] = [];
   let browser: Promise<Response> | undefined;
-  const ctx = {
-    ...rig.ctx,
-    exec: (_command: string, args: string[], options?: ExecOptions): Promise<ExecResult> => {
-      calls.push(options);
-      const url = args[0] ?? '';
-      browser = fetch(redirectUrl(url, { code: 'code-1', state: stateOf(url) }));
-      return Promise.resolve({ exitCode: 0, stdout: '', stderr: '', timedOut: false });
-    },
-  };
+  const start = fakeStart(calls, 0, ({ args }) => {
+    const url = args[0] ?? '';
+    browser = fetch(redirectUrl(url, { code: 'code-1', state: stateOf(url) }));
+  });
   const allowed = {
     PATH: '/usr/bin',
     HOME: '/home/jdoe',
@@ -94,11 +89,11 @@ test('the browser starts with a small allow list of variables and no secret', as
   const env = { ...allowed, [CLIENT_SECRET_ENV]: 'secret-1', GITHUB_TOKEN: 'ghp_x' };
   let out = '';
   const io: CommandIo = { out: (text) => (out += text), err: (text) => (out += text) };
-  const command = makeLoginCommand(configOf(), ctx, { endpoints: rig.endpoints, platform: 'linux', env });
+  const command = makeLoginCommand(configOf(), rig.ctx, { endpoints: rig.endpoints, platform: 'linux', env, start });
   assert.equal(await command.run([], io), 0, out);
   await browser;
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0]?.env, allowed);
+  assert.deepEqual(calls[0]?.options, { env: allowed, detached: true, stdio: 'ignore' });
 });
 
 test('the browser shows the success page only after the token exchange worked', async (t) => {

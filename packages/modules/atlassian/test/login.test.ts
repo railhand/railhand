@@ -7,7 +7,7 @@ import { DEFAULT_OAUTH_SCOPES } from '../src/config.ts';
 import provider from '../src/index.ts';
 import { authorizeUrl, browserCommand, makeLoginCommand, type LoginOptions } from '../src/commands/login.ts';
 import { tokenFilePath, type OAuthFile } from '../src/auth/oauth2-3lo.ts';
-import { CLIENT_ID_ENV, CLIENT_SECRET_ENV, makeRig, oauthConfig, SITE, type OAuthRig } from './oauth-rig.ts';
+import { CLIENT_ID_ENV, CLIENT_SECRET_ENV, fakeStart, makeRig, oauthConfig, SITE, type OAuthRig, type StartCall } from './oauth-rig.ts';
 
 function configOf(auth: Record<string, unknown>): ReturnType<typeof provider.configSchema.parse> {
   return provider.configSchema.parse({ atlassian: { siteUrl: SITE, auth } });
@@ -119,9 +119,8 @@ test('TC-1814 login fails with exit 1 when the browser does not come back in tim
 
 test('TC-1814 login still works when the browser cannot be opened, because the URL is printed', async (t) => {
   const rig = await makeRig(t);
-  const calls: string[] = [];
-  const ctx = { ...rig.ctx, exec: (command: string, args: string[]) => { calls.push(`${command} ${args[0] ?? ''}`.trim()); return Promise.resolve({ exitCode: 1, stdout: '', stderr: '', timedOut: false }); } };
-  const command = makeLoginCommand(configOf(OAUTH), ctx, { endpoints: rig.endpoints, platform: 'linux' });
+  const calls: StartCall[] = [];
+  const command = makeLoginCommand(configOf(OAUTH), rig.ctx, { endpoints: rig.endpoints, platform: 'linux', start: fakeStart(calls, 1) });
   const sink = io();
   const pending = command.run([], sink.io);
   while (!/http:\/\/127\.0\.0\.1[^\s]*\/authorize/.test(sink.text().out) || calls.length === 0 || sink.text().err === '') await delay(5);
@@ -129,7 +128,7 @@ test('TC-1814 login still works when the browser cannot be opened, because the U
   await redirect(url, { code: 'code-3', state: stateOf(url) });
   assert.equal(await pending, 0);
   assert.match(sink.text().err, /The browser did not open \(xdg-open exited with code 1\)/);
-  assert.equal(calls[0]?.startsWith('xdg-open http://127.0.0.1'), true);
+  assert.equal(`${calls[0]?.command ?? ''} ${calls[0]?.args[0] ?? ''}`.startsWith('xdg-open http://127.0.0.1'), true);
 });
 
 test('TC-1814 login checks the call, the method and the client variables', async (t) => {
