@@ -106,7 +106,7 @@ test('the free slots and the parts limit are respected, and a unit with a future
   assert.deepEqual(started(decideLead(snapOf({ stories: [due], ready }), wide, NOW)), ['u3', 'u2']);
 });
 
-test('a failure record is closed when the unit ended well', () => {
+test('TC-743 a failure record is closed when the unit ended well', () => {
   const story = storyOf({ openRecords: [{ id: 'F-1', family: 'TASK-0001:fix-spec', time: NOW.toISOString(), status: 'retrying' }], succeeded: [{ family: 'TASK-0001:fix-spec', time: after(1000).toISOString() }] });
   assert.equal(ofType(decideLead(snapOf({ stories: [story] }), cfgOf(), NOW), 'close-record').length, 1);
 });

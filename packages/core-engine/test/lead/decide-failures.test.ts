@@ -167,7 +167,7 @@ test('a unit that becomes ready during a 429 wait waits too, and a unit that wai
   assert.deepEqual(ofType(decideLead(snapOf({ stories: [failed, saved], ready: [later] }), cfgOf(), after(120_000)), 'wait'), []);
 });
 
-test('a failed plugin review check gives no Team Lead action', () => {
+test('TC-742 a failed plugin review check gives no Team Lead action', () => {
   const finishedAt = NOW.toISOString();
   const planned = [{ id: 'review-code-spec', promptId: 'review-code-spec', origin: 'core' as const }, { id: 'acme-review', promptId: 'acme-review', origin: 'plugin' as const }];
   const gates = { id: 'TASK-0001:review-gates:1', seq: 1, step: 'review-gates' as const, ok: true as const, promptId: 'review-gates', round: 1, finishedAt, results: [], planned };

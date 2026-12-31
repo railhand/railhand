@@ -98,7 +98,7 @@ test('the story files have Obsidian links, and a deleted story folder is built a
   assert.equal((await readRunLog(h.paths.runLog(KEY)))[0]?.kind, 'rebuilt');
 });
 
-test('a stale lock gives a process crash record, a notification, and orphan units that are counted as restarts', async (t) => {
+test('TC-725 a stale lock gives a process crash record, a notification, and orphan units that are counted as restarts', async (t) => {
   const h = await makeEngine(t);
   const record = buildRecord('ANALYZING');
   record.handled.commentIds.push(`railhand:${KEY}:knowledge-ready`);

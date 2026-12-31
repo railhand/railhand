@@ -321,7 +321,7 @@ test('executor: a failed record save after a good unit keeps the good outcome, a
   assert.deepEqual(h.failures.failures, []);
 });
 
-test('executor: a step that fails after it saved a good outcome does not replace it with a failed one', async (t) => {
+test('TC-742 executor: a step that fails after it saved a good outcome does not replace it with a failed one', async (t) => {
   const h = await makeHarness(t);
   await h.start(featureStart());
   // A folder where the warnings file goes, so the write after the outcome fails.
