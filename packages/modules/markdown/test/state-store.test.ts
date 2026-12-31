@@ -49,6 +49,12 @@ test('TC-1107 a key with a path is refused and listActive skips finished stories
   assert.deepEqual(await runtime.state.listActive(), ['TASK-0001']);
 });
 
+test('TC-1107 load of a sub-task key gives no record', async (t) => {
+  const { runtime } = await makeFixture(t);
+  await runtime.state.save(buildStoryRecord({ key: 'TASK-0001' }));
+  assert.equal(await runtime.state.load('TASK-0001-01'), undefined);
+});
+
 test('TC-1107 an older copy does not undo the file hashes that the tracker wrote', async (t) => {
   const { runtime } = await makeFixture(t);
   const record = buildStoryRecord({ key: 'TASK-0001' });

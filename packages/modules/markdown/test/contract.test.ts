@@ -47,7 +47,7 @@ test('TC-1115 create gives the four adapters and the commands, and check does no
   assert.deepEqual(await readdir(dir), []);
 });
 
-test('TC-1115 check warns about broken person files before the first poll and counts only stories', async (t) => {
+test('TC-1115 TC-1118 check warns about broken person files before the first poll and counts only stories', async (t) => {
   const dir = await tempDir(t);
   await put(dir, 'inbox/broken.md', storyText({ type: 'epic' }));
   await put(dir, 'stories/TASK-0001/story.md', '---\nstatus: [\n---\n');

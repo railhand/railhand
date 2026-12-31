@@ -14,4 +14,6 @@ test('TC-1116 the account of currentUser is the reporter and the assignee of a s
   const issue = await fixture.runtime.tracker.readIssue(key);
   assert.equal(issue.reporter?.id, account?.id);
   assert.equal(issue.assignee?.id, account?.id);
+  // A folder has no user list, so no email gives an account (AC-1110.4).
+  assert.equal(await fixture.runtime.tracker.findUserByEmail('una@yourcompany.example'), undefined);
 });
