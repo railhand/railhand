@@ -9,6 +9,7 @@ import { readReports } from '../../src/actions/code-gates.ts';
 import { readOutcomes } from '../../src/actions/outcomes.ts';
 import { composePrBody } from '../../src/actions/pr-body.ts';
 import type { GateReport } from '../../src/engine/services.ts';
+import { budgetMarker } from '../../src/lead/health.ts';
 import { decide } from '../../src/workflow/decide.ts';
 import { buildObs, buildSpec } from '../builders.ts';
 import type { Harness } from './harness.ts';
@@ -664,4 +665,20 @@ test('a rebase that a blocked part left open, with unresolved files, starts agai
   const outcome = (await readOutcomes(h.paths.storyDir(KEY))).at(-1);
   assert.equal(outcome?.step, 'rebase');
   assert.deepEqual(outcome.conflicts, ['README.md']);
+});
+
+test('TC-441 the pull request body warns that the story cost limit is not verified, when the agent reports no cost', async (t) => {
+  const h = await pushed(t);
+  const open = (key: string) => ({ kind: 'open-or-update-pr' as const, storyKey: KEY, part: 1, text: TEXT, openComments: [], warnings: [], idempotencyKey: key });
+  const body = (): string => h.codeHost?.pullRequests(REPO)[0]?.body ?? '';
+  const warning = '- The agent module reports no cost, so the story cost limit is NOT_VERIFIED.';
+  await h.executor.execute([open('pr-budget-1')]);
+  assert.equal(body().includes(warning), false);
+  // The mark that the cost check of a unit leaves on the story (AC-703.5).
+  const record = await h.state.load(KEY);
+  assert.ok(record !== undefined);
+  record.handled.commentIds.push(budgetMarker(KEY));
+  await h.state.save(record);
+  await h.executor.execute([open('pr-budget-2')]);
+  assert.ok(body().split('\n').includes(warning), body());
 });

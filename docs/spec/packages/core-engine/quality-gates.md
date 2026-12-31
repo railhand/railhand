@@ -93,7 +93,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 - AC-411.1 THE orchestrator SHALL keep one counter per loop (gates and AI review, CI checks, bot comments, rebase), compare each with `limits.maxFixRounds` (default 3), and at the limit set the part to `BLOCKED`, except the bot comment loop, which continues to `HUMAN_REVIEW` (AC-313.4).
 
 #### FR-412 Gate report
-- AC-412.1 THE gate report SHALL be Markdown with one row per gate (status, command, duration, reason), the spec findings and the standards findings in separate lists, the tests not run, and warnings (missing or old best-practices files, `NOT_VERIFIED` budget).
+- AC-412.1 THE gate report SHALL be Markdown with one row per gate (status, command, duration, reason), the spec findings and the standards findings in separate lists, the tests not run, and warnings (missing or old best-practices files, `NOT_VERIFIED` checks). Findings of plugin review checks are in their own list. A profile with `autonomy: unverified` gives a warning. WHEN the cost check of the story was `NOT_VERIFIED` (AC-703.5), the pull request report SHALL have a warning that says so.
 - AC-412.2 WHEN the tokens of the story are known (AC-608.9), THE gate report of a pull request SHALL end with one line `Agent tokens of the story: <tokens>.` after the warnings, for example `Agent tokens of the story: 12,345 input, 678 output.` THE line SHALL be written by `renderGateReport` only, from the option `usage`. WHEN the tokens are not known, THE report SHALL have no such line. The line has no money sign, and it is the same WHILE `localModel` is set.
 - AC-412.3 WHEN the run counts of the story are known (AC-608.10), THE gate report of a pull request SHALL include one line `Agent runs of the story: <runs>.` after the warnings (and after the tokens line when `usage` is also given), for example `Agent runs of the story: 12 runs, 2 repairs, 3 failed.` THE line SHALL be written by `renderGateReport` only, from the option `runStats`. WHEN `runStats` is not set, THE report SHALL have no such line. It is the same WHILE `localModel` is set.
 
@@ -171,6 +171,7 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | TC-438 | AC-408.8 | an untracked test file and `package.json` over 1 MB with a skip marker and a new dependency, and such a file with a NUL byte | the diff, Gate 5 | the lines are read and are not in the diff text, the gate is `FAILED` and sees the dependency. The binary file has no lines |
 | TC-439 | AC-408.1 | files like a PNG (NUL bytes and over 1000 line ends) that a commit adds, a later change and a delete, and a text file | the diff, Gate 5 | the binary files count 0 lines and keep their lines for the other checks, and the size check passes |
 | TC-440 | AC-408.2, AC-408.6, AC-405.3 | a pattern with 7 brace groups in `touches`, in `touches` of another part, in `protectedPaths` and in `generatedPaths` | `checkSafety`, the files that are not in the coverage report | the file is not in `touches`, the conflict and the protected path are found, and the new file still counts for coverage |
+| TC-441 | AC-412.1, AC-703.5 | a pull request of a story, first without and then with the `budget-not-verified` mark | `open-or-update-pr` | only the second body has the warning that the story cost limit is not verified |
 
 ## 5. Traceability
 
@@ -187,4 +188,4 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | FR-409 | TC-422 to TC-424 | T-08 |
 | FR-410 | TC-425 | T-08 |
 | FR-411 | TC-426 | T-08 |
-| FR-412 | TC-427 (T-08), TC-430 (T-63), TC-431 (T-67) | T-08, T-63, T-67 |
+| FR-412 | TC-427, TC-441 (T-08), TC-430 (T-63), TC-431 (T-67) | T-08, T-63, T-67 |
