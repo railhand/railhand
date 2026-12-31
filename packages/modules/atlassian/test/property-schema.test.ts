@@ -84,7 +84,7 @@ test('TC-1831 an error of Jira that is not about the content of a property still
   await assert.rejects(tracker.findStarts());
 });
 
-test('listActive skips an issue with a bad property, warns with the issue and property, and returns the other active stories', async (t) => {
+test('TC-1831 listActive skips an issue with a bad property, warns with the issue and property, and returns the other active stories', async (t) => {
   const fake = fakeWith({ ...story, schemaVersion: 2 });
   fake.addIssue({ key: 'PAY-2', labels: ['railhand'] }).properties.set(PROPERTY, { ...story, record: { state: 'IMPLEMENTING' } });
   const { store, ctx } = await makeOnFake(t, fake);

@@ -10,7 +10,7 @@ export interface StepInfo {
   step: string;
   state: string;
   time: Date;
-  /** The system role of the action (`tracker`, `code-host`, `docs`). It replaces the module ID of the error, so one name is used on both sides of the Team Lead. */
+  /** The system role of the action (`tracker`, `code-host`, `docs`), or `code-host` for a code host error of a unit. It replaces the module ID of the error, so one name is used on both sides of the Team Lead. */
   system?: string;
 }
 

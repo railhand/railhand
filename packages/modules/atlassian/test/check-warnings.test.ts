@@ -4,7 +4,7 @@ import provider from '../src/index.ts';
 import { FakeJira } from './fake-jira.ts';
 import { makeOnFake } from './helpers.ts';
 
-test('check() with no project in jira.projects is ok and warns that no workflow was checked', async (t) => {
+test('TC-1808 check() with no project in jira.projects is ok and warns that no workflow was checked', async (t) => {
   const made = await makeOnFake(t, new FakeJira());
   const result = await provider.check(made.instance);
   assert.equal(result.ok, true);
@@ -15,7 +15,7 @@ test('check() with no project in jira.projects is ok and warns that no workflow 
   assert.equal(made.server.requestsTo('GET', '/rest/api/3/mypermissions').length, 0);
 });
 
-test('check() warns, and does not fail, when the account cannot delete its own attachments', async (t) => {
+test('TC-1808 check() warns, and does not fail, when the account cannot delete its own attachments', async (t) => {
   const fake = new FakeJira();
   fake.denied.add('DELETE_OWN_ATTACHMENTS');
   const made = await makeOnFake(t, fake, { config: { jira: { projects: { PAY: {} } } } });
@@ -26,13 +26,13 @@ test('check() warns, and does not fail, when the account cannot delete its own a
   assert.match(warning ?? '', /^PAY: .*delete its own attachments.*state-history\.json/);
 });
 
-test('check() has no attachment warning when the account may delete its own attachments', async (t) => {
+test('TC-1808 check() has no attachment warning when the account may delete its own attachments', async (t) => {
   const made = await makeOnFake(t, new FakeJira(), { config: { jira: { projects: { PAY: {} } } } });
   const result = await provider.check(made.instance);
   assert.equal(result.warnings?.some((entry) => entry.includes('delete')), false);
 });
 
-test('check() warns about each key of a status map that is not a state, and stays ok', async (t) => {
+test('TC-1808 check() warns about each key of a status map that is not a state, and stays ok', async (t) => {
   const jira = {
     workflow: { story: { HUMAN_REVIW: 'Done', HUMAN_REVIEW: 'Done' }, subTask: { coding: 'Done' } },
     projects: { PAY: { workflow: { story: { CODING: '' }, subTask: { CODING: '' } } } },

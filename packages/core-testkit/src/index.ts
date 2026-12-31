@@ -12,6 +12,7 @@ export * from './fakes/issue-tracker.ts';
 export * from './fakes/state-store.ts';
 export * from './fakes/docs-store.ts';
 export * from './fakes/code-host.ts';
+export * from './fakes/code-host-state.ts';
 export * from './fakes/bare-repo.ts';
 export * from './fakes/notifier.ts';
 export * from './fakes/web.ts';

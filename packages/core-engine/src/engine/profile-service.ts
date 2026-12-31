@@ -2,12 +2,10 @@ import { OrchError } from '@railhand/core-api';
 import { readApprovedProfile } from '../knowledge/approved-profile.ts';
 import { parseDocument } from '../knowledge/frontmatter.ts';
 import { knowledgeDirOf } from '../knowledge/kinds.ts';
-import { formatCommand, parseCommand } from '../knowledge/profile.ts';
+import { COMMAND_NAMES, formatCommand, parseCommand } from '../knowledge/profile.ts';
 import type { GateProfile, ProfileCommands } from '../gates/types.ts';
 import { parseAutonomy } from '../workflow/autonomy.ts';
 import type { ProfileService, RepoSettings } from './services.ts';
-
-const COMMAND_KEYS = ['install', 'format', 'lint', 'build', 'fastTest', 'fullCheck', 'architecture', 'complexity', 'licenses'] as const;
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
@@ -51,7 +49,7 @@ type Data = Record<string, unknown>;
 function commandsOf(data: Data): ProfileCommands {
   const raw = typeof data.commands === 'object' && data.commands !== null ? (data.commands as Data) : {};
   const commands: ProfileCommands = {};
-  for (const key of COMMAND_KEYS) {
+  for (const key of COMMAND_NAMES) {
     const value = commandText(raw[key]);
     if (value !== undefined) commands[key] = value;
   }

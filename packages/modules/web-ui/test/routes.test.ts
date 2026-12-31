@@ -119,6 +119,8 @@ test('TC-1701 unknown routes, traversal, wrong methods and a big body', async (t
   }
   const wrong = await h.api('DELETE', '/api/issues');
   assert.equal(wrong.status, 405);
+  assert.equal(wrong.headers.allow, 'GET, POST');
+  assert.equal((await h.api('POST', '/health')).status, 405);
   const big = await h.api('POST', '/api/issues', { input: 'x'.repeat(65 * 1024) });
   assert.equal(big.status, 413);
   assert.equal((await h.api('POST', '/api/issues', { input: 'x'.repeat(2500) })).status, 400);
@@ -151,7 +153,7 @@ test('TC-1701 a hanging control API ends with 503 after the timeout, and a faili
   assert.doesNotMatch(failed.text, /secret detail/);
 });
 
-test('TC-1702 every response has the four security headers', async (t) => {
+test('TC-1702 every response has the security headers of AC-1701.3', async (t) => {
   const h = await startHarness(t);
   await h.login();
   const answers = [
@@ -167,6 +169,12 @@ test('TC-1702 every response has the four security headers', async (t) => {
     assert.equal(answer.headers['x-content-type-options'], 'nosniff');
     assert.equal(answer.headers['referrer-policy'], 'no-referrer');
     assert.equal(answer.headers['x-frame-options'], 'DENY');
+    assert.equal(answer.headers['content-security-policy'], "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    assert.equal(answer.headers['cross-origin-resource-policy'], 'same-origin');
+    assert.equal(answer.headers['cross-origin-opener-policy'], 'same-origin');
+    assert.equal(answer.headers['permissions-policy'], 'camera=(), microphone=(), geolocation=()');
+    // Without `Secure` cookies there is no HSTS. The service mode test of the login checks the other case.
+    assert.equal(answer.headers['strict-transport-security'], undefined);
   }
 });
 

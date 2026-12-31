@@ -1,0 +1,14 @@
+{
+  "totalPremiumRequestCost": 1,
+  "totalUserRequests": 1,
+  "totalNanoAiu": 244854000,
+  "aiCreditsStatus": "complete",
+  "totalApiDurationMs": 7041,
+  "sessionStartTime": "2026-12-31T13:03:54.280Z",
+  "codeChanges": {
+    "linesAdded": 1,
+    "linesRemoved": 0,
+    "filesModifiedCount": 1,
+    "filesModified": []
+  }
+}

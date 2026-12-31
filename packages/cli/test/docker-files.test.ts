@@ -156,6 +156,13 @@ test('TC-1005 the image push targets GHCR with secrets by name only and guards a
   assert.match(runs, /npm run docker:smoke|docker tag/);
 });
 
+test('TC-1005 a pre-release tag publishes with the npm tag next and pushes no latest image', () => {
+  const jobs = workflow('release.yml').jobs;
+  const script = (name: string): string => (jobs[name]?.steps ?? []).map((step) => step.run ?? '').join('\n');
+  assert.match(script('publish-npm'), /dist_tag=latest\s+case "\$TAG_NAME" in \*-\*\) dist_tag=next ;; esac/);
+  assert.match(script('publish-image'), /case "\$version" in\s+\*-\*\) ;;\s+\*\)\s+docker tag railhand:release "\$target:latest"/);
+});
+
 test('TC-1005 the publish jobs install no program with a floating version and run no install script', () => {
   const jobs = workflow('release.yml').jobs;
   for (const name of ['publish-npm', 'publish-image']) {

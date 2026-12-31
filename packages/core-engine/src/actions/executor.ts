@@ -1,3 +1,4 @@
+import { isOrchError } from '@railhand/core-api';
 import type { Clock, StateStore, StoryRecord } from '@railhand/core-api';
 import type { ExecutorServices, StepFailure } from '../engine/services.ts';
 import type { Action, ActionKind } from '../workflow/actions.ts';
@@ -81,7 +82,7 @@ export function storyKeyOf(action: Action): string {
  * The unit ID, the step and the part of a failed action. An action that starts a unit has the ID of the unit, so the wait that the
  * Team Lead saves holds the unit when it is ready again, and each new try is a new failure (AC-702.1, AC-702.5).
  * Another action that is an external write gets the ID of its try, `<story>[-<part>]:<kind>:<try>`. The executor does not run it
- * again before the saved wait is over, so the Team Lead counts each failed try (H1 of the validation).
+ * again before the saved wait is over, so the Team Lead counts each failed try (AC-702.1).
  */
 function stepOf(action: Action, key: string, record: StoryRecord | undefined): { unitId: string; step: string; partNumber?: number } {
   if (!isUnitStart(action)) {
@@ -101,6 +102,14 @@ function stepOf(action: Action, key: string, record: StoryRecord | undefined): {
 function failedOutcome(action: UnitStart, failure: StepFailure): NewOutcome {
   const step = action.kind === 'run-unit' ? 'unit' : action.kind === 'prepare-knowledge' ? 'knowledge' : 'gates';
   return { id: failure.unitId, step, ok: false, promptId: failure.step, round: action.round, failure, ...(failure.partNumber === undefined ? {} : { partNumber: failure.partNumber }) };
+}
+
+/**
+ * Units need a code host by the name `code-host`. So an error of a code host module or of `git` in a unit, for example in the
+ * knowledge step, gets this name, and the breaker and a 429 wait hold these units too (AC-702.7, AC-703.6).
+ */
+function codeHostRole(error: unknown, modules: readonly string[]): string | undefined {
+  return isOrchError(error) && (error.system === 'git' || modules.includes(error.system)) ? 'code-host' : undefined;
 }
 
 /** What `execute` did. */
@@ -186,7 +195,7 @@ export class ActionExecutor {
     const { ctx } = this;
     const step = stepOf(action, key, record);
     const part = step.partNumber === undefined ? undefined : record?.parts.find((entry) => entry.number === step.partNumber);
-    const role = isTrackedAction(action) ? systemOf(action.kind) : undefined;
+    const role = isTrackedAction(action) ? systemOf(action.kind) : codeHostRole(error, ctx.options.codeHostModules ?? []);
     const info = { ...step, storyKey: key, state: part?.state ?? record?.state ?? 'UNKNOWN', time: ctx.clock.now(), ...(role === undefined ? {} : { system: role }) };
     return failureFromError(info, error, ctx.options.mask ?? ((text) => mask(text, [])));
   }

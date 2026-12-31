@@ -14,21 +14,21 @@ async function loadFrom(t: Parameters<typeof makeFixture>[0], content: unknown) 
   return attention;
 }
 
-test('the attention store reads a valid file', async (t) => {
+test('TC-1120 the attention store reads a valid file', async (t) => {
   const attention = await loadFrom(t, { schemaVersion: 1, items: [item], problems: [{ path: 'inbox/a.md', reason: 'broken' }] });
   await attention.load();
   assert.deepEqual(attention.items, [item]);
   assert.deepEqual(attention.problems, [{ path: 'inbox/a.md', reason: 'broken' }]);
 });
 
-test('the attention store stops with a clear error for a newer schema version (D-20)', async (t) => {
+test('TC-1120 the attention store stops with a clear error for a newer schema version (D-20)', async (t) => {
   const attention = await loadFrom(t, { schemaVersion: 2, items: [], problems: [] });
   const error = await expectOrchError(() => attention.load());
   assert.equal(error.kind, 'permanent');
   assert.match(error.message, /schemaVersion 2/);
 });
 
-test('the attention store starts empty for a broken file or items of a wrong shape', async (t) => {
+test('TC-1120 the attention store starts empty for a broken file or items of a wrong shape', async (t) => {
   for (const content of ['not json', { schemaVersion: 1, items: [{ kind: 'blocked' }], problems: [] }, { items: [] }]) {
     const attention = await loadFrom(t, content);
     await attention.load();

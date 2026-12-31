@@ -62,7 +62,7 @@ test('the keys are loaded again after the cache time of one hour', async (t) => 
   assert.equal(oidc.server.requestsTo('GET', JWKS).length, 2);
 });
 
-test('keys with a type that the module does not support are ignored', async (t) => {
+test('TC-1902 keys with a type that the module does not support are ignored', async (t) => {
   const oidc = await FakeOidc.start(t);
   const s = await setup(oidc);
   const odd = { ...oidc.signer, jwk: { kty: 'oct', kid: 'k1', k: 'AAAA' } };
@@ -70,7 +70,7 @@ test('keys with a type that the module does not support are ignored', async (t) 
   assert.equal((await login(s)).id, 'user-1');
 });
 
-test('an RSA key under 2048 bits is not used', async (t) => {
+test('TC-1902 an RSA key under 2048 bits is not used', async (t) => {
   const oidc = await FakeOidc.start(t);
   const s = await setup(oidc);
   const small = generateKeyPairSync('rsa', { modulusLength: 1024 });

@@ -55,7 +55,7 @@ The module implements the `AuthProvider` port. It also has a start function and 
 
 The start runs when the engine creates the module, in this order:
 
-1. Without the block `ldap`, the module makes no login method. The check still reports `ok`, but `web.auth: ldap` has nothing to use.
+1. Without the block `ldap`, the module makes no login method. The check still reports `ok`, because the module cannot see `web.auth`. With `web.auth: ldap`, `railhand doctor` then reports a web page problem and ends with exit code 1.
 2. The URL must be `ldaps://`. Else the start stops.
 3. The variable that `ldap.bindPasswordEnv` names must have a value. Else the start stops with `The environment variable <NAME> (ldap.bindPasswordEnv) is not set`.
 4. The module reads `ldap.caFile` when it is set, and adds the CA to the CA list of Node.js.

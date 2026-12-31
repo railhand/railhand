@@ -86,7 +86,7 @@ test('the callback needs a code, and an error answer of the provider stops the l
   assert.ok(!denied.message.includes('<b>'));
 });
 
-test('saved data that is missing, partly missing or too old is refused', async (t) => {
+test('TC-1901 saved data that is missing, partly missing or too old is refused', async (t) => {
   const oidc = await FakeOidc.start(t);
   const s = await setup(oidc);
   const step = await s.provider.begin();
@@ -129,7 +129,7 @@ test('a missing client secret variable is a permanent error that names the varia
   assert.equal(oidc.server.requestsTo('POST', '/token').length, 0);
 });
 
-test('the secret is sent in the body when the provider supports only client_secret_post', async (t) => {
+test('TC-1901 the secret is sent in the body when the provider supports only client_secret_post', async (t) => {
   const oidc = await FakeOidc.start(t);
   oidc.discovery = { token_endpoint_auth_methods_supported: ['client_secret_post'] };
   const s = await setup(oidc);

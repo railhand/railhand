@@ -1,10 +1,10 @@
-import type { Clock, Finding, ModuleLogger } from '@railhand/core-api';
+import type { Clock, ErrorKind, Finding, ModuleLogger } from '@railhand/core-api';
 import type { CollectedDiff } from './diff.ts';
 import { renderResultsTable } from './report.ts';
 import { gateFromChecks } from './result.ts';
 import { plannedReviews } from '../runs/review-checks.ts';
-import type { UnitInput } from '../runs/types.ts';
-import type { CheckResult, GateInput, GateResult, ReviewOutcome, ReviewRunner } from './types.ts';
+import type { UnitFailure, UnitInput } from '../runs/types.ts';
+import type { CheckResult, GateErrorFacts, GateInput, GateResult, ReviewOutcome, ReviewRunner } from './types.ts';
 
 /** The name of the file with the results of Gates 2 to 5 in the context of a review run (AC-409.3). */
 export const GATE_RESULTS_FILE = 'gate-results.md';
@@ -21,10 +21,17 @@ function hasRuleId(value: unknown): value is Finding {
   return typeof value === 'object' && value !== null && typeof (value as { ruleId?: unknown }).ruleId === 'string' && (value as { ruleId: string }).ruleId.trim() !== '';
 }
 
-/** A review run that failed. */
+/** A review run that failed, with the kind and the facts of the agent error. */
 export interface ReviewFailure {
   id: string;
   reason: string;
+  errorKind: ErrorKind;
+  errorFacts: GateErrorFacts;
+}
+
+function errorFactsOf(failure: UnitFailure): GateErrorFacts {
+  const { system, httpStatus, retryAfterMs } = failure.error;
+  return { system, ...(httpStatus === undefined ? {} : { httpStatus }), ...(retryAfterMs === undefined ? {} : { retryAfterMs }), outcome: failure.outcome, runDir: failure.runDir };
 }
 
 /**
@@ -33,7 +40,7 @@ export interface ReviewFailure {
  */
 export async function runFindingsUnit(agents: ReviewRunner, unit: UnitInput, id: string, origin: ReviewOutcome['origin'], logger?: ModuleLogger): Promise<ReviewOutcome | ReviewFailure> {
   const result = await agents.run(unit);
-  if (!result.ok) return { id, reason: `the review ${id} did not give a result (${result.outcome}): ${result.error.message}` };
+  if (!result.ok) return { id, reason: `the review ${id} did not give a result (${result.outcome}): ${result.error.message}`, errorKind: result.error.kind, errorFacts: errorFactsOf(result) };
   const raw = (result.result as { findings?: unknown }).findings;
   const list: unknown[] = Array.isArray(raw) ? (raw as unknown[]) : [];
   const findings = list.filter(hasRuleId);
@@ -79,6 +86,17 @@ function checkOfReview(review: ReviewOutcome): CheckResult {
     : { id: review.id, status: 'PASSED', reason: `${String(review.findings.length)} findings, none blocking` };
 }
 
+/** The error of the gate when more than one review failed: a `permanent` one wins, because a retry cannot repair it. */
+function worseFailure(first: ReviewFailure | undefined, next: ReviewFailure): ReviewFailure {
+  return first === undefined || (next.errorKind === 'permanent' && first.errorKind !== 'permanent') ? next : first;
+}
+
+/** A review gate with the status `ERROR` gets the kind and the facts of the failed run (AC-702.1). A stop has no failed run. */
+export function errorGate(gate: GateResult, failure: ReviewFailure | undefined): GateResult {
+  if (failure === undefined) return { ...gate, errorKind: 'agent' };
+  return { ...gate, errorKind: failure.errorKind, errorFacts: failure.errorFacts };
+}
+
 /** What Gate 6 needs besides the gate input. */
 export interface Gate6Options {
   agents: ReviewRunner;
@@ -101,6 +119,7 @@ export async function runGate6(input: GateInput, options: Gate6Options): Promise
   const gateResults = earlier.length === 0 && saved !== '' ? input.gateResults ?? '' : renderResultsTable(earlier);
   const checks: CheckResult[] = [];
   const reviews: ReviewOutcome[] = [];
+  let failure: ReviewFailure | undefined;
   for (const planned of plannedReviews(input.reviewChecks ?? [], diff.files.map((file) => file.path))) {
     // After a stop no review starts. The gate is then `ERROR`, so a gate without all its reviews never passes.
     if (input.signal?.aborted === true) {
@@ -109,8 +128,10 @@ export async function runGate6(input: GateInput, options: Gate6Options): Promise
     }
     const outcome = await runFindingsUnit(agents, unitFor(input, planned.promptId, diff, gateResults), planned.id, planned.origin, logger);
     if (isFailure(outcome)) {
-      if (planned.origin === 'core') checks.push({ id: planned.id, status: 'ERROR', reason: outcome.reason });
-      else {
+      if (planned.origin === 'core') {
+        checks.push({ id: planned.id, status: 'ERROR', reason: outcome.reason });
+        failure = worseFailure(failure, outcome);
+      } else {
         logger?.warn('A plugin review check did not run', { review: planned.id, reason: outcome.reason });
         reviews.push(notRunOutcome(planned.id, outcome.reason));
       }
@@ -120,5 +141,5 @@ export async function runGate6(input: GateInput, options: Gate6Options): Promise
     checks.push(checkOfReview(outcome));
   }
   const result = gateFromChecks(6, checks, clock.now().getTime() - started, [], { reviews });
-  return result.status === 'ERROR' ? { ...result, errorKind: 'agent' } : result;
+  return result.status === 'ERROR' ? errorGate(result, failure) : result;
 }

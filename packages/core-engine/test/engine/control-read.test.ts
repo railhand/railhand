@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createControlApi } from '../../src/engine/control.ts';
 import type { StepFailure } from '../../src/engine/services.ts';
 import { openFailureRecord, updateFailureRecord } from '../../src/lead/records.ts';
@@ -228,5 +230,15 @@ test('status gives the start, the uptime, the kill switch, the breakers, the mod
   assert.equal(status.lastPolls[0]?.ok, true);
   assert.equal(status.lastPolls[0].time, '2026-10-28T10:01:30.000Z');
   assert.deepEqual(status.lastCrash, { time: '2026-10-28T10:01:30.000Z', heartbeat: '2026-10-28T09:59:00.000Z', units: ['TASK-0001:a:1'] });
+  await h.orch.stop();
+});
+
+test('TC-367 a broken links.json of one story does not break the story list of the web page', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(buildRecord('SPEC_REVIEW'));
+  await mkdir(join(h.paths.storyDir('TASK-0001'), 'spec'), { recursive: true });
+  await writeFile(join(h.paths.storyDir('TASK-0001'), 'spec', 'links.json'), '{"root":');
+  const stories = await createControlApi(h.orch).listStories({});
+  assert.deepEqual(stories.map((story) => [story.key, story.specUrl]), [['TASK-0001', undefined]]);
   await h.orch.stop();
 });

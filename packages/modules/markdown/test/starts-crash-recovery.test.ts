@@ -26,7 +26,7 @@ test('acceptStart with an unknown key that is not an inbox file is still refused
   await assert.rejects(fixture.runtime.tracker.acceptStart(buildStartRequest({ key: 'TASK-0777', ref: 'TASK-0777' })), /inbox/);
 });
 
-test('an empty story folder is not returned by listChanged and has no row in BOARD.md', async (t) => {
+test('TC-1102 an empty story folder is not returned by listChanged and has no row in BOARD.md', async (t) => {
   const fixture = await makeFixture(t);
   // What a stop of the process leaves between the making of the folder and the move of the inbox file.
   await mkdir(join(fixture.dir, 'stories/TASK-0001'));

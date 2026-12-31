@@ -117,6 +117,13 @@ test('TC-738 network commands get a long default limit and local commands a shor
   assert.equal(defaultGitTimeoutMs(['status']), 60_000);
 });
 
+test('TC-882 the network commands of git get 10 minutes and every other command 1 minute, also after -C and -c', () => {
+  for (const command of ['clone', 'fetch', 'pull', 'push', 'ls-remote', 'remote', 'submodule']) {
+    assert.equal(defaultGitTimeoutMs(['-C', 'dir', '-c', 'a=b', command]), 600_000, command);
+  }
+  for (const command of ['status', 'commit', 'rev-parse', 'checkout', 'diff']) assert.equal(defaultGitTimeoutMs([command]), 60_000, command);
+});
+
 test('TC-738 classifyGitFailure maps the typical texts', () => {
   for (const text of ['fatal: unable to access: Could not resolve host: x', 'Connection timed out', 'early EOF', 'error: RPC failed; HTTP 502', 'The requested URL returned error: 429', 'Connection reset by peer', 'rate limit exceeded']) {
     assert.equal(classifyGitFailure(text, false), 'transient', text);

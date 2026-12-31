@@ -297,7 +297,7 @@ All clones of the orchestrator live in one root. It is `<first root>/railhand-ch
 | `prompts.overrideDir` | not set | A folder with prompt files that replace the pack. |
 | `skills` | block | The skills. |
 | `skills.overrideDir` | not set | A folder with skill files that replace the pack. |
-| `roles` | `{}` | Settings for each role ID. |
+| `roles` | `{}` | Settings for each role ID. `railhand doctor` prints the model and effort that each role gets, `default` for none. |
 | `roles.model` | empty | The model of one role. Empty asks the next level. `default` passes nothing. |
 | `roles.effort` | empty | The effort of one role. |
 | `roles.skills` | `[]` | More skills of one role. |

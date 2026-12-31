@@ -14,6 +14,8 @@ export interface RunOptions {
   readonly env?: NodeJS.ProcessEnv;
   /** The program is stopped after this time. Default: 10 minutes. */
   readonly timeoutMs?: number;
+  /** The text for stdin. Default: the program gets no stdin. */
+  readonly input?: string;
 }
 
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -28,7 +30,10 @@ export async function runCapture(command: string, args: string[], cwd: string, o
     // The `timeout` option of `spawn` keeps its timer after an error on Node.js 24.12, so the process would wait 10 minutes.
     const env = options.env ?? process.env;
     const plan = testSpawnPlan(resolveTestCommand(command, env), args, env);
-    const child = spawn(plan.file, plan.args, { cwd, env: options.env, windowsVerbatimArguments: plan.windowsVerbatimArguments, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(plan.file, plan.args, { cwd, env: options.env, windowsVerbatimArguments: plan.windowsVerbatimArguments, stdio: ['pipe', 'pipe', 'pipe'] });
+    // A program that ends without reading its stdin closes the pipe, which is no error here.
+    child.stdin.on('error', () => undefined);
+    child.stdin.end(options.input);
     const timer = setTimeout(() => child.kill(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     const out: Buffer[] = [];
     const err: Buffer[] = [];

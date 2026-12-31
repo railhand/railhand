@@ -49,7 +49,7 @@ The exit codes of every command are these:
 | Code | Cause | Fix |
 |---|---|---|
 | `0` | Success. | None. |
-| `1` | A check or the command failed. Also: another process holds the lock, or `SIGTERM` stopped the command. | Read the message. For the lock, see [The lock file](#the-lock-file). |
+| `1` | A check or the command failed. Also: another process holds the lock, or `SIGTERM` stopped a command other than a running `serve`. | Read the message. For the lock, see [The lock file](#the-lock-file). |
 | `2` | Usage error or config error. | Run `railhand --help`. Fix the key that the message names. |
 | `130` | You stopped the command with `Ctrl+C`. | None. |
 
@@ -70,6 +70,7 @@ A start error stops `serve` and `run-once` with exit code 2 and prints the line 
 | `user.name is required in the mode local` | The key `user.name` is missing. | Set `user.name`. |
 | `The config has a web block, but the web-ui module is not installed` | A `web` block without the module. | Install `web-ui` or delete the block. |
 | `web.auth is "x", but its plugin is not installed` | The login plugin is missing. | Install `auth-oidc` or `auth-ldap` with `railhand plugin add`. |
+| `Web page problem: web.auth is "x", but the config has no block "x"` | Only `doctor` prints this line, and it exits with code 1. `serve` starts without the web page. | Add the block of the login plugin, or change `web.auth`. |
 | `uses zod 3.x, but core-api uses zod 4.x` | A plugin was built with another `zod` major version. | Build the plugin again with the same major version. |
 | `... is listed in .../package.json but is not installed` | The install of `railhand` is not complete. | Install again, without options that remove dependencies. |
 | `Config file not found` | The file of `--config` or `RAILHAND_CONFIG` does not exist. | Fix the path. |

@@ -4,7 +4,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CoreConfigSchema } from '../../src/config/core-schema.ts';
 import { knowledgeDirOf } from '../../src/knowledge/kinds.ts';
-import { knowledge, libraryFile, makeRig, profileText, REPO, springLibrary, STORY } from './service-helpers.ts';
+import { approveAndPrepare, knowledge, libraryFile, makeRig, profileText, REPO, springLibrary, STORY } from './service-helpers.ts';
 
 const dirOf = (root: string): string => knowledgeDirOf(root, REPO.name);
 const bpFile = (root: string): string => join(dirOf(root), 'best-practices', 'spring-boot.md');
@@ -122,4 +122,16 @@ test('TC-518 a changed rule text with the same updated date merges again', async
   assert.match(await readFile(bpFile(rig.root), 'utf8'), /The text of the company\./);
   const history = await readdir(join(dirOf(rig.root), 'history'));
   assert.ok(history.some((name) => name.startsWith('best-practices-spring-boot-')));
+});
+
+test('TC-544 every knowledge step warns about a missing best-practices file, so each pull request report has the warning', async (t) => {
+  const rig = await makeRig(t);
+  rig.units.analyzeQueue = [{ ok: true, result: knowledge({ profile: profileText({}, { technologies: [{ name: 'spring-boot', version: '4.3.0' }] }) }) }];
+  const warning = 'The best-practices file for spring-boot 4.3 is missing. Run: railhand best-practices update spring-boot --version 4.3';
+  await rig.service.prepare(REPO, STORY);
+  await approveAndPrepare(rig);
+  const later = await rig.service.prepare(REPO, STORY);
+  assert.ok(later.status === 'ready');
+  assert.deepEqual(later.warnings.filter((line) => line === warning), [warning]);
+  assert.equal(rig.notifications.length, 1, 'the notification is sent once, when the merged file is written');
 });

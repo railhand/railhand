@@ -22,6 +22,7 @@ You need Node.js 24.12 or newer and `git`. The command `railhand doctor` also ne
 
 ```bash
 npm install --global @railhand/cli
+railhand --version
 railhand --help
 railhand doctor
 ```

@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec]
 ---
@@ -11,7 +11,7 @@ tags: [railhand, spec]
 |---|---|
 | Status | Approved |
 | Index | [README](README.md) |
-| Last updated | 2026-12-27 |
+| Last updated | 2027-01-02 |
 
 ## 1. Prerequisites (done by a person)
 
@@ -21,7 +21,7 @@ tags: [railhand, spec]
 | P-02 | Two public GitHub test repositories made from the JVM fixtures, and a GitHub token for them (A-05) | T-13 real call, T-21 |
 | P-03 | A Claude Code login of the developer, and later Cursor and Copilot licenses | T-14, T-21, T-29 |
 | P-04 | A test Jira project and Confluence space with the statuses of the default map | T-28 |
-| P-05 | A GitHub App with the rights contents, pull requests, checks (read) and actions (read), and an Atlassian service account | T-32, T-36 |
+| P-05 | A GitHub App with the rights contents, pull requests, checks (read), actions (read) and commit statuses (read), and an Atlassian service account | T-32, T-36 |
 | P-06 | A test OIDC provider and a test LDAPS server, and the npm scope `@railhand` | T-36, T-37 |
 | P-07 | `splash` 1.8.0 (`brew install incoai/tap/splash`) and `pi` 1.10.0 (`curl -fsSL https://pi.dev/install.sh \| sh`), checked with `splash --version` and `pi --version` | the fixture recording of T-57, T-58 |
 
@@ -31,15 +31,18 @@ When a prerequisite is missing, the implementing agent finishes the parts of the
 
 | Milestone                     | Goal                                                                                                                                                                                         | Exit criteria                                                                      |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| M1 Local MVP                  | A full story runs end to end on local Markdown files under macOS, Linux and Windows                                                                                                          | T-00 to T-21 done, G-01 to G-10 pass, TC-2207, TC-2208, TC-2209 and TC-2211 pass   |
-| M2 Web UI and PR reviews      | Web page, control API, PR review requests, plugin review checks                                                                                                                              | T-22 to T-24 and T-38 done, TC-2212 passes                                         |
+| M1 Local MVP                  | A full story runs end to end on local Markdown files under macOS, Linux and Windows                                                                                                          | T-00 to T-21 done, G-01 to G-10 pass, TC-2207, TC-2208, TC-2209, TC-2211 and TC-2219 pass   |
+| M2 Web UI and PR reviews      | Web page, control API, PR review requests, plugin review checks                                                                                                                              | T-22 to T-24 and T-38 done, TC-2210, TC-2212, TC-2217 and TC-2218 pass                                         |
 | M3 Jira and Confluence        | `atlassian` and `slack-webhook` in local mode                                                                                                                                                | T-25 to T-28 done, TC-2213 passes                                                  |
 | M4 Cursor and Copilot         | Two more agent modules                                                                                                                                                                       | T-29 to T-31 done, TC-2214 passes                                                  |
 | M5 GitHub Actions and service | `run-once` in jobs, GitHub App, `oauth2-client-credentials`, Docker image, login plugins                                                                                                     | T-32 to T-36 done, TC-2215 passes                                                  |
-| M5.1 Module settings | The page "Settings" in `web-ui` with sections that modules give, the first section for the Jira workflow of `atlassian`, Generate of YAML, `serve --setup`, and Save in local mode (D-64 to D-80) | T-46 to T-52 done, TC-2220 passes |
+| M5.1 Module settings | The page "Settings" in `web-ui` with sections that modules give, the first section for the Jira workflow of `atlassian`, Generate of YAML, `serve --setup`, and Save in local mode (D-64 to D-80) | T-46 to T-52 done, TC-1725 and TC-2220 pass |
 | M6 Documentation              | Module pages in every package, the integration guide (step-by-step local setup: config YAML, GitHub and Claude Code tokens including OAuth, answers, spec approval, story monitoring on macOS, Linux and Windows), colorful diagrams, and the `docs` check ([documentation](packages/documentation.md)) | T-39 to T-45 done, TC-2301 to TC-2310 pass, TC-2312 to TC-2314 checked by a person |
-| M7 Pi agent and local models | The core block `localModel` for local inference servers, `claude-code` with a local model, and the new agent module `@railhand/pi` (D-88 to D-95) | T-53 to T-58 done, TC-2221 and TC-2222 pass |
+| M7 Pi agent and local models | The core block `localModel` for local inference servers, `claude-code` with a local model, and the new agent module `@railhand/pi` (D-88 to D-95) | T-53 to T-74 done, TC-2221 and TC-2222 pass |
+| Follow-ups | Changes found in real runs and reviews (D-102 to D-126) | T-75 to T-87 done |
 | Release 1.0                   | Four public repositories and npm packages                                                                                                                                                    | T-45, T-58 and T-37 done                                                           |
+
+Version 0.1.0 was published from the one repository on 2026-12-19. The split and 1.0 are T-37.
 
 ```mermaid
 flowchart LR
@@ -81,13 +84,23 @@ flowchart LR
   T09 & T10 & T64 --> T72[T-72 retry transient analyze-repository] --> T37
   T07 & T68 --> T73[T-73 independent parts deps and prompt fixes] --> T37
   T53 & T54 & T55 & T56 & T57 --> T74[T-74 mixed mode localModel.roles] --> T37
+  T09 --> T75[T-75 commands.install] & T76[T-76 profile block reason] --> T37
+  T09 & T17 --> T77[T-77 prompt size limit] --> T37
+  T07 & T09 & T11 --> T78[T-78 one clone root] --> T82[T-82 no second Gate 6] --> T37
+  T06 & T07 & T11 --> T79[T-79 story repository] --> T37
+  T09 & T17 & T18 --> T80[T-80 maxFileKb 40] --> T37
+  T07 & T17 --> T81[T-81 no local paths in PR] --> T37
+  T10 & T12 & M2 --> T83[T-83 old problems] --> T84[T-84 cleanup] --> T37
+  T57 --> T85[T-85 pi logs] --> T37
+  T05 & T84 --> T86[T-86 Windows] --> T37
+  M5 --> T87[T-87 plugin dependencies] --> T37
 ```
 
 ## 3. Tasks
 
 Every task is test-first: write the test cases of the task as failing tests, run them and see them fail for the expected reason, then write the code. T-00 has no production code. HIGH tasks have a human gate (section 4).
 
-`[P]`: the task can run at the same time as other `[P]` tasks whose dependencies are done. Shared files (`package.json`, `README.md`, `AGENTS.md` and `src/index.ts` of a package, `core-engine/src/cli/commands.ts`, `core-engine/src/actions/executor.ts` for one `HANDLERS` entry and `core-engine/src/actions/action-meta.ts` for one `META` entry, `packages/cli/package.json`, `docs/tasks-done.json`) are changed only by adding lines, and the task that merges later resolves conflicts. `package-lock.json` is made again with `npm install` after such a merge. All other files belong to one task.
+`[P]`: the task can run at the same time as other `[P]` tasks whose dependencies are done. Shared files (`package.json`, `README.md`, `AGENTS.md` and `src/index.ts` of a package, `core-engine/src/cli/commands.ts`, `core-engine/src/actions/executor.ts` for one `HANDLERS` entry and `core-engine/src/actions/action-meta.ts` for one `META` entry, `packages/cli/package.json`, `docs/tasks-done.json`) are changed only by adding lines, and the task that merges later resolves conflicts. `package-lock.json` is made again with `npm install --package-lock-only --ignore-scripts` after such a merge, only after the person agreed. All other files belong to one task.
 
 | ID | Task | Files | Covers | Depends on | Risk | Done when | Parallel |
 |---|---|---|---|---|---|---|---|
@@ -136,7 +149,7 @@ Every task is test-first: write the test cases of the task as failing tests, run
 | T-50 | `atlassian`: the section `atlassian.jira-workflow` | `packages/modules/atlassian/src/settings/**`, `src/jira/projects.ts`, added lines in `src/jira/workflow-check.ts`, `src/client.ts` and `src/index.ts`, tests in `test/settings*.test.ts` | FR-1811 | T-46 | MEDIUM | G-01 to G-03, and the tests of the module that existed before still pass | [P] |
 | T-51 | Save in local mode | `core-engine/src/settings/save.ts`, added lines in `src/settings/host.ts`, `core-engine/test/settings/save.test.ts` | FR-216 | T-47, T-49 | HIGH (writes the config file of the user) | G-01 to G-03 | |
 | T-52 | M5.1 manual smoke | `e2e/SMOKE.md` | TC-2220, TC-1725 | T-48, T-50, T-51 | HIGH (real Jira with real credentials) | TC-2220 passes | |
-| T-39 | Documentation base and integration guide: `scripts/check-docs.ts` with tests, `docs/STYLE.md` with the palette and the page template, the integration guide (documentation section 3.2, including step-by-step config YAML, GitHub and Claude Code tokens with OAuth, answers, spec approval, and story monitoring on macOS, Linux and Windows), the tested example module `custom-notifier`, the section "Documentation" of the root README, `docs` in the `files` of every package and the check of it in `pack:smoke` | `scripts/check-docs.ts`, `scripts/test/check-docs.test.ts`, `packages/core-engine/docs/STYLE.md`, `packages/core-engine/docs/guide/**`, `packages/core-engine/docs/examples/custom-notifier/**`, `packages/core-engine/test/docs/custom-notifier.test.ts`, root `README.md`, `scripts/check-repo.ts` (one line), `scripts/pack-smoke.ts`, `package.json` of each package (one line in `files`) | FR-2301 to FR-2309, TC-2301 to TC-2310, NFR-15 | T-36, T-52 | MEDIUM | G-01 to G-04 and G-10 pass. The guide pages have all headings and diagrams of documentation section 3.2. Pages of other packages are not required yet | |
+| T-39 | Documentation base and integration guide: `scripts/check-docs.ts` with tests, `docs/STYLE.md` with the palette and the page template, the integration guide (documentation section 3.2, including step-by-step config YAML, GitHub and Claude Code tokens with OAuth, answers, spec approval, and story monitoring on macOS, Linux and Windows), the tested example module `custom-notifier`, the section "Documentation" of the root README, `docs` in the `files` of every package and the check of it in `pack:smoke` | `scripts/check-docs.ts`, `scripts/test/check-docs.test.ts`, `packages/core-engine/docs/STYLE.md`, `packages/core-engine/docs/guide/**`, `packages/core-engine/docs/examples/custom-notifier/**`, `packages/core-engine/test/docs/custom-notifier.test.ts`, root `README.md`, `scripts/check-repo.ts` (one line), `scripts/pack-smoke.ts`, `package.json` of each package (one line in `files`) | FR-2301 to FR-2309, TC-2301 to TC-2310, NFR-15 | T-35, T-52 | MEDIUM | G-01 to G-04 and G-10 pass. The guide pages have all headings and diagrams of documentation section 3.2. Pages of other packages are not required yet | |
 | T-40 | Docs of the engine parts: the pages of `internals/` | `packages/core-engine/docs/internals/**`, `packages/core-engine/README.md` (added lines) | FR-2301, FR-2302, FR-2305 (core-engine), TC-2310 | T-39 | LOW | G-04 passes with the `docs` check for `core-engine` | [P] |
 | T-41 | Docs of `core-api`, `core-testkit`, `cli` and both packs | `packages/core-api/docs/**`, `packages/core-testkit/docs/**`, `packages/cli/docs/**`, `packages/packs/*/docs/**`, the README of each (added lines) | FR-2301, FR-2302, FR-2305, TC-2310 | T-39 | LOW | G-04 passes with the `docs` check for these packages | [P] |
 | T-42 | Module docs: `markdown`, `github`, `atlassian` | `packages/modules/{markdown,github,atlassian}/docs/**`, the README of each (added lines) | FR-2301, FR-2302, FR-2304, TC-2310 | T-39 | LOW | G-04 passes with the `docs` check for these modules | [P] |
@@ -203,7 +216,10 @@ For each HIGH task, the implementing agent stops before the risky step and write
 | T-57 | record the `pi` 1.10.0 fixtures of AC-1307.3: two local runs against Splash and one cloud run (P-07) | real agent runs, the cloud run costs at most 1 USD |
 | T-57 | merge the `pi` module, after a security review of the isolation flags, the `models.json` file and the credential handling | a bug can load extensions or settings of the user, or give a cloud credential to a local run |
 | T-58 | start the manual smoke run (P-07) | real local model runs, one cloud run of at most 10 USD, real PRs on the test repository |
+| T-74 | merge the credential routing of mixed mode | a bug can give a cloud credential to a local run, or the local key to a cloud run |
 | T-84 | merge the cleanup code | a bug can delete story files of the user |
+| T-86 | merge the sandbox, wrapper and `safeGit` changes for Windows | a bug can let an agent commit or push, or run a program from the system git config |
+| T-87 | merge the plugin install and release changes | a bug can install a plugin with wrong dependencies or publish a broken package |
 | T-37 | publish packages and make repositories public | public and permanent |
 
 T-45 has three manual checks (TC-2312 to TC-2314) that a person does. The agent does not do them and lists them as skipped steps in its report.
@@ -214,17 +230,17 @@ In M7 the implementing agent writes the code and the hand-written fixtures and n
 
 | ID | Gate | Command | Pass criterion | Runs |
 |---|---|---|---|---|
-| G-01 | Type check | `npm run typecheck` (`tsc -p tsconfig.json --noEmit` in each workspace) | 0 errors | after each task |
+| G-01 | Type check | `npm run typecheck` (`tsc -p tsconfig.json --noEmit` in each workspace, and `tsc` for `scripts/` and `e2e/`) | 0 errors | after each task |
 | G-02 | Lint | `npm run lint` (`eslint .`) | 0 errors, 0 warnings | after each task |
-| G-03 | Tests and coverage | `npm test`: in each workspace with TypeScript in `src/` (not the two packs and not `cli`) `node --test --conditions=source --experimental-test-coverage --test-coverage-include="src/**/*.ts" --test-coverage-exclude="test/**" --test-coverage-lines=90 --test-coverage-branches=80 "test/**/*.test.ts"`. The packs and `cli` run `node --test --conditions=source "test/**/*.test.ts"` without coverage (`cli` is covered by G-10). `npm run test:scripts` runs the root `scripts/` tests with the coverage flags (include `scripts/**/*.ts`). `web-ui/static/` is not counted | 0 failures, thresholds met, schema drift test passes | after each task |
-| G-04 | Repository checks | `npm run check:repo` (`blocked-words`, `package-docs`, `allowed-deps`, `long-strings`, `check-tc-ids`, and from T-39 `docs`) | 0 findings. Without `BLOCKED_WORDS` (local runs and PRs from forks) `blocked-words` prints "skipped". On pushes to `main` it is required | after each task |
+| G-03 | Tests and coverage | `npm test`: in each workspace with TypeScript in `src/` (not the two packs and not `cli`) `node --test --conditions=source --experimental-test-coverage --test-coverage-include="src/**/*.ts" --test-coverage-exclude="test/**" --test-coverage-lines=90 --test-coverage-branches=80 "test/**/*.test.ts"`. The packs and `cli` run `node --test --conditions=source "test/**/*.test.ts"` without coverage (`cli` is covered by G-10). `npm run test:scripts` runs the root `scripts/` tests with the coverage flags (include `scripts/**/*.ts`). `web-ui/static/` is not counted. `npm test` runs up to 4 packages at the same time, and each test has a timeout of 60 s | 0 failures, thresholds met, schema drift test passes | after each task |
+| G-04 | Repository checks | `npm run check:repo` (`blocked-words`, `package-docs`, `allowed-deps`, `long-strings`, `check-tc-ids`, `check-spec-refs`, and from T-39 `docs`) | 0 findings. Without `BLOCKED_WORDS` (local runs and PRs from forks) `blocked-words` prints "skipped". On pushes to `main` it is required | after each task |
 | G-05 | Build | `npm run build` (`tsc -p tsconfig.build.json` in each workspace, core-api writes the schemas first) | 0 errors, `dist/` has `.js` and `.d.ts` | before each PR |
-| G-06 | `e2e-fast` | `npm run e2e:fast` | 0 failures | before each PR, CI on three systems |
+| G-06 | `e2e-fast` | `npm run e2e:fast` (two test files at a time, then the files of `e2e/fast/alone/`) | 0 failures | before each PR, CI on three systems |
 | G-07 | `e2e-jvm` | `npm run e2e:jvm` | 0 failures | PRs to `main`, CI Linux |
 | G-08 | CI matrix | GitHub Actions `ci.yml`: Node.js 26 on `ubuntu-latest`, `macos-latest` (Apple Silicon, arm64, never an Intel runner), `windows-latest`, and Node.js 24.12 on `ubuntu-latest`, pinned `gitleaks` with a SHA-256 check on all | all jobs green | before merge |
 | G-09 | Supply chain | `npm audit signatures` | 0 invalid or missing signatures | CI |
-| G-10 | Pack smoke | `npm run pack:smoke` (TC-1001) | `railhand doctor` lists the bundled modules | before each PR from T-19 on |
-| G-11 | Docker | CI job `docker` (TC-1004) | build passes, `doctor` passes in the image | from T-33 on |
+| G-10 | Pack smoke | `npm run pack:smoke` (TC-1001) | `railhand doctor` lists the bundled modules, and `plugin add` loads each login plugin (TC-1011) | before each PR from T-19 on |
+| G-11 | Docker | CI job `docker` (TC-1004) | build passes, the image settings and the UID are right, and `doctor` in the image lists the packages, `git` and `gitleaks` (exit code 1 is allowed) | from T-33 on |
 | G-12 | Manual smoke | `e2e/SMOKE.md` checklist | criteria of the milestone in section 2 | end of each milestone |
 
 ## 6. Definition of Done

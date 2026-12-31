@@ -91,7 +91,7 @@ These rules hold for outcomes:
 2. The action that uses an outcome (`set-state` or `update-record`) adds the ID in the same save as its change. So a crash never uses a result without the change, or the change without the result.
 3. The ID of a unit outcome is the unit ID `<story key>[-<part>]:<prompt id>:<round>`. Gates use `<key>:gate-1:<round>` and the knowledge step uses `<key>:knowledge:<round>`.
 4. While a failed outcome is pending, `decide` returns no action for that unit. Only the Team Lead starts it again. It marks the outcome as used, and `decide` runs the unit with the next round.
-5. A gate with the status `ERROR` is a failure of kind `transient`. A failed action gets the kind of its `OrchError`, else `unknown`.
+5. A gate with the status `ERROR` is a failure of kind `transient`, or of the kind of the agent error for a failed review run. A failed action gets the kind of its `OrchError`, else `unknown`.
 
 ## Safe to repeat
 

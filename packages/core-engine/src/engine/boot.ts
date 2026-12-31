@@ -38,6 +38,7 @@ export async function bootPrompts(registry: Registry, config: PromptConfig, work
     const synced = await syncSkills({ workDir, store, names: neededSkills(registry, config, store), scan: gitleaksScan(baseEnv) });
     errors.push(...synced.errors.map((error) => error.message));
   }
-  if (errors.length > 0) throw new OrchError('permanent', `The prompts or skills are not valid:\n${errors.join('\n')}`, { system: 'prompts', details: { errors } });
+  // A wrong prompt, skill or effort is a config error, so it has the exit code of one (AC-801.2).
+  if (errors.length > 0) throw new OrchError('permanent', `The prompts or skills are not valid:\n${errors.join('\n')}`, { system: 'prompts', details: { errors, exitCode: 2 } });
   return store;
 }

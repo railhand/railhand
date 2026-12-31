@@ -233,7 +233,7 @@ The service account needs read rights on user and group entries below `baseDn`. 
 - `ldap: FAILED (The directory at <host> refused the service account)`.
 - `ldap: FAILED (The directory at <host> is not reachable: <reason>)`. The reason is the text of the TLS or network layer. A host name that has an IPv4 and an IPv6 address gives one reason for each address, joined with a comma, or the error code when the text is empty.
 
-Without an `ldap` block the check returns `ok` with the note that the login method `ldap` is not available. The module cannot see `web.auth`, so it does not fail when `web.auth: ldap` is set and the block is missing. Then `serve` starts without the web page and logs `The login method "ldap" is not running. Install its plugin or change web.auth`. Check that the `ldap` block is there when you set `web.auth: ldap`.
+Without an `ldap` block the check returns `ok` with the note that the login method `ldap` is not available. The module cannot see `web.auth`. The engine sees it: with `web.auth: ldap` and no block, `railhand doctor` prints `Web page problem: web.auth is "ldap", but the config has no block "ldap", ...` and ends with exit code 1. `serve` starts without the web page and logs `The login method "ldap" is not running. Check that its plugin is installed and that the config has the block of the plugin, or change web.auth`.
 
 ## Limits per system
 

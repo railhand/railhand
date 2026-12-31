@@ -26,9 +26,10 @@ export interface JiraFacts {
   failure?: string;
 }
 
-/** The info of rule I2 (AC-1811.10). */
-export const CHECK_INFO =
-  'Statuses and permissions were checked. Transitions between statuses were not checked. Without a direct transition the story becomes BLOCKED while it runs (AC-1803.2).';
+const TRANSITIONS_INFO = 'Transitions between statuses were not checked. Without a direct transition the story becomes BLOCKED while it runs (AC-1803.2).';
+
+/** The info of rule I2 (AC-1811.10). Without an answer of Jira only `TRANSITIONS_INFO` is shown. */
+export const CHECK_INFO = `Statuses and permissions were checked. ${TRANSITIONS_INFO}`;
 
 const NO_CHANGE_STATES: readonly string[] = ['DONE', 'CANCELLED'];
 
@@ -226,6 +227,7 @@ export function validateDraft(model: WorkflowDraft, facts: JiraFacts): SettingsM
     ...jiraMessages(model, facts, block),
     ...signalMessages(model, facts, block),
     ...labelInfo(model, facts, block),
-    { level: 'info', text: CHECK_INFO },
+    // `projects` is empty when no project is known and when Jira did not answer. The warning of AC-1811.11 then says why.
+    { level: 'info', text: facts.projects.length > 0 ? CHECK_INFO : TRANSITIONS_INFO },
   ];
 }

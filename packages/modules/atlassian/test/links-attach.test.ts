@@ -46,6 +46,17 @@ test('TC-1812 a file over the site limit fails with kind permanent and nothing i
   await tracker.attach('PAY-1', []);
 });
 
+test('TC-1812 attach fails with kind permanent when attachments are turned off on the site', async (t) => {
+  const fake = threeIssues();
+  const off = { method: 'GET', path: '/rest/api/3/attachment/meta', json: { enabled: false, uploadLimit: 1000 } };
+  const { tracker, server } = await makeModule(t, [off, ...fake.routes()]);
+  await assert.rejects(
+    tracker.attach('PAY-1', [{ name: 'plan.txt', content: 'new' }]),
+    (error: Error & { kind?: string }) => error.kind === 'permanent' && error.message.includes('turned off'),
+  );
+  assert.equal(server.requests.filter((request) => request.method !== 'GET').length, 0);
+});
+
 test('TC-1812 setBlockedBy makes links of the configured type and never removes a link of a person', async (t) => {
   const fake = threeIssues();
   fake.links.push({ id: '900', blocker: 'PAY-9', blocked: 'PAY-2' });

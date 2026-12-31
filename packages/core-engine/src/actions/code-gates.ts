@@ -51,9 +51,9 @@ async function othersOf(ctx: ExecContext, env: PartEnv): Promise<CodeGateRequest
   return others;
 }
 
-/** Reads the latest report of each gate of a part. */
+/** Reads the latest report of each gate of a part. A missing file gives no report, a broken one a `permanent` error (D-20). */
 export async function readReports(subTaskDir: string): Promise<GateReport[]> {
-  return (await readJsonFile(join(subTaskDir, REPORTS_FILE), z.array(jsonObject<GateReport>())).catch(() => undefined)) ?? [];
+  return (await readJsonFile(join(subTaskDir, REPORTS_FILE), z.array(jsonObject<GateReport>()))) ?? [];
 }
 
 /** Keeps the latest report of each gate and writes the gate report as Markdown. It is the input of `write-pr-description`. */

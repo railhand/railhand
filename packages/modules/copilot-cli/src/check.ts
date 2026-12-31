@@ -13,7 +13,7 @@ async function unknownFlags(ctx: ModuleContext, block: CopilotCliBlock): Promise
 }
 
 /**
- * The checks of `doctor` (AC-1305.1). It writes nothing and does not call the network,
+ * The checks of `doctor` (AC-1307.6). It writes nothing and does not call the network,
  * so it cannot tell whether the developer is logged in.
  */
 export async function checkCopilotCli(ctx: ModuleContext, block: CopilotCliBlock): Promise<CheckResult> {

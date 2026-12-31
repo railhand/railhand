@@ -505,6 +505,9 @@ Expected:
 - [x] Copilot: the story reaches `HUMAN_REVIEW`.
 - [x] No unexpected file changes in read-only runs (the read-only guard did not report a violation, see the log).
 - [x] Copilot: a skill was loaded (the log has no skills warning).
+- [ ] Copilot: a run does not load the settings of the user (AC-1304.8 to AC-1304.10, added after the runs below). Before the run, add an MCP server, a skill and a line of instructions to `~/.copilot`. Then run one story and one `railhand review`. No `agent.log` of the story names the server, the skill or the line. Each run signs in without a new login. The review reads files of the checkout (no "Permission denied" for them in `agent.log`), and afterwards `<workDir>/modules/copilot-cli/runs/` is empty. Run it on Linux and Windows too.
+- [ ] Claude Code: the commands of the agent do not get the shell startup files of the user (AC-1301.10, added after the runs below). Use `modules: { agent: claude-code }`. Before the run, add `export RH_SMOKE=profile` to `~/.zshenv` and `git() { echo profile; }` to `~/.zshrc` (without `zsh` both lines go to `~/.bashrc`), and remove them after the run. Ask the agent in a story to run `echo "$RH_SMOKE"; command -v git`. The output has no `profile`, and `git` is in the folder `sandbox-bin` of the work folder. Run it on Linux and Windows too.
+- [ ] Cursor: the same check as for Claude Code, with the Cursor config (AC-1303.6). Run it on Linux too. Without `zsh`, `bash` still reads `~/.bashrc` (a known limit).
 
 | date | CLI versions | cost USD | pass/fail | notes | person |
 |---|---|---|---|---|---|

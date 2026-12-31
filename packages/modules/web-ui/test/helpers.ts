@@ -1,6 +1,6 @@
 import { request, type IncomingHttpHeaders } from 'node:http';
 import type { TestContext } from 'node:test';
-import type { AuthProvider, RunMode } from '@railhand/core-api';
+import { isOrchError, type AuthProvider, type RunMode } from '@railhand/core-api';
 import { FakeAuthProvider, FakeControlApi, fixedClock, testModuleContext, type FixedClock, type TestModuleContext } from '@railhand/core-testkit';
 import { WebBlockSchema, type WebBlock } from '../src/config.ts';
 import { WebNotifier } from '../src/notifier.ts';
@@ -89,6 +89,7 @@ export async function startHarness(t: TestContext, options: HarnessOptions = {})
     clock,
     logger: ctx.logger,
     notifier,
+    isOrchError,
     ...(service || options.secret !== undefined ? { secret: options.secret ?? SECRET } : {}),
     ...(options.requestTimeoutMs === undefined ? {} : { requestTimeoutMs: options.requestTimeoutMs }),
   });

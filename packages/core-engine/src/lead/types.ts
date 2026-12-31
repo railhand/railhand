@@ -24,6 +24,7 @@ export type LeadRule =
   | 'LEAD-ADVICE-LIMIT'
   | 'LEAD-ADVISOR-FAILED'
   | 'LEAD-STARVATION'
+  | 'LEAD-START'
   | 'ai';
 
 /** What to do after a failure of a kind (`teamLead.onError`). */
@@ -36,6 +37,8 @@ export interface LeadConfig {
   costReport: boolean;
   /** True while the config has `localModel`: no run costs anything, so the cost check is always `ok` (AC-608.4). */
   localModel?: boolean;
+  /** True when the role of the advisor runs locally in mixed mode (`localModel.roles`), so its run costs nothing (AC-608.11). */
+  advisorLocal?: boolean;
   advisor: 'agent' | 'none';
   maxTransientRetries: number;
   maxAdviceCalls: number;
@@ -199,7 +202,7 @@ export interface LeadSnapshot {
 export interface StartLeadAction {
   type: 'start';
   unit: ReadyUnit;
-  /** `LEAD-STARVATION` when the unit waited too long. */
+  /** `LEAD-STARVATION` when the unit waited too long, else it starts in its turn of the queue (`LEAD-START`). */
   rule?: LeadRule;
 }
 

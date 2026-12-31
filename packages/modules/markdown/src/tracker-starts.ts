@@ -7,17 +7,17 @@ import { parseDocument, setFrontMatterValue, toLf, yamlScalar } from './front-ma
 import { readTemplate } from './first-start.ts';
 import { checkedStoryKey } from './keys.ts';
 import { formatKey } from './layout.ts';
-import { checkStoryFile, PRIORITY_NUMBERS } from './story-file.ts';
+import { checkStoryFile, isDraft, PRIORITY_NUMBERS } from './story-file.ts';
 
 /** Reads one inbox file and says what it is: a start request, a draft or a problem. */
 async function readInboxFile(env: Env, path: string): Promise<{ start?: StartRequest; problem?: string }> {
   const loaded = await env.cache.load(path);
   if (loaded.kind === 'missing') return {};
   if (loaded.kind === 'invalid') return { problem: loaded.reason };
+  if (isDraft(loaded.doc)) return {};
   const checked = checkStoryFile(loaded.doc);
   if (!checked.ok) return { problem: checked.reason };
   const story = checked.story;
-  if (story.status === 'draft') return {};
   const start: StartRequest = {
     ref: path,
     title: story.title,
@@ -30,30 +30,38 @@ async function readInboxFile(env: Env, path: string): Promise<{ start?: StartReq
   return { start };
 }
 
-/** Finds the inbox files with `status: ready` (AC-1102.1). It writes nothing except the problem list. */
+/** The paths of the inbox files. Only `*.md` files count. */
+async function inboxFiles(env: Env): Promise<string[]> {
+  const names = await listNames(env.layout.inbox);
+  return names.filter((name) => name.toLowerCase().endsWith('.md')).map((name) => join(env.layout.inbox, name));
+}
+
+/**
+ * Finds the inbox files with `status: ready` (AC-1102.1). It writes nothing and logs nothing, because `run-once --list-due`
+ * and `--dry-run` call it. `checkInbox` reports the files that cannot be used.
+ */
 export async function findStarts(env: Env): Promise<StartRequest[]> {
-  await env.attention.load();
-  const before = JSON.stringify(env.attention.problems);
   const starts: StartRequest[] = [];
-  const seen = new Set<string>();
-  for (const name of await listNames(env.layout.inbox)) {
-    if (!name.toLowerCase().endsWith('.md')) continue;
-    const path = join(env.layout.inbox, name);
+  for (const path of await inboxFiles(env)) {
+    const { start } = await readInboxFile(env, path);
+    if (start !== undefined) starts.push(start);
+  }
+  return starts;
+}
+
+/** Notes each inbox file that cannot be used, for `ATTENTION.md` and the log (AC-1102.3). The poll of changes calls it. */
+export async function checkInbox(env: Env): Promise<void> {
+  const broken = new Set<string>();
+  for (const path of await inboxFiles(env)) {
+    const { problem } = await readInboxFile(env, path);
+    if (problem === undefined) continue;
     const location = env.layout.rel(path);
-    const result = await readInboxFile(env, path);
-    if (result.problem !== undefined) {
-      seen.add(location);
-      if (env.attention.report(location, result.problem)) env.ctx.logger.warn('Invalid inbox file', { file: location, reason: result.problem });
-      continue;
-    }
-    env.attention.resolve(location);
-    if (result.start !== undefined) starts.push(result.start);
+    broken.add(location);
+    if (env.attention.report(location, problem)) env.ctx.logger.warn('Invalid inbox file', { file: location, reason: problem });
   }
   for (const problem of [...env.attention.problems]) {
-    if (problem.path.startsWith('inbox/') && !seen.has(problem.path)) env.attention.resolve(problem.path);
+    if (problem.path.startsWith('inbox/') && !broken.has(problem.path)) env.attention.resolve(problem.path);
   }
-  if (JSON.stringify(env.attention.problems) !== before) await env.overview.refresh();
-  return starts;
 }
 
 async function claimFolder(env: Env): Promise<string> {

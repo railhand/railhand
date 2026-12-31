@@ -87,15 +87,10 @@ async function startStoppable(ctx: CliContext, stage: Staged, options: BootOptio
   let code: number | undefined;
   try {
     code = await withStopSignal(ctx.proc, async (signal) => {
-      try {
-        const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { ...options, signal });
-        if ('code' in runtime) return runtime.code;
-        booted.runtime = runtime;
-        if (!signal.aborted) await after(runtime);
-      } catch (error) {
-        // A call that the signal stopped can fail, and that is not a problem of the start.
-        if (!signal.aborted) throw error;
-      }
+      const runtime = await bootRuntime(ctx, stage.prepared, stage.config, { ...options, signal });
+      if ('code' in runtime) return runtime.code;
+      booted.runtime = runtime;
+      if (!signal.aborted) await after(runtime);
       return 0;
     });
     return code === 0 && booted.runtime !== undefined ? booted.runtime : { code };

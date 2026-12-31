@@ -25,6 +25,7 @@ const BAD_CLAIMS: Case[] = [
   { name: 'wrong issuer', claims: { iss: 'https://evil.example' }, reason: /issuer/ },
   { name: 'missing sub', claims: { sub: undefined }, reason: /subject/ },
   { name: 'empty sub', claims: { sub: '' }, reason: /subject/ },
+  { name: 'sub over 255 characters', claims: { sub: 'u'.repeat(256) }, reason: /subject/ },
   { name: 'nbf in the future', claims: { nbf: NOW_SEC + 120 }, reason: /not valid yet/ },
   { name: 'iat in the future', claims: { iat: NOW_SEC + 120 }, reason: /issued/ },
   { name: 'critical header', header: { crit: ['exp'] }, reason: /header/ },
@@ -115,7 +116,7 @@ test('a JWK with a different use or alg is not used', async (t) => {
   await assert.rejects(login(s), /key/);
 });
 
-test('malformed tokens are refused', async (t) => {
+test('TC-1902 malformed tokens are refused', async (t) => {
   const oidc = await FakeOidc.start(t);
   const s = await setup(oidc);
   const good = signJwt(oidc.signer, oidc.buildClaims('x'));
@@ -144,7 +145,7 @@ test('exp is accepted inside the 60 second clock skew', async (t) => {
   assert.equal((await login(s)).id, 'user-1');
 });
 
-test('the audience may be a list when azp is the client', async (t) => {
+test('TC-1902 the audience may be a list when azp is the client', async (t) => {
   const oidc = await FakeOidc.start(t);
   oidc.claims = { aud: [CLIENT_ID, 'other'], azp: CLIENT_ID };
   const s = await setup(oidc);

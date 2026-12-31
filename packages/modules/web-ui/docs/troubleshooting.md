@@ -21,10 +21,10 @@ These are the results:
 |---|---|
 | `web-ui: ok (The web page will listen on 127.0.0.1:8787)` | The config is allowed and the page files exist. The text shows the address from `web.host` and `web.port`. |
 | `web-ui: ok (The web block is not set, so no web page starts)` | The config has no `web` block. Add `web: {}` to turn the page on. |
-| `web-ui: ok (...)` and the line `warning: Login method ldap needs its plugin package` | `web.auth` names a plugin. The module shows this line every time, also when the plugin works, because it cannot see the other modules. Make sure that the plugin is installed with `railhand plugin list`. |
 | `web-ui: FAILED (A file of the web page is missing in the package folder static/)` | The install of the package is not complete. Install `railhand` again. |
 | `web-ui: FAILED (The web page cannot start: web.host must be 127.0.0.1 in local mode, not "0.0.0.0")` | The config is not allowed in this mode. The text after the colon lists every problem. |
 | `Start problem: web.auth is "ldap", but its plugin is not installed. Install the package @railhand/auth-ldap with railhand plugin add` | The login plugin is missing. This line is from the start checks of the engine, not from the module. |
+| `Web page problem: web.auth is "ldap", but the config has no block "ldap", ...` | The plugin is installed, but its config block is missing. This line is from `doctor` of the engine. Add the block. |
 
 When a check fails, `railhand doctor` ends with exit code 1, and `railhand serve` does not start. The check does not try the port and does not test a login. A busy port shows only when `serve` starts.
 

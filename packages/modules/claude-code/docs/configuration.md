@@ -63,7 +63,7 @@ You can set `authEnv` in `local` mode too. Then the run uses that credential and
 
 The module puts these arguments after all its own arguments. It checks only one thing. The value `--bare` stops the start with the message `claudeCode.extraArgs: The argument --bare is not allowed (D-11)`. The spec says that `--bare` drops the OAuth login of Claude Code and works with an API key only. The program refuses an unknown option with exit code 1, and the run then ends as `crashed`.
 
-An argument can change or undo a safety flag of the module, so add only an argument that you understand. See [How it works](how-it-works.md#functions) for the fixed arguments. All fixed arguments were checked against the installed program 2.1.331. Note that `--max-turns` works but is not in `claude --help`. It is a hidden flag and it can go away.
+An argument can change or undo a safety flag of the module, so add only an argument that you understand. See [How it works](how-it-works.md#functions) for the fixed arguments. All fixed arguments were checked against the installed program 2.1.358. Note that `--max-turns` works but is not in `claude --help`. It is a hidden flag and it can go away.
 
 ### Settings that follow the CLI
 

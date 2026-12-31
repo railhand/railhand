@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-10-31
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -24,26 +24,27 @@ Lists, reads and writes best-practices library files. It never merges and never 
 #### FR-1401 Sources
 - AC-1401.1 WHEN `bestPracticesLibrary.dir` is not set, and always in `github-actions` and `service` mode, THE provider SHALL read the files of the installed pack package `bestPracticesLibrary.pack` (default `@railhand/best-practices`), resolved with `import.meta.resolve`.
 - AC-1401.2 WHERE `bestPracticesLibrary.dir` is set in local mode THE provider SHALL read that folder instead of the pack and SHALL be writable.
-- AC-1401.3 WHERE `bestPracticesLibrary.overrideDir` is set THE provider SHALL return, for a rule ID that exists in the override file and in the library file, the override rule (matched by the `### <RULE-ID>` heading).
+- AC-1401.3 WHERE `bestPracticesLibrary.overrideDir` is set THE provider SHALL return, for a rule ID that exists in the override file and in the library file, the override rule (matched by the `### <RULE-ID>` heading). A rule block ends before the next heading of level 1 to 3 outside a code fence. A byte order mark at the start of the override file is ignored. A rule that exists only in the override file SHALL NOT be added.
 
 #### FR-1402 Operations
 - AC-1402.1 `list()` SHALL return one entry per `<technology>/<file>.md` with the `updated` date of its front matter.
 - AC-1402.2 `write()` SHALL write atomically (with `ctx.fs.writeFileAtomic`, so the text has LF) into `dir`, and IF the provider is not writable THEN it SHALL throw kind `permanent` with "best-practices source is read only".
-- AC-1402.3 `check()` SHALL fail WHEN the pack cannot be resolved or `dir` does not exist.
-- AC-1402.4 THE provider SHALL have a getter `writable` that is true only in `local` mode with `dir` set. `railhand best-practices update` SHALL read it before it starts an agent run, and WHEN it is `false` THE command SHALL stop with exit code 2 and the text "The best-practices source is read only", without a run (the test is in core-engine). A provider without the getter counts as writable.
+- AC-1402.3 `check()` SHALL fail WHEN the pack cannot be resolved, or the used folder (`dir` in local mode) does not exist or is not a folder. WHERE `overrideDir` is set and is not a folder THE check SHALL pass with a warning that no rule is replaced.
+- AC-1402.4 THE provider SHALL have a getter `writable` that is true only in `local` mode with `dir` set. `railhand best-practices update` SHALL read it before it starts an agent run, and WHEN it is `false` THE command SHALL stop with exit code 2 and the text "The best-practices source is read only", without a run (TC-521 in core-engine). A provider without the getter counts as writable.
+- AC-1402.5 `read()` and `write()` SHALL refuse with kind `permanent` a technology or file name that does not start with a letter or a digit, has a character other than a letter, a digit, `.`, `_` or `-`, or has `..`, and a file name that does not end with `.md`. `list()` SHALL leave such names out.
 
 ## 3. Design
 
-Config block `bestPracticesLibrary`: `pack`, `dir` (optional), `overrideDir` (optional). The engine expands `~` in `dir` and `overrideDir` (every module key named `dir` or ending with `Dir`, `Path`, `File`, `Files` or `Roots`). `list()` ignores the folders `history`, `docs` and `node_modules`, folders whose name does not start with a letter or a digit, and links. `list()` of a missing source throws `permanent`, but `read()` of a file in a missing `dir` gives `undefined`. A change of `overrideDir` alone does not rebuild an existing `best-practices/<technology>.md` of a repository, because the knowledge step looks only at the `updated` dates of the library files. Files: `src/index.ts`, `src/provider.ts`, `src/rules.ts` (split and replace rule blocks by heading). The pack layout is in [best-practices-pack](best-practices-pack.md).
+Config block `bestPracticesLibrary`: `pack`, `dir` (optional), `overrideDir` (optional). The engine expands `~` in `dir` and `overrideDir` (every module key named `dir` or ending with `Dir`, `Path`, `File`, `Files` or `Roots`). `list()` ignores the folders `history`, `docs` and `node_modules`, folders whose name does not start with a letter or a digit, and links. `list()` of a missing source throws `permanent`, but `read()` of a file in a missing `dir` gives `undefined`. A change of `overrideDir` alone does not rebuild an existing `best-practices/<technology>.md` of a repository, because the knowledge step looks only at the `updated` dates of the library files. Files: `src/index.ts`, `src/config.ts`, `src/provider.ts`, `src/files.ts` (names, front matter, list and read), `src/rules.ts` (split and replace rule blocks by heading). The pack layout is in [best-practices-pack](best-practices-pack.md).
 
 ## 4. Test cases
 
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
 | TC-1401 | AC-1401.1, AC-1402.1 | a fixture pack with `kotlin/index.md`, `common.md`, `2.2.md` | `list()` | 3 entries with dates |
-| TC-1402 | AC-1401.2, AC-1402.2 | `dir` set, then mode `service` with `dir` set | `write()` | file written. In service: the pack is used and `write()` throws `permanent` |
-| TC-1403 | AC-1401.3 | override file with `### BP-KOTLIN-003` changed text | `read(kotlin/common.md)` | rule 003 has the override text, other rules unchanged |
-| TC-1404 | AC-1402.3 | `dir: /missing` | `check()` | fails with the path |
+| TC-1402 | AC-1401.2, AC-1402.2, AC-1402.5 | `dir` set, then mode `service` with `dir` set, and references and folder entries with names that are not allowed | `write()`, `read()`, `list()` | file written. In service: the pack is used and `write()` throws `permanent`. A bad reference is refused and `list()` leaves it out |
+| TC-1403 | AC-1401.3 | override file with `### BP-KOTLIN-003` changed text, a heading in a code fence, a byte order mark | `read(kotlin/common.md)` | rule 003 has the override text, other rules unchanged |
+| TC-1404 | AC-1402.3 | `dir: /missing`, a `dir` that is a file, a pack that cannot be resolved, and an `overrideDir` that is not a folder | `check()` | fails with the path or the pack name. The override folder gives a warning |
 | TC-1405 | AC-1402.1, AC-1402.2 | the provider | `describeBestPracticesProviderContract` | pass |
 
 ## 5. Traceability
@@ -51,4 +52,4 @@ Config block `bestPracticesLibrary`: `pack`, `dir` (optional), `overrideDir` (op
 | FR | TC | Task |
 |---|---|---|
 | FR-1401 | TC-1401 to TC-1403 | T-15 |
-| FR-1402 | TC-1401, TC-1402, TC-1404, TC-1405 | T-15 |
+| FR-1402 | TC-1401, TC-1402, TC-1404, TC-1405 (T-15), TC-521 (T-09, T-60, in core-engine) | T-15 |

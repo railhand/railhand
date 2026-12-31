@@ -10,7 +10,7 @@ import { gateFromChecks } from './result.ts';
 import { checkOfRun, excerptOfRun, hasCommand, missingCommand, runTool } from './tools.ts';
 import type { ToolContext } from './tools.ts';
 import type { CheckResult, CrapEntry, GateInput, GateResult } from './types.ts';
-import { filesNotInReport, missingReason } from './uncovered.ts';
+import { unmeasuredReason } from './uncovered.ts';
 import { isRegularFileInside } from '../platform/regular-file.ts';
 
 /** What Gate 3 needs besides the tool context. */
@@ -78,11 +78,11 @@ async function readModel(ctx: ToolContext, options: Gate3Options): Promise<Model
   }
 }
 
-/** `missing` are the changed files that the report does not have. They turn a good result into `NOT_VERIFIED`, never a failed one. */
-function coverageCheck(value: number | undefined, threshold: number, missing: readonly string[]): CheckResult {
+/** `unmeasured` says why changed files cannot be measured. It turns a good result into `NOT_VERIFIED`, never a failed one. */
+function coverageCheck(value: number | undefined, threshold: number, unmeasured: string | undefined): CheckResult {
   const text = value === undefined ? '' : `new code coverage ${value.toFixed(1)} %`;
   if (value !== undefined && value < threshold) return { id: 'coverage', status: 'FAILED', reason: `${text} is under ${String(threshold)} %` };
-  if (missing.length > 0) return { id: 'coverage', status: 'NOT_VERIFIED', reason: missingReason(missing) };
+  if (unmeasured !== undefined) return { id: 'coverage', status: 'NOT_VERIFIED', reason: unmeasured };
   if (value === undefined) return { id: 'coverage', status: 'PASSED', reason: 'no coverable added lines' };
   return { id: 'coverage', status: 'PASSED', reason: `${text}, the limit is ${String(threshold)} %` };
 }
@@ -96,14 +96,14 @@ async function analyze(ctx: ToolContext, model: CoverageModel, diff: CollectedDi
   return { analysis: analyzeCrap(model, diff.files, parseComplexity(run.output)) };
 }
 
-function crapCheck(analysis: CrapAnalysis, max: number, missing: readonly string[]): { check: CheckResult; over: CrapEntry[] } {
+function crapCheck(analysis: CrapAnalysis, max: number, unmeasured: string | undefined): { check: CheckResult; over: CrapEntry[] } {
   const over = analysis.entries.filter((entry) => entry.crap > max);
   if (analysis.entries.length === 0 && analysis.unmeasured > 0) return { check: { id: 'crap', status: 'NOT_VERIFIED', reason: 'no complexity data' }, over };
   if (over.length > 0) {
     const top = over[0];
     return { check: { id: 'crap', status: 'FAILED', reason: `${String(over.length)} methods are over the CRAP limit ${String(max)}, highest ${top?.method ?? ''} with ${top?.crap.toFixed(1) ?? ''}` }, over };
   }
-  if (missing.length > 0) return { check: { id: 'crap', status: 'NOT_VERIFIED', reason: missingReason(missing) }, over };
+  if (unmeasured !== undefined) return { check: { id: 'crap', status: 'NOT_VERIFIED', reason: unmeasured }, over };
   const note = analysis.unmeasured > 0 ? ` (${String(analysis.unmeasured)} methods have no complexity data)` : '';
   return { check: { id: 'crap', status: 'PASSED', reason: `no changed method is over the CRAP limit ${String(max)}${note}` }, over };
 }
@@ -119,11 +119,11 @@ async function qualityChecks(ctx: ToolContext, options: Gate3Options): Promise<{
     return { checks: [{ id: 'coverage', status: 'ERROR', reason }, { id: 'crap', status: 'ERROR', reason }], over: [] };
   }
   const value = newCodeCoverage(read.model, diff.files);
-  const missing = filesNotInReport(read.model, diff.files, { patterns: await loadPatterns(), generatedPaths: ctx.profile.generatedPaths ?? [] });
-  const coverage = coverageCheck(value, options.newCodeCoverage, missing);
+  const unmeasured = unmeasuredReason(read.model, diff.files, { patterns: await loadPatterns(), generatedPaths: ctx.profile.generatedPaths ?? [] });
+  const coverage = coverageCheck(value, options.newCodeCoverage, unmeasured);
   const analyzed = await analyze(ctx, read.model, diff);
   if ('check' in analyzed) return { checks: [coverage, analyzed.check], ...(value === undefined ? {} : { percent: value }), over: [] };
-  const crap = crapCheck(analyzed.analysis, options.maxCrap, missing);
+  const crap = crapCheck(analyzed.analysis, options.maxCrap, unmeasured);
   return { checks: [coverage, crap.check], ...(value === undefined ? {} : { percent: value }), over: crap.over };
 }
 

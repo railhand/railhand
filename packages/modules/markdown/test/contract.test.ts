@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { access } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -44,10 +44,10 @@ test('TC-1115 create gives the four adapters and the commands, and check does no
   assert.equal((await provider.check({ adapters: [] })).ok, false);
   assert.deepEqual(provider.configSchema.parse({}), { markdown: { dir: '~/railhand', keyPrefix: 'TASK', pollSeconds: 60, archiveAfterDays: 30 } });
   assert.ok(!provider.configSchema.safeParse({ markdown: { dir, keyPrefix: '1x' } }).success);
-  await access(join(dir, 'ATTENTION.md'));
+  assert.deepEqual(await readdir(dir), []);
 });
 
-test('TC-1115 check warns about broken person files before the first poll and counts only stories', async (t) => {
+test('TC-1115 TC-1118 check warns about broken person files before the first poll and counts only stories', async (t) => {
   const dir = await tempDir(t);
   await put(dir, 'inbox/broken.md', storyText({ type: 'epic' }));
   await put(dir, 'stories/TASK-0001/story.md', '---\nstatus: [\n---\n');

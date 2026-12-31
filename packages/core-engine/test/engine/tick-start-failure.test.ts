@@ -46,7 +46,7 @@ test('TC-845 a start request of a person (`start <key>`) is handled in the tick 
   assert.deepEqual(h.orch.pendingStarts, []);
 });
 
-test('a start request is tried again after acceptStart failed once, at the next poll and not in a loop', async (t) => {
+test('TC-368 a start request is tried again after acceptStart failed once, at the next poll and not in a loop', async (t) => {
   const h = await engineWithoutRecovery(t);
   await h.tracker.acceptStart(buildStartRequest({ key: 'TASK-0911', owner: 'jdoe' }));
   const accept = h.tracker.acceptStart.bind(h.tracker);
@@ -66,7 +66,7 @@ test('a start request is tried again after acceptStart failed once, at the next 
   assert.deepEqual(h.orch.pendingStarts, []);
 });
 
-test('a start is not accepted while the issue cannot be read, so a closed issue is never started', async (t) => {
+test('TC-368 a start is not accepted while the issue cannot be read, so a closed issue is never started', async (t) => {
   const h = await engineWithoutRecovery(t);
   await h.tracker.acceptStart(buildStartRequest({ key: 'TASK-0912', owner: 'jdoe' }));
   await h.orch.start('TASK-0912', 'jdoe');
@@ -84,7 +84,7 @@ test('a start is not accepted while the issue cannot be read, so a closed issue 
   assert.deepEqual(h.orch.pendingStarts, []);
 });
 
-test('a start request that fails with a permanent error is given up', async (t) => {
+test('TC-368 a start request that fails with a permanent error is given up', async (t) => {
   const h = await engineWithoutRecovery(t);
   await h.tracker.acceptStart(buildStartRequest({ key: 'TASK-0913', owner: 'jdoe' }));
   h.tracker.acceptStart = () => Promise.reject(new OrchError('permanent', 'No permission', { system: 'atlassian' }));

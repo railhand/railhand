@@ -60,7 +60,8 @@ export interface LiveOptions {
   isAlive?: IsAlive;
 }
 
-const NO_PROCESS = 'No running railhand process holds the lock of this work folder. The running units, the queue times and the breaker states live only in the memory of a running "serve" process, so they are shown as empty. Blocked parts, waits and failures come from the saved story records and run logs.';
+const BREAKERS_NOTE = 'The breaker states come from breakers.json.';
+const NO_PROCESS = `No running railhand process holds the lock of this work folder. The running units and the times since when a unit is ready live only in the memory of a running "serve" process, so they are shown as empty. Blocked parts, waits and failures come from the saved story records and run logs. ${BREAKERS_NOTE}`;
 
 /**
  * Adds the live data of a running `serve` process to the status that was read from the saved state. It uses the snapshot only when
@@ -73,7 +74,7 @@ export async function mergeLiveStatus(data: LeadStatusData, options: LiveOptions
   const maxAgeMs = Math.max(120_000, options.pollSeconds * 3000);
   const age = snapshot === undefined ? Number.POSITIVE_INFINITY : options.clock.now().getTime() - Date.parse(snapshot.time);
   if (snapshot?.pid !== lock.info.pid || age > maxAgeMs) {
-    return { ...data, notes: [`The process with PID ${String(lock.info.pid)} holds the lock, but it has no recent status snapshot (${STATUS_FILE}). The running units, the queue times and the breaker states are shown as empty.`] };
+    return { ...data, notes: [`The process with PID ${String(lock.info.pid)} holds the lock, but it has no recent status snapshot (${STATUS_FILE}). The running units and the times since when a unit is ready are shown as empty. ${BREAKERS_NOTE}`] };
   }
   return { ...data, running: snapshot.running, queue: snapshot.queue, breakers: snapshot.breakers, notes: [`Live data of the process with PID ${String(snapshot.pid)}, written at ${snapshot.time}.`] };
 }

@@ -106,7 +106,7 @@ test('TC-1316 a missing binary gives the problem and no flag warning', async () 
   assert.equal(result.warnings, undefined);
 });
 
-test('doctor warns when authEnv names a variable that claude does not read', async (t) => {
+test('TC-1306 doctor warns when authEnv names a variable that claude does not read', async (t) => {
   const { check } = await createInstance(t, { authEnv: 'TEAM_CLAUDE_KEY' }, { mode: 'service', secrets: { TEAM_CLAUDE_KEY: 'sk-test' } });
   const result = await check();
   assert.equal(result.ok, true);

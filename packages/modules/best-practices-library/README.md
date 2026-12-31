@@ -124,7 +124,7 @@ None. The module reads and writes local files only.
 
 ## Limits per system
 
-- The source folder has one level: `<technology>/<file>.md`. `list()` ignores the folders `history`, `docs` and `node_modules`, every folder whose name does not start with a letter or a digit (for example `.git`), links (a link to a folder or a file is not listed), and files in other places.
+- The source folder has one level: `<technology>/<file>.md`. `list()` ignores the folders `history`, `docs` and `node_modules`, every folder whose name does not start with a letter or a digit (for example `.git`), links (a link to a folder or a file is not listed), names that `read()` refuses (the next point), and files in other places.
 - A file name and a technology name may use letters, digits, `.`, `_` and `-`. A reference with a path separator or `..` is refused with a `permanent` error, so a reference never leaves the library folder.
 - `write()` calls `ctx.fs.writeFileAtomic` of the core (`atomicWrite`). The core writes a temp file in the same folder, flushes it to the disk (fsync) and renames it. On Windows a rename that fails with `EPERM` or `EBUSY` is tried again up to 5 times (50, 100, 200, 400 and 800 ms). When it still fails, the call fails and no temp file stays.
 - The override rules are matched by the line `### <RULE-ID>`. A heading inside a code fence is not a rule.

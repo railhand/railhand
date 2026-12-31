@@ -12,7 +12,7 @@ function humanComment(fake: FakeJira, id: string, text: string): void {
   fake.issues.get('PAY-1')?.comments.push({ id, author: { accountId: 'alex', displayName: 'Alex Roe' }, created: '2026-10-28T11:00:00.000+0100', body: { type: 'doc', version: 1, content } });
 }
 
-test('readAnswers still reads a human comment that only mentions the text railhand: in a sentence', async (t) => {
+test('TC-1810 readAnswers still reads a human comment that only mentions the text railhand: in a sentence', async (t) => {
   const fake = new FakeJira();
   fake.addIssue({ key: 'PAY-1' });
   const { tracker } = await makeOnFake(t, fake);
@@ -22,7 +22,7 @@ test('readAnswers still reads a human comment that only mentions the text railha
   assert.equal(answers?.answers[0]?.text, 'EUR\n\nThe marker railhand: was visible in the comment, so I quote it.');
 });
 
-test('readAnswers skips the comments of the module: a posted message and the notifier comment of jira-mention', async (t) => {
+test('TC-1810 readAnswers skips the comments of the module: a posted message and the notifier comment of jira-mention', async (t) => {
   const fake = new FakeJira();
   fake.addIssue({ key: 'PAY-1' });
   const made = await makeOnFake(t, fake);
@@ -36,7 +36,7 @@ test('readAnswers skips the comments of the module: a posted message and the not
   assert.deepEqual((await made.tracker.readAnswers('PAY-1', 1))?.answers, [{ questionId: 'Q-1', text: 'USD' }]);
 });
 
-test('readAnswers skips a comment that starts with the marker line or has the HTML comment form of the marker', async (t) => {
+test('TC-1810 readAnswers skips a comment that starts with the marker line or has the HTML comment form of the marker', async (t) => {
   const fake = new FakeJira();
   fake.addIssue({ key: 'PAY-1' });
   const { tracker } = await makeOnFake(t, fake);

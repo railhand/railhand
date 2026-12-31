@@ -161,7 +161,7 @@ oidc:
 | `scopes` | `[openid, profile, email, groups]` | The scopes of the login request. |
 | `groups` | `[]` | Allowed groups. When it is set, a user needs at least one of them in the `groups` claim, else the login ends with "Access denied". |
 
-The `oidc` block is optional for the schema, so an installed but unused plugin does not stop the start. Without the block the plugin gives no adapter. `railhand doctor` still passes with the note "not configured". With `web.auth: oidc`, `serve` starts without the web page and logs `The login method "oidc" is not running. Install its plugin or change web.auth`, because no `AuthProvider` named `oidc` exists. So check that the `oidc` block is there when you set `web.auth: oidc`.
+The `oidc` block is optional for the schema, so an installed but unused plugin does not stop the start. Without the block the plugin gives no adapter and its check is `ok` with the note "not configured". With `web.auth: oidc` and no block, no `AuthProvider` named `oidc` exists: `railhand doctor` prints `Web page problem: web.auth is "oidc", but the config has no block "oidc", ...` and ends with exit code 1, and `serve` starts without the web page and logs `The login method "oidc" is not running. Check that its plugin is installed and that the config has the block of the plugin, or change web.auth`.
 
 ## Credentials
 

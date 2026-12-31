@@ -245,6 +245,18 @@ test('TC-215 an unknown preset ID, and a preset that sets modules or plugins.dir
   assert.match(dirError?.message ?? '', /cannot set plugins\.dir/);
 });
 
+test('TC-288 extends takes a path relative to the file that names it, and an empty map of the child replaces the map of the parent', () => {
+  for (const reference of ['base.yml', './base.yml', '../etc/base.yml']) {
+    const files = {
+      '/etc/c.yaml': `extends: ${reference}\nrepositories:\n  catalog: {}\n`,
+      '/etc/base.yml': 'repositories:\n  catalog: { api: "github:yourcompany/api" }\nextraContext: from base\n',
+    };
+    const loaded = value(loadConfig(input(files, { RAILHAND_CONFIG: '/etc/c.yaml' })));
+    assert.equal(loaded.config.extraContext, 'from base', reference);
+    assert.deepEqual(loaded.config.repositories.catalog, {}, reference);
+  }
+});
+
 test('TC-253 a preset ID cannot add localModel in github-actions, because the core rules run again after the merge', () => {
   const files = { '/c.yaml': 'extends: team\nmode: github-actions\n', '/p.yaml': 'localModel: { provider: splash }\n' };
   const modules = { presets: { team: '/p.yaml' } };

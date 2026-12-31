@@ -28,12 +28,6 @@ export interface AgentRunnerContractOptions {
   files?: Record<string, string>;
 }
 
-/**
- * The statuses that the scripted run may end with. `crashed` is still here only because one contract run of the module `claude-code`
- * has no recorded answer for a good run and so crashes. When that is corrected, only `completed` should stay.
- */
-const SCRIPTED_STATUSES = ['completed', 'crashed'];
-
 /** Makes a snapshot of all files below `root`, except the folders in `skip`. The key is the relative path. */
 async function snapshot(root: string, skip: string[]): Promise<Record<string, string>> {
   const result: Record<string, string> = {};
@@ -85,7 +79,7 @@ export function agentRunnerContractCases(options: AgentRunnerContractOptions = {
       name: 'a scripted run runs to its end and has a log file',
       async run(subject) {
         const outcome = await subject.runner.run(input(subject), new AbortController().signal);
-        assert.ok(SCRIPTED_STATUSES.includes(outcome.status), `the scripted run must complete, but it gave "${outcome.status}" (${outcome.message ?? 'no message'})`);
+        assert.equal(outcome.status, 'completed', `the scripted run must complete, but it gave "${outcome.status}" (${outcome.message ?? 'no message'})`);
         await access(outcome.logFile);
         assert.ok(outcome.costUsd === undefined || outcome.costUsd >= 0);
       },

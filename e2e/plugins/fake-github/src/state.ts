@@ -1,32 +1,19 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { CheckRun, PullRequestDetails, Review, ReviewInput, ReviewThread } from '@railhand/core-api';
+import { emptyCodeHostState } from '@railhand/core-testkit';
+import type { FakeCodeHostState, FakeCodeHostStore, FakePullRequest } from '@railhand/core-testkit';
 
 /** One pull request with everything that a person or a bot can add to it. */
-export interface StoredPr {
-  details: PullRequestDetails;
-  threads: ReviewThread[];
-  botReviews: Review[];
-  reviews: ReviewInput[];
-  /** The `reviews` as the port shows them, with ID, author and time. */
-  postedReviews: Review[];
-  reviewers: { users: string[]; teams: string[] }[];
-  botReviewRequests: number;
-}
+export type StoredPr = FakePullRequest;
 
 /** The content of `<workDir>/modules/fake-github/state.json`. */
-export interface HostState {
+export interface HostState extends FakeCodeHostState {
   schemaVersion: 1;
-  threadCounter: number;
-  /** Key `owner/name`, then the PR number. */
-  repos: Record<string, Record<string, StoredPr>>;
-  /** Checks by commit SHA. */
-  checks: Record<string, CheckRun[]>;
 }
 
 /** An empty state. */
 export function emptyState(): HostState {
-  return { schemaVersion: 1, threadCounter: 0, repos: {}, checks: {} };
+  return { schemaVersion: 1, ...emptyCodeHostState() };
 }
 
 /** Reads the state file. A missing file gives an empty state. */
@@ -92,6 +79,11 @@ export function updateState<T>(file: string, change: (state: HostState) => T): T
     writeState(file, state);
     return result;
   });
+}
+
+/** The store of `FakeCodeHost` in a file. */
+export function fileStore(file: string): FakeCodeHostStore {
+  return { read: () => readState(file), update: (change) => updateState(file, change) };
 }
 
 /** The pull requests of one repository in the order of their numbers. */

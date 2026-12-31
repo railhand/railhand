@@ -147,6 +147,18 @@ test('TC-1206 no reviewers anywhere means no API call, so GitHub uses CODEOWNERS
   assert.equal(server.requests.length, 0);
 });
 
+test('TC-1206 a merge state that GitHub still computes counts as mergeable and not behind', async (t) => {
+  const pull = { number: 3, state: 'open', mergeable_state: 'unknown', head: { ref: 'b', sha: 's' }, base: { ref: 'main' }, title: 'x', html_url: 'u' };
+  const { host } = await makeHost(t, [
+    { method: 'GET', path: `${PULLS}/3`, json: pull },
+    { method: 'GET', path: `${PULLS}/3/files`, json: [] },
+    { method: 'GET', path: `${PULLS}/3/commits`, json: [] },
+  ]);
+  const read = await host.readPullRequest(REPO, 3);
+  assert.equal(read.mergeable, true);
+  assert.equal(read.behind, false);
+});
+
 test('TC-1206 findPullRequest gives undefined when no open pull request has the branch', async (t) => {
   const { host } = await makeHost(t, [{ method: 'GET', path: PULLS, json: [] }]);
   assert.equal(await host.findPullRequest(REPO, 'none'), undefined);

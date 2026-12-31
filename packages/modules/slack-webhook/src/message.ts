@@ -53,13 +53,27 @@ export function messageKey(n: Notification): string {
 }
 
 /**
- * The text of AC-1603.1: `<key>: <title>`, `<action>` and `<where>` on three lines.
+ * Writes the home folder as `~`. A local path of a notification is below it and holds the account name of the
+ * computer, which must not go to Slack (AC-1603.2). A URL stays as it is, because there the same text follows a host name.
+ */
+function withoutHome(text: string, home: string): string {
+  const folder = home.replace(/[\\/]+$/, '');
+  // The home folder `/` would turn every slash into `~`.
+  if (folder === '') return text;
+  const names = folder.split(/[\\/]/).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  // Without case, because Windows and macOS write one folder in any case. `jdoe-old` and `jdoe.bak` are other folders.
+  return text.replace(new RegExp(`(?<![\\w.-])${names.join('[\\\\/]')}(?![\\w-]|\\.\\w)`, 'gi'), '~');
+}
+
+/**
+ * The text of AC-1603.1: `<key>: <title>`, `<action>` and `<where>` on three lines, with `home` written as `~`.
  * It has no recipient and no report (AC-1603.2). Each part has its own limit, so a long title
  * is cut and the `where` line stays. The whole text is never longer than `MAX_TEXT_LENGTH`.
  */
-export function slackText(n: Notification): string {
-  const first = `${part(messageKey(n), KEY_LIMIT)}: ${part(n.title, TITLE_LIMIT)}`;
-  return `${first}\n${part(n.action, ACTION_LIMIT)}\n${part(n.where, WHERE_LIMIT)}`;
+export function slackText(n: Notification, home: string): string {
+  const line = (text: string, limit: number): string => part(withoutHome(text, home), limit);
+  const first = `${part(messageKey(n), KEY_LIMIT)}: ${line(n.title, TITLE_LIMIT)}`;
+  return `${first}\n${line(n.action, ACTION_LIMIT)}\n${line(n.where, WHERE_LIMIT)}`;
 }
 
 /** The project key of a notification: the field, else the part of the story key before the last dash. */

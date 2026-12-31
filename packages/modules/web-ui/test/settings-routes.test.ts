@@ -105,7 +105,7 @@ test('TC-1721 the codes of the control API map to the HTTP status', async (t) =>
   assert.equal(noCode.status, 200, 'a failed result without an error code is a normal answer');
 });
 
-test('TC-1721 a save without confirm, a bad body and a body of 65 KB are refused before the control API', async (t) => {
+test('TC-1722 TC-1721 a save without confirm, a bad body and a body of 65 KB are refused before the control API', async (t) => {
   const { h, settings } = await started(t);
   const save = '/api/settings/example.a/save';
   assert.equal((await h.api('POST', save, { draft: {}, fileHash: 'ab' })).status, 400);
@@ -120,6 +120,7 @@ test('TC-1721 a save without confirm, a bad body and a body of 65 KB are refused
   assert.equal((await h.api('POST', '/api/settings/example.a/open', { draft: { x: 'y'.repeat(65 * 1024) } })).status, 413);
   assert.equal((await h.api('POST', '/api/settings/example.a/generate', { draft: { x: 'y'.repeat(65 * 1024) } })).status, 413);
   assert.deepEqual(settings.calls.methods, []);
+  assert.deepEqual(audits(h), [], 'a request that the server refuses is not audited (AC-1706.5)');
 });
 
 test('TC-1721 a settings POST needs the CSRF token and the Origin like every POST', async (t) => {

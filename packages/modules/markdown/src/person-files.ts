@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { Loaded } from './doc-cache.ts';
 import type { Env } from './env.ts';
 import { listNames, statOrUndefined } from './files.ts';
-import { checkReviewFile, checkRoundFile, checkStoryFile } from './story-file.ts';
+import { checkReviewFile, checkRoundFile, checkStoryFile, isDraft } from './story-file.ts';
 
 export const STORY_FILE = 'story.md';
 export const REVIEW_FILE = 'spec-review.md';
@@ -44,14 +44,16 @@ export function problemOf(rel: string, loaded: Loaded): string | undefined {
  */
 export async function brokenFiles(env: Env, inbox: string[], stories: string[]): Promise<string[]> {
   // An inbox file is checked as a story file.
-  const files = inbox.map((name) => ({ path: join(env.layout.inbox, name), rel: STORY_FILE }));
+  const files = inbox.map((name) => ({ path: join(env.layout.inbox, name), rel: STORY_FILE, inInbox: true }));
   for (const key of stories) {
     const dir = env.layout.storyDir(key);
-    for (const rel of await personFiles(dir)) files.push({ path: join(dir, rel), rel });
+    for (const rel of await personFiles(dir)) files.push({ path: join(dir, rel), rel, inInbox: false });
   }
   const broken: string[] = [];
-  for (const { path, rel } of files) {
-    const reason = problemOf(rel, await env.cache.load(path));
+  for (const { path, rel, inInbox } of files) {
+    const loaded = await env.cache.load(path);
+    if (inInbox && loaded.kind === 'ok' && isDraft(loaded.doc)) continue;
+    const reason = problemOf(rel, loaded);
     if (reason !== undefined) broken.push(`${env.layout.rel(path)}: ${reason}`);
   }
   return broken;

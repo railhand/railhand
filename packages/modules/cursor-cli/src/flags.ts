@@ -45,7 +45,7 @@ function helpNames(help: string, flag: string): boolean {
 /**
  * Finds the flags that the installed CLI does not know (AC-1307.6). It reads the output of `<command> --help`, which costs nothing and needs
  * no login. It does not start a probe with the flag itself, because `agent --resume` opens a full-screen session. It does not look at the
- * version number (AC-1307.2). When the help text is empty, nothing is known, so no flag is reported.
+ * version number (AC-1302.2). When the help text is empty, nothing is known, so no flag is reported.
  */
 export async function findUnknownFlags(ctx: CommandContext, command: string, config: ArgsConfig): Promise<string[]> {
   const result = await ctx.exec(command, ['--help'], { timeoutMs: HELP_TIMEOUT_MS });

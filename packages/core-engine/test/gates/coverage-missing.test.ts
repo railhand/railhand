@@ -67,3 +67,14 @@ test('TC-412 a failed result stays FAILED when a changed file is also not in the
   assert.equal(result.coverage.status, 'FAILED');
   assert.equal(result.crap.status, 'FAILED');
 });
+
+test('TC-444 a new source file that is not read gives coverage and CRAP NOT_VERIFIED, also when the report has it', async (t) => {
+  // Over 1 MB and over 100,000 lines, so the lines are only counted.
+  const large = '// x\n'.repeat(250_000);
+  const result = await checks(t, { 'src/main/kotlin/com/example/Known.kt': large, 'src/main/kotlin/Other.kt': large, 'logs/data.csv': large });
+  for (const check of [result.coverage, result.crap]) {
+    assert.equal(check.status, 'NOT_VERIFIED', check.reason);
+    assert.match(check.reason, /too large or not readable to measure: src\/main\/kotlin\/Other\.kt, src\/main\/kotlin\/com\/example\/Known\.kt/);
+    assert.doesNotMatch(check.reason, /data\.csv/);
+  }
+});

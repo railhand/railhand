@@ -5,6 +5,7 @@ import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, Mo
 import { buildArgs, processCwd, SETTINGS_CONTENT, SETTINGS_FILE } from './args.ts';
 import { localModelEnv } from './local-model.ts';
 import { decideOutcome, maskFinished, type OutcomeRules } from './outcome.ts';
+import { shellEnv } from './shell.ts';
 import { listRunSkills, missingSkills, SKILLS_DIR } from './skills.ts';
 import { StreamParser } from './stream.ts';
 
@@ -114,9 +115,9 @@ function checkTarget(ctx: RunnerContext, input: AgentRunInput): void {
   }
 }
 
-/** The environment of the run: the input and the extra environment, and for a local run the local server in place of the cloud credentials (AC-1309.1). */
+/** The environment of the run: the input, the shell variables and the extra environment, and for a local run the local server in place of the cloud credentials (AC-1309.1). */
 function envOf(options: ClaudeCodeRunnerOptions, input: AgentRunInput): Record<string, string> {
-  const env = { ...input.env, ...options.extraEnv };
+  const env = { ...input.env, ...shellEnv(), ...options.extraEnv };
   return input.localModel === undefined ? env : localModelEnv({ ...input, env });
 }
 

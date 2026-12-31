@@ -58,6 +58,8 @@ export interface ExecutorOptions {
   checkoutsDir?: string;
   /** True makes `create-checkout` post the folder of a part checkout to the tracker, once for each sub-task (AC-803.8). */
   announceCheckouts?: boolean;
+  /** The module IDs of the configured code hosts. Their errors count for the system `code-host` (AC-703.6). */
+  codeHostModules?: readonly string[];
   /** Turns the `repository` value of a start request into `host:owner/name` (AC-814.2). Default: the value as it is. */
   resolveRepository?: (value: string) => string;
   /** Stops the running agent units of a story, or of one part (AC-318.1). T-11 gives the kill hook. */

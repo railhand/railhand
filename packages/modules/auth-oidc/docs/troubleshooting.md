@@ -34,8 +34,6 @@ The check can add a warning line under the `oidc:` line:
 | `oidc.redirectUrl should end with /login/callback, because the web page answers only that path` | The path of the redirect URL is wrong. The login would end at a page that does not exist. |
 | `the provider does not list these scopes: <names>. A missing groups scope means no groups claim` | A scope of `oidc.scopes` is not in `scopes_supported` of the provider. |
 
-The line `web-ui: ok (...)` has the warning `Login method oidc needs its plugin package`. The module `web-ui` always prints it when `web.auth` is `oidc`, also when the plugin works. You can ignore it.
-
 When a check fails, `railhand doctor` ends with exit code 1. `railhand serve` does not start. It ends with exit code 2 and prints `Start problem: Module oidc: oidc: <message>`. The command `railhand serve --setup` only prints a warning and starts the web page.
 
 The check does not test the value of the client secret, and it does not test the redirect URL at the provider. Both problems show up at the first login, as the messages in the table below.
@@ -62,7 +60,7 @@ A failed login shows a page with the title `Login failed` and one short message.
 | Unknown key | `oidc.foo: unknown key oidc.foo` | The block is strict. | Remove the key or fix the spelling. |
 | Groups from a variable | `oidc.groups: Invalid input: expected array, received string (env:RAILHAND__OIDC__GROUPS)` | A variable holds one group without brackets. | Write a YAML list, for example `[railhand-users]`. |
 | Web page rules | `The web page cannot start: web.publicUrl is required in service mode, ...` | The module `web-ui` needs more keys in `service` mode. | See the [README of web-ui](../../web-ui/README.md). |
-| No web page | `The web page did not start` with `The login method "oidc" is not running. Install its plugin or change web.auth` | The config has no block `oidc`. `serve` goes on without the page. | Add the block `oidc`. |
+| No web page | `Web page problem: web.auth is "oidc", but the config has no block "oidc", ...` in `doctor`, or `The web page did not start` with `The login method "oidc" is not running. ...` in the log of `serve` | The config has no block `oidc`. `serve` goes on without the page. | Add the block `oidc`. |
 
 ### Start of the login
 

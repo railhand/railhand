@@ -108,6 +108,14 @@ async function markVerified(store: KnowledgeStore, file: KnowledgeFile): Promise
   if (doc !== undefined) await store.write(file.name, renderDocument({ ...doc.data, verified: true }, doc.body));
 }
 
+/**
+ * The profile commands run in the source clone and can change files. The agent runs of this step and of the stories need a clean
+ * clone (AC-501.3, AC-606.6). No stop signal, so a stopped step leaves no changes either.
+ */
+function resetSource(ctx: KnowledgeContext): Promise<void> {
+  return ctx.git.reset(ctx.repo, ctx.sourceDir);
+}
+
 /** One `fix-profile` round. Returns a blocked result, or `undefined` when a new profile was saved and the loop must start again. */
 async function fixRound(ctx: KnowledgeContext, store: KnowledgeStore, file: KnowledgeFile, failedCommand: string, excerpt: string): Promise<ProfileGateOutcome | undefined> {
   const used = await readFixRounds(store.dir);
@@ -116,6 +124,7 @@ async function fixRound(ctx: KnowledgeContext, store: KnowledgeStore, file: Know
     return blockedForProfile(ctx, store, roundsUsedUp(failedCommand, excerpt));
   }
   await writeFixRounds(store.dir, used + 1);
+  await resetSource(ctx);
   const run = await ctx.units.fixProfile({
     storyKey: ctx.story.key,
     repository: ctx.repo.name,
@@ -126,6 +135,11 @@ async function fixRound(ctx: KnowledgeContext, store: KnowledgeStore, file: Know
     ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),
   });
   if (stopped(ctx)) return STOPPED;
+  // A transient outage of the agent uses no round. The Team Lead retries the whole knowledge step (AC-511.2).
+  if (!run.ok && run.error?.kind === 'transient') {
+    await writeFixRounds(store.dir, used);
+    throw run.error;
+  }
   if (!run.ok) {
     await writeFixRounds(store.dir, 0);
     return blockedForProfile(ctx, store, `fix-profile failed: ${run.message}`);
@@ -161,6 +175,15 @@ async function pending(ctx: KnowledgeContext, store: KnowledgeStore, profile: Pr
  * so the gate can return `needs-approval` in the middle of the rounds. The count is kept in `profile-check.json`.
  */
 export async function gateProfile(ctx: KnowledgeContext, store: KnowledgeStore): Promise<ProfileGateOutcome> {
+  try {
+    return await checkUntilDone(ctx, store);
+  } finally {
+    await resetSource(ctx);
+  }
+}
+
+/** The loop of the profile gate. It ends when the profile is checked, needs an approval or is blocked. */
+async function checkUntilDone(ctx: KnowledgeContext, store: KnowledgeStore): Promise<ProfileGateOutcome> {
   for (;;) {
     if (stopped(ctx)) return STOPPED;
     const file = await store.read('profile.md');

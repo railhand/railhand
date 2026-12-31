@@ -5,6 +5,15 @@ import { CONFIG_FILE, draftOfView, findElement, makeSection, mappingOf, selectOf
 
 const JIRA = { workflow: { story: { HUMAN_REVIEW: 'Code Review' } }, projects: { PAY: {} } };
 
+test('TC-1826 the info about the labels says which label answers when the project has no answered status', async (t) => {
+  const rig = await makeSection(t, new SettingsJira(), JIRA);
+  const info = findElement(await rig.section.open(rig.input(), rig.signal), 'info-labels');
+  assert.equal(
+    info.type === 'info' && info.text,
+    'When NEEDS_REFINEMENT has no status, the labels ai-needs-refinement and ai-refined are used. When the project has no answered status, the label ai-refined is used (AC-1804.2).',
+  );
+});
+
 test('TC-1822 open makes no request and gives the section, its actions and the elements in order', async (t) => {
   const rig = await makeSection(t, new SettingsJira(), JIRA);
   const { section } = rig;

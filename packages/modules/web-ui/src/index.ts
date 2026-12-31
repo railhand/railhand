@@ -20,7 +20,7 @@ async function create(config: WebConfig, ctx: ModuleContext): Promise<ModuleInst
   const problems = [...configProblems(web, ctx.mode), ...secretProblems(web, ctx.mode, secret)];
   if (problems.length > 0) throw ctx.error('permanent', problemsMessage(problems));
   const notifier = new WebNotifier(ctx.clock);
-  const server = new WebUiServer({ web, mode: ctx.mode, clock: ctx.clock, logger: ctx.logger, mask: (text) => ctx.mask?.(text) ?? text, notifier, errorFactory: (message) => ctx.error('permanent', message), ...(secret === undefined ? {} : { secret }) });
+  const server = new WebUiServer({ web, mode: ctx.mode, clock: ctx.clock, logger: ctx.logger, mask: (text) => ctx.mask?.(text) ?? text, isOrchError: (value) => ctx.isOrchError(value), notifier, errorFactory: (message) => ctx.error('permanent', message), ...(secret === undefined ? {} : { secret }) });
   instance.adapters.push(
     { port: 'WebUi', id: 'web-ui', adapter: server },
     { port: 'Notifier', id: 'web-ui', adapter: notifier },
@@ -29,7 +29,11 @@ async function create(config: WebConfig, ctx: ModuleContext): Promise<ModuleInst
   return instance;
 }
 
-/** Checks that the page files can be read and says where the page will listen. It starts nothing and writes nothing. */
+/**
+ * Checks that the page files can be read and says where the page will listen. It starts nothing and writes nothing.
+ * It says nothing about the login plugin of `web.auth`, because a module cannot see the other modules.
+ * `doctor` of the engine reports a login method that is missing.
+ */
 async function check(instance: ModuleInstance): Promise<CheckResult> {
   const web = blocks.get(instance);
   if (web === undefined) return { ok: true, message: 'The web block is not set, so no web page starts' };
@@ -38,8 +42,7 @@ async function check(instance: ModuleInstance): Promise<CheckResult> {
   } catch {
     return { ok: false, message: 'A file of the web page is missing in the package folder static/' };
   }
-  const warnings = web.auth === 'none' ? [] : [`Login method ${web.auth} needs its plugin package`];
-  return { ok: true, message: `The web page will listen on ${web.host}:${String(web.port)}`, ...(warnings.length > 0 ? { warnings } : {}) };
+  return { ok: true, message: `The web page will listen on ${web.host}:${String(web.port)}` };
 }
 
 /** The module provider (core-api section 3.3). */

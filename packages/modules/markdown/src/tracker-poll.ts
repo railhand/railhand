@@ -7,6 +7,7 @@ import { listNames, statOrUndefined } from './files.ts';
 import { parseKey } from './layout.ts';
 import { isEmptyStory, personFiles, problemOf } from './person-files.ts';
 import type { MarkdownStateStore } from './state-store.ts';
+import { checkInbox } from './tracker-starts.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -93,11 +94,16 @@ async function archiveFinished(env: Env, state: MarkdownStateStore, key: string)
 
 /**
  * One poll (the implementation of `listChanged`): finds the stories with a new, changed or removed person file,
- * and archives finished stories. It never throws for the content of a person file (AC-1107.3).
+ * archives finished stories and notes the inbox files that cannot be used. It never throws for the content of a person
+ * file (AC-1107.3).
  */
 export async function pollStories(env: Env, state: MarkdownStateStore): Promise<string[]> {
   await env.attention.load();
   const before = JSON.stringify(env.attention.problems);
+  // An inbox entry that cannot be read, for example a folder with the ending .md, must not stop the changes of the stories.
+  await checkInbox(env).catch((error: unknown) => {
+    env.ctx.logger.warn('The inbox cannot be checked', { error: String(error) });
+  });
   const changed: string[] = [];
   let moved = false;
   for (const key of await listNames(env.layout.stories)) {

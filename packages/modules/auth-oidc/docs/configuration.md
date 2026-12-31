@@ -39,7 +39,7 @@ This block needs the plugin, so `railhand config show` accepts it only after `ra
 
 ## All keys
 
-The block `oidc` is strict. A key that is not in the table stops the start with a message such as `oidc.foo: unknown key oidc.foo`. The block itself is optional. Without it the module makes no adapter, and `web.auth: oidc` then finds no login method.
+The block `oidc` is strict. A key that is not in the table stops the start with a message such as `oidc.foo: unknown key oidc.foo`. The block itself is optional. Without it the module makes no adapter, and `web.auth: oidc` then finds no login method. `railhand doctor` reports this as a web page problem.
 
 | Key | Type | Default | Meaning | Required |
 |---|---|---|---|---|

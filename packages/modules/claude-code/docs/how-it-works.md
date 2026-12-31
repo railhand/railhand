@@ -69,6 +69,20 @@ claude -p --output-format stream-json --verbose --setting-sources project --stri
 
 The module never passes `--bare` (D-11). The config refuses it in `claudeCode.extraArgs`.
 
+### The shell of the Bash tool
+
+The run has your real `HOME`, so the shell of the Bash tool could read your shell startup files. It would then get the exported variables, also secrets, and a `git` function or alias of yours would replace the wrapper of railhand. The module sets three variables to stop this (AC-1301.10):
+
+| Variable | Value | What it stops |
+|---|---|---|
+| `ZDOTDIR` | `/dev/null` | `zsh` reads no startup file of your user. Without it, `.zshenv` is read for each command. |
+| `SHLVL` | `1` | `bash` does not read `~/.bashrc` for each command. Without it, `bash` does this because its standard input is a socket. |
+| `CLAUDE_ENV_FILE` | `shell-setup.sh` of this package | `claude` reads `~/.zshrc` or `~/.bashrc` once and copies their functions and aliases into the shell of the tool. The text of this file runs before each command and removes all aliases and the functions `git` and `gh`. |
+
+The module replaces a value of these variables that the repository profile or `agent.buildCredentials` gives. A wrapper module can change them with `extraEnv`. Your `~/.zshrc` or `~/.bashrc` still runs once at the start of a run, and its other functions stay in the shell of the tool. An agent with `Bash` can still read these files as files.
+
+This was checked with `claude` 2.1.358 on macOS on 2026-12-31, with `zsh` and with `bash`, a temporary home folder and a local fake model server. Linux and Windows are not checked with the real program.
+
 All flags of this call were checked against the installed program 2.1.331. The program accepts them. `--max-turns` works but is not in `claude --help`, so it is a hidden flag that can go away. The values of `--permission-mode` are `acceptEdits`, `auto`, `bypassPermissions`, `manual`, `dontAsk` and `plan`. The values of `--effort` are `low`, `medium`, `high`, `xhigh` and `max`. An unknown option gives exit code 1.
 
 The tool list depends on the tool profile, which the engine takes from the prompt ID. The role file never sets it.
@@ -148,7 +162,7 @@ A write error of `agent.log` is a warning and does not stop the run. A run that 
 
 The run directory is `<workDir>/stories/<KEY>/logs/agents/<unit id>/`. The checkout is outside it. An `edit-build` run changes files in the checkout. The engine commits and pushes them, not the module.
 
-The module gets its environment from the engine and uses no other variable. The engine builds the environment from a short list. The module adds nothing, except the variables of a wrapper module in code.
+The module gets its environment from the engine and reads no other variable. The engine builds the environment from a short list. The module adds only the variables of [The shell of the Bash tool](#the-shell-of-the-bash-tool), the variables of a local model and the variables of a wrapper module in code.
 
 ## Limits and safety
 
@@ -166,6 +180,7 @@ The module gets its environment from the engine and uses no other variable. The 
 - The module never answers a question or a permission request. It stops the process.
 - The module spawns `claude` only through the `exec` helper with an argument list. It uses no shell and no `process.env`.
 - The agent never sees your whole environment. The engine gives it a short list, and a name that starts with `RAILHAND_` never reaches it.
+- The shell of the Bash tool gets no variable of your shell startup files, and their `git` and `gh` functions and aliases are removed. See [The shell of the Bash tool](#the-shell-of-the-bash-tool).
 - A review request does not load settings or rules of the checkout.
 - The engine puts wrappers for `git` and `gh` first on the `PATH`. An agent with `Bash` can still call the real `git` by its absolute path. This is a known risk that the spec accepts (D-29). The agent has no push credentials.
 - `claudeCode.extraArgs` is added without a check, except that `--bare` stops the start. A wrong argument can weaken these rules.

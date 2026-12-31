@@ -109,9 +109,17 @@ async function fakePack(cwd: string, byName: boolean): Promise<RunnerResult> {
   return { code: 0, stdout: JSON.stringify(byName ? { [name]: packed } : [packed]), stderr: '' };
 }
 
+/** The version of each package of the tree. */
+const TREE_VERSION = (JSON.parse(pkg({})) as { version: string }).version;
+
+/** `railhand --version` of the fake install. Every other call goes to `runner`. */
+function answerVersion(version: string, runner: Runner): Runner {
+  return (command, args, run) => (args[0] === '--version' ? Promise.resolve({ code: 0, stdout: `${version}\n`, stderr: '' }) : runner(command, args, run));
+}
+
 /** A runner that fakes npm and the installed `railhand`. `failOffline` makes the offline install fail. */
-function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: string; doctorCode?: number; installCode?: number; byName?: boolean; addCode?: number; loadCode?: number } = {}): Runner {
-  return async (command, args, run): Promise<RunnerResult> => {
+function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: string; doctorCode?: number; installCode?: number; byName?: boolean; addCode?: number; loadCode?: number; version?: string } = {}): Runner {
+  return answerVersion(options.version ?? TREE_VERSION, async (command, args, run): Promise<RunnerResult> => {
     calls.push({ command, args, cwd: run.cwd, env: run.env, ...(args[0] === 'install' ? { json: await readFile(join(run.cwd, 'package.json'), 'utf8') } : {}) });
     if (command === process.execPath) return { code: options.loadCode ?? 0, stdout: '', stderr: 'ERR_MODULE_NOT_FOUND' };
     if (args[0] === 'plugin') return { code: options.addCode ?? 0, stdout: '', stderr: 'refused' };
@@ -131,7 +139,7 @@ function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: st
       return { code: 0, stdout: 'added', stderr: '' };
     }
     return { code: options.doctorCode ?? 0, stdout: options.doctor ?? LISTING, stderr: '' };
-  };
+  });
 }
 
 async function makeRoot(t: Parameters<typeof makeTree>[0]): Promise<string> {
@@ -189,6 +197,12 @@ test('TC-1001 packSmoke fails when the install fails or doctor ends with a bad e
   const bad = await run(t, fakeRunner([], { doctor: '@s/mod 0.1.0 (module x, distribution)', doctorCode: 2 }));
   assert.equal(bad.code, 1);
   assert.match(bad.log.join('\n'), /exit code 2/);
+});
+
+test('TC-1012 packSmoke fails when the installed railhand prints another version than its package', async (t) => {
+  const { code, log } = await run(t, fakeRunner([], { doctor: '@s/mod 0.1.0 (module x, distribution)', version: '0.0.0-wrong' }));
+  assert.equal(code, 1);
+  assert.match(log.join('\n'), /FAIL: railhand --version printed "0\.0\.0-wrong" with exit code 0, not the version of @s\/cli/);
 });
 
 test('TC-1001 packSmoke fails when a tarball has no dist', async (t) => {

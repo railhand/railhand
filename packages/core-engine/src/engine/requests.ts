@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises';
 import { OrchError } from '@railhand/core-api';
 import type { Clock, CommandIo, Issue, IssueTracker, Signal, StartRequest, StateStore, StoryRecord } from '@railhand/core-api';
+import { RequestLater } from '../work/requests.ts';
 import type { CommandRequest } from '../work/requests.ts';
 
 /** Story and part states that are final: `resume` and `cancel` cannot act on them (AC-318.3). */
@@ -157,9 +158,27 @@ async function cleanupRequest(deps: RequestDeps, key: string | undefined, user: 
   return report.lines.join('\n');
 }
 
-/** Handles one request file (AC-802.5). The result text goes to `requests/done/`, an error to `requests/failed/`. */
-export async function handleRequest(deps: RequestDeps, request: CommandRequest): Promise<string> {
+/**
+ * The story that a `start <key>`, `resume`, `cancel` or `cleanup <key>` request is about. A `start <file>` and the other commands
+ * give `undefined`: what they do is saved at once, so no story limit matters for them.
+ */
+async function storyOfRequest(deps: RequestDeps, command: string, key: string | undefined): Promise<string | undefined> {
+  if (key === undefined || key === '') return undefined;
+  if (command === 'cleanup') return key;
+  if (command === 'start') return (await isFile(key)) ? undefined : key;
+  if (command !== 'resume' && command !== 'cancel') return undefined;
+  return (await findSignalTarget(deps, key))?.record.key;
+}
+
+/**
+ * Handles one request file (AC-802.5). The result text goes to `requests/done/`, an error to `requests/failed/`. With `only` the
+ * tick is limited to one story (`run-once --issue`). A request of another story then stays for a later tick, because a signal and
+ * a start request are kept in memory only, and this tick would lose them.
+ */
+export async function handleRequest(deps: RequestDeps, request: CommandRequest, only?: string): Promise<string> {
   const [first, ...rest] = request.args;
+  const story = only === undefined ? undefined : await storyOfRequest(deps, request.command, first);
+  if (story !== undefined && story !== only) throw new RequestLater(`The tick is limited to the story ${String(only)}`);
   switch (request.command) {
     case 'check':
       deps.onCheck?.();

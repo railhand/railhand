@@ -29,8 +29,9 @@ async function assertUnitsRan(env: E2eEnv, key: string, expected: { agentRuns: R
   assert.equal(endOf('TASK-0001-01:write-plan:2')?.resultValid, false, 'the second plan run gave an invalid result');
   assert.equal(endOf('TASK-0001-01:repair-result:2')?.resultValid, true, 'the repair run fixed the result');
   // The advisor answers: retry after the stall and replan after the plan problem. The replan writes a third plan (counter `replans` is checked above).
+  // The starts of the units are decisions too (AC-701.3). Only the decisions about failures are counted here.
   const decisions: Record<string, number> = {};
-  for (const event of events.filter((entry) => entry.kind === 'lead-decision')) {
+  for (const event of events.filter((entry) => entry.kind === 'lead-decision' && entry.action !== 'start')) {
     const name = `${String(event.rule)}:${String(event.action)}`;
     decisions[name] = (decisions[name] ?? 0) + 1;
   }

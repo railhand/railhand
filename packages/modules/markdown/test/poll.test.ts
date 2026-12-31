@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { buildQuestionRound, buildStoryRecord } from '@railhand/core-testkit';
+import { buildQuestionRound, buildSpecFiles, buildStoryRecord, buildSubTaskInput } from '@railhand/core-testkit';
 import { makeFixture, openStory, put, read, storyText, touch } from './helpers.ts';
 
 const NOW = '2026-10-28T10:00:00Z';
@@ -51,6 +51,26 @@ test('TC-1109 clearRequest removes the request line of a story file with a BOM a
     assert.equal(await read(fixture.dir, `stories/${key}/story.md`), text.replace(`request: resume${eol}`, ''));
     assert.deepEqual(await tracker.readSignals(key, { status: 'x' }), []);
   }
+});
+
+test('TC-1119 readSignals reports an answered round and the decision of the review, and nothing for a sub-task', async (t) => {
+  const fixture = await makeFixture(t);
+  const key = await openStory(fixture);
+  const { tracker, docs } = fixture.runtime;
+  await tracker.postQuestions(key, buildQuestionRound(1));
+  await docs.publishSpec(key, buildSpecFiles());
+  const kinds = async (of: string): Promise<string[]> => (await tracker.readSignals(of, { status: 'x' })).map((signal) => signal.kind);
+  const change = async (rel: string, from: string, to: string): Promise<void> => {
+    await put(fixture.dir, rel, (await read(fixture.dir, rel)).replace(from, to));
+  };
+  assert.deepEqual(await kinds(key), []);
+  await change(`stories/${key}/questions/round-01.md`, 'status: open', 'status: answered');
+  await change(`stories/${key}/spec-review.md`, 'decision: pending', 'decision: approved');
+  assert.deepEqual(await kinds(key), ['answered', 'approved']);
+  await change(`stories/${key}/spec-review.md`, 'decision: approved', 'decision: changes-requested');
+  assert.deepEqual(await kinds(key), ['answered', 'changes-requested']);
+  const sub = await tracker.upsertSubTask(key, buildSubTaskInput(1));
+  assert.deepEqual(await kinds(sub.key), []);
 });
 
 test('TC-1110 unchanged person files are not parsed again', async (t) => {
@@ -186,6 +206,8 @@ test('TC-1113 a story that is DONE for more than 30 days moves to archive', asyn
   assert.equal((await state.load(old))?.state, 'DONE');
   assert.equal((await tracker.readIssue(old)).isFinal, true);
   assert.deepEqual(await state.listActive(), []);
+  const board = await read(fixture.dir, 'BOARD.md');
+  assert.doesNotMatch(board, new RegExp(old), 'the board has no row for an archived story');
   const next = await openStory(fixture, 'next.md');
   assert.equal(next, 'TASK-0003');
 });

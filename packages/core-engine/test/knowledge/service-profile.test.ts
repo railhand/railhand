@@ -197,3 +197,12 @@ test('an error of the command runner that is not a start failure is not taken fo
   await assert.rejects(rig.service.prepare(REPO, STORY), /the runner is broken/);
   assert.equal(rig.units.count('fix'), 0);
 });
+
+test('TC-543 the owner can change the build command, which the question lists and Gate 3 runs for build-only', async (t) => {
+  const rig = await makeRig(t);
+  rig.units.analyzeQueue = [{ ok: true, result: knowledge({ profile: profileText({ build: 'mvn -q compile' }, { autonomy: 'build-only' }) }) }];
+  await rig.service.prepare(REPO, STORY);
+  const result = await approve(rig, 'change\nbuild: mvn -B package');
+  assert.equal(result.status, 'needs-approval', result.status === 'invalid' ? result.reason : '');
+  assert.match(await readFile(join(dirOf(rig.root), 'profile.md'), 'utf8'), /build: mvn -B package/);
+});

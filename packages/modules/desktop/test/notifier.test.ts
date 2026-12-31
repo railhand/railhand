@@ -154,19 +154,19 @@ describe('desktop notifier probe', () => {
 });
 
 describe('desktop notifier failures', () => {
-  test('FR-1602 notify rejects when the program is missing, so the dispatcher can warn', async () => {
+  test('TC-1604 FR-1602 notify rejects when the program is missing, so the dispatcher can warn', async () => {
     const { ctx } = await fakeExecContext(() => new Error('spawn notify-send ENOENT'));
     const notifier = createDesktopNotifier({ ctx, platform: 'linux', env: BASE_ENV });
     await assert.rejects(notifier.notify(buildNotification()), /ENOENT/);
   });
 
-  test('FR-1602 notify rejects with the error text when the program fails', async () => {
+  test('TC-1604 FR-1602 notify rejects with the error text when the program fails', async () => {
     const { ctx } = await fakeExecContext(() => ({ exitCode: 1, stdout: '', stderr: 'no bus', timedOut: false }));
     const notifier = createDesktopNotifier({ ctx, platform: 'linux', env: BASE_ENV });
     await assert.rejects(notifier.notify(buildNotification()), /notify-send.*1.*no bus/s);
   });
 
-  test('FR-1602 notify rejects when the program times out', async () => {
+  test('TC-1604 FR-1602 notify rejects when the program times out', async () => {
     const { ctx } = await fakeExecContext(() => ({ exitCode: -1, stdout: '', stderr: '', timedOut: true }));
     const notifier = createDesktopNotifier({ ctx, platform: 'linux', env: BASE_ENV });
     await assert.rejects(notifier.notify(buildNotification()), /timed out/);

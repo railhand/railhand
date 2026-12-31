@@ -158,6 +158,8 @@ export interface Observation {
   decisionsText: string;
   /** The last spec that was written (`spec/spec.json`). */
   spec?: Spec;
+  /** The error of a `spec.json` that cannot be parsed. Only the signals of a person count then (D-20). */
+  brokenSpec?: string;
   /** Paths of generated files from `profile.md`, ignored when computing plan overlap edges (AC-308.5). */
   generatedPaths?: string[];
   /** The facts of each part, by part number. */

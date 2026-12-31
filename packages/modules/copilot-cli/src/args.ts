@@ -6,6 +6,16 @@ export const SKILLS_DIR = 'skills';
 /** The environment variable that tells the CLI where the skills are (D-13). */
 export const SKILLS_ENV = 'COPILOT_SKILLS_DIRS';
 
+/**
+ * Tools of the CLI that no run gets (AC-1304.8). Checked with the CLI 1.0.129:
+ * - `lsp` starts the command of `.github/lsp.json` of the checkout, also in a folder that is not trusted and without the shell tool.
+ * - `task` and the workflow tools start custom agents of the checkout, and the CLI then starts the `mcp-servers` of the agent file.
+ * - The code search tools search GitHub with the sign-in of the user, which the `gh` wrapper cannot block.
+ * - `session_store_sql` reads the past sessions of the user in the cloud, of every repository, with the same sign-in and without a
+ *   permission, so also a review request could copy them into its answer.
+ */
+const EXCLUDED_TOOLS = ['lsp', 'task', 'run_dynamic_workflow', 'dynamic_workflows_manage', 'lexical_code_search', 'semantic_code_search', 'session_store_sql'];
+
 /** Options of `buildArgs` that the config sets. */
 export interface ArgsConfig {
   /** Added at the end of the argument list. */
@@ -52,6 +62,12 @@ export function buildArgs(input: AgentRunInput, config: ArgsConfig): string[] {
     '--no-ask-user',
     '--max-ai-credits', String(creditLimit(input.maxCostUsd)),
     '--usage-output-file', usagePath(input.runDir),
+    // The flags that keep a run isolated are not part of `toolFlags`, so a config cannot drop them by accident.
+    '--disable-builtin-mcps',
+    `--excluded-tools=${EXCLUDED_TOOLS.join(',')}`,
+    // The CLI copies the session history to the GitHub account by default, and the history holds the code and the story.
+    '--sync-session=off',
+    ...(input.untrustedCheckout === true ? ['--no-custom-instructions'] : []),
     ...(config.toolFlags?.[input.toolProfile] ?? defaultToolFlags(input)),
     ...(input.model === undefined || input.model === '' ? [] : ['--model', input.model]),
     ...(input.effort === undefined || input.effort === '' ? [] : ['--reasoning-effort', input.effort]),

@@ -2,6 +2,8 @@
 export const FIXED_ENV_NAMES: readonly string[] = [
   'PATH',
   'HOME',
+  // macOS: `claude` finds the login of claude.ai in the Keychain only with the user name.
+  'USER',
   'USERPROFILE',
   'APPDATA',
   'LOCALAPPDATA',

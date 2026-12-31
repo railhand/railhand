@@ -66,7 +66,7 @@ function early(done: Finished): Decision | undefined {
   return undefined;
 }
 
-/** Maps the facts of a finished process to an outcome or an error (AC-1303.1, AC-1307.1). `rules` adds texts from the config (AC-1308.2). Pure. */
+/** Maps the facts of a finished process to an outcome or an error (AC-1303.3, AC-1303.5). `rules` adds texts from the config (AC-1308.2). Pure. */
 export function decideOutcome(done: Finished, rules: OutcomeRules = NO_RULES): Decision {
   const first = early(done);
   if (first !== undefined) return first;

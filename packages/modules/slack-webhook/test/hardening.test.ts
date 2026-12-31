@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { join, sep } from 'node:path';
 import { describe, test } from 'node:test';
 import { isOrchError } from '@railhand/core-api';
 import { buildNotification, startFakeHttp } from '@railhand/core-testkit';
+import { slackText } from '../src/message.ts';
 import { createSlackNotifier } from '../src/notifier.ts';
 import { fakeSlack, HOOK_PATH, hookUrl, slackContext, withCoreRetries } from './helpers.ts';
 
@@ -20,7 +22,7 @@ function postedText(server: { requests: readonly { json: unknown }[] }, index = 
 }
 
 describe('slack-webhook retry and timeout (AC-1603.4)', () => {
-  test('a POST is repeated once when Slack answers 5xx once, so one message arrives', async (t) => {
+  test('TC-1612 a POST is repeated once when Slack answers 5xx once, so one message arrives', async (t) => {
     const server = await startFakeHttp([{ method: 'POST', path: HOOK_PATH, sequence: [{ status: 503, body: 'down' }, { status: 200, body: 'ok' }] }], t);
     const { ctx, calls } = withCoreRetries(await slackContext({ SLACK_DEFAULT: hookUrl(server) }));
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -29,7 +31,7 @@ describe('slack-webhook retry and timeout (AC-1603.4)', () => {
     assert.equal(calls.length, 1);
   });
 
-  test('a POST is repeated at most once when Slack keeps answering 5xx', async (t) => {
+  test('TC-1612 a POST is repeated at most once when Slack keeps answering 5xx', async (t) => {
     const server = await startFakeHttp([{ method: 'POST', path: HOOK_PATH, status: 503, body: 'down' }], t);
     const { ctx } = withCoreRetries(await slackContext({ SLACK_DEFAULT: hookUrl(server) }));
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -40,7 +42,7 @@ describe('slack-webhook retry and timeout (AC-1603.4)', () => {
     assert.equal(server.requests.length, 2);
   });
 
-  test('a permanent answer is not repeated', async (t) => {
+  test('TC-1612 a permanent answer is not repeated', async (t) => {
     const server = await startFakeHttp([{ method: 'POST', path: HOOK_PATH, status: 404, body: 'no_service' }], t);
     const { ctx } = withCoreRetries(await slackContext({ SLACK_DEFAULT: hookUrl(server) }));
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -48,7 +50,7 @@ describe('slack-webhook retry and timeout (AC-1603.4)', () => {
     assert.equal(server.requests.length, 1);
   });
 
-  test('the POST asks for one retry and a timeout of 10 seconds', async (t) => {
+  test('TC-1612 the POST asks for one retry and a timeout of 10 seconds', async (t) => {
     const server = await fakeSlack([HOOK_PATH], t);
     const { ctx, calls } = withCoreRetries(await slackContext({ SLACK_DEFAULT: hookUrl(server) }));
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -57,7 +59,7 @@ describe('slack-webhook retry and timeout (AC-1603.4)', () => {
     assert.deepEqual({ retries: init?.retries, timeoutMs: init?.timeoutMs }, { retries: 1, timeoutMs: 10_000 });
   });
 
-  test('a call that times out gives a transient error without the URL', async () => {
+  test('TC-1611 a call that times out gives a transient error without the URL', async () => {
     const base = await slackContext({ SLACK_DEFAULT: 'https://hooks.slack.com/services/SECRETPART' });
     const timeout = new DOMException('The operation timed out', 'TimeoutError');
     const ctx = { ...base, http: { ...base.http, text: () => Promise.reject(timeout) } };
@@ -70,7 +72,7 @@ describe('slack-webhook retry and timeout (AC-1603.4)', () => {
 });
 
 describe('slack-webhook answers', () => {
-  test('an answer 410 (an archived channel) keeps the kind unknown and the status', async (t) => {
+  test('TC-1611 an answer 410 (an archived channel) keeps the kind unknown and the status', async (t) => {
     const server = await startFakeHttp([{ method: 'POST', path: HOOK_PATH, status: 410, body: 'channel_is_archived' }], t);
     const { ctx } = withCoreRetries(await slackContext({ SLACK_DEFAULT: hookUrl(server) }));
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -82,7 +84,7 @@ describe('slack-webhook answers', () => {
   });
 
   for (const status of [302, 307]) {
-    test(`AC-1603.4 a redirect answer ${String(status)} is not followed and rejects with the kind unknown`, async (t) => {
+    test(`TC-1611 AC-1603.4 a redirect answer ${String(status)} is not followed and rejects with the kind unknown`, async (t) => {
       const server = await startFakeHttp(
         [
           { method: 'POST', path: HOOK_PATH, status, headers: { location: '/elsewhere' } },
@@ -119,12 +121,12 @@ describe('slack-webhook project lookup', () => {
     const notifier = createSlackNotifier({ ctx, webhooks: {} });
     await notifier.notify(buildNotification({ projectKey: 'constructor' }));
     assert.equal(server.requests.length, 0);
-    assert.equal(ctx.logs.filter((entry) => entry.level === 'debug').length, 1);
+    assert.equal(ctx.logs.filter((entry) => entry.level === 'info').length, 1);
   });
 });
 
 describe('slack-webhook URL rule', () => {
-  test('an http URL of a public host is refused and never shown', async () => {
+  test('TC-1613 an http URL of a public host is refused and never shown', async () => {
     const ctx = await slackContext({ SLACK_DEFAULT: 'http://hooks.slack.com/services/SECRETPART' });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
     const error = await failureOf(notifier.notify(buildNotification()));
@@ -137,7 +139,7 @@ describe('slack-webhook URL rule', () => {
     assert.ok(!check.message.includes('SECRETPART'));
   });
 
-  test('an https URL and an http URL of a loopback host pass the check', async () => {
+  test('TC-1613 an https URL and an http URL of a loopback host pass the check', async () => {
     for (const value of ['https://hooks.slack.com/services/T0/B0/X', 'http://127.0.0.1:9/x', 'http://localhost:9/x', 'http://[::1]:9/x']) {
       const ctx = await slackContext({ SLACK_DEFAULT: value });
       const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -147,7 +149,26 @@ describe('slack-webhook URL rule', () => {
 });
 
 describe('slack-webhook message safety', () => {
-  test('mention characters in the action, the place and the key never stay as markup', async (t) => {
+  test('TC-1614 a path below the home folder is sent with ~, so the account name does not reach Slack', async (t) => {
+    const server = await fakeSlack([HOOK_PATH], t);
+    const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server) });
+    const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
+    const { home } = ctx.paths;
+    await notifier.notify(buildNotification({ title: `Stopped in ${home}`, action: `Read ${home}/work/logs, not ${home}-old/x`, where: join(home, 'railhand', 'BOARD.md') }));
+    const url = `https://github.yourcompany.example${home}/pull/7`;
+    await notifier.notify(buildNotification({ where: url }));
+    assert.equal(postedText(server), `TASK-0001: Stopped in ~\nRead ~/work/logs, not ${home}-old/x\n~${sep}railhand${sep}BOARD.md`);
+    assert.ok(postedText(server, 1).endsWith(url), 'a URL is not changed');
+  });
+
+  test('TC-1614 a Windows path is shortened in any letter case and with both separators', () => {
+    const n = buildNotification({ action: 'Read c:/users/JDoe/notes.md', where: 'C:\\Users\\jdoe\\railhand' });
+    assert.equal(slackText(n, 'C:\\Users\\jdoe\\'), 'TASK-0001: Questions for TASK-0001\nRead ~/notes.md\n~\\railhand');
+    // A home folder that is the root of the disk would turn every slash into `~`, so nothing is replaced.
+    assert.equal(slackText(buildNotification({ where: '/srv/a' }), '/').split('\n')[2], '/srv/a');
+  });
+
+  test('TC-1614 mention characters in the action, the place and the key never stay as markup', async (t) => {
     const server = await fakeSlack([HOOK_PATH], t);
     const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server) });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -158,7 +179,7 @@ describe('slack-webhook message safety', () => {
     assert.equal(text, '&lt;!here&gt;-1: T\nAsk &lt;!channel&gt; and &lt;@U123&gt;\n&lt;!here&gt; &lt;http://x|y&gt;');
   });
 
-  test('a very long title is cut first, so the place line stays', async (t) => {
+  test('TC-1614 a very long title is cut first, so the place line stays', async (t) => {
     const server = await fakeSlack([HOOK_PATH], t);
     const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server) });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -169,7 +190,7 @@ describe('slack-webhook message safety', () => {
     assert.equal(lines[2], 'https://jira.yourcompany.example/browse/TASK-0001');
   });
 
-  test('a cut never leaves half an entity or half a surrogate pair', async (t) => {
+  test('TC-1614 a cut never leaves half an entity or half a surrogate pair', async (t) => {
     const server = await fakeSlack([HOOK_PATH], t);
     const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server) });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });

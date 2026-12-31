@@ -79,7 +79,7 @@ test('control: a plain git status runs the filter of a nested repository', async
   assert.deepEqual(await ran(repo), ['filter']);
 });
 
-test('safeGit runs no command that looks into a nested repository with a program in its config', async (t) => {
+test('TC-650 safeGit runs no command that looks into a nested repository with a program in its config', async (t) => {
   const { repo, sub } = await armedGitlink(t);
   for (const args of [['status', '--porcelain'], ['diff', 'HEAD'], ['add', '--all'], ['checkout', 'main'], ['reset']]) {
     await touch(sub);
@@ -89,7 +89,7 @@ test('safeGit runs no command that looks into a nested repository with a program
   assert.deepEqual(await ran(repo), []);
 });
 
-test('a status from a folder of the checkout also checks the nested repositories', async (t) => {
+test('TC-650 a status from a folder of the checkout also checks the nested repositories', async (t) => {
   const { repo } = await armedGitlink(t);
   const folder = join(repo.checkout, 'folder');
   await mkdir(folder);
@@ -97,7 +97,7 @@ test('a status from a folder of the checkout also checks the nested repositories
   assert.deepEqual(await ran(repo), []);
 });
 
-test('commitAll does not commit a new nested repository with a program in its config', async (t) => {
+test('TC-650 commitAll does not commit a new nested repository with a program in its config', async (t) => {
   const repo = await makeRepo(t);
   const sub = join(repo.checkout, 'sub');
   await makeNested(sub);
@@ -111,7 +111,7 @@ test('commitAll does not commit a new nested repository with a program in its co
   assert.deepEqual(await ran(repo), []);
 });
 
-test('a submodule whose .git file points to another repository with a program is refused', async (t) => {
+test('TC-650 a submodule whose .git file points to another repository with a program is refused', async (t) => {
   const repo = await makeRepo(t);
   const sub = await addSubmodules(repo);
   const other = join(repo.markers, '..', 'other');
@@ -125,7 +125,7 @@ test('a submodule whose .git file points to another repository with a program is
   assert.deepEqual(await ran(repo), []);
 });
 
-test('a nested repository inside a harmless nested repository is checked too', async (t) => {
+test('TC-650 a nested repository inside a harmless nested repository is checked too', async (t) => {
   const repo = await makeRepo(t);
   const sub = join(repo.checkout, 'sub');
   const deep = join(sub, 'deep');
@@ -140,7 +140,7 @@ test('a nested repository inside a harmless nested repository is checked too', a
   assert.deepEqual(await ran(repo), []);
 });
 
-test('hooks, drivers and remote programs in the config of a nested repository are refused', async (t) => {
+test('TC-650 hooks, drivers and remote programs in the config of a nested repository are refused', async (t) => {
   const repo = await makeRepo(t);
   const sub = join(repo.checkout, 'sub');
   await makeNested(sub);
@@ -154,7 +154,7 @@ test('hooks, drivers and remote programs in the config of a nested repository ar
   assert.deepEqual(await ran(repo), []);
 });
 
-test('the -c values of safeGit also stop the hooks and the fsmonitor of a nested repository', async (t) => {
+test('TC-650 the -c values of safeGit also stop the hooks and the fsmonitor of a nested repository', async (t) => {
   const repo = await makeRepo(t);
   const sub = join(repo.checkout, 'sub');
   await makeNested(sub);
@@ -181,7 +181,7 @@ async function armedElsewhere(repo: EvilRepo, name: string): Promise<string> {
   return elsewhere.replaceAll('\\', '/');
 }
 
-test('the nested repositories of a nested repository are checked in the work tree that git uses', async (t) => {
+test('TC-650 the nested repositories of a nested repository are checked in the work tree that git uses', async (t) => {
   const repo = await makeRepo(t);
   const sub = join(repo.checkout, 'sub');
   await makeNested(sub);
@@ -194,7 +194,7 @@ test('the nested repositories of a nested repository are checked in the work tre
   assert.deepEqual(await ran(repo), []);
 });
 
-test('a work tree of the checkout in another folder does not hide its nested repositories', async (t) => {
+test('TC-650 a work tree of the checkout in another folder does not hide its nested repositories', async (t) => {
   const repo = await makeRepo(t);
   await makeNested(join(repo.checkout, 'sub'));
   await runGit(['add', 'sub'], { cwd: repo.checkout });
@@ -203,7 +203,7 @@ test('a work tree of the checkout in another folder does not hide its nested rep
   assert.deepEqual(await ran(repo), []);
 });
 
-test('a link that leads from a nested repository back to it is refused', async (t) => {
+test('TC-650 a link that leads from a nested repository back to it is refused', async (t) => {
   const repo = await makeRepo(t);
   const sub = join(repo.checkout, 'sub');
   await makeNested(sub);
@@ -215,7 +215,7 @@ test('a link that leads from a nested repository back to it is refused', async (
   await assert.rejects(status(repo), refused(/reached a second time/));
 });
 
-test('a nested repository with a name that cannot be read is refused', async (t) => {
+test('TC-650 a nested repository with a name that cannot be read is refused', async (t) => {
   const repo = await makeRepo(t);
   // Bytes that are not UTF-8 become this character. Not every system can make such a name, so the test uses the character.
   const name = 'bad\uFFFD';
@@ -224,7 +224,7 @@ test('a nested repository with a name that cannot be read is refused', async (t)
   await assert.rejects(status(repo), refused(/name that cannot be read/));
 });
 
-test('a checkout that brings a nested repository into the index does not look into it', async (t) => {
+test('TC-650 a checkout that brings a nested repository into the index does not look into it', async (t) => {
   const repo = await makeRepo(t);
   const sub = join(repo.checkout, 'sub');
   await makeNested(sub);
@@ -239,7 +239,7 @@ test('a checkout that brings a nested repository into the index does not look in
   assert.deepEqual(await ran(repo), []);
 });
 
-test('a diff does not start a second diff inside a nested repository', async (t) => {
+test('TC-650 a diff does not start a second diff inside a nested repository', async (t) => {
   const repo = await makeRepo(t);
   const sub = join(repo.checkout, 'sub');
   await makeNested(sub);
@@ -254,7 +254,7 @@ test('a diff does not start a second diff inside a nested repository', async (t)
   assert.deepEqual(await ran(repo), []);
 });
 
-test('safeGit works with real submodules, also with one inside another and one that is not checked out', async (t) => {
+test('TC-650 safeGit works with real submodules, also with one inside another and one that is not checked out', async (t) => {
   const repo = await makeRepo(t);
   const sub = await addSubmodules(repo);
   assert.equal(await status(repo), '');
@@ -267,7 +267,7 @@ test('safeGit works with real submodules, also with one inside another and one t
   assert.equal(await safeGit(['status', '--porcelain'], { cwd: clone, env: CLEAN_GIT_ENV }), '');
 });
 
-test('a nested repository in an ignored folder is not looked at', async (t) => {
+test('TC-650 a nested repository in an ignored folder is not looked at', async (t) => {
   const repo = await makeRepo(t);
   const pkg = join(repo.checkout, 'node_modules', 'pkg');
   await writeFile(join(repo.checkout, '.gitignore'), 'node_modules/\n');

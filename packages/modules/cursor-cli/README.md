@@ -54,6 +54,7 @@ Code is in `src/`. The main files:
 - `args.ts` (builds the argument list, pure), `stream.ts` (reads the event lines, pure), `outcome.ts` (outcome rules, pure)
 - `command.ts` (finds `agent` or `cursor-agent`), `check.ts` (`doctor`), `flags.ts` (the free flag check of `doctor`)
 - `untrusted.ts` (refuses a review request whose checkout has hooks)
+- `shell.ts` (the variables that keep your shell startup files away from the commands of the agent)
 - `test/helpers/` (a fake CLI program), `test/fixtures/<cli version>/` (event streams)
 
 Write the test first. Start the test name with its test case ID, see the root [AGENTS.md](../../../AGENTS.md). Tests never start the real Cursor CLI. The rules for this package are in [AGENTS.md](AGENTS.md).
@@ -145,6 +146,7 @@ It does not check the login, because that needs a real model call.
 ## Limits per system
 
 - `--force` allows all tools and commands without a question. The tool profile cannot limit the agent. Runs with the profile `read-only` or `web-research` rely on the read-only guard of the engine (AC-606.6, D-31). The guard reverts a changed checkout and fails the run.
+- The commands of the agent do not get your shell startup files (AC-1303.6). The module sets `ZDOTDIR=/dev/null` and `CURSOR_LOGIN_SHELL=0` for each run. A build that needs a variable of such a file gets it from the `env` of the repository profile or from `agent.buildCredentials`. When `zsh` is not installed, the CLI uses `bash`, which still reads `~/.bashrc`. This comes from the code of the CLI 2026.12.14 and was not checked with a real run.
 - The CLI has no flag for turns or budget, so `maxTurns` and `maxCostUsd` are not passed. The module passes the time limit `timeoutMs` and the stall limit `stallMs` to `ctx.exec`, which stops the process when one of them is reached.
 - No cost and no turn count are reported. `limits.maxStoryCostUsd` is `NOT_VERIFIED` with this module (D-12).
 - No skills folder. The engine lists the skills in `prompt.md` (D-13), the module sends the file unchanged.

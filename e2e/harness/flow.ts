@@ -4,9 +4,9 @@ import type { E2eEnv } from './env.ts';
 import { mergePullRequest, playBot, pullRequests } from './host.ts';
 import type { BotAction } from './host.ts';
 import { answerOpenRound, approveSpec, isApprovalRound, putStoryInInbox } from './person.ts';
-import { describeRun } from './run-cli.ts';
 import type { CliResult } from './run-cli.ts';
 import { externalWrites, readRecord, storyKeys } from './story.ts';
+import { describeStuck } from './stuck.ts';
 
 /** The environment variable of the kill hook (core-engine `src/actions/test-hook.ts`). */
 export const KILL_VARIABLE = 'RAILHAND_TEST_KILL_AFTER_WRITE';
@@ -148,6 +148,12 @@ export function newDriveState(): DriveState {
   return { runs: [], key: undefined, killed: false, call: 1, last: '' };
 }
 
+/** The error of a call that did not end as expected, with all that is known about the story, the calls and the lock. */
+async function callError(env: E2eEnv, loop: DriveState, text: string): Promise<Error> {
+  const record = loop.key === undefined ? undefined : await readRecord(env, loop.key);
+  return new Error(`${text}\n${await describeStuck(env, { key: loop.key, record, runs: loop.runs, stuck: false, killed: loop.killed })}`);
+}
+
 /**
  * One call of the drive, with the kill hook when the options ask for it in this call. A call that the hook stopped (exit code 137)
  * is called again at once without the hook, like a person who starts it again. Returns a result when the drive ends at this call.
@@ -164,10 +170,10 @@ async function callOnce(env: E2eEnv, options: DriveOptions, call: number, loop: 
     } else if (kill.probe === true && info.result.code === 0) {
       return { key: loop.key, record: undefined, runs: loop.runs, stuck: false, killed: false };
     } else {
-      throw new Error(`The kill hook did not stop call ${String(call)} with the count ${String(kill.after)}.\n${describeRun(info.result)}`);
+      throw await callError(env, loop, `The kill hook did not stop call ${String(call)} with the count ${String(kill.after)}.`);
     }
   }
-  if (info.result.code !== 0) throw new Error(`Call ${String(info.index)} of ${info.args.join(' ')} failed.\n${describeRun(info.result)}`);
+  if (info.result.code !== 0) throw await callError(env, loop, `Call ${String(info.index)} of ${info.args.join(' ')} failed.`);
   return undefined;
 }
 

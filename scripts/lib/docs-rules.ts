@@ -87,6 +87,24 @@ export const GUIDE_PAGES: readonly Omit<PageRule, 'task'>[] = [
     ],
   },
   {
+    file: 'local-model.md',
+    diagrams: 1,
+    headings: [
+      'What it is for',
+      'Requirements',
+      'How railhand talks to the server',
+      'Configure',
+      'Check the setup',
+      'How the probe works',
+      'Cost and budgets',
+      'Slow runs',
+      'Parallel runs',
+      'Limits',
+      'What was checked',
+      'Troubleshooting',
+    ],
+  },
+  {
     file: 'replace-modules.md',
     diagrams: 2,
     headings: [

@@ -7,7 +7,7 @@ import { makeFixture } from './helpers.ts';
 
 const BAD_SLUGS = ['x/../../../../escape', '../escape', '/tmp/escape', 'a\\..\\escape', '..', 'a b', 'A', ''];
 
-test('publishSpec refuses a slug that is not a plain name and writes nothing outside the spec folder', async (t) => {
+test('TC-1106 publishSpec refuses a slug that is not a plain name and writes nothing outside the spec folder', async (t) => {
   const { runtime, dir } = await makeFixture(t);
   for (const slug of BAD_SLUGS) {
     await assert.rejects(
@@ -20,7 +20,7 @@ test('publishSpec refuses a slug that is not a plain name and writes nothing out
   assert.deepEqual((await readdir(join(dir, 'stories/TASK-0001/spec')).catch(() => [])).filter((name) => name !== 'index.md'), []);
 });
 
-test('publishSpec still accepts a normal slug', async (t) => {
+test('TC-1106 publishSpec still accepts a normal slug', async (t) => {
   const { runtime, dir } = await makeFixture(t);
   await runtime.docs.publishSpec('TASK-0001', buildSpecFiles({ parts: [{ number: 1, title: 'Api', slug: 'add-api-2', content: 'x' }] }));
   assert.ok((await stat(join(dir, 'stories/TASK-0001/spec/01-add-api-2.md'))).isFile());

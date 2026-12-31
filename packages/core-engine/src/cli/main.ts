@@ -14,6 +14,7 @@ import { isModuleCommand, moduleCommandNames, runModuleCommand } from './module-
 import { parseCli } from './options.ts';
 import type { ParsedCli } from './options.ts';
 import { exitCodeOf } from './runtime.ts';
+import { asksVersion, railhandVersion } from './version.ts';
 
 const defaultIo: CommandIo = {
   out: (text) => void process.stdout.write(`${text}\n`),
@@ -113,6 +114,10 @@ async function route(ctx: CliContext, io: CommandIo, parsed: ParsedCli): Promise
  * Tests give `io`, `clock`, `env` and the other options of `CliOptions`.
  */
 export async function main(argv: string[], options: CliOptions = {}): Promise<number> {
+  if (asksVersion(argv)) {
+    (options.io ?? defaultIo).out(railhandVersion(options.distributionDir));
+    return 0;
+  }
   const parsed = parseCli(argv);
   if (!parsed.ok) {
     (options.io ?? defaultIo).err(`${parsed.message}. Run railhand --help for the usage.`);

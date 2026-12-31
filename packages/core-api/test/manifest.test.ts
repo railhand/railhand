@@ -68,6 +68,7 @@ test('TC-102 an unknown kind and a coreApi that is not an integer fail with the 
   assert.deepEqual(issuePaths(ManifestSchema.safeParse({ ...MODULE, kind: 'plugin' })), ['kind']);
   assert.deepEqual(issuePaths(ManifestSchema.safeParse({ ...MODULE, coreApi: 1.5 })), ['coreApi']);
   assert.deepEqual(issuePaths(ManifestSchema.safeParse({ ...MODULE, coreApi: '1' })), ['coreApi']);
+  assert.deepEqual(issuePaths(ManifestSchema.safeParse({ ...MODULE, coreApi: 0 })), ['coreApi']);
 });
 
 test('TC-102 a manifest with only kind and coreApi gets defaults, a module also needs id and modes', () => {
@@ -113,7 +114,7 @@ test('TC-103 a complete provider passes and wrong members fail with their path',
   assert.equal(ModuleProviderSchema.safeParse(null).success, false);
 });
 
-test('a prompt, role or skill name in provides cannot be a path, because it becomes a file or folder name', () => {
+test('TC-102 a prompt, role or skill name in provides cannot be a path, because it becomes a file or folder name', () => {
   for (const name of ['..', '.', '../x', 'a/b', 'a\\b', '.hidden', '']) {
     for (const list of ['prompts', 'roles', 'skills']) {
       const provides = { ...CONTENT_PACK.provides, [list]: [name] };

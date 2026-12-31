@@ -3,7 +3,7 @@
  * The time is the pattern length times the path length, whatever the stars are.
  */
 
-/** More brace options than this, or a longer pattern, is not a real glob. Such a pattern matches every path. */
+/** More brace options than this, or a longer pattern, is not a real glob. The caller says what such a pattern matches. */
 const MAX_OPTIONS = 64;
 const MAX_PATTERN_LENGTH = 512;
 
@@ -127,21 +127,23 @@ function compileOption(option: string): GlobMatcher {
 /**
  * Prepares a glob for many paths with `/` separators. Supported: `*` (no `/`), `**`, `**` plus `/` (zero or more folders),
  * `?` and `{a,b}`. A pattern that ends with `/` matches every file below that folder.
- * A pattern with more than 64 brace options or more than 512 characters is not a real glob and matches every path.
- * Every caller reads a match as the careful answer: two parts may touch the same file, a protected path changed, a check applies.
+ * A pattern with more than 64 brace options or more than 512 characters is not a real glob, so it gives `tooComplex`.
+ * The default is a match, because most callers read a match as the careful answer: two parts may touch the same file, a protected
+ * path changed, a check applies. A list where a match allows something (`touches`, or the generated files of the coverage) gives
+ * `false`.
  */
-export function compileGlob(pattern: string): GlobMatcher {
+export function compileGlob(pattern: string, tooComplex = true): GlobMatcher {
   const normal = pattern.startsWith('./') ? pattern.slice(2) : pattern;
   const full = normal.endsWith('/') ? `${normal}**` : normal;
   const options = full.length > MAX_PATTERN_LENGTH ? undefined : expandBraces(full);
-  if (options === undefined) return () => true;
+  if (options === undefined) return () => tooComplex;
   const matchers = options.map(compileOption);
   return (path) => matchers.some((matches) => matches(path));
 }
 
 /** Matches one path against a glob, as `compileGlob` reads it. */
-export function globMatch(pattern: string, path: string): boolean {
-  return compileGlob(pattern)(path);
+export function globMatch(pattern: string, path: string, tooComplex = true): boolean {
+  return compileGlob(pattern, tooComplex)(path);
 }
 
 /** True when at least one glob matches the path. */

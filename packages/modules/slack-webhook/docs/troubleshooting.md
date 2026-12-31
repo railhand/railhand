@@ -61,7 +61,7 @@ Windows (PowerShell):
 Select-String 'Notifier failed' $env:USERPROFILE\.railhand\work\logs\railhand.log
 ```
 
-The module writes its `debug` line for a skipped notification at the level `debug`. The logger of `railhand` writes from the level `info` and has no setting for the level, so you do not see that line. Use `railhand config show` to check the entries instead.
+For a skipped notification the module writes an `info` line `No webhook is named for this notification, so it is not sent to Slack` with the project. It is not an error. Search for it in the same log file.
 
 | Problem | Message or sign | Cause | Fix |
 |---|---|---|---|
@@ -73,7 +73,7 @@ The module writes its `debug` line for a skipped notification at the level `debu
 | Unknown key | `slackWebhook.foo: unknown key slackWebhook.foo` | The block is strict and has only `webhooks`. | Remove the key or fix the spelling. |
 | Variable of a map entry | `No config key matches this variable (none)` for `RAILHAND__SLACK_WEBHOOK__WEBHOOKS__DEFAULT` | The names of a map are not known when the variables are read. | Use `RAILHAND__SLACK_WEBHOOK__WEBHOOKS` with a YAML map. See [Configuration](configuration.md#environment-variables-and-secrets). |
 | No `slack-webhook` line | `railhand doctor` has no check line and the line `Notifiers:` has no `slack-webhook` | The module is not in `modules.notifiers`. The block alone does not turn it on. | Add `modules: { notifiers: [slack-webhook] }`. |
-| Nothing arrives, no warning | `doctor` is ok, but Slack stays empty | No entry fits the project and there is no `default`, so the module skips the notification. | Add `default`. Run `railhand config show` and look at `slackWebhook.webhooks`. |
+| Nothing arrives, no warning | `doctor` is ok, but Slack stays empty | No entry fits the project and there is no `default`, so the module skips the notification. The log has the `info` line `No webhook is named for this notification` with the project. | Add `default`. Run `railhand config show` and look at `slackWebhook.webhooks`. |
 | Message goes to another channel | The default channel gets the message of a project | The key of the entry does not match the project key. The match is case sensitive and exact. | Write the key as the story key before the last dash. The story `PROJ-12` needs the key `PROJ`. |
 | Webhook revoked | `Slack webhook: Slack answered HTTP 404`, error kind `permanent` | The webhook was deleted, or the URL is wrong. | Make a new webhook in Slack and set the variable again. |
 | Slack refuses the post | `Slack answered HTTP 400`, `401`, `403` or `422`, error kind `permanent` | Slack did not accept the request or the webhook. The module keeps the status only and not the text of Slack. | Make a new webhook and set the variable again. |

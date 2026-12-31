@@ -14,7 +14,7 @@ Figure: how the Team Lead handles one tick.
 
 ```mermaid
 flowchart LR
-  W[poll, unit ended, due time, request]:::core --> T[tick: snapshot of all stories]:::core
+  W[poll, unit ended, failure, request]:::core --> T[tick: snapshot of all stories]:::core
   T --> F{new failure}:::core
   F -->|a rule decides| A[retry, wait or block]:::core
   F -->|the rules cannot classify| L[LeadAdvisor: lead-triage]:::agent
@@ -28,13 +28,13 @@ flowchart LR
   classDef done fill:#D4F5F0,stroke:#0F9D8A,color:#1A1A1A
 ```
 
-Legend: blue is the core, pink is the AI advisor and teal is the saved result.
+Legend: blue is the core, pink is the AI advisor and teal is the saved result. A due time is checked at the next tick. It does not start a tick.
 
 ## The snapshot and the actions
 
 `LeadSnapshot` (`lead/types.ts`) has the stories, the ready units, the running units, the state of the breakers and the systems that had a success since the last tick. The tick builds it in `TickRunner.snapshot`.
 
-The result is a list of `LeadAction` values. The order is: failures, closed failure records, loops without progress, breaker changes, then the units to start. The function `leadToActions` turns them into actions for the executor, and `src/actions/lead-actions.ts` runs them. Each decision is saved in the story record before its action runs, so a crash repeats the action and never loses the decision.
+The result is a list of `LeadAction` values. The order is: failures, closed failure records, loops without progress, breaker changes, then the units to start. The function `leadToActions` turns them into actions for the executor, and `src/actions/lead-actions.ts` runs them. Each decision is saved in the story record before its action runs, so a crash repeats the action and never loses the decision. Each decision is also a `lead-decision` event of the run log, also each start of a unit (`LEAD-START` or `LEAD-STARVATION`).
 
 With `killSwitch` set, `decideLead` only returns `stop-run` actions and starts nothing.
 
@@ -55,7 +55,7 @@ These facts matter when you read `failures.ts` and `decide-failures.ts`:
 - A round limit gives `block`. The advisor then only writes the report.
 - A failed run of an agent unit counts as a round of its loop, unless its kind is `transient`. So three failed runs in a row reach `limits.maxFixRounds`.
 - A wait saves a due time in the story record, not a timer, so a restart keeps it.
-- HTTP 429 from an agent module makes every unit of that module wait, also a unit that becomes ready during the wait.
+- HTTP 429 from a system (agent module, tracker or code host) makes every unit that needs it wait, also a unit that becomes ready during the wait.
 - A plan problem of a fix or code unit is read again from its saved outcome until a decision uses it. So a restart or the kill switch does not lose it. A failed plugin review check gives no action, it only adds a finding to the review.
 - A failed action of a story that the Team Lead does not decide on (`BLOCKED`, `CANCELLED`, `DONE`), or with the kill switch on, waits in memory before it runs again. A failed Team Lead action waits there too.
 - The same failure again (same step, kind and message hash) blocks without a new advice call. Transient failures are the exception.
@@ -71,11 +71,11 @@ The allowed actions are `retry`, `retry-with-hint`, `replan`, `wait` and `block`
 
 `lead/health.ts` and `lead/breaker.ts` hold the checks that guard the whole process.
 
-- **Orphan unit.** A unit that is in a working state while no process runs it is started again, and a restart is counted. After `limits.maxRestarts` cuts without a new saved state it is blocked with `LEAD-RESTART-LIMIT`, and the block starts the count again for a `resume`. The run log events `unit-start` and `unit-end` show the gate runs and knowledge steps that a kill cut.
+- **Orphan unit.** A unit that was running when the last process stopped, and is still ready with no due time, is started again, and a restart is counted. After `limits.maxRestarts` cuts without a new saved state it is blocked with `LEAD-RESTART-LIMIT`, and the block starts the count again for a `resume`. The run log events `unit-start` and `unit-end` show the gate runs and knowledge steps that a kill cut.
 - **Waiting for input.** An agent outcome `waiting-for-input` blocks the unit at once, with `LEAD-INPUT`.
-- **No progress.** Two fix rounds in a row that do not lower the count of failed gates and serious findings, or a finding that comes back, end the loop with `LEAD-NO-PROGRESS`.
+- **No progress.** Two fix rounds in a row that do not lower the count of failed gates and serious findings, or a finding that comes back, end the loop with `LEAD-NO-PROGRESS`. Findings of plugin review checks do not count, because they never fail a gate.
 - **Budget.** The Team Lead does not start an agent unit when the story cost plus `agent.maxCostUsd` is over `limits.maxStoryCostUsd`. It blocks the story with `LEAD-BUDGET`. The limits of the agent units of the story that run now count too. A unit that fits alone but not next to them waits, with no block. Without a cost report the check is `NOT_VERIFIED`. Local runs report 0 cost and skip `LEAD-BUDGET`. In mixed mode (`localModel.roles`), cloud runs still add cost and enforce the story budget.
-- **Circuit breaker.** `stepBreaker` is a pure function. After `teamLead.breaker.failures` transient failures in a row from one system, the breaker opens. It lets no new unit of that system start for `teamLead.breaker.cooldownMinutes`. Then it lets one test unit through. A success closes it. The state is kept in `<workDir>/breakers.json`.
+- **Circuit breaker.** `stepBreaker` is a pure function. After `teamLead.breaker.failures` transient failures in a row from one system, the breaker opens. It lets no new unit of that system start for `teamLead.breaker.cooldownMinutes`. Then it lets one test unit through. A success closes it. The state is kept in `<workDir>/breakers.json`. An error of a code host module or of `git` in a unit counts for the system `code-host`.
 
 ## Priority
 

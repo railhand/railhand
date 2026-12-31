@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Finding } from '@railhand/core-api';
 import { decideLead } from '../../src/lead/decide.ts';
 import { noProgressReason } from '../../src/lead/health.ts';
 import { leadStoryOf, loopsOf } from '../../src/lead/snapshot.ts';
@@ -60,4 +61,27 @@ test('the last failure is kept for each unit family: a failure of another part n
   const block = again.find((action) => action.type === 'block');
   assert.equal(block?.type === 'block' ? block.rule : undefined, 'LEAD-SAME-FAILURE', 'the failure of part 1 came again, although part 2 failed in between');
   assert.equal(NOW.getTime() > 0, true);
+});
+
+/** A finding with its own rule ID, so each one has its own fingerprint. */
+function highFinding(ruleId: string): Finding {
+  return { id: ruleId, severity: 'HIGH', ruleId, quote: ruleId, text: ruleId, fix: 'fix it' };
+}
+
+/** A Gate 6 report with the findings of a core review and of a plugin review check. Only the core findings can fail it (AC-409.4). */
+function gate6(core: readonly string[], plugin: readonly string[]): GateReport[] {
+  const reviews = [
+    { id: 'review-code-spec', origin: 'core' as const, findings: core.map(highFinding), dropped: 0, costUsd: 0 },
+    { id: 'house-rules', origin: 'plugin' as const, findings: plugin.map(highFinding), dropped: 0, costUsd: 0 },
+  ];
+  return [report(6, core.length > 0 ? 'FAILED' : 'PASSED', { reviews, findings: reviews.flatMap((review) => review.findings) })];
+}
+
+test('TC-646 a finding of a plugin review check is not a problem of the fix loop, so it never blocks the part', () => {
+  const passed = loopsOf([partGates(1, 'review', gate6(['CORE-1'], ['PLUG-1']), 1), partGates(1, 'review', gate6([], ['PLUG-1']), 2)]);
+  assert.deepEqual(passed, [], 'the passed round ends the loop');
+  // The plugin finding comes back in each round, but each round has another core finding.
+  const failed = loopsOf([partGates(1, 'review', gate6(['CORE-1'], ['PLUG-1']), 1), partGates(1, 'review', gate6(['CORE-2'], ['PLUG-1']), 2)]);
+  assert.deepEqual(failed.map((loop) => loop.counts), [[2, 2]], 'the failed gate and the core finding');
+  assert.equal(noProgressReason(failed[0] ?? { counts: [], fingerprints: [], open: false }), undefined);
 });

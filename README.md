@@ -302,7 +302,7 @@ See [AGENTS.md](AGENTS.md) for the full coding standards and agent rules.
 | `npm run lint` | G-02 | `eslint .` with 0 errors and 0 warnings |
 | `npm test` | G-03 | `node --test` per package with at least 90 % lines and 80 % branches coverage (packs and `cli` run without coverage) |
 | `npm run test:scripts` | G-03 | Tests of root `scripts/` with the same coverage thresholds |
-| `npm run check:repo` | G-04 | `blocked-words`, `package-docs`, `allowed-deps`, `long-strings`, `check-tc-ids` and `docs` |
+| `npm run check:repo` | G-04 | `blocked-words`, `package-docs`, `allowed-deps`, `long-strings`, `check-tc-ids`, `docs` and `check-spec-refs` |
 | `npm run build` | G-05 | `tsc -p tsconfig.build.json` in each package, in dependency order |
 | `npm run e2e:fast` | G-06 | End-to-end tests in `e2e/fast/` through the real CLI with fake agent and fake GitHub plugins |
 | `npm run e2e:jvm` | G-07 | End-to-end tests in `e2e/jvm/` with real Maven and Gradle builds (needs JDK, Maven and Gradle) |

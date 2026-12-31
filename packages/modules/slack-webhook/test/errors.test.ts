@@ -18,7 +18,7 @@ async function failureOf(promise: Promise<unknown>): Promise<Error> {
 }
 
 describe('slack-webhook failures', () => {
-  test('FR-1603 an answer 500 rejects with a transient error and the message has no URL', async (t) => {
+  test('TC-1611 FR-1603 an answer 500 rejects with a transient error and the message has no URL', async (t) => {
     const server = await startFakeHttp([{ method: 'POST', path: SECRET_PATH, status: 500, body: 'oops' }], t);
     const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server, SECRET_PATH) });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -31,7 +31,7 @@ describe('slack-webhook failures', () => {
     assert.ok(!error.message.includes(server.url));
   });
 
-  test('FR-1603 an answer 404 (a revoked webhook) rejects with a permanent error', async (t) => {
+  test('TC-1611 FR-1603 an answer 404 (a revoked webhook) rejects with a permanent error', async (t) => {
     const server = await startFakeHttp([{ method: 'POST', path: SECRET_PATH, status: 404, body: 'no_service' }], t);
     const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server, SECRET_PATH) });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -41,7 +41,7 @@ describe('slack-webhook failures', () => {
     assert.equal(error.details?.httpStatus, 404);
   });
 
-  test('FR-1603 an answer 429 rejects with a transient error', async (t) => {
+  test('TC-1611 FR-1603 an answer 429 rejects with a transient error', async (t) => {
     const server = await startFakeHttp([{ method: 'POST', path: HOOK_PATH, status: 429, body: 'rate_limited' }], t);
     const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server) });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -50,7 +50,7 @@ describe('slack-webhook failures', () => {
     assert.equal(error.kind, 'transient');
   });
 
-  test('FR-1603 an answer 429 keeps the HTTP status and the Retry-After time of the call', async (t) => {
+  test('TC-1611 FR-1603 an answer 429 keeps the HTTP status and the Retry-After time of the call', async (t) => {
     const server = await startFakeHttp([{ method: 'POST', path: HOOK_PATH, status: 429, headers: { 'retry-after': '7' }, body: 'rate_limited' }], t);
     const ctx = await slackContext({ SLACK_DEFAULT: hookUrl(server) });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
@@ -60,7 +60,7 @@ describe('slack-webhook failures', () => {
     assert.equal(error.retryAfterMs, 7000);
   });
 
-  test('FR-1603 a network failure rejects with a transient error and the message has no URL', async () => {
+  test('TC-1611 FR-1603 a network failure rejects with a transient error and the message has no URL', async () => {
     const ctx = await slackContext({ SLACK_DEFAULT: 'http://127.0.0.1:1/services/SECRETPART' });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
     const error = await failureOf(notifier.notify(buildNotification()));
@@ -80,7 +80,7 @@ describe('slack-webhook failures', () => {
     assert.equal(server.requests.length, 0);
   });
 
-  test('FR-203 a value that is not an http or https URL is refused and never shown', async () => {
+  test('TC-1613 FR-203 a value that is not an http or https URL is refused and never shown', async () => {
     const ctx = await slackContext({ SLACK_DEFAULT: 'ftp://secret-host/SECRETPART' });
     const notifier = createSlackNotifier({ ctx, webhooks: { default: 'SLACK_DEFAULT' } });
     const error = await failureOf(notifier.notify(buildNotification()));

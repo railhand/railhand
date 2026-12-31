@@ -52,12 +52,12 @@ test('TC-801 SIGINT stops the agent run of best-practices update, and --all star
   const provider: BestPracticesProvider = {
     id: 'none',
     list: () => Promise.resolve(['java', 'kotlin'].map((technology) => ({ technology, file: 'index.md' }))),
-    read: () => Promise.resolve('text'),
+    read: () => Promise.resolve('---\ntechnology: java\nversionModel: major\nlines: ["25"]\nupdated: 2026-10-01\n---\n'),
     write: () => { writes += 1; return Promise.resolve(); },
   };
   const agent = { capabilities: { webSearch: true } } as unknown as AgentRunner;
   cli.adapters.push({ port: 'BestPracticesProvider', id: 'none', adapter: provider }, { port: 'AgentRunner', id: 'markdown', adapter: agent });
-  assert.equal(await interruptFirstRun(cli, ['best-practices', 'update', '--all', '--version', '25'], units), 130);
+  assert.equal(await interruptFirstRun(cli, ['best-practices', 'update', '--all'], units), 130);
   assert.equal(units.runs.length, 1);
   assert.equal(writes, 0);
 });

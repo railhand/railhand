@@ -5,7 +5,7 @@ import { readRunLog } from '../log/run-log.ts';
 import { decideLead } from '../lead/decide.ts';
 import { leadStoryOf } from '../lead/snapshot.ts';
 import { leadToActions } from '../lead/to-actions.ts';
-import type { LeadAction, LeadSnapshot, LeadStory, ReadyUnit } from '../lead/types.ts';
+import type { LeadAction, LeadSnapshot, LeadStory, ReadyUnit, StartLeadAction } from '../lead/types.ts';
 import { ensureStoryDir } from '../work/layout.ts';
 import type { Action } from '../workflow/actions.ts';
 import { decide, decideStart } from '../workflow/decide.ts';
@@ -167,6 +167,8 @@ export class TickRunner {
         await writeStoryFiles(paths, record, (repository) => names.folderOf(repository));
       }
       const observed = await observeStory(record, this.#ports, options.clock.now());
+      const { brokenSpec } = observed.observation;
+      if (brokenSpec !== undefined) logger.warn('The spec of the story could not be read', { storyKey: key, error: brokenSpec });
       const { instant, units } = splitActions(decide(record, observed.observation, workflow, options.clock.now()));
       return { record, obs: observed.observation, outcomes: observed.outcomes, instant, units };
     } catch (error) {
@@ -238,11 +240,11 @@ export class TickRunner {
   }
 
   /** The decision of the Team Lead for a snapshot, split into the units to start and the actions to run now. */
-  decideLead(snapshot: LeadSnapshot): { starts: ReadyUnit[]; now: Action[]; all: LeadAction[] } {
+  decideLead(snapshot: LeadSnapshot): { starts: StartLeadAction[]; now: Action[]; all: LeadAction[] } {
     const { options, leadCfg } = this.#engine;
     const all = decideLead(snapshot, leadCfg, options.clock.now());
     const others = all.filter((action) => action.type !== 'start');
-    return { starts: all.flatMap((action) => (action.type === 'start' ? [action.unit] : [])), now: leadToActions(others), all };
+    return { starts: all.flatMap((action) => (action.type === 'start' ? [action] : [])), now: leadToActions(others), all };
   }
 
   /** The orphan flag ends when the unit starts. */

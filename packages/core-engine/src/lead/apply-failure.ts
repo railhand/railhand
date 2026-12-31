@@ -114,5 +114,6 @@ export async function applyAsk(ctx: ExecContext, action: AskLeadAction): Promise
   const choice = await askAdvisor(ctx, action);
   // The next tick has the failure again and asks again.
   if (choice === undefined) return;
-  await applyResolve(ctx, { type: 'resolve', storyKey: action.storyKey, failure: action.failure, choice, saved: false, inputs: action.inputs });
+  // The advisor gives the rule `ai`, so the rule that asked, for example `LEAD-STALL`, stays in the inputs (AC-701.3).
+  await applyResolve(ctx, { type: 'resolve', storyKey: action.storyKey, failure: action.failure, choice, saved: false, inputs: { ...action.inputs, askRule: action.rule } });
 }

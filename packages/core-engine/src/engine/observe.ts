@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { isOrchError } from '@railhand/core-api';
 import type { DocsStore, Question, Signal, StoryRecord } from '@railhand/core-api';
 import { highestRounds, pendingOutcomes, readOutcomes } from '../actions/outcomes.ts';
 import { readSpec } from '../actions/spec-files.ts';
@@ -36,6 +37,20 @@ async function readGeneratedPaths(record: StoryRecord, ports: ObservePorts): Pro
 }
 
 /**
+ * Reads `spec.json`. A broken one must not stop the read of the story, because then no signal is read and `cancel` does not work.
+ * The observation carries the error, and `decide` blocks the story (D-20).
+ */
+async function specOf(storyDir: string): Promise<Pick<Observation, 'spec' | 'brokenSpec'>> {
+  try {
+    const spec = await readSpec(storyDir);
+    return spec === undefined ? {} : { spec };
+  } catch (error) {
+    if (!isOrchError(error) || error.kind !== 'permanent') throw error;
+    return { brokenSpec: error.message };
+  }
+}
+
+/**
  * Reads everything that `decide` needs for one story (workflow section 4.1): the pending outcomes, the highest rounds,
  * the signals, the issue facts, the answers of the open round, the spec review (only in `SPEC_REVIEW`), `decisions.md`,
  * the last spec and the facts of the parts. The code host is read only for a part with a pull request.
@@ -48,7 +63,7 @@ export async function observeStory(record: StoryRecord, ports: ObservePorts, now
   const round = openRound(record);
   const answers = round === undefined ? undefined : await tracker.readAnswers(record.key, round.number);
   const roundQuestions = round === undefined ? undefined : await questionsOf(storyDir, round.kind, round.number);
-  const spec = await readSpec(storyDir);
+  const specFacts = await specOf(storyDir);
   const signals = [...(await tracker.readSignals(record.key, record.expected)), ...(ports.requestSignals?.(record.key) ?? [])];
   const generatedPaths = await readGeneratedPaths(record, ports);
   const observation: Observation = {
@@ -68,7 +83,7 @@ export async function observeStory(record: StoryRecord, ports: ObservePorts, now
     ...(roundQuestions === undefined ? {} : { roundQuestions }),
     ...(record.state === 'SPEC_REVIEW' ? { review: await ports.docs.readReview(record.key) } : {}),
     decisionsText: await readTextOr(join(storyDir, 'decisions.md'), ''),
-    ...(spec === undefined ? {} : { spec }),
+    ...specFacts,
     ...(generatedPaths === undefined ? {} : { generatedPaths }),
     ...(record.parts.length === 0 ? {} : { parts: await observeParts(ports, record) }),
   };

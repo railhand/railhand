@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -10,7 +10,7 @@ tags: [railhand, spec, package]
 | Field | Value |
 |---|---|
 | Package | `@railhand/core-api`, folder `packages/core-api` |
-| Milestone | M1 (task T-01), module settings M5.1 (task T-46), local models M7 (task T-53) |
+| Milestone | M1 (task T-01), module settings M5.1 (task T-46), local models M7 (task T-53), token usage M7 (task T-63) |
 | Depends on | `zod` only |
 | Index | [README](../README.md) |
 
@@ -25,6 +25,7 @@ The stable contract between the engine, the modules and the packs: domain types,
 #### FR-101 Domain types
 - AC-101.1 THE package SHALL export `StoryState`, `PartState`, `StoryKind`, `Severity`, `GateId`, `GateStatus` and `ErrorKind` as unions of string literals, each with a `zod` schema of the same values (`z.enum` for strings, a union of literals for `GateId`).
 - AC-101.2 THE package SHALL export `assertNever(x: never): never` for exhaustive `switch` checks.
+- AC-101.3 THE package SHALL export `formatRepoRef(ref)`, which gives `host:owner/name`, and `parseRepoRef(text)`, which reads this form. `parseRepoRef` SHALL return `undefined` for any other text, also for an owner or a name that is `.` or `..`, because both become folder names (AC-803.5).
 
 #### FR-102 Ports
 - AC-102.1 THE package SHALL export the port interfaces of section 3.2 and no implementation of them.
@@ -33,6 +34,7 @@ The stable contract between the engine, the modules and the packs: domain types,
 - AC-103.1 THE package SHALL export `ManifestSchema`, a strict `zod` schema of the `railhand` field of `package.json` (section 3.3).
 - AC-103.2 WHEN a manifest has an unknown key, an unknown `kind` or a `coreApi` that is not an integer THE `ManifestSchema` SHALL reject it with the path of the wrong key.
 - AC-103.3 THE package SHALL export `ModuleProviderSchema`, which checks at runtime that a default export has `id`, `configSchema`, `create` and `check`.
+- AC-103.4 THE `ManifestSchema` SHALL also reject a `coreApi` under 1, a `module` without `id` or with no entry in `modes`, and an entry of `replaces` that is not `prompt:<id>`, `role:<id>` or `skill:<name>`. A name in `provides.prompts`, `provides.roles` or `provides.skills` SHALL start with a letter or a digit and hold only letters, digits, `.`, `_` and `-`, because it becomes a file or folder name.
 
 #### FR-104 Output schemas
 - AC-104.1 THE package SHALL export one `zod` schema per output schema ID of section 3.5, and a map `outputSchemas` from ID to schema.
@@ -42,9 +44,10 @@ The stable contract between the engine, the modules and the packs: domain types,
 
 #### FR-105 Error kinds
 - AC-105.1 THE package SHALL export `OrchError` with `kind` (`transient`, `permanent`, `agent`, `unknown`), `system` and optional `retryAfterMs` and `httpStatus`.
-- AC-105.2 THE helper `errorFromHttp(status: number, headers: Headers, now: Date)` SHALL return kind `transient` for 408, 429 and 500 to 599, kind `permanent` for 400, 401, 403, 404 and 422, and `unknown` for other codes.
-- AC-105.3 WHEN the `Retry-After` header is a number of seconds or an HTTP date, or `x-ratelimit-remaining` is `0` with `x-ratelimit-reset` (Unix seconds), THE helper SHALL set `retryAfterMs` to the delay from `now` in milliseconds. This holds for any HTTP status with these headers, not only 429 and 403.
+- AC-105.2 THE helper `errorFromHttp(status, headers, now, options?)` SHALL return kind `transient` for 408, 429 and 500 to 599, kind `permanent` for 400, 401, 403, 404 and 422, and `unknown` for other codes. A 403 with a wait time (AC-105.3) is a rate limit and SHALL be `transient`. `options` MAY set `system` (default `http`), `message` (default `HTTP <status>`) and `details`.
+- AC-105.3 WHEN the `Retry-After` header is a number of seconds or an HTTP date, or `x-ratelimit-remaining` is `0` with `x-ratelimit-reset` (Unix seconds), THE helper SHALL set `retryAfterMs` to the delay from `now` in milliseconds. This holds for any HTTP status with these headers, not only 429 and 403. A number of seconds MAY have decimals. An HTTP date is read only WHEN the value starts with the name of a weekday, and a date in the past gives 0. Any other `Retry-After` value SHALL be ignored, and then the rate limit headers count. A valid `Retry-After` wins over the rate limit headers.
 - AC-105.4 THE package SHALL export `errorMessage(error: unknown): string` (the message of an `Error`, else `String(error)`) and `errorCode(error: unknown): string | undefined` (the `code` string of a Node.js error, `undefined` for any other value, also for `null` and strings). A plain object with a `code` field is not an error, so it gives `undefined`.
+- AC-105.5 THE package SHALL export `isOrchError(value)`, which is true for an `OrchError`, also for one made by another copy of this package. `OrchError` also has the optional `details` and `cause`.
 
 #### FR-106 Coverage model
 - AC-106.1 THE package SHALL export `CoverageModelSchema` (section 3.6) and the `CoverageReader` port.
@@ -56,7 +59,7 @@ The stable contract between the engine, the modules and the packs: domain types,
 - AC-108.1 THE package SHALL export the `ModuleContext` interface (section 3.4). Modules get logger, HTTP, secrets, clock, error creation, process helper and their own data folder only through it.
 
 #### FR-109 Persisted records
-- AC-109.1 THE package SHALL export `StoryRecordSchema` and `PartRecordSchema` with `schemaVersion: 1`, used by every `StateStore`.
+- AC-109.1 THE package SHALL export `StoryRecordSchema`, which has `schemaVersion: 1`, and `PartRecordSchema`, the schema of one entry of `parts[]`. Every `StateStore` uses them.
 - AC-109.2 THE helper `parseStoryRecord(json: unknown)` SHALL return an `OrchError` of kind `permanent` for a record whose `schemaVersion` is higher than the code knows, and for any other schema error.
 - AC-109.3 THE field `counters.transientRetries` of `StoryRecordSchema` SHALL have the default `{}`, so a record that was saved before this field existed passes `parseStoryRecord` and keeps `schemaVersion: 1`.
 
@@ -104,7 +107,7 @@ interface IssueTracker {
   acceptStart(req: StartRequest): Promise<string>;             // the write that takes a start (markdown: move the file, give a key). Returns the key
   listChanged(sinceIso: string | undefined): Promise<string[]>; // keys of tracked stories that changed
   readIssue(key: string): Promise<Issue>;                       // text, comments, links, attachments, type, status, priority 1..5, reporter, assignee
-  readSignals(key: string, expected: ExpectedStatus): Promise<Signal[]>; // needs-refinement, answered, approved, changes-requested, resume, cancel, final
+  readSignals(key: string, expected: ExpectedStatus): Promise<Signal[]>; // needs-refinement, answered, approved, changes-requested, resume, cancel, final, pause (AC-1804.1)
   setStatus(key: string, target: StoryState | PartState): Promise<ExpectedStatus>;
   postMessage(key: string, message: TrackerMessage): Promise<{ id: string }>; // idempotent by message.marker
   postQuestions(key: string, round: QuestionRound): Promise<void>;
@@ -171,6 +174,7 @@ interface AuthProvider {
 interface PromptStore { get(id: string): Prompt; role(id: string): Role; skill(name: string): Skill }
 interface BestPracticesProvider {
   readonly id: string;                                 // library | none
+  readonly writable?: boolean;                         // false: update stops before the agent run (AC-1402.4). Missing means writable
   list(): Promise<LibraryFileRef[]>;                   // technology, file (index, common, version line), updated
   read(ref: LibraryFileRef): Promise<string | undefined>;
   write(ref: LibraryFileRef, content: string): Promise<void>; // only when the provider is writable
@@ -181,7 +185,7 @@ interface LeadAdvisor { readonly id: string; advise(incident: Incident, signal: 
 
 `LocatedRepo` has the optional field `readFromRemote?: boolean` (true when the folder is the checkout of the user and must not be read from disk). `readFile` reads one text file of a located repository. A link or a special file is refused, and the file must be inside the repository. It rejects when the file does not exist.
 
-`AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`, `onToolState?(running)` (true while a tool of the agent runs, AC-602.1), `localModel?` (the local server of the run, section 3.12, D-93).
+`AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`, `onToolState?(running)` (true while a tool of the agent runs, AC-602.1), `localModel?` (the local server, set only for a run of a local role, section 3.12, D-93, D-101).
 `AgentRunOutcome`: `status` (`completed`, `failed`, `stalled`, `timeout`, `waiting-for-input`, `crashed`), `sessionId?`, `costUsd?`, `turns?`, `usage?` (`AgentUsage`: `inputTokens`, `outputTokens`, `cacheReadTokens?`, `cacheWriteTokens?`, FR-112), `logFile`, `message?`. The engine reads `result.json` itself.
 `Notification`: `kind` (`questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing`, `reminder`, `breaker`, `process-crash`), `storyKey?`, `projectKey?`, `title`, `action` (what to do), `where` (path or URL), `report?`, `recipients: TrackerUser[]`.
 
@@ -217,7 +221,7 @@ interface ModuleProvider<C> {
 
 ### 3.4 Module context
 
-`ModuleContext`: `mode`, `logger` (JSON logger with masking), `http.json(url, init)`, `http.text(url, init)` and `http.request(url, init): Promise<Response>` for binary uploads and downloads (all three: fetch with timeout 30 s, retry of `transient` errors 3 times with backoff and `Retry-After` (`init.retries` replaces the 3, `0` means no retry, for a POST that is not idempotent), throws `OrchError`), `secrets.get(name)` (environment variable or keychain entry), `mask(text)` (optional, the masking helper of FR-804, for a text that the module cuts, AC-804.5), `clock.now()` and `clock.sleep(ms, signal)`, `error(kind, message, details)` (creates an `OrchError`), `records.parseStoryRecord(json)` (FR-109), `isOrchError(value)` (type guard, the same as the export of core-api), `fs.writeFileAtomic(path, data, { mode? })` (the atomic write of FR-806 for text or bytes), `exec(command, args, options)` (FR-805), `paths` (`home`, `tmp`, `expand(path)` for `~`), `dataDir` (private folder `<workDir>/modules/<id>/`), `localModel?` (the `LocalModelRef` of the config block `localModel`, set only for the module that `modules.agent` names, section 3.12).
+`ModuleContext`: `mode`, `logger` (JSON logger with masking), `http.json(url, init)`, `http.text(url, init)` and `http.request(url, init): Promise<Response>` for binary uploads and downloads (all three: `fetch` with a timeout of 30 s that `init.timeoutMs` replaces, and at most 3 retries of `transient` errors with backoff and `Retry-After`. A wait time over 60 s is not waited for. `init.retries` replaces the 3, and `0` means no retry, for a POST that is not idempotent. A call that the caller aborted is not retried. They throw `OrchError`, and `json` throws kind `permanent` for an answer that is not JSON, see AC-812.2), `secrets.get(name)` (environment variable or keychain entry), `mask(text)` (optional, the masking helper of FR-804, for a text that the module cuts, AC-804.5), `clock.now()` and `clock.sleep(ms, signal)`, `error(kind, message, details)` (creates an `OrchError`), `records.parseStoryRecord(json)` (FR-109), `isOrchError(value)` (type guard, the same as the export of core-api), `fs.writeFileAtomic(path, data, { mode? })` (the atomic write of FR-806 for text or bytes), `exec(command, args, options)` (FR-805), `paths` (`home`, `tmp`, `expand(path)` for `~`), `dataDir` (private folder `<workDir>/modules/<id>/`), `localModel?` (the `LocalModelRef` of the config block `localModel`, set only for the module that `modules.agent` names, section 3.12).
 
 The `options` of `exec` have `cwd`, `env`, `input`, `timeoutMs`, `stallMs` (stop the program after that many milliseconds without output), `stallPaused?` (while it returns true the stall time does not count, AC-805.5), `signal` and `onLine`. The result has `exitCode`, `stdout`, `stderr`, `timedOut` and `stalled`. WHEN a module gives no `env`, the context gives the program a short allowlist (AC-812.4), never the whole environment of the orchestrator.
 
@@ -238,6 +242,8 @@ A module never needs a runtime import of `core-api`. It imports `core-api` with 
 | `repo-knowledge` | `profile`, `standards`, `limitations`, `glossary` (full Markdown of each file), `differences[]` |
 | `knowledge-refresh` | `changed`, `content?`, `changeLogLine?` |
 | `best-practices-update` | `changed`, `files[]` (`path`, `content`), `changeLogLine?` |
+
+The package also exports `PART_SLUG_PATTERN` and `isPartSlug(slug)` for the `slug` of a part of the `spec` schema (D-41).
 
 ### 3.6 Coverage model
 
@@ -266,8 +272,8 @@ All text in answers of the control API is already masked (FR-804). The `web-ui` 
 
 ### 3.8 Persisted records
 
-`StoryRecord`: `schemaVersion`, `revision`, `key`, `kind`, `state`, `stateBefore?`, `owner`, `priority` (1 to 5), `repository?`, `pullRequestUrl?`, `counters` (`refinementRounds`, `specFixRounds`, `adviceCalls`, `restarts` per unit, `transientRetries` per unit family: the unit ID without the round, default `{}`, see D-45), `costUsd?`, `expected` (status and own labels, principle 10), `knowledgeVersions` (file to `updated`), `handled` (comment IDs, file hashes), `due[]` (unit, time), `lastFailure?`, `decisions[]` (last 20), `history[]` (time, from, to, reason), `parts[]`.
-`PartRecord`: `number`, `title`, `slug`, `subTaskKey?`, `state`, `stateBefore?`, `specHash`, `planVersion`, `branch?`, `pr?` (`number`, `url`), `dependsOn[]`, `counters` (`gateRounds`, `ciRounds`, `botRounds`, `rebaseRounds`, `replans`), `findingFingerprints[]`, `handledThreadIds[]`.
+`StoryRecord`: `schemaVersion`, `revision`, `key`, `kind`, `state`, `stateBefore?`, `owner`, `priority` (1 to 5), `repository?`, `pullRequestUrl?`, `counters` (`refinementRounds`, `specFixRounds`, `adviceCalls`, `restarts` per unit, `transientRetries` per unit family: the unit ID without the round, default `{}`, see D-45), `costUsd?`, `expected` (status and own labels, principle 10), `knowledgeVersions` (file to `updated`), `handled` (comment IDs, file hashes, `fileMtimes?` with the modification time of each person file), `due[]` (unit, time), `lastFailure?`, `decisions[]` (last 20), `history[]` (time, from, to, reason), `parts[]`.
+`PartRecord`: `number`, `title`, `slug`, `subTaskKey?`, `state`, `stateBefore?`, `specHash`, `planVersion`, `branch?`, `pr?` (`number`, `url`), `dependsOn[]`, `counters` (`gateRounds`, `ciRounds`, `botRounds`, `rebaseRounds`, `replans`), `findingFingerprints[]`, `handledThreadIds[]`, `expected?` (the sub-task status after the last write), `removed?` (true for a part that a changed spec removed, such a part does not count).
 
 ### 3.9 File layout
 
@@ -277,12 +283,14 @@ All text in answers of the control API is already masked (FR-804). The `web-ui` 
 | `src/domain.ts` | new | Section 3.1 |
 | `src/ports/*.ts` | new | One file per port group |
 | `src/manifest.ts`, `src/module.ts`, `src/context.ts` | new | Sections 3.3, 3.4 |
+| `src/strict.ts` | new | Reports each unknown key with its path |
 | `src/schemas/*.ts` | new | One file per output schema, `index.ts` with `outputSchemas` |
 | `src/errors.ts`, `src/coverage.ts`, `src/control.ts`, `src/records.ts` | new | Sections 3.6 to 3.8, FR-105 |
 | `src/settings.ts` | new (T-46) | Section 3.11, FR-110. `src/module.ts`, `src/control.ts` and `src/index.ts` get added lines only |
 | `src/local-model.ts` | new (T-53) | Section 3.12, FR-111. `src/ports/agent.ts`, `src/context.ts` and `src/index.ts` get added lines only |
 | `src/ports/agent.ts` | changed (T-63) | FR-112. The type `AgentUsage` and the field `AgentRunOutcome.usage` are added lines only |
 | `scripts/write-schemas.ts` | new | Writes `schemas/*.schema.json` |
+| `scripts/schema-files.ts` | new | Renders the JSON Schemas and finds drift |
 | `schemas/*.schema.json` | new, generated, committed | FR-104 |
 | `test/*.test.ts` | new | Section 4 |
 
@@ -375,12 +383,12 @@ interface SettingsControl {
 Rules of the format:
 - The values of a view are the new draft. A provider keeps the changes of the person when it builds a new view, and the page keeps no logic of its own (D-77).
 - A dependency between fields is only `refresh: <action ID>`. When the field changes, the page runs that action with the draft and shows the new view.
-- Limits: at most 500 elements in a view, 2000 options in one element, 200 rows in a `rows` element, 2000 characters in one text, 100 characters in an ID. The core also limits the JSON of a view to 256 KB and of a draft to 64 KB (FR-214).
+- Limits: at most 500 elements in a view, 2000 options in one option list (the `options` of an element or of a column, or the `extraOptions` of one row), 200 rows in a `rows` element, 2000 characters in one text, 100 characters in an ID. The core also limits the JSON of a view to 256 KB and of a draft to 64 KB (FR-214).
 - IDs of elements and actions match `^[A-Za-z0-9@:_.-]{1,100}$`. An option value has 1 to 100 characters and no control character, so it can hold a space, for example `@text:Code Review` (T-50, decided by the owner). Option values that start with `@` are special values of the provider, for example `@inherit`. The editor does not know them.
 
 ### 3.12 Local models (M7)
 
-The core resolves a local inference server from the config block `localModel` ([config-and-plugins](core-engine/config-and-plugins.md) FR-217 to FR-219) and gives the result to the agent module in each run (D-89, D-93).
+The core resolves a local inference server from the config block `localModel` ([config-and-plugins](core-engine/config-and-plugins.md) FR-217 to FR-219) and gives the result to the agent module in each run of a local role (D-89, D-93, D-101).
 
 ```ts
 export type LocalModelProvider = 'splash' | 'openai-compatible' | 'anthropic-compatible';
@@ -390,7 +398,11 @@ export const LOCAL_MODEL_APIS: Readonly<Record<LocalModelProvider, readonly Loca
   'openai-compatible': ['openai-completions'],
   'anthropic-compatible': ['anthropic-messages'],
 };
-export interface LocalModelRef { provider: LocalModelProvider; baseUrl: string } // no trailing slash and no /v1, for example http://127.0.0.1:8000
+export interface LocalModelRef {
+  provider: LocalModelProvider;
+  baseUrl: string;            // no trailing slash and no /v1, for example http://127.0.0.1:8000
+  roles?: readonly string[];  // mixed mode (D-101): only these roles use the local server. Without it every role does (D-93)
+}
 export interface LocalModelTarget extends LocalModelRef {
   contextWindow: number;
   maxOutputTokens: number;
@@ -399,7 +411,7 @@ export interface LocalModelTarget extends LocalModelRef {
   apiKeyEnv?: string;                                  // the name of the variable with the key of the server, never a value
 }
 // AgentCapabilities: localModelApis?: readonly LocalModelApi[];  the API that the module can use with a local server
-// AgentRunInput:     localModel?: LocalModelTarget;              set for every run WHILE localModel is set. AgentRunInput.model is then always set
+// AgentRunInput:     localModel?: LocalModelTarget;              set for each run of a local role (every run without localModel.roles). AgentRunInput.model is then always set
 // ModuleContext:     localModel?: LocalModelRef;                 only in the context of the module that `modules.agent` names
 ```
 
@@ -409,13 +421,13 @@ The model of a run is `AgentRunInput.model`. `LocalModelTarget` has no model, be
 
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
-| TC-101 | AC-101.1 | the zod enums | each union value is parsed | all parse, `'UNKNOWN'` fails |
-| TC-102 | AC-103.1, AC-103.2 | the content-pack manifest of section 3.3 with `reviewChecks` | parsed, then parsed again with an extra key `foo` | first passes, second fails with path `foo` |
+| TC-101 | AC-101.1, AC-101.3 | the zod enums, and repository texts such as `public:yourcompany/demo-service`, `demo-service` and `gh:acme/..` | each union value is parsed, and the texts are read | all parse, `'UNKNOWN'` fails, and only the first text is a repository |
+| TC-102 | AC-103.1, AC-103.2, AC-103.4 | a `content-pack` manifest with `reviewChecks` and `replaces`, a `module` without `id` and `modes`, `coreApi` 0, and a name in `provides.prompts` that is a path | parsed, then parsed again with an extra key `foo` | first passes, second fails with path `foo`, and each other case fails with the path of the wrong key |
 | TC-103 | AC-103.3 | an object without `check` | `ModuleProviderSchema.safeParse` | fails with path `check` |
 | TC-104 | AC-104.1 to AC-104.3 | a committed schema file changed by one character | `node --test` | `schemas-drift` fails and names the file |
 | TC-105 | AC-104.4 | a `findings` result with `ruleId: ""` | parsed | fails with path `findings.0.ruleId` |
-| TC-106 | AC-105.1, AC-105.2 | statuses 408, 429, 503, 401, 422, 302 | `errorFromHttp` | kinds `transient`, `transient`, `transient`, `permanent`, `permanent`, `unknown` |
-| TC-107 | AC-105.3 | `Retry-After: 7`, an HTTP date 30 s after `now`, and `x-ratelimit-remaining: 0` with a reset 45 s after `now` | `errorFromHttp(429 or 403, headers, now)` | `retryAfterMs` 7000, 30000 and 45000 |
+| TC-106 | AC-105.1, AC-105.2, AC-105.4, AC-105.5 | statuses 408, 429, 503, 401, 422 and 302, an `Error` with the code `ENOENT`, a plain object with a `code`, `null`, and a copy of an `OrchError` | `errorFromHttp`, `errorMessage`, `errorCode`, `isOrchError` | kinds `transient`, `transient`, `transient`, `permanent`, `permanent`, `unknown`. `errorCode` gives `ENOENT` for the first value and `undefined` for the others. `isOrchError` is true for the copy |
+| TC-107 | AC-105.2, AC-105.3 | `Retry-After: 7`, an HTTP date 30 s after `now`, and `x-ratelimit-remaining: 0` with a reset 45 s after `now` | `errorFromHttp(429 or 403, headers, now)` | `retryAfterMs` 7000, 30000 and 45000 |
 | TC-108 | AC-109.1, AC-109.2, AC-109.3 | records with `schemaVersion` 1 and 2, a record without `counters.transientRetries`, a record with `{ "TASK-0001:analyze-requirements": 3 }` and a negative count | `parseStoryRecord` | 1 passes, 2 returns an `OrchError` of kind `permanent`, the record without the field gets `{}`, the count 3 is kept, the negative count is rejected |
 | TC-109 | AC-101.2, AC-102.1, AC-106.1, AC-107.1, AC-108.1 | `test/types.test.ts` with type-level checks | `tsc --noEmit` | compiles, and a `switch` over `StoryState` without one case fails to compile (checked with a `// @ts-expect-error` line) |
 | TC-110 | AC-110.2 | a view with one element of each of the ten types, a `group` with a nested `group`, `refresh: load` and an `action` element for `load`, and `actionIds` `[load]` | `parseSettingsView` | `ok: true`, and the view is equal to the input |
@@ -429,11 +441,11 @@ The model of a run is `AgentRunInput.model`. `LocalModelTarget` has no model, be
 
 | FR | AC | TC | Task |
 |---|---|---|---|
-| FR-101 | AC-101.1, AC-101.2 | TC-101, TC-109 | T-01 |
+| FR-101 | AC-101.1 to AC-101.3 | TC-101, TC-109 | T-01 |
 | FR-102 | AC-102.1 | TC-109 | T-01 |
-| FR-103 | AC-103.1 to AC-103.3 | TC-102, TC-103 | T-01 |
+| FR-103 | AC-103.1 to AC-103.4 | TC-102, TC-103 | T-01 |
 | FR-104 | AC-104.1 to AC-104.4 | TC-104, TC-105 | T-01 |
-| FR-105 | AC-105.1 to AC-105.4 | TC-106, TC-107 | T-01 |
+| FR-105 | AC-105.1 to AC-105.5 | TC-106, TC-107 | T-01 |
 | FR-106 | AC-106.1 | TC-109 | T-01 |
 | FR-107 | AC-107.1 | TC-109 | T-01 |
 | FR-108 | AC-108.1 | TC-109 | T-01 |

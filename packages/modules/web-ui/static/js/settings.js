@@ -78,10 +78,11 @@
   }
 
   /**
-   * Runs one call of a section. `done` gets the answer when it is good. Any other answer shows its text in the section.
-   * The answer of a call is ignored when a newer call of the section started, so it cannot replace a newer choice.
+   * Runs one call of a section. `done` gets the answer when it is good. Any other answer shows its text in the section and
+   * runs `undo`, when there is one. The answer of a call is ignored when a newer call of the section started, so it cannot
+   * replace a newer choice.
    */
-  function work(id, call, done) {
+  function work(id, call, done, undo) {
     const state = view.states[id];
     const turn = (state.turn || 0) + 1;
     state.turn = turn;
@@ -92,7 +93,10 @@
       if (state.turn !== turn) return;
       state.busy = false;
       if (answer.ok) done(state, answer.data);
-      else fail(state, answer);
+      else {
+        fail(state, answer);
+        if (undo) undo();
+      }
       draw();
     });
   }
@@ -115,19 +119,29 @@
     );
   }
 
-  function runAction(id, actionId) {
+  /**
+   * Runs an action, after the discard question when the action drops the draft (AC-1706.8). `kept` is the draft that counts
+   * for the question. `undo` takes back the change that started the action, when the person says no or the call fails.
+   */
+  function runAction(id, actionId, kept, undo) {
     const state = view.states[id];
     const info = sectionInfo(id);
     const decl = ((info && info.actions) || []).filter(function (item) {
       return item.id === actionId;
     })[0];
-    if (M.needsDiscardQuestion(decl, state.view, state.draft) && !window.confirm(M.DISCARD_QUESTION)) return;
+    if (M.needsDiscardQuestion(decl, state.view, kept || state.draft) && !window.confirm(M.DISCARD_QUESTION)) {
+      if (undo) {
+        undo();
+        draw();
+      }
+      return;
+    }
     state.note = '';
-    runRefresh(id, actionId);
+    runRefresh(id, actionId, undo);
   }
 
   /** Runs one action with the draft of the section and shows its view. It asks nothing and keeps the note. */
-  function runRefresh(id, actionId) {
+  function runRefresh(id, actionId, undo) {
     const state = view.states[id];
     return work(
       id,
@@ -137,6 +151,7 @@
       function (current, data) {
         applyView(current, data, true);
       },
+      undo,
     );
   }
 
@@ -152,8 +167,11 @@
       const state = view.states[id];
       const restore = oldView && state.view ? M.restoreRefresh(oldView, oldDraft, state.view, state.draft) : null;
       if (!restore) return undefined;
+      const fromFile = state.draft;
       state.draft = restore.draft;
-      return runRefresh(id, restore.action);
+      return runRefresh(id, restore.action, function () {
+        state.draft = fromFile;
+      });
     });
   }
 
@@ -192,12 +210,20 @@
 
   /** Sets the value of a field in the draft. The generated result no longer fits, so it is removed. A field with `refresh` runs its action. */
   function changed(state, element, value) {
+    const before = state.draft[element.id];
     state.draft[element.id] = value;
     if (state.result) {
       state.result = null;
       AO.clear(byId('settings-result'));
     }
-    if (element.refresh) runAction(view.current, element.refresh);
+    if (!element.refresh) return;
+    // The change of this field does not count for the discard question. Without the action the form would keep the rows
+    // of the old value next to the new one, and Generate would mix both, so the field then gets its old value back.
+    const others = Object.assign({}, state.draft);
+    others[element.id] = before;
+    runAction(view.current, element.refresh, others, function () {
+      state.draft[element.id] = before;
+    });
   }
 
   function reload(id) {

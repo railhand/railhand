@@ -12,6 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const packageDir = join(here, '..');
 const modulesDir = join(packageDir, '..', 'modules');
 const manifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')) as {
+  version: string;
   bin: Record<string, string>;
   dependencies: Record<string, string>;
   files: string[];
@@ -63,6 +64,11 @@ test('TC-1001 bin.ts runs main: --help prints the commands', async () => {
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /doctor/);
   assert.match(result.stdout, /config show/);
+});
+
+test('TC-876 railhand --version prints the version of the cli package and exits with 0', async () => {
+  const result = await run(['--version'], packageDir);
+  assert.deepEqual([result.code, result.stdout, result.stderr], [0, `${manifest.version}\n`, '']);
 });
 
 test('TC-1001 an unknown command exits with code 2', async () => {

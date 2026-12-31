@@ -112,3 +112,16 @@ test('TC-532 a transient failure of git.sync rethrows so the Team Lead retries i
     (error: unknown) => isOrchError(error) && error.kind === 'transient' && error.system === 'git',
   );
 });
+
+test('TC-542 a transient failure of fix-profile is thrown for a retry and the fix round is not counted', async (t) => {
+  const rig = await makeRig(t);
+  rig.commandResults.mvn = { exitCode: 1, output: 'BUILD FAILURE', timedOut: false };
+  const transient = new OrchError('transient', 'pi error: 503 Service Unavailable', { system: 'pi', httpStatus: 503 });
+  rig.units.fixQueue = [{ ok: false, message: 'fix-profile failed (crashed): 503', error: transient }];
+  await rig.service.prepare(REPO, STORY);
+  await assert.rejects(() => approveAndPrepare(rig), (error: unknown) => error === transient);
+  // Two more outages use no round, so the two rounds of AC-504.3 are still left.
+  await assert.rejects(() => rig.service.prepare(REPO, STORY), (error: unknown) => error === transient);
+  await assert.rejects(() => rig.service.prepare(REPO, STORY), (error: unknown) => error === transient);
+  assert.deepEqual(rig.units.calls.filter((entry) => entry.unit === 'fix').map((entry) => entry.call.round), [1, 1, 1]);
+});

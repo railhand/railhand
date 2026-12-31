@@ -59,6 +59,11 @@ export class FakeGit implements KnowledgeGit {
     this.signals.push(signal);
     return Promise.resolve(this.commit);
   }
+  resets: string[] = [];
+  reset(_repo: RepoRef, dir: string): Promise<void> {
+    this.resets.push(dir);
+    return Promise.resolve();
+  }
   listFiles(): Promise<string[]> {
     return Promise.resolve(Object.keys(this.files));
   }

@@ -131,6 +131,8 @@ export interface BootOptions {
   dryRun?: boolean;
   /** The command only reads (AC-802.4). */
   readOnly?: boolean;
+  /** The folder for what the agent runs of the command write besides their run folders. See `OrchestratorOptions.unitDataDir`. */
+  unitDataDir?: string;
   /** Setup mode (AC-815.1): a failed `check()` of a module is printed as `warning: Module <id>: <message>` and the start goes on. */
   setup?: boolean;
   /** The lock of a process that crashed, taken over by this command. The crash is recorded after the start (AC-802.2). */
@@ -194,29 +196,34 @@ export async function bootRuntime(ctx: CliContext, prepared: PreparedStart, conf
     ...(local === undefined ? {} : { localModel: local.probe }),
     ...(options.dryRun === true ? { dryRun: true, out: (line: string) => { ctx.io.out(line); } } : {}),
     ...(options.readOnly === true ? { readOnly: true } : {}),
+    ...(options.unitDataDir === undefined ? {} : { unitDataDir: options.unitDataDir }),
     ...seam,
   });
   return { config, orch, started, logger, masker, ...(local === undefined ? {} : { localModel: local.probe }) };
 }
 
 /**
- * Checks the start, boots the orchestrator, runs `work` and stops all units at the end. SIGINT and SIGTERM stop the units (AC-801.2).
- * `work` must give its `signal` to an agent run that it starts itself, because the stop of the units does not know such a run.
+ * Checks the start, boots the orchestrator, runs `work` and stops all units at the end. SIGINT and SIGTERM stop the start and
+ * the units (AC-801.2). The handlers are there before the boot, because without them a signal ends Node.js at once and the lock
+ * of the command stays. `work` must give its `signal` to an agent run that it starts itself, because the stop of the units does
+ * not know such a run.
  */
 export async function withRuntime(ctx: CliContext, options: BootOptions, work: (runtime: Runtime, prepared: PreparedStart, signal: AbortSignal) => Promise<number>): Promise<number> {
   const prepared = await prepareOrReport(ctx);
   if (prepared === undefined) return 2;
   const checked = checkStart(ctx, prepared);
   if ('code' in checked) return checked.code;
-  const runtime = await bootRuntime(ctx, prepared, checked.config, options);
-  if ('code' in runtime) return runtime.code;
-  try {
-    if (options.staleFrom !== undefined) await runtime.orch.recordStaleLock(options.staleFrom);
-    return await withStopSignal(ctx.proc, (signal) => {
+  return withStopSignal(ctx.proc, async (signal) => {
+    const runtime = await bootRuntime(ctx, prepared, checked.config, { ...options, signal });
+    if ('code' in runtime) return runtime.code;
+    try {
+      if (options.staleFrom !== undefined) await runtime.orch.recordStaleLock(options.staleFrom);
+      // A signal that came during the start would not fire the listener below, so the work does not begin.
+      if (signal.aborted) return 1;
       signal.addEventListener('abort', () => void runtime.orch.stop().catch(() => undefined), { once: true });
-      return work(runtime, prepared, signal);
-    });
-  } finally {
-    await runtime.orch.stop();
-  }
+      return await work(runtime, prepared, signal);
+    } finally {
+      await runtime.orch.stop();
+    }
+  });
 }

@@ -25,6 +25,11 @@ export interface OrchestratorOptions {
   dryRun?: boolean;
   /** The command only reads, so the skills are not copied into the work folder (AC-802.4). A dry run does not copy them either. */
   readOnly?: boolean;
+  /**
+   * The folder for the skill copies, the `git` and `gh` wrappers and the run logs of the units. Default: the work folder.
+   * `best-practices update` gives a temporary folder, so it changes nothing that a running `serve` uses (AC-510.4).
+   */
+  unitDataDir?: string;
   /** Where the dry run prints. Default `process.stdout`. */
   out?: (line: string) => void;
   /** Where the console notifier writes. Default `process.stdout`. */

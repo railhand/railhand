@@ -1,9 +1,12 @@
+import type { SpawnOptions } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { TestContext } from 'node:test';
 import { blockExternalFetch, fixedClock, startFakeHttp, testModuleContext, type FakeHttpServer, type TestModuleContext } from '@railhand/core-testkit';
 import { tokenFilePath } from '../src/auth/oauth2-3lo.ts';
 import type { OAuth3loConfig, OAuthEndpoints, OAuthFile } from '../src/auth/oauth2-3lo.ts';
+import type { StartProgram } from '../src/commands/login.ts';
 
 export const SITE = 'https://yourcompany.atlassian.net';
 export const CLIENT_ID_ENV = 'RAILHAND_OAUTH_ID';
@@ -57,4 +60,23 @@ export async function makeRig(t: TestContext, secrets: Record<string, string> = 
 
 export function fileOf(expiresInMs: number, extra: Partial<OAuthFile> = {}): OAuthFile {
   return { schemaVersion: 1, cloudId: 'cloud-9', accessToken: 'access-old', accessTokenExpiresAt: new Date(Date.parse(NOW) + expiresInMs).toISOString(), refreshToken: 'refresh-old', ...extra };
+}
+
+/** One start of a program by the login. */
+export interface StartCall {
+  command: string;
+  args: string[];
+  options: SpawnOptions;
+}
+
+/** A `start` of the login that runs no program. It records the call, and the program ends with `exitCode`, or never without one. */
+export function fakeStart(calls: StartCall[], exitCode: number | undefined, onStart: (call: StartCall) => void = () => undefined): StartProgram {
+  return (command, args, options) => {
+    const call = { command, args, options };
+    calls.push(call);
+    onStart(call);
+    const child = Object.assign(new EventEmitter(), { unref: (): void => undefined });
+    if (exitCode !== undefined) setImmediate(() => child.emit('exit', exitCode));
+    return child;
+  };
 }

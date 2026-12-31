@@ -19,6 +19,9 @@ test('TC-1308 an edit-build run has the short prompt, add-dir, json output, no-a
     '--no-ask-user',
     '--max-ai-credits', '100',
     '--usage-output-file', `${RUN_DIR}/copilot-usage.json`,
+    '--disable-builtin-mcps',
+    '--excluded-tools=lsp,task,run_dynamic_workflow,dynamic_workflows_manage,lexical_code_search,semantic_code_search,session_store_sql',
+    '--sync-session=off',
     '--allow-all-tools',
   ]);
 });
@@ -74,4 +77,21 @@ test('TC-1317 the credit limit is the cost limit in credits, at least 30, and th
   assert.equal(limitOf(0.304), '31');
   const args = buildArgs(input(), {});
   assert.equal(args[args.indexOf('--usage-output-file') + 1], `${RUN_DIR}/copilot-usage.json`);
+});
+
+test('TC-1345 every profile, also with replaced flags, turns off the built-in MCP servers and the tools that can start a program of the checkout or reach the account', () => {
+  const excluded = '--excluded-tools=lsp,task,run_dynamic_workflow,dynamic_workflows_manage,lexical_code_search,semantic_code_search,session_store_sql';
+  for (const toolProfile of ['read-only', 'edit-build', 'web-research'] as const) {
+    for (const args of [buildArgs(input({ toolProfile }), {}), buildArgs(input({ toolProfile }), { toolFlags: { [toolProfile]: [] }, extraArgs: ['--extra'] })]) {
+      assert.ok(args.includes('--disable-builtin-mcps'), toolProfile);
+      assert.ok(args.includes(excluded), toolProfile);
+      assert.ok(args.includes('--sync-session=off'), toolProfile);
+      assert.ok(!args.includes('--trust-folder'), toolProfile);
+    }
+  }
+});
+
+test('TC-1347 only a review request turns off the custom instructions', () => {
+  assert.ok(buildArgs(input({ untrustedCheckout: true }), {}).includes('--no-custom-instructions'));
+  assert.ok(!buildArgs(input(), {}).includes('--no-custom-instructions'));
 });

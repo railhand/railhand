@@ -96,14 +96,14 @@ describe('complete, refused', () => {
     assert.deepEqual(directory.binds, [SERVICE_DN]);
   });
 
-  test('an empty password never reaches the directory', async () => {
+  test('TC-1923 an empty password never reaches the directory', async () => {
     const { provider, directory } = await setup();
     const result = await failure(provider.complete(form('alice', ''), {}));
     assert.equal(result.kind, 'permanent');
     assert.equal(directory.connections, 0);
   });
 
-  test('bad input is refused before any call: empty name, control characters, very long values, missing fields', async () => {
+  test('TC-1923 bad input is refused before any call: empty name, control characters, very long values, missing fields', async () => {
     const { provider, directory } = await setup();
     for (const request of [form('', 'secret-1'), form('   ', 'secret-1'), form('al\u0000ice', 'secret-1'), form('a'.repeat(300), 'secret-1'), form('alice', 'p'.repeat(2000))]) {
       assert.equal((await failure(provider.complete(request, {}))).kind, 'permanent');
@@ -112,7 +112,7 @@ describe('complete, refused', () => {
     assert.equal(directory.connections, 0);
   });
 
-  test('two users with the same name give a refusal and no user bind', async () => {
+  test('TC-1925 two users with the same name give a refusal and no user bind', async () => {
     const directory = sampleDirectory();
     directory.users.push({ ...BOB, uid: 'alice', dn: 'uid=alice,ou=other,dc=yourcompany,dc=example' });
     const { provider } = await setup({}, directory);
@@ -131,7 +131,7 @@ describe('complete, refused', () => {
 });
 
 describe('complete, problems of the directory', () => {
-  test('a refused service account is a permanent setup error and does not count as a failed login', async () => {
+  test('TC-1924 a refused service account is a permanent setup error and does not count as a failed login', async () => {
     const directory = sampleDirectory();
     directory.serviceAccepted = false;
     const { provider } = await setup({}, directory);
@@ -142,7 +142,7 @@ describe('complete, problems of the directory', () => {
     assert.equal(directory.closed, directory.connections);
   });
 
-  test('a directory that cannot be reached is a transient error and does not count as a failed login', async () => {
+  test('TC-1924 a directory that cannot be reached is a transient error and does not count as a failed login', async () => {
     const directory = sampleDirectory();
     directory.failConnect = new Error('connect ECONNREFUSED');
     const { provider, ctx } = await setup({}, directory);
@@ -161,7 +161,7 @@ describe('complete, problems of the directory', () => {
     assert.equal(result.message, 'The login service is not set up correctly');
   });
 
-  test('a search that the directory refuses is a setup error and does not count as a failed login', async () => {
+  test('TC-1924 a search that the directory refuses is a setup error and does not count as a failed login', async () => {
     const directory = sampleDirectory();
     const base = directory.connect;
     directory.connect = () => ({ ...base(), search: () => Promise.reject(new SearchRefusedError()) });
@@ -192,7 +192,7 @@ describe('complete, problems of the directory', () => {
     assert.equal(closed, 1);
   });
 
-  test('a failed group search after a good password is a transient error', async () => {
+  test('TC-1925 a failed group search after a good password is a transient error', async () => {
     const directory = sampleDirectory();
     const base = directory.connect;
     directory.connect = () => {
@@ -262,7 +262,7 @@ describe('complete, groupFilter without placeholder (AND form)', () => {
 });
 
 describe('complete, edge cases of the directory', () => {
-  test('a search that has too many users is a refusal and no user bind', async () => {
+  test('TC-1925 a search that has too many users is a refusal and no user bind', async () => {
     const directory = sampleDirectory();
     const base = directory.connect;
     directory.connect = () => ({ ...base(), search: () => Promise.reject(new TooManyEntriesError()) });

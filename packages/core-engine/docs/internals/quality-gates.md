@@ -61,14 +61,14 @@ These facts about the runner are important:
 A `GateResult` has the status, the command, the exit code, the duration, a log excerpt and a reason. The status of a gate is the worst status of its checks, in this order: `ERROR`, `FAILED`, `NOT_VERIFIED`, `PASSED`.
 
 - `NOT_VERIFIED` means that the engine could not check, for example because the profile has no command. It never blocks, and the report shows it as a warning.
-- `ERROR` means that the tool itself failed. It goes to the Team Lead as kind `transient` and never to a fix agent.
+- `ERROR` means that the tool itself failed. It goes to the Team Lead as kind `transient` and never to a fix agent. A failed review run keeps the kind and the system of the agent error, so a rate limit waits and a login problem blocks.
 - `FAILED` starts a fix round.
 
 The function `afterGates(results, gateRounds, maxFixRounds)` in `rounds.ts` turns the results into one verdict: `CONTINUE`, `FIXING`, `BLOCKED` or `LEAD`. The function `loopDecision` compares a loop counter with `limits.maxFixRounds`. The bot comment loop is the one loop that does not block at the limit. It continues to `HUMAN_REVIEW`.
 
 ## The diff
 
-`collectDiff` in `diff.ts` finds the merge base with `git merge-base` and reads `git diff -U0 -M` against it. It adds the untracked files as added files. An untracked file over 1,000,000 bytes is not in the diff text, but its lines count for `gates.maxDiffLines`. The git call uses fixed prefixes, `--text`, no external diff driver and no text conversion, so an attribute of the repository cannot hide a file.
+`collectDiff` in `diff.ts` finds the merge base with `git merge-base` and reads `git diff -U0 -M` against it. It adds the untracked files as added files. An untracked file over 1,000,000 bytes is not in the diff text, but the gates still read it and count its lines for `gates.maxDiffLines`. They keep the lines of these files up to 50 MB and 100,000 lines for all of them together. A file above a limit is marked `unread`, and a check that needs its lines does not pass. The git call uses fixed prefixes, `--text`, no external diff driver and no text conversion, so an attribute of the repository cannot hide a file.
 
 A path in a diff header can be quoted. `diff-paths.ts` is the only reader of these paths. A header that it cannot read makes `collectDiff` reject. Then Gate 5 is `ERROR`, so a changed file never escapes the checks.
 
@@ -76,23 +76,23 @@ A path in a diff header can be quoted. `diff-paths.ts` is the only reader of the
 
 - In `fix` mode the gate runs `fastTest` once for each changed module. The modules come from the optional `modules` list of `profile.md`. In `pre-pr` mode it runs `fullCheck` once.
 - Before the gate runs, the engine deletes the coverage report and the test result folders of the profile. It refuses a path outside the checkout, under `.git`, or with tracked files. It also refuses a path in a submodule or another git repository below the checkout root, because `git ls-files` of the checkout does not list the files there.
-- New code coverage is the covered added lines divided by the coverable added lines. A `CoverageReader` of the module for the report format gives the model. A changed file can be missing in the report although the report has its extension. Then coverage and CRAP are `NOT_VERIFIED` when nothing failed, and the reason names the file. Test files, deleted files, `generatedPaths`, `package-info.java` and `module-info.java` do not count.
+- New code coverage is the covered added lines divided by the coverable added lines. A `CoverageReader` of the module for the report format gives the model. A changed file can be missing in the report although the report has its extension. Then coverage and CRAP are `NOT_VERIFIED` when nothing failed, and the reason names the file. The same happens for a new file of such a type that is too large to keep its lines. Test files, deleted files, `generatedPaths`, `package-info.java` and `module-info.java` do not count.
 - The CRAP score is `CC² × (1 − coverage)³ + CC` for each method that overlaps an added line. The report lists the methods over `gates.maxCrap`, the highest first.
 
 ## Gate 5, safety
 
 `checkSafety` in `safety.ts` is a pure function over the diff, the profile and the plan. `runGate5` adds the secret scan. The checks are:
 
-1. The diff size against `gates.maxDiffLines`.
+1. The diff size against `gates.maxDiffLines`. A NUL byte takes no source or test file out of it. Only a new file that git does not track, with a NUL byte and a binary name, counts 0 lines.
 2. A change under `.github/`, in `protectedPaths`, in a path of `overrides.md` or in a generated folder.
-3. A deleted test file, fewer test cases in a file, or a new skip marker. The patterns per language are in `test-patterns.yaml`. A test that is turned into a comment counts as removed.
+3. A deleted test file, fewer test cases in a file, or a new skip marker. The patterns per language are in `test-patterns.yaml`. A test that is turned into a comment counts as removed, also when only the start and the end of a block comment are new. For this `comments.ts` removes the comments from the old and the new text of each changed test file, and `test-sources.ts` reads these texts together with the diff. The reader takes one pass over a text: a test file of a reviewed pull request can be made to be slow, and the reader blocks the process.
 4. A new dependency in a build or lock file. Then `commands.licenses` runs.
 5. A changed file that is not in the `touches` list of the plan. A file that belongs to another running part adds a dependency.
 6. A secret in the diff. `gitleaks stdin` scans the text, and `gitleaks dir` scans binary files in a temp folder.
 
 The rules of `gitleaks` come from the `.gitleaks.toml` of the merge base, never from the checkout, because the agent can write that file. For the same reason a `gitleaks:allow` comment does not hide a secret (`--ignore-gitleaks-allow`). To allow a test value, add it to the allowlist in `.gitleaks.toml` of the base branch. The report never holds the secret.
 
-The matcher for paths is `glob.ts`. It supports `*`, `**`, `?` and `{a,b}`. A pattern that is too long or has too many options matches every path, which is the careful answer.
+The matcher for paths is `glob.ts`. It supports `*`, `**`, `?` and `{a,b}`. A pattern that is too long or has too many options matches every path, which is the careful answer. Where a match allows a change (`touches`) or hides a file from the coverage (`generatedPaths`), such a pattern matches nothing.
 
 ## Gates 0, 1 and 6
 

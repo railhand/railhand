@@ -98,3 +98,16 @@ test('the check of a changed file gives the loaded config of the same start, wit
   assert.ok(!wrong.ok);
   assert.match(wrong.error.map((error) => error.path).join(), /markdown\.nope/);
 });
+
+test('TC-288 WHEN two content packs have the same preset ID, the first pack in the plugin order wins', async (t) => {
+  const root = await tempDir(t);
+  const plugins = `${root}/plugins`;
+  for (const [folder, name] of [['z-folder', 'a-pack'], ['a-folder', 'b-pack']] as const) {
+    await writePlugin(plugins, folder, { name, manifest: { kind: 'content-pack', coreApi: 1 }, files: { 'presets/team.yaml': `extraContext: from ${name}\n` } });
+  }
+  await write(`${root}/c.yaml`, `extends: team\nplugins: { dir: ${plugins} }\n`);
+  const result = await prepareStart({ args: ['--config', `${root}/c.yaml`], env: {}, platform: process.platform, home: root });
+  assert.ok(result.ok, result.ok ? '' : result.error.join('\n'));
+  // The order is by package name, not by folder name.
+  assert.equal(result.value.loaded.config.extraContext, 'from a-pack');
+});

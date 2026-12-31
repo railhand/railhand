@@ -12,7 +12,7 @@ async function unknownFlags(ctx: Pick<ModuleContext, 'exec'>, command: string, b
   }
 }
 
-/** The checks of `doctor` (AC-1307.2 and A-04). It writes nothing and starts no model run. */
+/** The checks of `doctor` (AC-1307.6 and A-04). It writes nothing and starts no model run. */
 export async function checkCursorCli(ctx: Pick<ModuleContext, 'exec'>, block: CursorCliBlock): Promise<CheckResult> {
   const problems: string[] = [];
   let version = 'unknown';

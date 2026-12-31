@@ -80,7 +80,7 @@ describe('notify dispatcher', () => {
   });
 });
 
-test('AC-804.3 every notifier gets a masked notification, the console too', async () => {
+test('TC-1610 AC-804.3 every notifier gets a masked notification, the console too', async () => {
   const masker = new Masker();
   masker.register('very-secret-value-123');
   const consoleNotifier = new FakeNotifier('console');

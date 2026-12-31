@@ -10,7 +10,7 @@ function invalidXmlChars(text: string): string[] {
   });
 }
 
-test('control characters that XML does not allow are removed from text, ANSI colours and code blocks', () => {
+test('TC-1811 control characters that XML does not allow are removed from text, ANSI colours and code blocks', () => {
   const markdown = 'a\u0001b \u001b[31mred\u001b[0m \u0000\u0008\u000b\u000c\u000e\u001f end\ttab\n\n```\nx\u001b[31my \u0001 ]]> z\n```\n\n`in\u0002line`';
   const xml = markdownToStorage(markdown);
   assert.deepEqual(invalidXmlChars(xml), []);
@@ -19,14 +19,14 @@ test('control characters that XML does not allow are removed from text, ANSI col
   assert.match(xml, /<code>inline<\/code>/);
 });
 
-test('control characters are removed from the text of a mermaid macro and a heading too', () => {
+test('TC-1811 control characters are removed from the text of a mermaid macro and a heading too', () => {
   const xml = markdownToStorage('# T\u0003itle\n\n```mermaid\ngraph\u001b TD\n```', { mermaidMacro: 'mermaid-macro' });
   assert.deepEqual(invalidXmlChars(xml), []);
   assert.match(xml, /<h1>Title<\/h1>/);
   assert.match(xml, /<!\[CDATA\[graph TD\]\]>/);
 });
 
-test('the macro name and the parameters of a macro are escaped like other storage text', () => {
+test('TC-1811 the macro name and the parameters of a macro are escaped like other storage text', () => {
   const xml = markdownToStorage('```mermaid\ngraph TD\n```', { mermaidMacro: 'm"><x a="1' });
   assert.match(xml, /^<ac:structured-macro ac:name="m&quot;&gt;&lt;x a=&quot;1" ac:schema-version="1">/);
   assert.doesNotMatch(xml, /<x /);
@@ -36,7 +36,7 @@ test('the macro name and the parameters of a macro are escaped like other storag
 
 const UNSAFE_TARGET = /(href|ri:value)="[^"]*(javascript|data|vbscript):/i;
 
-test('AC-1806.3 a link or an image with an unsafe scheme is written as text only, in every Markdown form', () => {
+test('TC-1811 AC-1806.3 a link or an image with an unsafe scheme is written as text only, in every Markdown form', () => {
   const cases: Record<string, string> = {
     'angle bracket URL with a tab': '[a](<java\tscript:alert(1)>)',
     'angle bracket URL': '[a](<javascript:alert(1)>)',
@@ -56,7 +56,7 @@ test('AC-1806.3 a link or an image with an unsafe scheme is written as text only
   }
 });
 
-test('AC-1806.3 a link with a safe scheme or no scheme keeps its anchor and a quote in the URL cannot leave the attribute', () => {
+test('TC-1811 AC-1806.3 a link with a safe scheme or no scheme keeps its anchor and a quote in the URL cannot leave the attribute', () => {
   const xml = markdownToStorage('[web](https://x.example/) [mail](MAILTO:a@b.example) [up](#top) [q](http://x.example/"onmouseover="alert(1))');
   assert.match(xml, /<a href="https:\/\/x\.example\/">web<\/a>/);
   assert.match(xml, /<a href="MAILTO:a@b\.example">mail<\/a>/);

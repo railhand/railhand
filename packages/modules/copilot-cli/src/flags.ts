@@ -22,6 +22,7 @@ function sampleInput(toolProfile: ToolProfile): AgentRunInput {
     toolProfile,
     model: 'sample-model',
     effort: 'low',
+    untrustedCheckout: true,
     maxTurns: 1,
     maxCostUsd: 1,
     timeoutMs: 1000,

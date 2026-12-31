@@ -80,7 +80,7 @@ test('TC-803 many parallel starts: exactly one gets the lock', async (t) => {
   }
 });
 
-test('a lock with the own PID that an earlier process left is taken over and reported as stale', async (t) => {
+test('TC-804 a lock with the own PID that an earlier process left is taken over and reported as stale', async (t) => {
   // After a crash in a container the new process often has the PID of the old one, for example 1.
   const workDir = await tempDir(t);
   const old = { schemaVersion: 1, pid: process.pid, startedAt: '2026-10-28T08:00:00.000Z', heartbeatAt: '2026-10-28T09:30:00.000Z' };

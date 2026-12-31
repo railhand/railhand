@@ -1,6 +1,7 @@
 import { checkAllowedDeps } from './allowed-deps.ts';
 import { checkBlockedWords } from './blocked-words.ts';
 import { checkDocsRepo } from './check-docs.ts';
+import { checkSpecRefs } from './check-spec-refs.ts';
 import { checkTcIds } from './check-tc-ids.ts';
 import { printResult, rootFromArgs } from './lib/cli.ts';
 import type { Check, CheckResult, Log } from './lib/types.ts';
@@ -16,6 +17,7 @@ const CHECKS: readonly (readonly [string, Check])[] = [
   ['long-strings', checkLongStrings],
   ['check-tc-ids', checkTcIds],
   ['docs', checkDocsRepo],
+  ['check-spec-refs', checkSpecRefs],
 ];
 
 async function runSafely(name: string, check: Check, root: string, env: NodeJS.ProcessEnv): Promise<CheckResult> {
@@ -27,7 +29,7 @@ async function runSafely(name: string, check: Check, root: string, env: NodeJS.P
 }
 
 /**
- * Gate G-04: runs `blocked-words`, `package-docs`, `allowed-deps`, `long-strings`, `check-tc-ids` and `docs`.
+ * Gate G-04: runs `blocked-words`, `package-docs`, `allowed-deps`, `long-strings`, `check-tc-ids`, `docs` and `check-spec-refs`.
  * Options: `--root <folder>`. Exit code 0 when all checks have no finding, 1 otherwise.
  */
 export async function main(argv: string[], env: NodeJS.ProcessEnv, log: Log): Promise<number> {

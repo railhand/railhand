@@ -174,6 +174,11 @@ test('TC-902 a runner whose scripted run does not complete fails the contract', 
   await runContractCase(() => fixedRunner(() => 'completed'), scripted);
 });
 
+test('TC-909 a runner whose scripted run crashes fails the contract', async () => {
+  const scripted = find(agentRunnerContractCases(), 'a scripted run runs to its end');
+  await assert.rejects(runContractCase(() => fixedRunner(() => 'crashed'), scripted), /must complete/);
+});
+
 test('TC-902 a runner that ignores an aborted signal fails the contract', async () => {
   const aborted = find(agentRunnerContractCases(), 'aborted signal');
   await assert.rejects(runContractCase(() => fixedRunner(() => 'completed'), aborted), /aborted/);

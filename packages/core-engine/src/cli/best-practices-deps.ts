@@ -18,7 +18,7 @@ export function libraryDirOf(config: Config): string | undefined {
   return typeof dir === 'string' && dir !== '' ? dir : undefined;
 }
 
-/** The dependencies of the `best-practices` commands. The agent runs write their logs below `baseDir`, never into the work folder (AC-510.4). */
+/** The dependencies of the `best-practices` commands. The run folders of the agent runs are below `baseDir`, never in the work folder (AC-510.4). */
 export function bestPracticesDeps(ctx: CliContext, runtime: Runtime, baseDir: string, signal?: AbortSignal): BestPracticesCommandDeps {
   const { engine } = runtime.orch;
   const libraryDir = libraryDirOf(runtime.config);

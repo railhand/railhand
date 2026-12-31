@@ -40,6 +40,15 @@ test('TC-1207 status states map to a conclusion', async (t) => {
   assert.ok(checks.every((check) => check.status === 'completed'));
 });
 
+test('TC-1207 a conclusion that the module does not know is neutral', async (t) => {
+  const run = { id: 1, name: 'build', status: 'completed', conclusion: 'a-new-value' };
+  const { host } = await makeHost(t, [
+    { method: 'GET', path: `${REPO_PATH}/commits/s/check-runs`, json: { total_count: 1, check_runs: [run] } },
+    { method: 'GET', path: `${REPO_PATH}/commits/s/status`, json: { statuses: [] } },
+  ]);
+  assert.equal((await host.listChecks(REPO, 's'))[0]?.conclusion, 'neutral');
+});
+
 test('TC-1207 readCheckLog returns the last lines of a GitHub Actions job log', async (t) => {
   const log = Array.from({ length: 500 }, (_unused, index) => `line ${String(index + 1)}`).join('\n');
   const { host, server } = await makeHost(t, [{ method: 'GET', path: `${REPO_PATH}/actions/jobs/4/logs`, body: log }, ...checkRoutes]);
@@ -63,7 +72,7 @@ test('TC-1207 readCheckLog gives an empty text for other CI systems and for logs
   assert.equal(await host.readCheckLog(REPO, run, 50), '');
 });
 
-test('a check run answer without a list is a permanent error and not a TypeError', async (t) => {
+test('TC-1218 a check run answer without a list is a permanent error and not a TypeError', async (t) => {
   const { host } = await makeHost(t, [
     { method: 'GET', path: `${REPO_PATH}/commits/s/check-runs`, json: { message: 'odd' } },
     { method: 'GET', path: `${REPO_PATH}/commits/s/status`, json: { statuses: [] } },
@@ -71,7 +80,7 @@ test('a check run answer without a list is a permanent error and not a TypeError
   await assert.rejects(host.listChecks(REPO, 's'), (error: Error & { kind?: string }) => error.kind === 'permanent' && error.message.includes('not a list'));
 });
 
-test('an answer that is not JSON is a permanent error and not a SyntaxError', async (t) => {
+test('TC-1218 an answer that is not JSON is a permanent error and not a SyntaxError', async (t) => {
   const { host } = await makeHost(t, [
     { method: 'GET', path: `${REPO_PATH}/commits/s/check-runs`, body: '<html>proxy</html>' },
     { method: 'GET', path: `${REPO_PATH}/commits/s/status`, json: { statuses: [] } },

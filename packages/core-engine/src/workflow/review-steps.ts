@@ -56,13 +56,13 @@ function doneCore(posted: ReviewPostedDone): string {
   return `Review done: ${renderCounts(posted.counts)}.${earlier} Review: ${posted.url}`;
 }
 
-/** Posts the message, tells the people and sets `REVIEWED`. All outcomes of the review are used (AC-320.7). The place of the notice is the review link, else the pull request. */
+/** Posts the message, tells the owner and sets `REVIEWED`. All outcomes of the review are used (AC-320.7). The place of the notice is the review link, else the pull request. */
 function finish(ctx: StepContext, text: string, reason: string, reviewUrl?: string): Action[] {
   const { record } = ctx;
   const id = marker(record.key, 'review-done', record.history.length);
   const url = reviewUrl ?? record.pullRequestUrl;
   const place = url === undefined ? { whereRef: 'story' as const } : { where: url };
-  const notice = { title: `Review of ${record.key} is done`, action: 'Read the review on the pull request', report: text, ...place };
+  const notice = { title: `Review of ${record.key} is done`, action: 'Read the review on the pull request', report: text, ownerOnly: true, ...place };
   return [
     { kind: 'post-message', storyKey: record.key, message: { marker: id, body: text }, idempotencyKey: id },
     notify(ctx, 'story-ready', `${id}:notify`, notice),

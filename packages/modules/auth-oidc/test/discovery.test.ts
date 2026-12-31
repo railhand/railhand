@@ -5,7 +5,7 @@ import { OidcAuthProvider, OidcBlockSchema } from '../src/index.ts';
 import { CLIENT_ID, FakeOidc, REDIRECT, SECRET_ENV } from './fake-oidc.ts';
 import { login, setup } from './helpers.ts';
 
-test('the discovery issuer must equal oidc.issuer', async (t) => {
+test('TC-1901 the discovery issuer must equal oidc.issuer', async (t) => {
   const oidc = await FakeOidc.start(t);
   oidc.discovery = { issuer: 'https://evil.example' };
   const s = await setup(oidc);
@@ -30,7 +30,7 @@ test('an endpoint with plain http on a real host is refused', async (t) => {
   assert.match(error.message, /https/);
 });
 
-test('a provider that supports PKCE methods without S256 is refused', async (t) => {
+test('TC-1901 a provider that supports PKCE methods without S256 is refused', async (t) => {
   const oidc = await FakeOidc.start(t);
   oidc.discovery = { code_challenge_methods_supported: ['plain'] };
   const s = await setup(oidc);
@@ -38,7 +38,7 @@ test('a provider that supports PKCE methods without S256 is refused', async (t) 
   assert.match(error.message, /S256/);
 });
 
-test('the discovery document is read again after one hour', async (t) => {
+test('TC-1903 the discovery document is read again after one hour', async (t) => {
   const oidc = await FakeOidc.start(t);
   const s = await setup(oidc);
   await s.provider.begin();
@@ -77,7 +77,7 @@ test('service mode refuses a plain http endpoint of the discovery document, also
   }
 });
 
-test('redirects of the provider are not followed', async (t) => {
+test('TC-1901 redirects of the provider are not followed', async (t) => {
   const oidc = await FakeOidc.start(t);
   oidc.server.addRoute({ method: 'GET', path: '/moved', status: 302, headers: { location: `${oidc.issuer}/jwks` } });
   oidc.discovery = { jwks_uri: `${oidc.issuer}/moved` };

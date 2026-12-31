@@ -1,12 +1,14 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { OrchError } from '@railhand/core-api';
-import type { Prompt } from '@railhand/core-api';
+import type { Prompt, Role } from '@railhand/core-api';
 import { sha256Text } from '../prompts/front-matter.ts';
 import { renderPromptDocument } from '../prompts/render.ts';
 import type { PromptSkill } from '../prompts/render.ts';
 import { copyRunSkills } from '../prompts/run-skills.ts';
+import type { CoreConfig } from '../config/core-schema.ts';
 import { isLocalRole } from '../local-model/config.ts';
+import type { LocalModelProbe } from '../local-model/probe.ts';
 import { resolveRoleModel } from '../local-model/resolve.ts';
 import { resolveRole, roleModelChain, runSkillNames } from '../prompts/roles.ts';
 import type { ResolvedRole } from '../prompts/roles.ts';
@@ -24,17 +26,24 @@ export function isLocalRun(services: Pick<RunServices, 'deps'>, roleId: string):
   return services.deps.local !== undefined && isLocalRole(services.deps.config.localModel, roleId);
 }
 
+/**
+ * A role file with the config applied (AC-604.1), as a run gets it. `probe` is the answer of the local server, or
+ * `undefined` for a setup without a local model. `doctor` uses it too, so it cannot show another value than a run has.
+ */
+export function effectiveRole(file: Role, config: Pick<CoreConfig, 'agent' | 'roles' | 'localModel'>, probe: LocalModelProbe | undefined): ResolvedRole {
+  const defaults = { model: config.agent.model, effort: config.agent.effort };
+  const role = resolveRole(file, config.roles[file.id], defaults);
+  if (probe === undefined || config.localModel === undefined || !isLocalRole(config.localModel, file.id)) return role;
+  // With a local model the role always has a served model. The word `default` does not stop the search (AC-219.2).
+  const found = resolveRoleModel(roleModelChain(file, config.roles[file.id], defaults), config.localModel, probe);
+  if ('error' in found) throw new OrchError('permanent', found.error.message, { system: 'engine' });
+  return { ...role, model: found.model };
+}
+
 /** The role of a prompt with the config applied (AC-604.1). */
 export function roleOf(services: Pick<RunServices, 'store' | 'deps'>, prompt: Prompt): ResolvedRole {
   const { config, local } = services.deps;
-  const file = services.store.role(prompt.role);
-  const defaults = { model: config.agent.model, effort: config.agent.effort };
-  const role = resolveRole(file, config.roles[prompt.role], defaults);
-  if (!isLocalRun(services, prompt.role) || local === undefined || config.localModel === undefined) return role;
-  // With a local model the role always has a served model. The word `default` does not stop the search (AC-219.2).
-  const found = resolveRoleModel(roleModelChain(file, config.roles[prompt.role], defaults), config.localModel, local.probe);
-  if ('error' in found) throw new OrchError('permanent', found.error.message, { system: 'engine' });
-  return { ...role, model: found.model };
+  return effectiveRole(services.store.role(prompt.role), config, local?.probe);
 }
 
 /** The text of `extraContext`: the config value and the value of the unit. */

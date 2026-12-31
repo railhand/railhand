@@ -2,6 +2,7 @@ import { OrchError } from '@railhand/core-api';
 import type { PartRecord } from '@railhand/core-api';
 import { homedir } from 'node:os';
 import { matchesAny } from '../gates/glob.ts';
+import { budgetMarker } from '../lead/health.ts';
 import { readRunLog } from '../log/run-log.ts';
 import { runStatsOfEvents } from '../log/run-stats.ts';
 import { usageOfEvents } from '../log/usage.ts';
@@ -48,6 +49,8 @@ async function addLabels(ctx: ExecContext, env: PartEnv, number: number, autonom
   if (labels.length > 0) await env.host.addLabels(env.repo, number, labels);
 }
 
+const BUDGET_NOT_VERIFIED = 'The agent module reports no cost, so the story cost limit is NOT_VERIFIED.';
+
 /**
  * Opens a draft pull request, or updates the one that exists for the branch (AC-312.2). The code host is asked first, so a retry
  * after a crash opens no second pull request. The body has the description, the links and the gate report, and no tool mark (AC-312.3).
@@ -71,7 +74,13 @@ export async function openOrUpdatePr(ctx: ExecContext, action: OpenOrUpdatePrAct
     ...(usage === undefined ? {} : { usage }),
     ...(runStats === undefined ? {} : { runStats }),
     reports: await readReports(env.subTaskDir),
-    warnings: [...warnings, ...(await readKnowledgeWarnings(ctx.paths.storyDir(action.storyKey))), ...(await readKnowledgeChanges(ctx.paths.storyDir(action.storyKey)))],
+    warnings: [
+      ...warnings,
+      ...(await readKnowledgeWarnings(ctx.paths.storyDir(action.storyKey))),
+      ...(await readKnowledgeChanges(ctx.paths.storyDir(action.storyKey))),
+      // The cost check before a unit leaves this mark, so the person who reads the pull request knows the limit was not checked (AC-412.1).
+      ...(env.record.handled.commentIds.includes(budgetMarker(action.storyKey)) ? [BUDGET_NOT_VERIFIED] : []),
+    ],
     openComments: action.openComments,
     description: text.body,
     links: await linksOf(ctx, env),

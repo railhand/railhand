@@ -62,7 +62,7 @@ export interface AgentRunInput {
    * silent for a long time. A module that cannot see tool calls in its output does not call it.
    */
   onToolState?(running: boolean): void;
-  /** The local server of the run. Set for every run while the config block `localModel` is set, and then `model` is set too. */
+  /** The local server of the run. Set only for a run of a local role (every run without `localModel.roles`, D-101), and then `model` is set too. */
   localModel?: LocalModelTarget;
 }
 

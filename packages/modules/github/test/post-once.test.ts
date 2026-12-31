@@ -8,7 +8,7 @@ const REPLIES = `${PULLS}/7/comments/501/replies`;
 const threadRoute = graphqlRoute({ 'node(id:': () => ({ json: { data: { node: { comments: { nodes: [{ databaseId: 501 }] } } } } }) });
 const transient = (error: Error & { kind?: string }): boolean => error.kind === 'transient';
 
-test('a review that gets a 502 is sent once and the error is transient', async (t) => {
+test('TC-1217 a review that gets a 502 is sent once and the error is transient', async (t) => {
   const { host, server, ctx } = await makeHost(t, [{ method: 'POST', path: REVIEWS, status: 502, json: {} }]);
   const seen = watchRetries(ctx);
   await assert.rejects(host.createReview(REPO, 7, { body: 'x', comments: [], commitSha: 's' }), transient);
@@ -16,7 +16,7 @@ test('a review that gets a 502 is sent once and the error is transient', async (
   assert.equal(seen.get(`POST ${REVIEWS}`), 0);
 });
 
-test('a reply to a thread is sent once and the error is transient', async (t) => {
+test('TC-1217 a reply to a thread is sent once and the error is transient', async (t) => {
   const { host, server, ctx } = await makeHost(t, [threadRoute, { method: 'POST', path: REPLIES, status: 502, json: {} }]);
   const seen = watchRetries(ctx);
   await assert.rejects(host.replyToThread(REPO, 7, 'PRRT_1', 'Done.'), transient);
@@ -24,7 +24,7 @@ test('a reply to a thread is sent once and the error is transient', async (t) =>
   assert.equal(seen.get(`POST ${REPLIES}`), 0);
 });
 
-test('a pull request that gets a 502 is created once and the error is transient', async (t) => {
+test('TC-1217 a pull request that gets a 502 is created once and the error is transient', async (t) => {
   const { host, server, ctx } = await makeHost(t, [{ method: 'POST', path: PULLS, status: 502, json: {} }]);
   const seen = watchRetries(ctx);
   await assert.rejects(host.openDraftPullRequest(REPO, { title: 'T', body: 'B', head: 'proj-12-part-1', base: 'main' }), transient);
@@ -32,7 +32,7 @@ test('a pull request that gets a 502 is created once and the error is transient'
   assert.equal(seen.get(`POST ${PULLS}`), 0);
 });
 
-test('a 422 answer for a pull request that already exists gives the open pull request', async (t) => {
+test('TC-1217 a 422 answer for a pull request that already exists gives the open pull request', async (t) => {
   const { host } = await makeHost(t, [
     { method: 'POST', path: PULLS, status: 422, json: { message: 'Validation Failed' } },
     fixtureRoute('GET', PULLS, 'pulls-list.json', { query: { head: 'yourcompany-oss:proj-12-part-1', state: 'open' } }),
@@ -41,7 +41,7 @@ test('a 422 answer for a pull request that already exists gives the open pull re
   assert.equal(pull.headBranch, 'proj-12-part-1');
 });
 
-test('a 422 answer without an open pull request for the branch stays an error', async (t) => {
+test('TC-1217 a 422 answer without an open pull request for the branch stays an error', async (t) => {
   const { host } = await makeHost(t, [
     { method: 'POST', path: PULLS, status: 422, fixture: fixture('review-422.json') },
     { method: 'GET', path: PULLS, json: [] },

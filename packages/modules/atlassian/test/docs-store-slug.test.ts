@@ -4,7 +4,7 @@ import { buildSpecFiles } from '@railhand/core-testkit';
 import { FakeConfluence } from './fake-confluence.ts';
 import { makeDocs } from './confluence.test.ts';
 
-test('the Confluence docs store refuses a part slug that is not a plain name and creates no page', async (t) => {
+test('TC-1813 the Confluence docs store refuses a part slug that is not a plain name and creates no page', async (t) => {
   const fake = new FakeConfluence();
   const { docs } = await makeDocs(t, fake);
   for (const slug of ['x/../../escape', '../x', '/abs', 'a b']) {

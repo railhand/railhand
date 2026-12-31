@@ -41,7 +41,7 @@ test('TC-624 safeGit keeps the certificate check on for a URL key of the global 
   }
 });
 
-test('safeGit does not use a proxy or a CA of the repository config and keeps those of the developer', async (t) => {
+test('TC-649 safeGit does not use a proxy or a CA of the repository config and keeps those of the developer', async (t) => {
   const repo = await withGlobal(t, `[http]\n\tproxy = ${COMPANY}\n\tsslCAInfo = /company/ca.pem\n`);
   for (const key of ['http.proxy', `${URL_KEY}.proxy`, 'remote.origin.proxy']) await repo.set(key, 'http://127.0.0.1:9');
   for (const key of ['http.sslCAInfo', `${URL_KEY}.sslCAInfo`]) await repo.set(key, '/agent/ca.pem');
@@ -50,7 +50,7 @@ test('safeGit does not use a proxy or a CA of the repository config and keeps th
   assert.equal(await repo.read('--get-urlmatch', 'http.sslCAInfo', ORIGIN), '/company/ca.pem');
 });
 
-test('safeGit empties a proxy or a CA key of the repository when the developer has none, and keeps a URL proxy of the developer', async (t) => {
+test('TC-649 safeGit empties a proxy or a CA key of the repository when the developer has none, and keeps a URL proxy of the developer', async (t) => {
   const repo = await withGlobal(t, `[http "https://github.yourcompany.example/"]\n\tproxy = ${COMPANY}\n`);
   for (const key of ['http.proxy', 'http.sslCAPath', `${URL_KEY}o.proxy`]) await repo.set(key, 'http://127.0.0.1:9');
   assert.equal(await repo.read('--get-urlmatch', 'http.proxy', 'https://other.yourcompany.example/'), '');

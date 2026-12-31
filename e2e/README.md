@@ -73,7 +73,7 @@ The plugins are loaded through `plugins.dir` of the test config. They are not pa
 
 `fake-agent` (module ID `fake-agent`, config `fakeAgent.scenario: <path>`) replays the scenario file. The position of each queue is saved in `<workDir>/modules/fake-agent/position.json` (AC-902.4), so a restart goes on with the next step.
 
-`fake-github` (code host type `fake-github`, config `fakeGithub.remotes: { owner/name: <bare repository> }`) keeps pull requests, threads and reviews in `<workDir>/modules/fake-github/state.json`, and the code in the bare remote. The state survives a kill. A person (the harness) can edit the file between two runs, for example to merge a pull request or to add a bot review. A file `faults.json` in the same folder makes the next calls fail with a transient error (`{ "failNext": 5, "retryAfterMs": 1000 }`).
+`fake-github` (code host type `fake-github`, config `fakeGithub.remotes: { owner/name: <bare repository> }`) is `FakeCodeHost` of `core-testkit` with a store in a file. So it behaves like the fake of the unit tests (TC-910). It keeps pull requests, threads and reviews in `<workDir>/modules/fake-github/state.json`, and the code in the bare remote. The state survives a kill. A person (the harness) can edit the file between two runs, for example to merge a pull request or to add a bot review. A file `faults.json` in the same folder makes the next calls fail with a transient error (`{ "failNext": 5, "retryAfterMs": 1000 }`).
 
 ## Kill hook (TC-2203)
 
@@ -82,6 +82,8 @@ The executor of core-engine calls `killAfterWrite` (`packages/core-engine/src/ac
 TC-2203 first plays the story of TC-2201 and counts the external writes of each call from the run log. Then, for each call, it sets the variable to 1, 2, 3 and so on until a call ends without a kill, so each action with an `idempotencyKey` is killed once. After each kill the harness starts the call again and plays the story to the end. The end state must be equal to the end state of TC-2201. Four calls are tested at the same time.
 
 The calls before the kill call do the same work for each kill point, so TC-2203 runs them only once for each call (`driveUpTo`). It then keeps a copy of the temp folder (`keepCopy` in `harness/keep-copy.ts`) and starts each kill point from this copy (`finishDrive`). The copy goes back into the same path, because the state files and git hold absolute paths. At the end the test prints the number of kill points of each call.
+
+A failed kill point names the call and the write, and each key of the end state that differs. It also shows how each call ended, the last output of the command, the last events of the run log, and the work folder lock with the process that has its ID (`describeStuck` in `harness/stuck.ts`).
 
 ## Chosen details
 

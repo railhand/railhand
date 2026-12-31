@@ -177,7 +177,7 @@ function afterPrePr(pc: PartContext): Action[] {
   return [commitAction(pc, false), ...state, next];
 }
 
-/** Gates 2 to 5 passed in `fix` mode: the full check comes next. In `pre-pr` mode the work is committed before the review (T-08 note). */
+/** Gates 2 to 5 passed in `fix` mode: the full check comes next. In `pre-pr` mode the work is committed before the review (AC-312.1). */
 function afterPass(pc: PartContext, stage: string): Action[] {
   if (stage === 'gates-fix') return [gatesRun(pc, 'pre-pr')];
   if (stage === 'gates-pre-pr') return afterPrePr(pc);
@@ -185,7 +185,7 @@ function afterPass(pc: PartContext, stage: string): Action[] {
   return deliver(pc, commitAction(pc, true, pc.part.state === 'REBASING'));
 }
 
-/** The Gate 5 conflicts of a gate run. The key of the dependency write uses the round of the run, which does not change when the record is saved (W-M2). */
+/** The Gate 5 conflicts of a gate run. The key of the dependency write uses the round of the run, which does not change when the record is saved. */
 function conflictActions(pc: PartContext, failed: GateReport[], round: number): Action[] | undefined {
   const conflicts = failed.flatMap((report) => report.conflicts ?? []);
   if (conflicts.length === 0) return undefined;

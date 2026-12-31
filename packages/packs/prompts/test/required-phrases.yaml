@@ -1,4 +1,4 @@
-# One phrase per item of AC-2002.2 to AC-2002.9 (prompt-pack spec, TC-2004).
+# One phrase per item of AC-2002.2 to AC-2002.12 (prompt-pack spec, TC-2004).
 # The test checks that each phrase is in its prompt (case and line breaks do not matter).
 # A person reviews this list in the pull request.
 
@@ -55,10 +55,11 @@
 - { prompt: review-spec, ac: AC-2002.4, phrase: 'Do not ask to add `dependsOn` only because two parts change the same file' }
 - { prompt: review-spec, ac: AC-2002.4, phrase: 'An unneeded `dependsOn` or a missing real code dependency is a `HIGH` finding' }
 
-# AC-2002.2 write-plan, review-plan, fix-plan (no generated or git-ignored files in touches)
-- { prompt: write-plan, ac: AC-2002.2, phrase: 'Never list generated or git-ignored files' }
-- { prompt: review-plan, ac: AC-2002.6, phrase: 'generated or git-ignored file in `touches` is a `HIGH` finding' }
-- { prompt: fix-plan, ac: AC-2002.2, phrase: 'Never list generated or git-ignored files' }
+# AC-2002.10 write-plan, review-plan, fix-plan (every tracked file and no generated or git-ignored file in touches)
+- { prompt: write-plan, ac: AC-2002.10, phrase: 'every tracked file the task creates or edits in git' }
+- { prompt: write-plan, ac: AC-2002.10, phrase: 'Never list generated or git-ignored files' }
+- { prompt: review-plan, ac: AC-2002.10, phrase: 'generated or git-ignored file in `touches` is a `HIGH` finding' }
+- { prompt: fix-plan, ac: AC-2002.10, phrase: 'Never list generated or git-ignored files' }
 
 # AC-2002.2 fix-spec (aligned with write-spec)
 - { prompt: fix-spec, ac: AC-2002.2, phrase: 'as a Markdown heading with the exact name' }
@@ -109,22 +110,22 @@
 - { prompt: update-best-practices, ac: AC-2002.9, phrase: '`common.md` at most about 12 KB, a line file at most about 8 KB' }
 - { prompt: update-best-practices, ac: AC-2002.9, phrase: 'Never reuse the ID of a removed rule, and never change the topic of a rule ID' }
 
-# resolve-conflicts (validation M-2, listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9) (the sides of a rebase)
-- { prompt: resolve-conflicts, ac: AC-2002.2, phrase: 'The block between `<<<<<<< HEAD` and `=======` is the newest default branch' }
-- { prompt: resolve-conflicts, ac: AC-2002.2, phrase: 'is the commit of the part that the rebase replays now' }
+# AC-2002.5 resolve-conflicts (the sides of a rebase)
+- { prompt: resolve-conflicts, ac: AC-2002.5, phrase: 'The block between `<<<<<<< HEAD` and `=======` is the newest default branch' }
+- { prompt: resolve-conflicts, ac: AC-2002.5, phrase: 'is the commit of the part that the rebase replays now' }
 
-# FR-808 related repositories, listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9 (the two prompts say what the engine gives)
+# FR-808 related repositories (the two prompts say what the engine gives)
 - { prompt: write-spec, ac: AC-2002.2, phrase: '`related/<name>/README.md` and `related/<name>/files.txt`' }
 - { prompt: write-spec, ac: AC-2002.2, phrase: 'cut at a size limit' }
-- { prompt: analyze-requirements, ac: AC-2002.2, phrase: '`related/<name>/README.md` and `related/<name>/files.txt`' }
-- { prompt: analyze-requirements, ac: AC-2002.2, phrase: 'In the first round the engine does not know the related repositories yet' }
+- { prompt: analyze-requirements, ac: AC-2002.3, phrase: '`related/<name>/README.md` and `related/<name>/files.txt`' }
+- { prompt: analyze-requirements, ac: AC-2002.3, phrase: 'In the first round the engine does not know the related repositories yet' }
 
 # AC-313.2 handle-pr-comment needsHuman (D-100, listed under AC-2002.5 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: handle-pr-comment, ac: AC-2002.5, phrase: 'set `needsHuman` to `true`' }
 - { prompt: handle-pr-comment, ac: AC-2002.5, phrase: '`needsHuman`' }
 
-# AC-503.4 analyze-repository JavaScript edition year (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
-- { prompt: analyze-repository, ac: AC-2002.2, phrase: 'ECMAScript edition year' }
+# AC-503.4 analyze-repository JavaScript edition year
+- { prompt: analyze-repository, ac: AC-2002.11, phrase: 'ECMAScript edition year' }
 
 # AC-503.4, AC-509.1 analyze-repository technology names, versions and order (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript`, `junit`, `android`, `angular`, `gradle`, `ktor`, `maven`, `micronaut`, `nodejs`, `quarkus`, `react` and `vue`' }
@@ -142,19 +143,19 @@
 # T-75 commands.install (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`install` installs the dependencies needed before the checks' }
 
-# AC-504.6 fix-profile and refresh-knowledge know commands.install (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
-- { prompt: fix-profile, ac: AC-2002.2, phrase: '`commands.install` installs the dependencies before the first `fullCheck`' }
-- { prompt: fix-profile, ac: AC-2002.2, phrase: 'use the standard non-interactive install command of the lock file' }
-- { prompt: refresh-knowledge, ac: AC-2002.2, phrase: '`commands.install` installs the dependencies before the first `fullCheck`' }
-- { prompt: refresh-knowledge, ac: AC-2002.2, phrase: 'use the standard non-interactive install command of the lock file' }
+# AC-504.6 fix-profile and refresh-knowledge know commands.install
+- { prompt: fix-profile, ac: AC-2002.11, phrase: '`commands.install` installs the dependencies before the first `fullCheck`' }
+- { prompt: fix-profile, ac: AC-2002.11, phrase: 'use the standard non-interactive install command of the lock file' }
+- { prompt: refresh-knowledge, ac: AC-2002.11, phrase: '`commands.install` installs the dependencies before the first `fullCheck`' }
+- { prompt: refresh-knowledge, ac: AC-2002.11, phrase: 'use the standard non-interactive install command of the lock file' }
 
 # AC-814.2 analyze-requirements targetRepository forms (listed under AC-2002.3 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-requirements, ac: AC-2002.3, phrase: 'do not invent a host id' }
 
-# AC-312.3, AC-312.8 (T-81): write-pr-description forbids local paths and local links
-- { prompt: write-pr-description, ac: AC-2002.2, phrase: 'Never write an absolute path for Windows, macOS or Linux, a `file:` URL, a link to a local file, or the local location of a story or a spec as a link.' }
-- { prompt: write-pr-description, ac: AC-2002.2, phrase: 'Write only relative repository file paths and ordinary `http` or `https` links.' }
-- { prompt: write-pr-description, ac: AC-2002.2, phrase: 'Do not add a link of your own unless the text needs an ordinary `http` or `https` link.' }
+# AC-2002.12 (AC-312.3, AC-312.8, T-81): write-pr-description forbids local paths and local links
+- { prompt: write-pr-description, ac: AC-2002.12, phrase: 'Never write an absolute path for Windows, macOS or Linux, a `file:` URL, a link to a local file, or the local location of a story or a spec as a link.' }
+- { prompt: write-pr-description, ac: AC-2002.12, phrase: 'Write only relative repository file paths and ordinary `http` or `https` links.' }
+- { prompt: write-pr-description, ac: AC-2002.12, phrase: 'Do not add a link of your own unless the text needs an ordinary `http` or `https` link.' }
 
 # AC-2002.2, AC-2002.4: documentation of a behavior is in the same part as the behavior
 - { prompt: write-spec, ac: AC-2002.2, phrase: 'Text that describes a behavior goes into the part that adds the behavior' }
@@ -167,13 +168,15 @@
 - { prompt: fix-findings, ac: AC-2002.5, phrase: 'there is no plan and no spec part (a pull request fix)' }
 - { prompt: fix-findings, ac: AC-2002.5, phrase: 'do not return `planProblem` only because the plan is missing' }
 
-# FR-503 the analysis writes only profile values that the engine accepts (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
-- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`commitFormat` is an empty text, or a text with only the placeholders `{type}`, `{title}` and `{key}`' }
-- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`autonomy` is `full`, `build-only` or `unverified`, use `full` when no repository file says otherwise' }
-- { prompt: analyze-repository, ac: AC-2002.2, phrase: '`coverageFormat` is `jacoco` for a JaCoCo XML report, else an empty text' }
+# FR-503 compact files, and only profile values that the engine accepts
+- { prompt: analyze-repository, ac: AC-2002.11, phrase: 'Keep the file compact.' }
+- { prompt: analyze-repository, ac: AC-2002.11, phrase: 'is only the version number, for example `21` or `4.1.3`' }
+- { prompt: analyze-repository, ac: AC-2002.11, phrase: '`commitFormat` is an empty text, or a text with only the placeholders `{type}`, `{title}` and `{key}`' }
+- { prompt: analyze-repository, ac: AC-2002.11, phrase: '`autonomy` is `full`, `build-only` or `unverified`, use `full` when no repository file says otherwise' }
+- { prompt: analyze-repository, ac: AC-2002.11, phrase: '`coverageFormat` is `jacoco` for a JaCoCo XML report, else an empty text' }
 
-# AC-509.1 the webflux line is the Spring Framework version (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
-- { prompt: analyze-repository, ac: AC-2002.2, phrase: 'For `webflux` give the Spring Framework version: Spring Boot 3.5 uses 6.2, 4.0 and 4.1 use 7.0, and 4.2 uses 7.1' }
+# AC-509.1 the webflux line is the Spring Framework version
+- { prompt: analyze-repository, ac: AC-2002.11, phrase: 'For `webflux` give the Spring Framework version: Spring Boot 3.5 uses 6.2, 4.0 and 4.1 use 7.0, and 4.2 uses 7.1' }
 
 # AC-402.3 the spec prompts name every default vague word of Gate 1 (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: write-spec, ac: AC-2002.2, phrase: 'vague words such as `fast`, `robust`, `as needed`, `etc.`, `user-friendly`, `appropriate` or `scalable`' }

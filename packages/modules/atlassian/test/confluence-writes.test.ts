@@ -34,7 +34,7 @@ function failWhen(state: { on: boolean }, status: number): () => FakeHttpReply |
   return () => (state.on ? { status, json: { message: 'fail' } } : undefined);
 }
 
-test('a page that gets a 502 on create is posted once and the error is transient', async (t) => {
+test('TC-1835 a page that gets a 502 on create is posted once and the error is transient', async (t) => {
   const fake = new FakeConfluence();
   const state = { on: true };
   const { docs, server, ctx } = await setup(t, fake, { method: 'POST', path: CONTENT, answer: failWhen(state, 502) });
@@ -44,7 +44,7 @@ test('a page that gets a 502 on create is posted once and the error is transient
   assert.equal(seen.get(`POST ${CONTENT}`), 0);
 });
 
-test('a page that gets a 502 on update is put once and the error is transient', async (t) => {
+test('TC-1835 a page that gets a 502 on update is put once and the error is transient', async (t) => {
   const fake = new FakeConfluence();
   const state = { on: false };
   const { docs, server, ctx } = await setup(t, fake, { method: 'PUT', path: `${CONTENT}/:id`, answer: failWhen(state, 502) });
@@ -58,7 +58,7 @@ test('a page that gets a 502 on update is put once and the error is transient', 
   assert.equal(seen.get(`PUT ${CONTENT}/${root.id}`), 0);
 });
 
-test('a page property that gets a 502 is written once, for the first write and for a change', async (t) => {
+test('TC-1835 a page property that gets a 502 is written once, for the first write and for a change', async (t) => {
   const fake = new FakeConfluence();
   const state = { on: true };
   const first = await setup(t, fake, { method: 'POST', path: `${CONTENT}/:id/property`, answer: failWhen(state, 502) });
@@ -82,7 +82,7 @@ test('a page property that gets a 502 is written once, for the first write and f
   assert.equal(putSeen.get(`PUT ${CONTENT}/${root.id}/property/railhand-key`), 0);
 });
 
-test('a 409 version conflict on a page update is a transient error, so the engine lists the pages again and repeats', async (t) => {
+test('TC-1835 a 409 version conflict on a page update is a transient error, so the engine lists the pages again and repeats', async (t) => {
   const fake = new FakeConfluence();
   const state = { on: false };
   const { docs } = await setup(t, fake, { method: 'PUT', path: `${CONTENT}/:id`, answer: failWhen(state, 409) });
@@ -111,7 +111,7 @@ test('a page that already has the wanted status gets no second status write and 
   assert.equal(root.state.name, 'Ready for review');
 });
 
-test('a page title is cut at 255 characters', async (t) => {
+test('TC-1813 a page title is cut at 255 characters', async (t) => {
   const fake = new FakeConfluence();
   const { docs } = await setup(t, fake);
   const spec = buildSpecFiles({ index: `# ${'long '.repeat(80)}\n\nText.\n` });
@@ -134,7 +134,7 @@ test('a heading with a very long run of spaces does not slow down the publish', 
   assert.ok(fake.made().some((page) => page.title.startsWith('PAY-1: a ')));
 });
 
-test('the title of the root page is not taken from a line of a code block', async (t) => {
+test('TC-1813 the title of the root page is not taken from a line of a code block', async (t) => {
   const fake = new FakeConfluence();
   const { docs } = await setup(t, fake);
   await docs.publishSpec(KEY, buildSpecFiles({ index: '```sh\n# install the tool\n```\n\n#\n\n## Discount endpoint ##\n' }));

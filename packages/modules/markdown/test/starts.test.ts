@@ -4,7 +4,16 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { expectOrchError, tempDir } from '@railhand/core-testkit';
 import { parseDocument, setFrontMatterValue } from '../src/front-matter.ts';
+import { brokenFiles } from '../src/person-files.ts';
 import { at, makeFixture, put, read, storyText } from './helpers.ts';
+import type { Runtime } from '../src/runtime.ts';
+
+/** What a tick of the engine does with the tracker: it searches the starts, then it polls the changes. */
+async function poll(runtime: Runtime) {
+  const starts = await runtime.tracker.findStarts();
+  await runtime.tracker.listChanged(undefined);
+  return starts;
+}
 
 test('TC-1102 the next key is one more than the highest key in stories and archive', async (t) => {
   const { runtime, dir } = await makeFixture(t);
@@ -55,7 +64,7 @@ test('TC-1103 a draft is ignored and an invalid file stays with a reason in ATTE
   await put(dir, 'inbox/draft.md', storyText({ status: 'draft' }));
   await put(dir, 'inbox/epic.md', storyText({ type: 'epic' }));
   await put(dir, 'inbox/ok.md', storyText({ title: 'Fine' }));
-  const starts = await runtime.tracker.findStarts();
+  const starts = await poll(runtime);
   assert.deepEqual(starts.map((start) => start.title), ['Fine']);
   assert.deepEqual((await readdir(join(dir, 'inbox'))).sort(), ['draft.md', 'epic.md', 'ok.md']);
   const attention = await read(dir, 'ATTENTION.md');
@@ -64,8 +73,27 @@ test('TC-1103 a draft is ignored and an invalid file stays with a reason in ATTE
   assert.doesNotMatch(attention, /draft\.md/);
   assert.ok((runtime.env.ctx as unknown as { logs: { level: string }[] }).logs.some((entry) => entry.level === 'warn'));
   await put(dir, 'inbox/epic.md', storyText({ type: 'bug' }));
-  assert.equal((await runtime.tracker.findStarts()).length, 2);
+  assert.equal((await poll(runtime)).length, 2);
   assert.match(await read(dir, 'ATTENTION.md'), /Nothing waits for you now/);
+});
+
+test('TC-1103 an inbox entry that cannot be read does not stop the poll of the stories', async (t) => {
+  const { runtime, dir } = await makeFixture(t);
+  await put(dir, 'inbox/ok.md', storyText());
+  const [start] = await runtime.tracker.findStarts();
+  const key = await runtime.tracker.acceptStart(at(start === undefined ? [] : [start]));
+  await mkdir(join(dir, 'inbox/folder.md'));
+  await assert.rejects(runtime.tracker.findStarts(), { code: 'EISDIR' });
+  assert.deepEqual(await runtime.tracker.listChanged(undefined), [key]);
+});
+
+test('TC-1103 a draft with a wrong or missing field is ignored, also by the check of doctor', async (t) => {
+  const { runtime, dir } = await makeFixture(t);
+  await put(dir, 'inbox/no-title.md', '---\nstatus: draft\n---\nNot ready yet.\n');
+  await put(dir, 'inbox/no-url.md', storyText({ status: 'draft', type: 'review' }));
+  assert.deepEqual(await poll(runtime), []);
+  assert.deepEqual(runtime.env.attention.problems, []);
+  assert.deepEqual(await brokenFiles(runtime.env, ['no-title.md', 'no-url.md'], []), []);
 });
 
 test('TC-1103 a review story needs a pull request URL and a file without front matter is invalid', async (t) => {
@@ -73,7 +101,7 @@ test('TC-1103 a review story needs a pull request URL and a file without front m
   await put(dir, 'inbox/r.md', storyText({ type: 'review' }));
   await put(dir, 'inbox/plain.md', '# Just text\n');
   await put(dir, 'inbox/notes.txt', 'ignored');
-  assert.deepEqual(await runtime.tracker.findStarts(), []);
+  assert.deepEqual(await poll(runtime), []);
   const attention = await read(dir, 'ATTENTION.md');
   assert.match(attention, /needs the URL of the pull request/);
   assert.match(attention, /no front matter/);
@@ -83,7 +111,7 @@ test('TC-1103 a pr-fix story needs a pull request URL in the front matter or in 
   const { runtime, dir } = await makeFixture(t);
   await put(dir, 'inbox/none.md', storyText({ type: 'pr-fix' }, 'Look at all comments of the pull request and fix the code.\n'));
   await put(dir, 'inbox/issue.md', storyText({ type: 'pr-fix', title: 'Wrong URL' }, 'See https://github.com/o/r/issues/5 please.\n'));
-  assert.deepEqual(await runtime.tracker.findStarts(), []);
+  assert.deepEqual(await poll(runtime), []);
   const attention = await read(dir, 'ATTENTION.md');
   assert.match(attention, /inbox\/none\.md/);
   assert.match(attention, /inbox\/issue\.md/);

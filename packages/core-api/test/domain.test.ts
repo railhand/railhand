@@ -77,7 +77,7 @@ test('assertNever throws an error that names the value', () => {
   assert.throws(() => assertNever('X' as never), /Unexpected value: X/);
 });
 
-test('formatRepoRef and parseRepoRef use the form host:owner/name', () => {
+test('TC-101 formatRepoRef and parseRepoRef use the form host:owner/name', () => {
   const ref = { hostId: 'public', owner: 'yourcompany', name: 'demo-service' };
   assert.equal(formatRepoRef(ref), 'public:yourcompany/demo-service');
   assert.deepEqual(parseRepoRef('public:yourcompany/demo-service'), ref);
@@ -86,7 +86,7 @@ test('formatRepoRef and parseRepoRef use the form host:owner/name', () => {
   assert.equal(parseRepoRef(':o/n'), undefined);
 });
 
-test('parseRepoRef refuses a dot segment because the name becomes a folder name', () => {
+test('TC-101 parseRepoRef refuses a dot segment because the name becomes a folder name', () => {
   assert.equal(parseRepoRef('gh:acme/..'), undefined);
   assert.equal(parseRepoRef('gh:../app'), undefined);
   assert.deepEqual(parseRepoRef('gh:acme/app'), { hostId: 'gh', owner: 'acme', name: 'app' });

@@ -1,14 +1,15 @@
 import { createWriteStream } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { lstat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, ModuleContext, ToolProfile } from '@railhand/core-api';
 import { buildArgs, SKILLS_DIR, skillsEnv } from './args.ts';
-import { decideOutcome, maskFinished } from './outcome.ts';
+import { isolateRun, type Isolation } from './isolation.ts';
+import { decideOutcome, maskFinished, REFUSAL_PATTERN } from './outcome.ts';
 import { StreamParser } from './stream.ts';
 import { readUsage, removeUsage } from './usage.ts';
 
 /** What the runner uses of the module context. */
-export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask'>;
+export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask' | 'paths' | 'dataDir'>;
 
 /** Options of `createCopilotRunner`. */
 export interface CopilotRunnerOptions {
@@ -87,6 +88,11 @@ async function openLog(ctx: RunnerContext, path: string): Promise<{ add(line: st
   };
 }
 
+/** True for a regular file at the path. The agent can write the run folder, so a link does not count. */
+async function isFile(path: string): Promise<boolean> {
+  return lstat(path).then((stats) => stats.isFile(), () => false);
+}
+
 /** Creates the `AgentRunner` for the GitHub Copilot CLI. */
 export function createCopilotRunner(options: CopilotRunnerOptions): AgentRunner {
   const { ctx } = options;
@@ -111,21 +117,25 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
   await removeUsage(input.runDir);
   const log = await openLog(ctx, logFile);
   const recentErrors: string[] = [];
+  let refusal: string | undefined;
   const stopEarly = new AbortController();
   const onLine = (line: string, stream: 'stdout' | 'stderr'): void => {
     log.add(line);
     input.onOutput(line);
     if (stream === 'stderr') {
       keepRecent(recentErrors, line);
+      if (REFUSAL_PATTERN.test(line)) refusal ??= line.trim();
       return;
     }
     parser.push(line);
     if (parser.summary().waiting !== undefined) stopEarly.abort();
   };
+  let isolation: Isolation | undefined;
   try {
+    isolation = await isolateRun(ctx, input);
     const result = await ctx.exec(command, args, {
-      cwd: input.cwd,
-      env: { ...input.env, ...skillsEnv(input.runDir), ...options.extraEnv },
+      cwd: isolation.cwd,
+      env: { ...input.env, ...isolation.env, ...skillsEnv(input.runDir), ...options.extraEnv },
       timeoutMs: input.timeoutMs,
       stallMs: input.stallMs,
       signal: AbortSignal.any([signal, stopEarly.signal]),
@@ -140,7 +150,9 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
       timedOut: result.timedOut,
       stalled: result.stalled === true,
       aborted: signal.aborted,
+      wroteResult: await isFile(join(input.runDir, 'result.json')),
       ...(recentErrors.length === 0 ? {} : { lastErrorLine: recentErrors.join(' ') }),
+      ...(refusal === undefined ? {} : { refusal }),
     }, ctx), { authPatterns: options.authPatterns ?? [], transientPatterns: options.transientPatterns ?? [] });
     if ('error' in decision) throw ctx.error(decision.error.kind, decision.error.message, { ...decision.error.details, ...cost });
     return { ...decision.outcome, ...cost, logFile };
@@ -148,5 +160,9 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
     await log.close();
     // The read-only guard of the engine refuses a new file in the run folder. A failed removal keeps the result of the run, and the guard then names the file.
     await removeUsage(input.runDir).catch(() => undefined);
+    // A failed removal keeps the result of the run. The next try of the unit removes the folder first.
+    await isolation?.remove().catch((error: unknown) => {
+      ctx.logger.warn('the config folder of the run cannot be removed', { error: error instanceof Error ? error.message : String(error) });
+    });
   }
 }

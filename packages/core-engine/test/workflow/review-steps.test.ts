@@ -165,6 +165,13 @@ test('TC-340 the notice of a finished review has the link of the review as its p
   assert.equal(notice.whereRef, undefined);
 });
 
+test('TC-340 the notice of a finished review goes to the owner only, not to the reporter and the assignee', () => {
+  const done = [readDone(), analysed(), gatesDone(), unitDone('review-code-spec', { findings: [], summary: '' }), unitDone('review-code-standards', { findings: [], summary: '' }), postedDone()];
+  const record = readyRecord('REVIEWING', { kind: 'review', pullRequestUrl: URL, owner: 'jdoe' });
+  const notice = must(decide(record, buildObs({ outcomes: done }), cfg, NOW), 'notify').notification;
+  assert.deepEqual(notice.recipients, [{ id: 'jdoe', name: 'jdoe' }]);
+});
+
 test('TC-340 the notice has the link of the pull request when no review was posted', () => {
   const none = [readDone(), analysed(), gatesDone(), unitDone('review-code-spec', { findings: [], summary: '' }), unitDone('review-code-standards', { findings: [], summary: '' }), postedDone()];
   assert.equal(must(reviewing(none), 'notify').notification.where, URL);

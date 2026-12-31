@@ -7,6 +7,14 @@ function leaf(value: string, marks: AdfMark[]): AdfNode[] {
   return value === '' ? [] : [text(value, marks)];
 }
 
+/**
+ * Adds a mark, unless the text already has one of this type, for example from `**a __b__ c**`. Jira refuses a text with two
+ * marks of one type. The outer mark stays, so a linked image keeps the link around it.
+ */
+function withMark(marks: AdfMark[], mark: AdfMark): AdfMark[] {
+  return marks.some((own) => own.type === mark.type) ? marks : [...marks, mark];
+}
+
 /** Joins text nodes that follow each other and have the same marks. */
 function mergeText(nodes: AdfNode[]): AdfNode[] {
   const merged: AdfNode[] = [];
@@ -25,16 +33,14 @@ export function inlineNodes(tokens: Token[] | undefined, marks: AdfMark[] = []):
 
 /** A link keeps its mark only for a safe target. Any other target gives the plain text of the link (AC-1806.3). */
 function linkNodes(link: Tokens.Link, marks: AdfMark[]): AdfNode[] {
-  const linked = isSafeAbsoluteHref(link.href) ? [...marks, { type: 'link', attrs: { href: link.href } }] : marks;
+  const linked = isSafeAbsoluteHref(link.href) ? withMark(marks, { type: 'link', attrs: { href: link.href } }) : marks;
   return inlineNodes(link.tokens, linked);
 }
 
 /** An image is a link to its address with the alt text. An unsafe or relative address gives the alt text only. */
 function imageNodes(image: Tokens.Image, marks: AdfMark[]): AdfNode[] {
   const label = image.text === '' ? image.href : image.text;
-  // A linked image keeps only the link around it, because ADF does not allow two link marks on one text.
-  const ownLink = isSafeAbsoluteHref(image.href) && !marks.some((mark) => mark.type === 'link');
-  return leaf(label, ownLink ? [...marks, { type: 'link', attrs: { href: image.href } }] : marks);
+  return leaf(label, isSafeAbsoluteHref(image.href) ? withMark(marks, { type: 'link', attrs: { href: image.href } }) : marks);
 }
 
 function rawInlineNodes(tokens: Token[] | undefined, marks: AdfMark[]): AdfNode[] {
@@ -42,13 +48,13 @@ function rawInlineNodes(tokens: Token[] | undefined, marks: AdfMark[]): AdfNode[
   for (const token of tokens ?? []) {
     switch (token.type) {
       case 'strong':
-        nodes.push(...inlineNodes((token as Tokens.Strong).tokens, [...marks, { type: 'strong' }]));
+        nodes.push(...inlineNodes((token as Tokens.Strong).tokens, withMark(marks, { type: 'strong' })));
         break;
       case 'em':
-        nodes.push(...inlineNodes((token as Tokens.Em).tokens, [...marks, { type: 'em' }]));
+        nodes.push(...inlineNodes((token as Tokens.Em).tokens, withMark(marks, { type: 'em' })));
         break;
       case 'del':
-        nodes.push(...inlineNodes((token as Tokens.Del).tokens, [...marks, { type: 'strike' }]));
+        nodes.push(...inlineNodes((token as Tokens.Del).tokens, withMark(marks, { type: 'strike' })));
         break;
       case 'link':
         nodes.push(...linkNodes(token as Tokens.Link, marks));

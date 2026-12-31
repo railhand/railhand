@@ -18,6 +18,23 @@ function probe(flag) {
   }
 }
 
+/** The mode bits of a path, as text in octal. */
+function mode(target) {
+  return (fs.statSync(target).mode & 0o777).toString(8);
+}
+
+/** What a run sees of its config folder and its working folder. Both can be gone when the test reads the dump. */
+function folders() {
+  const home = process.env.COPILOT_HOME;
+  const files = home === undefined || !fs.existsSync(home) ? [] : fs.readdirSync(home);
+  return {
+    home: Object.fromEntries(files.map((name) => [name, fs.readFileSync(path.join(home, name), 'utf8')])),
+    modes: files.length === 0 ? {} : { '.': mode(home), ...Object.fromEntries(files.map((name) => [name, mode(path.join(home, name))])) },
+    cwdEntries: fs.readdirSync(process.cwd()),
+    gitRepository: fs.existsSync(path.join(process.cwd(), '.git', 'HEAD')),
+  };
+}
+
 function main(stdin) {
   if (args.length === 2 && args[1] === '--help') {
     probe(args[0]);
@@ -25,7 +42,7 @@ function main(stdin) {
   }
   const addDir = args[args.indexOf('--add-dir') + 1];
   if (config.dumpTo) {
-    fs.writeFileSync(config.dumpTo, JSON.stringify({ args, stdin, cwd: process.cwd(), env: process.env }));
+    fs.writeFileSync(config.dumpTo, JSON.stringify({ args, stdin, cwd: process.cwd(), env: process.env, ...folders() }));
   }
   if (config.resultJson !== undefined && addDir) {
     fs.writeFileSync(path.join(addDir, 'result.json'), JSON.stringify(config.resultJson));

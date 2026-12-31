@@ -53,6 +53,11 @@ function pullRequestOf(type: StoryFile['type'], pullRequest: string | undefined,
   return pullRequest ?? (type === 'pr-fix' ? PULL_REQUEST_URL.exec(body)?.[0] : undefined);
 }
 
+/** A draft is not ready, so an inbox file with `status: draft` is ignored whatever else it holds (AC-1102.2). */
+export function isDraft(doc: ParsedDoc): boolean {
+  return doc.data.status === 'draft';
+}
+
 /** Checks the front matter of a story file. A `review` story and a `pr-fix` story need a pull request. */
 export function checkStoryFile(doc: ParsedDoc): StoryCheck {
   if (!doc.hasFrontMatter) return { ok: false, reason: 'The file has no front matter. Start the file with a block between two "---" lines.' };

@@ -24,6 +24,21 @@ export interface Runtime {
   tracker: MarkdownTracker;
   notifier: AttentionNotifier;
   overview: Overview;
+  /**
+   * Makes the folder ready: the folders, the first files, `BOARD.md` and `ATTENTION.md`. It runs once, before the first
+   * write of the tracker, so a command that only reads makes no file (AC-1101.1, AC-1101.2).
+   */
+  ready(): Promise<void>;
+}
+
+/** Runs `task` once. A failed run is forgotten, so the next call tries again. */
+function once(task: () => Promise<void>): () => Promise<void> {
+  let run: Promise<void> | undefined;
+  return () =>
+    (run ??= task().catch((error: unknown) => {
+      run = undefined;
+      throw error;
+    }));
 }
 
 /** Turns the config block into paths and a default owner. */
@@ -39,13 +54,12 @@ export function resolveConfig(config: MarkdownConfig, ctx: ModuleContext): Resol
 }
 
 /**
- * Builds the shared parts of the module and makes the folder ready (FR-1101).
+ * Builds the shared parts of the module. It writes nothing.
  * `wrapParse` is a test seam: it can wrap the function that parses person files.
  */
-export async function createRuntime(config: MarkdownConfig, ctx: ModuleContext, wrapParse?: (parse: ParseFn) => ParseFn): Promise<Runtime> {
+export function createRuntime(config: MarkdownConfig, ctx: ModuleContext, wrapParse?: (parse: ParseFn) => ParseFn): Runtime {
   const resolved = resolveConfig(config, ctx);
   const layout = new Layout(resolved.dir);
-  await ensureLayout(ctx, layout);
   const parse = wrapParse === undefined ? parseDocument : wrapParse(parseDocument);
   const env: Env = {
     layout,
@@ -59,5 +73,9 @@ export async function createRuntime(config: MarkdownConfig, ctx: ModuleContext, 
   const state = new MarkdownStateStore(env);
   const overview = new Overview(env, state);
   env.overview = overview;
-  return { env, state, docs: new MarkdownDocsStore(env), tracker: createTracker(env, state), notifier: new AttentionNotifier(env), overview };
+  const ready = once(async () => {
+    await ensureLayout(ctx, layout);
+    await overview.refresh();
+  });
+  return { env, state, docs: new MarkdownDocsStore(env), tracker: createTracker(env, state, ready), notifier: new AttentionNotifier(env), overview, ready };
 }

@@ -13,6 +13,7 @@ You can put these options before or after the command. An unknown option stops t
 | `--config <file>` | The config file. The default is the variable `RAILHAND_CONFIG`, then `~/.railhand/config.yaml`. |
 | `--mode <mode>` | The run mode: `local`, `github-actions` or `service`. It replaces the `mode` of the config. |
 | `--help`, `-h` | Print the help text and exit with code 0. |
+| `--version`, `-v` | Print the version of `railhand` and exit with code 0. Use it alone, as in `railhand --version`. |
 
 Some options belong to one command. `railhand` stops with exit code 2 when you give such an option to another command.
 
@@ -100,7 +101,7 @@ railhand review https://github.com/yourcompany/demo-service/pull/42
 
 `resume <key>` and `cancel <key>` send a signal to a story or to a part. The key is a story key or a sub-task key that the orchestrator already tracks. The signal is handled at the next tick.
 
-When no `serve` process runs, the command then runs one pass for all stories that are due. With `--issue <key>` the pass handles only that story. Use it on a runner that has the folder of one story only, for example `railhand resume PAY-123 --issue PAY-123`. The value of `--issue` must be the story of the key, else the command stops with exit code 2. When `serve` runs, the command saves a request and `--issue` has no effect.
+When no `serve` process runs, the command then runs one pass for all stories that are due. With `--issue <key>` the pass handles only that story. Use it on a runner that has the folder of one story only, for example `railhand resume PAY-123 --issue PAY-123`. The value of `--issue` must be the story of the key, else the command stops with exit code 2. When `serve` runs, the command saves a request and `--issue` has no effect. A pass with `--issue` leaves the `start`, `resume`, `cancel` and `cleanup` requests of other stories in `requests/`. A later tick handles them.
 
 ```bash
 railhand resume PAY-123
@@ -136,7 +137,7 @@ railhand knowledge show
 railhand knowledge clear demo-service
 ```
 
-`best-practices status` shows how old the library files are. `best-practices update <tech> [--version <line>] | --all` runs an agent to write new files. It does not take the lock.
+`best-practices status` shows how old the library files are. `best-practices update <tech> [--version <line>] | --all` runs an agent to write new files. It does not take the lock. Without `--version` it updates the newest version line of the technology. `--all` takes no `--version`, because a version line belongs to one technology.
 
 ```bash
 railhand best-practices status
@@ -170,7 +171,7 @@ railhand plugin list
 
 ### Check the setup
 
-`doctor` checks the plugins, runs the `check()` of each selected module and looks for `git` and `gitleaks`. It exits with code 1 when a check fails, a tool is missing or `gitleaks` is older than 8.19.
+`doctor` checks the plugins, runs the `check()` of each selected module and looks for `git` and `gitleaks`. It exits with code 1 when a check fails, a tool is missing, `gitleaks` is older than 8.19, or `web.auth` names a login method that no module offers.
 
 `health` reads the file `<workDir>/heartbeat`. It exits with code 0 when the heartbeat is younger than three poll intervals (at least five minutes). Otherwise it exits with code 1. Docker uses it as a health check.
 
@@ -197,11 +198,11 @@ Normally you use the short core commands `start` and `review` and not the two `m
 | Code | Meaning |
 |---|---|
 | `0` | Success. |
-| `1` | A check or the command failed. Also used when another process holds the lock, and when `SIGTERM` stops the command. |
-| `2` | Usage error or config error, for example an unknown option, a wrong number of words or a module that the config does not select. |
+| `1` | A check or the command failed. Also used when another process holds the lock, and when `SIGTERM` stops a command other than a running `serve`. |
+| `2` | Usage error or config error, for example an unknown option, a wrong number of words, a skill that does not exist or a module that the config does not select. |
 | `130` | You stopped the command with `SIGINT` (`Ctrl+C`). |
 
-Commands that run long work stop their tools and agent runs on `SIGINT` or `SIGTERM`. `serve` saves its state, releases the lock and exits within 25 seconds.
+Commands that run long work stop their tools and agent runs on `SIGINT` or `SIGTERM`, also while they still start. A running `serve` saves its state, releases the lock and exits within 25 seconds. It exits with code 0 after `SIGTERM`.
 
 ## Next steps
 

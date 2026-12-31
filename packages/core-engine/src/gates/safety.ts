@@ -1,7 +1,10 @@
+import { stripComments } from './comments.ts';
 import type { FileDiff } from './diff.ts';
 import { globMatch, matchesAny } from './glob.ts';
 import type { TestPatterns } from './patterns.ts';
 import { gateFromChecks, NO_COMMAND } from './result.ts';
+import type { FileSource } from './test-sources.ts';
+import { namesOf } from './uncovered.ts';
 import type { CheckResult, GateProfile, GateResult, PartPlan, PlanTouches, TouchConflict, Violation } from './types.ts';
 
 /** The settings of the safety check that do not come from the profile or the plan. */
@@ -14,6 +17,10 @@ export interface SafetyOptions {
   formatChanged: readonly string[];
   /** True when `commands.licenses` is set. The runner runs it, this check only reports a missing command. */
   hasLicensesCommand: boolean;
+  /** The whole text of the changed test files. Without it only the lines of the diff are compared. */
+  testSources?: ReadonlyMap<string, FileSource>;
+  /** Changed test files that are too large to compare. */
+  uncompared?: readonly string[];
 }
 
 function check(id: string, violations: readonly Violation[], passed: string): CheckResult {
@@ -26,13 +33,20 @@ function noPlanCheck(part: number): CheckResult {
   return { id: 'touches', status: 'NOT_VERIFIED', reason: `the plan of part ${String(part)} has no tasks, so touches can not be checked` };
 }
 
+/** Test files whose lines are not all known. A lost or skipped test in them is not found, so the check does not pass. */
+function uncheckedTests(diff: readonly FileDiff[], options: SafetyOptions): string[] {
+  const unread = diff.filter((file) => file.unread === true && languageOf(options.patterns, file.path) !== undefined).map((file) => file.path);
+  return [...unread, ...(options.uncompared ?? [])];
+}
+
 function diffSize(diff: readonly FileDiff[], max: number): Violation[] {
   const total = diff.reduce((sum, file) => sum + file.addedCount + file.removedCount, 0);
   return total > max ? [{ rule: 'diff-size', detail: `the diff has ${String(total)} added and deleted lines, the limit is ${String(max)}` }] : [];
 }
 
-function isUnder(path: string, entry: string): boolean {
-  return globMatch(entry, path) || path.startsWith(`${entry.replace(/\/$/, '')}/`) || path === entry;
+/** `tooComplex` is the answer of a pattern that is not a real glob (D-139). */
+function isUnder(path: string, entry: string, tooComplex = true): boolean {
+  return globMatch(entry, path, tooComplex) || path.startsWith(`${entry.replace(/\/$/, '')}/`) || path === entry;
 }
 
 function protectedPaths(diff: readonly FileDiff[], profile: GateProfile, overrides: readonly string[]): Violation[] {
@@ -67,7 +81,25 @@ function languageOf(patterns: TestPatterns, path: string): Language | undefined 
   return patterns.languages.find((entry) => matchesAny(entry.files, path));
 }
 
-function testRules(diff: readonly FileDiff[], patterns: TestPatterns): Violation[] {
+function activeCases(path: string, text: string, language: Language): number {
+  return countCases(stripComments(path, text).split('\n').map((line) => ({ text: line })), language);
+}
+
+/**
+ * Says how the file lost test cases, or `undefined`. The lines of the diff do not change when a new block comment hides old tests,
+ * so the whole file is compared without its comments too.
+ */
+function fewerCases(file: FileDiff, language: Language, source: FileSource | undefined): string | undefined {
+  const removed = countCases(file.removed, language);
+  const added = countCases(file.added, language);
+  if (removed > added) return `${String(removed)} removed, ${String(added)} added`;
+  if (source === undefined) return undefined;
+  const before = activeCases(file.oldPath ?? file.path, source.before, language);
+  const after = activeCases(file.path, source.after, language);
+  return before > after ? `${String(before)} before, ${String(after)} after, without the tests in comments` : undefined;
+}
+
+function testRules(diff: readonly FileDiff[], patterns: TestPatterns, sources: SafetyOptions['testSources']): Violation[] {
   const found: Violation[] = [];
   for (const file of diff) {
     const newLanguage = languageOf(patterns, file.path);
@@ -80,9 +112,8 @@ function testRules(diff: readonly FileDiff[], patterns: TestPatterns): Violation
     if (file.status === 'deleted') found.push({ rule: 'test-deleted', path: file.path, detail: `the diff deletes the test file ${file.path}` });
     const skip = file.added.find((line) => language.skips.some((pattern) => pattern.test(line.text)));
     if (skip !== undefined) found.push({ rule: 'test-skip', path: file.path, line: skip.line, detail: `${file.path} line ${String(skip.line)} adds the skip marker "${skip.text.trim()}" (${language.id})` });
-    const removed = countCases(file.removed, language);
-    const added = countCases(file.added, language);
-    if (file.status !== 'deleted' && removed > added) found.push({ rule: 'test-fewer', path: file.path, detail: `${file.path} has fewer test cases (${String(removed)} removed, ${String(added)} added)` });
+    const fewer = file.status === 'deleted' ? undefined : fewerCases(file, language, sources?.get(file.path));
+    if (fewer !== undefined) found.push({ rule: 'test-fewer', path: file.path, detail: `${file.path} has fewer test cases (${fewer})` });
   }
   return found;
 }
@@ -92,8 +123,8 @@ function dirOf(path: string): string {
   return index < 0 ? '' : path.slice(0, index + 1);
 }
 
-function inTouches(path: string, touches: readonly string[]): boolean {
-  return touches.some((entry) => isUnder(path, entry));
+function inTouches(path: string, touches: readonly string[], tooComplex: boolean): boolean {
+  return touches.some((entry) => isUnder(path, entry, tooComplex));
 }
 
 function buildFileOfLock(path: string, patterns: TestPatterns): string | undefined {
@@ -110,34 +141,44 @@ function touchRules(diff: readonly FileDiff[], plan: PartPlan, others: readonly 
     // A rename changes the old path too (AC-408.6), so both paths must be in touches.
     for (const path of [file.path, ...(file.oldPath === undefined ? [] : [file.oldPath])]) {
       const lockOf = buildFileOfLock(path, options.patterns);
-      const allowed = inTouches(path, plan.touches) || options.formatChanged.includes(path) || (lockOf !== undefined && inTouches(lockOf, plan.touches));
+      // Here a match allows the change, and for the other parts below a match means a conflict, the careful answer of each.
+      const allowed = inTouches(path, plan.touches, false) || options.formatChanged.includes(path) || (lockOf !== undefined && inTouches(lockOf, plan.touches, false));
       if (allowed) continue;
       violations.push({ rule: 'touches', path, detail: `${path} is not in the touches of part ${String(plan.part)}` });
-      for (const other of others) if (other.part !== plan.part && inTouches(path, other.touches)) conflicts.push({ path, part: other.part });
+      for (const other of others) if (other.part !== plan.part && inTouches(path, other.touches, true)) conflicts.push({ path, part: other.part });
     }
   }
   return { violations, conflicts };
 }
 
+/** A build or lock file whose lines are not known counts as adding a dependency, so the licenses are checked. */
 function addsDependency(diff: readonly FileDiff[], patterns: TestPatterns): boolean {
   return diff.some((file) =>
-    patterns.dependencies.some((entry) => matchesAny(entry.files, file.path) && file.added.some((line) => entry.added.some((pattern) => pattern.test(line.text)))),
+    patterns.dependencies.some((entry) => matchesAny(entry.files, file.path) && (file.unread === true || file.added.some((line) => entry.added.some((pattern) => pattern.test(line.text))))),
   );
 }
 
 /**
  * The deterministic checks of Gate 5 on the diff (FR-408, without the secret scan and the license command, which the runner does).
- * `NOT_VERIFIED` comes from a dependency change with no `commands.licenses` (AC-408.5), and from a plan with no tasks (`touches`). It does not fail the gate.
+ * `NOT_VERIFIED` comes from a dependency change with no `commands.licenses` (AC-408.5), from a plan with no tasks (`touches`) and
+ * from test files that could not be checked (`tests`). It does not fail the gate.
  */
 export function checkSafety(diff: readonly FileDiff[], profile: GateProfile, plan: PartPlan, others: readonly PlanTouches[], options: SafetyOptions): GateResult {
   const touches = touchRules(diff, plan, others, options);
   const rules: [string, Violation[], string][] = [
     ['diff-size', diffSize(diff, options.maxDiffLines), 'the diff is small enough'],
     ['protected-paths', protectedPaths(diff, profile, options.overridePaths), 'no protected path changed'],
-    ['tests', testRules(diff, options.patterns), 'no test was deleted, lowered or skipped'],
+    ['tests', testRules(diff, options.patterns, options.testSources), 'no test was deleted, lowered or skipped'],
     ['touches', touches.violations, 'all changed files are in touches'],
   ];
-  const checks = rules.map(([id, violations, passed]) => (id === 'touches' && plan.noPlan === true ? noPlanCheck(plan.part) : check(id, violations, passed)));
+  const unchecked = uncheckedTests(diff, options);
+  const checks = rules.map(([id, violations, passed]) => {
+    if (id === 'touches' && plan.noPlan === true) return noPlanCheck(plan.part);
+    if (id === 'tests' && violations.length === 0 && unchecked.length > 0) {
+      return { id, status: 'NOT_VERIFIED' as const, reason: `test files are too large or not readable to check: ${namesOf(unchecked)}` };
+    }
+    return check(id, violations, passed);
+  });
   const adds = addsDependency(diff, options.patterns);
   if (adds && !options.hasLicensesCommand) checks.push({ id: 'licenses', status: 'NOT_VERIFIED', reason: NO_COMMAND });
   return gateFromChecks(5, checks, 0, [], {

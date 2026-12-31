@@ -5,6 +5,7 @@ import { checkSafety } from '../../src/gates/safety.ts';
 import type { SafetyOptions } from '../../src/gates/safety.ts';
 import { loadPatterns } from '../../src/gates/patterns.ts';
 import type { GateProfile, PartPlan } from '../../src/gates/types.ts';
+import { filesNotInReport } from '../../src/gates/uncovered.ts';
 import { makeRepo, textDiff, writeFiles } from './helpers.ts';
 
 const PROFILE: GateProfile = { commands: {}, protectedPaths: ['infra/**'], generatedPaths: ['build/generated/'] };
@@ -162,4 +163,18 @@ test('a new text file over 1 MB counts its lines in the diff size, a binary file
   assert.doesNotMatch(diff.text, /xxxxxxxxxx/, 'the text of a large file stays out of the diff');
   const result = checkSafety(diff.files, PROFILE, TEST_PLAN, [], await options());
   assert.equal(result.checks.find((entry) => entry.id === 'diff-size')?.status, 'FAILED', result.reason);
+});
+
+test('TC-440 a pattern that is too complex allows nothing in touches and hides nothing from coverage, but still protects', async () => {
+  // Seven brace groups give 128 options, more than the 64 of a real glob (D-49).
+  const complex = `src/${'{a,b}'.repeat(7)}.kt`;
+  const opts = await options();
+  const touches = checkSafety([textDiff('infra2/deploy.sh', ['x'])], PROFILE, { ...PLAN, touches: [complex] }, [], opts);
+  assert.equal(touches.checks.find((entry) => entry.id === 'touches')?.status, 'FAILED', touches.reason);
+  const other = checkSafety([textDiff('infra2/deploy.sh', ['x'])], PROFILE, { ...PLAN, touches: [] }, [{ part: 3, touches: [complex] }], opts);
+  assert.deepEqual(other.conflicts, [{ path: 'infra2/deploy.sh', part: 3 }], 'another part may change it, so the conflict is reported');
+  const protect = checkSafety([textDiff('web/app.ts', ['x'])], { ...PROFILE, protectedPaths: [complex] }, PLAN, [], opts);
+  assert.equal(protect.checks.find((entry) => entry.id === 'protected-paths')?.status, 'FAILED', protect.reason);
+  const report = { files: [{ path: 'src/Known.kt', coveredLines: [1], missedLines: [], methods: [] }] };
+  assert.deepEqual(filesNotInReport(report, [textDiff('src/New.kt', ['x'], [], 'added')], { patterns: await loadPatterns(), generatedPaths: [complex] }), ['src/New.kt']);
 });

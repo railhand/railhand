@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import type { BestPracticesProvider, Clock, CommandIo, LibraryFileRef, RunMode } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
-import { chooseLine, parseIndex, updateProblems } from '../knowledge/best-practices.ts';
+import { chooseLine, newestLine, parseIndex, updateProblems } from '../knowledge/best-practices.ts';
 import { checkBeforeSave, describeFindings } from '../knowledge/checks.ts';
 import { KnowledgeStore } from '../knowledge/files.ts';
 import { parseDocument, renderDocument, appendChangeLog } from '../knowledge/frontmatter.ts';
@@ -21,11 +21,8 @@ export interface BestPracticesCommandDeps {
   mode: RunMode;
   config: { knowledge: Pick<CoreConfig['knowledge'], 'maxFileKb'>; bestPractices: Pick<CoreConfig['bestPractices'], 'maxAge' | 'maxTechnologies'> };
   clock: Clock;
-  /**
-   * Missing for the adapter `none`. `writable` is set by a provider that knows before a write that it cannot write
-   * (the library provider without `dir`). Then `update` stops before the agent run. A missing value means writable.
-   */
-  provider?: (Pick<BestPracticesProvider, 'id' | 'list' | 'read' | 'write'> & { readonly writable?: boolean }) | undefined;
+  /** Missing for the adapter `none`. */
+  provider?: Pick<BestPracticesProvider, 'id' | 'writable' | 'list' | 'read' | 'write'> | undefined;
   /** True when the agent module has `capabilities.webSearch`. */
   webSearch: boolean;
   /** True while the config has `localModel`. A local model has no web search (AC-608.5). */
@@ -240,10 +237,10 @@ function updateRefusal(deps: BestPracticesCommandDeps): string | undefined {
 }
 
 /** The newest version line of a technology in the library, or `undefined` when the library does not have it. */
-async function newestLine(provider: Provider, refs: LibraryFileRef[], technology: string): Promise<string | undefined> {
+async function newestLineOf(provider: Provider, refs: LibraryFileRef[], technology: string): Promise<string | undefined> {
   const indexRef = refs.find((ref) => ref.technology === technology && ref.file === 'index.md');
   const index = indexRef === undefined ? undefined : parseIndex((await provider.read(indexRef)) ?? '');
-  return index?.lines.at(-1);
+  return index === undefined ? undefined : newestLine(index);
 }
 
 async function update(deps: BestPracticesCommandDeps, args: string[], io: CommandIo): Promise<number> {
@@ -253,7 +250,8 @@ async function update(deps: BestPracticesCommandDeps, args: string[], io: Comman
     io.err(refusal ?? 'There is no best-practices provider (adapter none), so there is nothing to update');
     return 2;
   }
-  if (!parsed.all && parsed.technology === undefined) {
+  // A version line belongs to one technology, so `--all` takes no `--version`.
+  if (parsed.all ? parsed.version !== undefined : parsed.technology === undefined) {
     io.err('Usage: railhand best-practices update <technology> [--version <line>] | --all');
     return 2;
   }
@@ -262,7 +260,7 @@ async function update(deps: BestPracticesCommandDeps, args: string[], io: Comman
   let code = 0;
   for (const technology of names) {
     if (deps.signal?.aborted === true) break;
-    const line = parsed.version ?? (await newestLine(deps.provider, refs, technology));
+    const line = parsed.version ?? (await newestLineOf(deps.provider, refs, technology));
     if (line === undefined) {
       io.err(`${technology} is not in the library yet. Give the version line with --version`);
       return 2;

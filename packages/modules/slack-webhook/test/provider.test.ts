@@ -83,7 +83,7 @@ describe('slack-webhook check', () => {
     assert.equal(server.requests.length, 0);
   });
 
-  test('FR-1603 check warns when there is no default entry', async (t) => {
+  test('TC-1607 FR-1603 check warns when there is no default entry', async (t) => {
     const server = await startFakeHttp([], t);
     const ctx = await slackContext({ SLACK_PROJ: hookUrl(server) });
     const config = provider.configSchema.parse({ slackWebhook: { webhooks: { PROJ: 'SLACK_PROJ' } } });
@@ -103,7 +103,7 @@ describe('slack-webhook check', () => {
     assert.ok(!result.message.includes('SECRETPART'));
   });
 
-  test('FR-1603 check passes with a warning when no webhook is configured', async () => {
+  test('TC-1607 FR-1603 check passes with a warning when no webhook is configured', async () => {
     const ctx = await slackContext({});
     const result = await provider.check(await provider.create(provider.configSchema.parse({}), ctx));
     assert.equal(result.ok, true);

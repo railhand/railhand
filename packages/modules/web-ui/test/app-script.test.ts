@@ -9,7 +9,7 @@ async function killSwitchToken(page: Awaited<ReturnType<typeof openApp>>): Promi
   return page.requests.find((request) => request.method === 'POST' && request.path === '/api/kill-switch')?.headers['X-CSRF-Token'];
 }
 
-test('a failed read call does not stop the status, so the kill switch still works', async () => {
+test('TC-1731 a failed read call does not stop the status, so the kill switch still works', async () => {
   const page = await openApp((request) => (request.path.startsWith('/api/issues') ? { status: 502, body: { error: 'The orchestrator does not answer' } } : undefined));
   assert.match(page.document.byId('offline').textContent, /^The orchestrator does not answer since /);
   assert.equal(page.document.byId('offline').hidden, false);
@@ -17,14 +17,14 @@ test('a failed read call does not stop the status, so the kill switch still work
   assert.equal(await killSwitchToken(page), 'csrf-1');
 });
 
-test('a slow read call does not delay the status and the kill switch', async () => {
+test('TC-1731 a slow read call does not delay the status and the kill switch', async () => {
   const never = new Promise<never>(() => undefined);
   const page = await openApp((request) => (request.path.startsWith('/api/issues') ? never : undefined));
   assert.equal(page.document.byId('user').textContent, 'Anna Example');
   assert.equal(await killSwitchToken(page), 'csrf-1');
 });
 
-test('a refused filter shows the message of the server, keeps the old list and applies the status', async () => {
+test('TC-1731 a refused filter shows the message of the server, keeps the old list and applies the status', async () => {
   let override: Override = () => undefined;
   const page = await openApp((request) => override(request), '#problems');
   override = (request) => {
@@ -45,7 +45,7 @@ test('a refused filter shows the message of the server, keeps the old list and a
   assert.equal(page.document.querySelector('main')?.classList.contains('old'), false);
 });
 
-test('an expired session reloads the page once and then says that the login does not work', async () => {
+test('TC-1731 an expired session reloads the page once and then says that the login does not work', async () => {
   const page = await openApp((request) => (request.method === 'GET' ? { status: 401, body: { error: 'not logged in' } } : undefined));
   await page.refresh();
   assert.match(page.document.byId('offline').textContent, /^Your login does not work/);

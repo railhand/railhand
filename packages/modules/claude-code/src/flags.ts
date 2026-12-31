@@ -58,7 +58,7 @@ export function flagsOf(config: ArgsConfig): string[] {
 }
 
 /**
- * Finds the flags that the installed CLI does not know (AC-1302.3). The call `claude -p <flag>` with an empty input never reaches the model:
+ * Finds the flags that the installed CLI does not know (AC-1307.6). The call `claude -p <flag>` with an empty input never reaches the model:
  * a known flag gives an error about a missing prompt or value, and an unknown flag gives "unknown option". So the check is free and
  * needs no login. It does not look at the version number (AC-1302.2).
  */

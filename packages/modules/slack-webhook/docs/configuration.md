@@ -41,7 +41,7 @@ A value that is not text, for example a number, stops the start with `Invalid in
 
 ### How the module picks a webhook
 
-For each notification the module takes the project key and looks for an entry with exactly that key. The match is case sensitive. If there is none, it takes `default`. If there is no `default` either, it sends nothing and writes a `debug` line to the log.
+For each notification the module takes the project key and looks for an entry with exactly that key. The match is case sensitive. If there is none, it takes `default`. If there is no `default` either, it sends nothing and writes an `info` line to the log.
 
 The project key is the field `projectKey` of the notification. When that field is missing, the module takes the part of the story key before the last dash. The story key `PROJ-12` gives `PROJ`. A key without a dash gives no project, so only `default` can match.
 

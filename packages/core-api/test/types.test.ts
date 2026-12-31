@@ -84,7 +84,7 @@ export const notifier: Record<keyof Notifier, true> = { id: true, notify: true }
 export const webUi: Record<keyof WebUi, true> = { start: true, stop: true };
 export const authProvider: Record<keyof AuthProvider, true> = { id: true, kind: true, begin: true, complete: true };
 export const promptStore: Record<keyof PromptStore, true> = { get: true, role: true, skill: true };
-export const bestPractices: Record<keyof BestPracticesProvider, true> = { id: true, list: true, read: true, write: true };
+export const bestPractices: Record<keyof BestPracticesProvider, true> = { id: true, writable: true, list: true, read: true, write: true };
 export const coverageReader: Record<keyof CoverageReader, true> = { format: true, read: true };
 export const leadAdvisor: Record<keyof LeadAdvisor, true> = { id: true, advise: true };
 export const controlApi: Record<keyof ControlApi, true> = {
@@ -272,4 +272,17 @@ test('TC-115 the usage of an outcome is optional and keeps its numbers', () => {
   assert.equal(outcomeWithUsage.usage?.cacheWriteTokens, 1);
   assert.equal(typeof usageWithoutOutput, 'object');
   assert.equal(typeof usageWithUndefined, 'object');
+});
+
+/** A provider that cannot write says so before a write, so the engine starts no agent run for it (AC-1402.4). */
+export const readOnlyProvider: BestPracticesProvider = {
+  id: 'library',
+  writable: false,
+  list: () => Promise.resolve([]),
+  read: () => Promise.resolve(undefined),
+  write: () => Promise.reject(new Error('read only')),
+};
+
+test('TC-109 a best-practices provider can say that it cannot write', () => {
+  assert.equal(readOnlyProvider.writable, false);
 });

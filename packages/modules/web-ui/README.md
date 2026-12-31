@@ -180,7 +180,7 @@ The config key list of the module is `web`. A config without the `web` block mak
 
 ## `doctor`
 
-`railhand doctor` runs `check`. It reads the files of `static/` (a missing file is a failure) and says on which address the page will listen. It starts no server and writes nothing. With `web.auth` other than `none` it always adds the warning `Login method <name> needs its plugin package`, also when the plugin works, because the module cannot see the other modules. Check the plugin with `railhand plugin list` and with the line of the plugin in the `doctor` output. Config errors (wrong host in local mode, `auth: none` in service mode, missing `publicUrl` or secret in service mode) stop the start with a message that lists all problems.
+`railhand doctor` runs `check`. It reads the files of `static/` (a missing file is a failure) and says on which address the page will listen. It starts no server and writes nothing. It says nothing about the login plugin, because the module cannot see the other modules. `doctor` itself reports a login method of `web.auth` that is missing, as a `Start problem:` line (the plugin is not installed) or as a `Web page problem:` line (the plugin made no login method). Config errors (wrong host in local mode, `auth: none` in service mode, missing `publicUrl` or secret in service mode) stop the start with a message that lists all problems.
 
 ## Limits per system
 
@@ -242,7 +242,8 @@ AC-1703.4, views and refresh:
 AC-1703.5, Stories view:
 - [ ] The table shows key (a link when the story has a URL), summary, owner, state chip, who acts now, last update, spec and PR links, queue position and reason, block reason, a badge with the open failures.
 - [ ] The button "Details" of a row opens the parts of the story and the Team Lead report of a blocked story.
-- [ ] "My issues" and "Needs my attention" change the list.
+- [ ] "My issues" and "Needs my attention" change the list, and "Needs my attention" shows only your stories. Without a tracker user the page says "No tracker user was found for you".
+- [ ] With a login method the button "Sign out" shows, without one it does not.
 - [ ] "Add issue" shows the answer in plain words. The input `PROJ-1234` shows "No permission to edit PROJ-1234".
 - [ ] "Check now", "Cancel" and "Resume" work for a row. The kill switch button asks first and then turns the switch on and off, and a red banner shows while it is on.
 
@@ -283,6 +284,8 @@ AC-1706.8, draft and actions:
 - [x] A change in one section is still there after you open another section and come back.
 - [x] In `example.jira-like` the select "Jira project" reloads the form when it changes. The label "Reads Jira" is next to the select, next to the button "Load statuses" and next to "Generate".
 - [x] In `example.all-types` change a value and choose "Reset values". The page asks "Discard your changes in this section?". Without a change it does not ask.
+
+The demo has no select that discards the draft. The automated test TC-1730 covers that a choice in such a select does not ask on its own, and that the select gets its old value back after "Cancel" or a failed action.
 
 AC-1706.9 and AC-1706.10, Generate and Save:
 - [x] Generate shows the target file, the other files, each block with its instruction and warnings, the YAML, the note and a "Copy" button that copies the YAML.

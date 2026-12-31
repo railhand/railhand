@@ -15,8 +15,10 @@ import { Masker } from '../../src/log/mask.ts';
 import { RunLog, readRunLog } from '../../src/log/run-log.ts';
 import { KNOWN_VARIABLES } from '../../src/prompts/variables.ts';
 import { workPaths } from '../../src/work/layout.ts';
+import type { LocalModelProbe } from '../../src/local-model/probe.ts';
 import { FakeFailures, FakeProfiles, FakeUnits } from '../actions/fakes.ts';
 import { buildRecord } from '../builders.ts';
+import { makeEngine } from '../engine/helpers.ts';
 import { NOW, cfgOf, failureOf, ofType, snapOf, started, storyOf, unitOf } from './helpers.ts';
 
 const KEY = 'TASK-0001';
@@ -139,4 +141,24 @@ test('a second agent unit of a story waits when both caps do not fit, without a 
   const free = [unitOf({ id: 'TASK-0001-02:gates-fix:1', partNumber: 2, agent: false }), unitOf({ id: 'TASK-0001-03:implement-part:1', partNumber: 3, local: true })];
   assert.equal(started(decideLead(snapOf({ stories: [story], ready: free, running }), cfg, NOW)).length, 2);
   assert.equal(started(decideLead(snapOf({ stories: [story], ready: ready.slice(1), running: [{ ...first, local: true }] }), cfg, NOW)).length, 1);
+});
+
+test('TC-647 the advisor of a local team-lead role costs nothing, so it gets no cost check', async (t) => {
+  const h = await setup(t, { limits: { maxStoryCostUsd: 0.01 }, agent: { maxCostUsd: 10 } });
+  h.lead.cfg = { ...h.cfg, advisorLocal: true };
+  h.units.queue('lead-triage', { action: 'retry', reason: 'again', report: 'r' });
+  const failure = failureOf({ kind: 'agent', outcome: 'stalled', state: 'SPEC_DRAFTING' });
+  const story = leadStoryOf(await h.record(), { outcomes: [], pending: [], extraFailures: [failure], events: [] });
+  await h.executor.execute(leadToActions(decideLead(snapOf({ stories: [story] }), h.lead.cfg, h.clock.now())));
+  assert.equal(h.units.calls.of('run').filter((call) => call.args[0] === 'lead-triage').length, 1, 'the advisor runs although one cloud run would be over the limit');
+  assert.notEqual((await h.record()).state, 'BLOCKED');
+});
+
+test('TC-647 mixed mode: the Team Lead knows from localModel.roles if its advisor runs on the local server', async (t) => {
+  for (const [roles, local] of [[['team-lead'], true], [['developer'], false]] as const) {
+    const h = await makeEngine(t, { config: { localModel: { provider: 'splash', roles } } });
+    h.options.localModel = {} as LocalModelProbe;
+    const orch = await h.restart();
+    assert.equal(orch.engine.lead.cfg.advisorLocal === true, local, roles.join());
+  }
 });

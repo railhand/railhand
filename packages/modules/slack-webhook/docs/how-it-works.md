@@ -13,7 +13,7 @@ flowchart TB
   subgraph S1["1. Select Webhook and Validate URL"]
     direction LR
     KEY["Extract project key<br/>from masked Notification"]:::core --> SEL{"Webhook in<br/>slackWebhook?"}:::module
-    SEL -->|none| SKIP(["Debug log only<br/>nothing sent"]):::done
+    SEL -->|none| SKIP(["Info log only<br/>nothing sent"]):::done
     SEL -->|project or default| SEC["Read URL via ctx.secrets<br/>require https://"]:::module
     SEC -->|missing or plain http| BAD["Permanent error<br/>URL never logged"]:::blocked
   end
@@ -54,14 +54,14 @@ The provider reads the block `slackWebhook` and makes one notifier with the map 
 `notify` runs these steps:
 
 1. Find the project key. It is `projectKey` of the notification, else the part of the story key before the last dash.
-2. Find the variable name in `slackWebhook.webhooks`. An entry of the project wins over `default`. If there is none, write the `debug` line `No webhook is named for this notification, so it is not sent to Slack` with the project, and end without an error.
+2. Find the variable name in `slackWebhook.webhooks`. An entry of the project wins over `default`. If there is none, write the `info` line `No webhook is named for this notification, so it is not sent to Slack` with the project, and end without an error.
 3. Read the value of the variable. If it is empty or not set, throw a `permanent` error that names the variable.
 4. Check the value. It must be an `https` URL. An `http` URL is allowed only for the hosts `127.0.0.1`, `localhost` and `[::1]`. Otherwise throw a `permanent` error that names the variable and never shows the value.
 5. Send one `POST` with the header `content-type: application/json` and the body `{"text": "<message>"}`.
 
 ### The message
 
-The text has three lines. The first has the key, a colon and the title. The second has the action and the third has the place. The key is the story key, else the project key, else the kind of the notification. The place is a page or issue URL, or a local path when the story has no URL. This real output comes from a fake server on `127.0.0.1`, with the story key `PROJ-12` and a title that holds markup:
+The text has three lines. The first has the key, a colon and the title. The second has the action and the third has the place. The key is the story key, else the project key, else the kind of the notification. The place is a page or issue URL, or a local path when the story has no URL. The module writes the home folder of the computer as `~`, for example `~/railhand/stories/TASK-0001/story.md`, so the account name does not reach Slack. This real output comes from a fake server on `127.0.0.1`, with the story key `PROJ-12` and a title that holds markup:
 
 ```json
 {"text":"PROJ-12: Spec &lt;!channel&gt; &amp; &lt;@U123&gt; ready\nAnswer the questions\nhttps://github.yourcompany.example/yourcompany/repo/pull/7"}
@@ -115,9 +115,9 @@ The module writes no file and reads no file. It keeps no state between two calls
 |---|---|---|
 | Environment variable | read | The webhook URL, by the name from the config. |
 | Webhook URL | write | One `POST` for each notification, and one more after a `transient` error. |
-| Log | write | The `debug` line for a skipped notification. The dispatcher writes the warning for a failure. |
+| Log | write | The `info` line for a skipped notification. The dispatcher writes the warning for a failure. |
 
-The log file is `<workDir>/logs/railhand.log`. The logger of `railhand` writes from the level `info`, so the `debug` line is not written. See [Troubleshooting](troubleshooting.md#common-problems).
+The log file is `<workDir>/logs/railhand.log`. The `info` line of a skipped notification is written there. See [Troubleshooting](troubleshooting.md#common-problems).
 
 ## Limits and safety
 

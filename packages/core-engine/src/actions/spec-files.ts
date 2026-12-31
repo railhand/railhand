@@ -26,9 +26,9 @@ export async function writeSpecFiles(ctx: ExecContext, action: WriteSpecFilesAct
   await ctx.runLog(action.storyKey).append({ kind: 'spec-written', storyKey: action.storyKey, parts: action.spec.parts.length });
 }
 
-/** Reads `spec/spec.json`. A missing or broken file gives `undefined`. */
+/** Reads `spec/spec.json`. A missing file gives `undefined`. A broken one is a `permanent` error, so it is never taken for no spec (D-20). */
 export async function readSpec(storyDir: string): Promise<Spec | undefined> {
-  return readJsonFile(join(storyDir, 'spec', 'spec.json'), SpecSchema).catch(() => undefined);
+  return readJsonFile(join(storyDir, 'spec', 'spec.json'), SpecSchema);
 }
 
 /** Saves the links that `DocsStore.publishSpec` gave. */
@@ -36,9 +36,9 @@ export async function saveSpecLinks(ctx: ExecContext, storyKey: string, links: S
   await atomicWrite(join(specDir(ctx, storyKey), 'links.json'), JSON.stringify(links, null, 2));
 }
 
-/** Reads the saved links. */
+/** Reads the saved links. A missing file gives `undefined`, a broken one a `permanent` error (D-20). */
 export async function readSpecLinks(storyDir: string): Promise<SpecLinks | undefined> {
-  return readJsonFile(join(storyDir, 'spec', 'links.json'), jsonObject<SpecLinks>()).catch(() => undefined);
+  return readJsonFile(join(storyDir, 'spec', 'links.json'), jsonObject<SpecLinks>());
 }
 
 /** Writes `requirements.md` of the story from the analysis (AC-303.1). */

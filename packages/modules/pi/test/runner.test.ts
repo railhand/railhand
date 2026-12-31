@@ -82,6 +82,7 @@ test('TC-1326 a local run writes models.json before the process starts, and writ
   const dump = await readDump(dumpTo);
   assert.deepEqual(JSON.parse(dump.models ?? 'null'), piModelsJson(TARGET, 'local-model-1'));
   assert.ok(!(dump.models ?? '').includes('srv-key'), 'the file holds no key value');
+  if (process.platform !== 'win32') assert.equal((await stat(join(setup.runDir, 'pi-agent', 'models.json'))).mode & 0o777, 0o600);
   assert.equal(await exists(join(home, '.pi')), false);
   assert.deepEqual(dump.args.slice(dump.args.indexOf('--agent-dir')), ['--agent-dir', `${setup.runDir}/pi-agent`, '--offline', '--provider', 'railhand-local', '--model', 'local-model-1']);
   assert.equal(dump.env.SPLASH_API_KEY, 'srv-key');
@@ -319,7 +320,23 @@ test('TC-1323 the runner can be made without a command and the module never star
   assert.ok(!(await readDump(dumpTo)).args.includes('splash'));
 });
 
-test('a write error of agent.log logs a warning and does not stop the run', async (t) => {
+test('TC-1352 agent.log keeps the lines of a run while the process still runs and after it is stopped', async (t) => {
+  const setup = await setupRun(t, { fake: { hang: true }, input: { stallMs: 20000, timeoutMs: 20000 } });
+  const logFile = join(setup.runDir, 'agent.log');
+  const controller = new AbortController();
+  const running = setup.runner.run(setup.input, controller.signal);
+  let text = '';
+  for (let tries = 0; text === '' && tries < 500; tries += 1) {
+    await sleep(20);
+    text = await readFile(logFile, 'utf8').catch(() => '');
+  }
+  controller.abort();
+  assert.equal((await running).status, 'crashed');
+  assert.notEqual(text, '', 'the log has the lines before the run ends');
+  assert.ok((await readFile(logFile, 'utf8')).startsWith(text), 'the lines are kept after the stop');
+});
+
+test('TC-1352 a write error of agent.log logs a warning and does not stop the run', async (t) => {
   const setup = await setupRun(t);
   const warnings: string[] = [];
   const runner = createPiRunner({

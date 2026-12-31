@@ -18,7 +18,7 @@ Milestone: M1. Spec: `../../docs/spec/packages/core-testkit.md`. Read the spec n
 ## Layout
 
 - `src/contracts/` one `describe<Port>Contract` function per port (`shared.ts` has the helpers, some small ports share a file)
-- `src/fakes/` in-memory fakes of the ports (`agent-runner.ts` with `agent-scenario.ts`, `code-host.ts` with `bare-repo.ts`)
+- `src/fakes/` in-memory fakes of the ports (`agent-runner.ts` with `agent-scenario.ts`, `code-host.ts` with `code-host-state.ts` and `bare-repo.ts`)
 - `src/http/fake-server.ts` and `src/http/routes.ts` fake HTTP server (`startFakeHttp`)
 - `src/util/` `clock.ts` (`fixedClock`), `temp.ts` (`tempDir`), `no-network.ts` (`blockExternalFetch`), `module-context.ts` (`testModuleContext`), `git.ts`, `call-log.ts`
 - `src/builders.ts` valid test data

@@ -2,7 +2,7 @@ import type { DocsStore, SpecComment, SpecFiles, SpecLinks, SpecReview } from '@
 import { marked, type Tokens } from 'marked';
 import type { JiraSession } from '../jira/session.ts';
 import { readPageComments } from './comments.ts';
-import { baseSpace, basePageIdOf, listChildren, pageLink, upsertPage, type PageRef } from './pages.ts';
+import { baseSpace, basePageIdOf, listChildren, pageLink, requireKnownVersion, upsertPage, type PageRef } from './pages.ts';
 import { decisionOf, readPageStatus, setPageStatus } from './states.ts';
 import { markdownToStorage } from './storage.ts';
 
@@ -57,6 +57,7 @@ export class ConfluenceDocsStore implements DocsStore {
   /** The root page of a story, or `undefined` when it was never published. */
   private async findRoot(key: string): Promise<PageRef | undefined> {
     const children = await listChildren(this.session, basePageIdOf(this.session));
+    requireKnownVersion(this.session, children, key);
     return children.find((page) => page.prop?.key === key && page.prop.role === 'root');
   }
 
@@ -111,7 +112,9 @@ export class ConfluenceDocsStore implements DocsStore {
     const root = await this.requireRoot(key);
     const decision = decisionOf(this.session, await readPageStatus(this.session, root.id));
     const comments: SpecComment[] = await readPageComments(this.session, root.id, undefined);
-    for (const page of await listChildren(this.session, root.id)) {
+    const pages = await listChildren(this.session, root.id);
+    requireKnownVersion(this.session, pages, key);
+    for (const page of pages) {
       if (page.prop?.key !== key) continue;
       const file = page.prop.role === 'part' ? `${twoDigits(page.prop.number ?? 0)}-${page.prop.slug ?? 'part'}.md` : CLARIFICATIONS_FILE;
       comments.push(...(await readPageComments(this.session, page.id, file)));

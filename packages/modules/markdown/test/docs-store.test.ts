@@ -38,6 +38,16 @@ test('TC-1106 readReview binds a line to a spec file and startNewReview keeps th
   assert.ok(path.length > 0);
 });
 
+test('TC-1106 publishSpec writes the clarifications log, and the comments end at the next heading', async (t) => {
+  const { runtime, dir } = await makeFixture(t);
+  const links = await runtime.docs.publishSpec('TASK-0001', buildSpecFiles({ clarifications: '# Decisions\n' }));
+  assert.equal(links.clarifications, join(dir, 'stories/TASK-0001/files/decisions.md'));
+  assert.equal(await read(dir, 'stories/TASK-0001/files/decisions.md'), '# Decisions\n');
+  const review = 'stories/TASK-0001/spec-review.md';
+  await put(dir, review, `${await read(dir, review)}first\n## Notes\nnot a comment\n`);
+  assert.deepEqual((await runtime.docs.readReview('TASK-0001')).comments.map((comment) => comment.text), ['first']);
+});
+
 test('TC-1106 a changed spec removes the old part file and an invalid decision stays pending with a problem', async (t) => {
   const { runtime, dir } = await makeFixture(t);
   await runtime.docs.publishSpec('TASK-0001', buildSpecFiles());

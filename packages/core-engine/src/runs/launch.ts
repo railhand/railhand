@@ -1,6 +1,6 @@
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { AgentRunInput, AgentRunOutcome, OrchError } from '@railhand/core-api';
+import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, OrchError, Role } from '@railhand/core-api';
 import { errorMessage, isOrchError } from '@railhand/core-api';
 import { maskFile } from '../log/mask-file.ts';
 import type { Masker } from '../log/mask.ts';
@@ -21,16 +21,25 @@ import { wrapperEnv } from './wrappers.ts';
 
 const DEFAULT_GRACE_MS = 10_000;
 
-/** The model of a run: the model of its role, only for an agent with the `model` capability (AC-604.4). */
-export function modelOf(services: RunServices, spec: RunSpec): string | undefined {
-  return services.agent.capabilities.model && spec.role.model !== '' ? spec.role.model : undefined;
+/** The model that the agent gets for a role: none without the `model` capability (AC-604.4). */
+export function passedModel(capabilities: AgentCapabilities, role: Pick<Role, 'model'>): string | undefined {
+  return capabilities.model && role.model !== '' ? role.model : undefined;
 }
 
-/** The effort of a run: the effort of its role, only for an agent that has effort levels (AC-604.5). */
+/** The effort that the agent gets for a role: none for an agent without effort levels (AC-604.5). */
+export function passedEffort(capabilities: AgentCapabilities, role: Pick<Role, 'effort'>): string | undefined {
+  const effort = role.effort ?? '';
+  return (capabilities.effortLevels?.length ?? 0) > 0 && effort !== '' ? effort : undefined;
+}
+
+/** The model of a run (AC-604.4). */
+export function modelOf(services: RunServices, spec: RunSpec): string | undefined {
+  return passedModel(services.agent.capabilities, spec.role);
+}
+
+/** The effort of a run (AC-604.5). */
 export function effortOf(services: RunServices, spec: RunSpec): string | undefined {
-  const levels = services.agent.capabilities.effortLevels;
-  const effort = spec.role.effort ?? '';
-  return levels !== undefined && levels.length > 0 && effort !== '' ? effort : undefined;
+  return passedEffort(services.agent.capabilities, spec.role);
 }
 
 /** The env of a run with a local model: no cloud credential, and the server is not reached through a proxy (AC-608.2, AC-608.3). */

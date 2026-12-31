@@ -4,9 +4,9 @@ Use this page when the module `markdown` does not do what you expect. After it, 
 
 ## Check the module
 
-The module has a check that `railhand doctor` runs. The check does not change a file. It tests that the folder `markdown.dir` is readable and writable, and it counts your stories and inbox files. It also lists each person file that the module cannot read.
+The module has a check that `railhand doctor` runs. `doctor` does not create or change a file. It tests that the folder `markdown.dir` is readable and writable, and it counts your stories and inbox files. It also lists each person file that the module cannot read.
 
-Doctor starts the module first. A start creates the folder, the subfolders and the first files when they are missing. This is safe, because the module never overwrites a file.
+When the folder does not exist yet, the check is `ok` and says that the first `railhand serve`, `run-once` or `start` makes it. It fails when the folder cannot be made.
 
 1. Run the doctor:
 
@@ -59,6 +59,7 @@ The check reads the files at this moment. After the next poll, `ATTENTION.md` li
 | `story.md` is gone or invalid | `story.md is missing in stories/TASK-0001` or `story.md of stories/TASK-0001 cannot be used: <reason>` | You deleted or broke the file in an active story. | Restore the file or fix the reason that the message shows. |
 | `attention.json` is too new | `<dataDir>/attention.json has schemaVersion 2, but this railhand reads 1. Update railhand.` | A newer `railhand` wrote the file. | Update `railhand`. |
 | The folder is not usable | `The folder <folder> is not readable and writable` | The user of `railhand` has no right on the folder, or the folder is on a drive that is not mounted. | Change the rights or set `markdown.dir` to another folder. |
+| The folder is behind a broken link | `The folder <folder> cannot be used: <path> is a link to a place that does not exist` | `markdown.dir`, or a folder above it, is a link. Its target is gone, for example a drive that is not mounted. | Mount the drive, fix the link or set `markdown.dir` to another folder. |
 | The mode is wrong | `Module markdown does not support the mode service (it supports local)` | The module works in `local` mode only. | Use `mode: local`, or choose another tracker such as `atlassian`. |
 | The config is wrong | `Module markdown: its config is not valid: markdown.keyPrefix: Use letters and digits only, starting with a letter` | A value of the block is wrong, or the block has an unknown key. | Fix the key that the message names. See [Configuration](configuration.md). |
 | A spec part is refused | `The part slug "<slug>" is not allowed. Use lower case letters, digits and hyphens only` | The part name in the agent result has other characters. The module writes no file for this spec. | Read the log of the run to see the part name. |
