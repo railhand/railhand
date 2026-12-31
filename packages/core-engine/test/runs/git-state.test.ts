@@ -120,7 +120,7 @@ const isPermanent = (error: Error & { kind?: string }): boolean => error.kind ==
 /** File modes stop neither Windows nor root from reading a folder. */
 const noModes = windows || process.getuid?.() === 0;
 
-test('commondir and config.worktree that a run adds are removed', async (t) => {
+test('TC-648 commondir and config.worktree that a run adds are removed', async (t) => {
   const kit = await makeRunner(t);
   await gitCheckout(kit.checkout);
   const git = join(kit.checkout, '.git');
@@ -133,7 +133,7 @@ test('commondir and config.worktree that a run adds are removed', async (t) => {
   assert.equal(await exists(join(git, 'config.worktree')), false);
 });
 
-test('a run that replaces .git with a file fails with a permanent error, and the next run does not start', async (t) => {
+test('TC-648 a run that replaces .git with a file fails with a permanent error, and the next run does not start', async (t) => {
   const behavior: Behavior = async (input) => {
     await rename(join(input.cwd, '.git'), join(input.cwd, '..', 'moved.git'));
     await writeFile(join(input.cwd, '.git'), 'gitdir: ../moved.git\n');
@@ -151,7 +151,7 @@ test('a run that replaces .git with a file fails with a permanent error, and the
   assert.equal(kit.agent.inputs.length, 1);
 });
 
-test('a symlink or a gitdir file in place of .git stops the snapshot', { skip: windows }, async (t) => {
+test('TC-648 a symlink or a gitdir file in place of .git stops the snapshot', { skip: windows }, async (t) => {
   const kit = await makeRunner(t);
   await gitCheckout(kit.checkout);
   const moved = join(kit.checkout, '..', 'moved.git');
@@ -160,7 +160,7 @@ test('a symlink or a gitdir file in place of .git stops the snapshot', { skip: w
   await assert.rejects(snapshotGitState(kit.checkout), isPermanent);
 });
 
-test('a folder that cannot be read after a run gives a permanent error, and the config is restored', { skip: noModes }, async (t) => {
+test('TC-648 a folder that cannot be read after a run gives a permanent error, and the config is restored', { skip: noModes }, async (t) => {
   const kit = await makeRunner(t);
   await gitCheckout(kit.checkout);
   const git = join(kit.checkout, '.git');
@@ -179,7 +179,7 @@ test('a folder that cannot be read after a run gives a permanent error, and the 
   }
 });
 
-test('git status in a checkout with a submodule is fine, and a change of the submodule config is not', async (t) => {
+test('TC-648 git status in a checkout with a submodule is fine, and a change of the submodule config is not', async (t) => {
   const kit = await makeRunner(t);
   await gitCheckout(kit.checkout);
   const lib = join(kit.checkout, '..', 'lib');
@@ -209,7 +209,7 @@ async function cloneRefs(checkout: string): Promise<string> {
   return gitOut(checkout, 'rev-parse', 'origin/main');
 }
 
-test('a run that moves origin/main to its own commit fails, and the ref is restored', async (t) => {
+test('TC-648 a run that moves origin/main to its own commit fails, and the ref is restored', async (t) => {
   const behavior: Behavior = async (input) => {
     await writeFile(join(input.cwd, 'hidden.env'), 'do not publish\n');
     await runGit(['add', '.'], { cwd: input.cwd });
@@ -227,7 +227,7 @@ test('a run that moves origin/main to its own commit fails, and the ref is resto
   assert.equal(await gitOut(kit.checkout, 'rev-parse', 'origin/main'), base);
 });
 
-test('added and deleted remote refs are undone', async (t) => {
+test('TC-648 added and deleted remote refs are undone', async (t) => {
   const kit = await makeRunner(t);
   const base = await cloneRefs(kit.checkout);
   const state = await snapshotGitState(kit.checkout);
@@ -241,7 +241,7 @@ test('added and deleted remote refs are undone', async (t) => {
   assert.deepEqual(await checkGitState(state), []);
 });
 
-test('the refs of the shared knowledge source clone are not watched, because a knowledge step fetches there', async (t) => {
+test('TC-648 the refs of the shared knowledge source clone are not watched, because a knowledge step fetches there', async (t) => {
   const kit = await makeRunner(t);
   const clone = join(kit.workDir, 'checkouts', '.knowledge', 'public--org--lib');
   await cloneRefs(clone);
@@ -251,7 +251,7 @@ test('the refs of the shared knowledge source clone are not watched, because a k
   assert.deepEqual(await checkGitState(state), []);
 });
 
-test('a read-only run cannot hide a changed file with skip-worktree or assume-unchanged', async (t) => {
+test('TC-648 a read-only run cannot hide a changed file with skip-worktree or assume-unchanged', async (t) => {
   for (const mark of ['--skip-worktree', '--assume-unchanged']) {
     const behavior: Behavior = async (input) => {
       await writeFile(join(input.cwd, 'src', 'A.kt'), 'class Hidden\n');
@@ -269,7 +269,7 @@ test('a read-only run cannot hide a changed file with skip-worktree or assume-un
   }
 });
 
-test('a mark that a file had before the run stays', async (t) => {
+test('TC-648 a mark that a file had before the run stays', async (t) => {
   const kit = await makeRunner(t);
   await gitCheckout(kit.checkout);
   await runGit(['update-index', '--skip-worktree', 'src/A.kt'], { cwd: kit.checkout });
@@ -279,7 +279,7 @@ test('a mark that a file had before the run stays', async (t) => {
   assert.equal(await gitOut(kit.checkout, 'ls-files', '-v', 'src/A.kt'), 'S src/A.kt');
 });
 
-test('a new link that cannot be removed does not lead a restore to another folder', { skip: noModes }, async (t) => {
+test('TC-648 a new link that cannot be removed does not lead a restore to another folder', { skip: noModes }, async (t) => {
   const kit = await makeRunner(t);
   await gitCheckout(kit.checkout);
   const modules = join(kit.checkout, '.git', 'modules');
@@ -302,7 +302,7 @@ test('a new link that cannot be removed does not lead a restore to another folde
   }
 });
 
-test('no new ref or file can take the name origin/main before the remote ref', async (t) => {
+test('TC-648 no new ref or file can take the name origin/main before the remote ref', async (t) => {
   const kit = await makeRunner(t);
   for (const checkout of [kit.checkout, join(kit.workDir, 'checkouts', '.knowledge', 'public--org--lib')]) {
     const base = await cloneRefs(checkout);

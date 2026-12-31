@@ -6,7 +6,7 @@ import { runGit } from '@railhand/core-testkit';
 import { collectDiff } from '../../src/gates/diff.ts';
 import { makeRepo } from './evil-checkout.ts';
 
-test('a git replace ref of the checkout does not hide a file from the diff of the gates', async (t) => {
+test('TC-649 a git replace ref of the checkout does not hide a file from the diff of the gates', async (t) => {
   const repo = await makeRepo(t);
   const git = async (...args: string[]): Promise<string> => (await runGit(args, { cwd: repo.checkout })).trim();
   await writeFile(join(repo.checkout, 'hidden.env'), 'do not publish\n');

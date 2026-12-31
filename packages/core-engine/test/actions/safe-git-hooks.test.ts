@@ -122,7 +122,7 @@ async function setConfigHook(repo: EvilRepo, file: string[], name: string, event
   await runGit(['config', ...file, `hook.${name}.event`, event], { cwd: repo.checkout });
 }
 
-test('safeGit turns off each hook from config, also one of the global config', async (t) => {
+test('TC-649 safeGit turns off each hook from config, also one of the global config', async (t) => {
   const repo = await makeRepo(t);
   const global = join(repo.markers, '..', 'gitconfig');
   await setConfigHook(repo, [], 'we ird.Local', 'pre-push');
@@ -133,7 +133,7 @@ test('safeGit turns off each hook from config, also one of the global config', a
   }
 });
 
-test('commitAll and pushBranch do not run hooks from config', async (t) => {
+test('TC-649 commitAll and pushBranch do not run hooks from config', async (t) => {
   if (!(await hasConfigHooks())) {
     t.skip('git before 2.54 has no hooks from config');
     return;
@@ -147,7 +147,7 @@ test('commitAll and pushBranch do not run hooks from config', async (t) => {
   assert.deepEqual(await ran(repo), []);
 });
 
-test('the auto maintenance of git does not run the recentObjectsHook of the checkout', async (t) => {
+test('TC-649 the auto maintenance of git does not run the recentObjectsHook of the checkout', async (t) => {
   const repo = await makeRepo(t);
   // Loose objects that nothing uses, so the maintenance after a commit has work to do and asks the hook.
   const many = join(repo.markers, '..', 'objects');
@@ -167,7 +167,7 @@ test('the auto maintenance of git does not run the recentObjectsHook of the chec
   assert.deepEqual(await ran(repo), []);
 });
 
-test('a partial clone does not run the upload-pack program of its config to get a missing object', async (t) => {
+test('TC-649 a partial clone does not run the upload-pack program of its config to get a missing object', async (t) => {
   const repo = await makeRepo(t);
   const marker = join(repo.markers, 'lazy').replaceAll('\\', '/');
   const config: [string, string][] = [
