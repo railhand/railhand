@@ -18,3 +18,14 @@ test('TC-402 a permanent gate error reaches the Team Lead as permanent, also nex
   assert.deepEqual([outcome.failure.kind, outcome.failure.message], ['permanent', 'permanent reason']);
   assert.deepEqual(h.failures.failures.map((failure) => failure.kind), ['permanent']);
 });
+
+test('TC-740 the Team Lead gets the system, the HTTP status, the wait and the outcome of a failed review run', async (t) => {
+  const h = await setupStory(t, 'IMPLEMENTING', [partOf(1)]);
+  await h.executor.execute([{ kind: 'write-spec-files', storyKey: KEY, spec: buildSpec() }]);
+  await writeInCheckout(h, `${KEY}-01`, 'src/a.ts', 'export {};\n');
+  const facts = { system: 'claude-code', httpStatus: 429, retryAfterMs: 30_000, outcome: 'failed', runDir: '/work/run' };
+  h.gates.queue([{ gate: 6, status: 'ERROR', errorKind: 'transient', errorFacts: facts, command: '', durationMs: 1, excerpt: '', reason: 'HTTP 429', findings: [] }]);
+  await h.executor.execute([{ kind: 'run-code-gates', storyKey: KEY, part: 1, stage: 'review', round: 1 }]);
+  const [failure] = h.failures.failures;
+  assert.deepEqual([failure?.system, failure?.httpStatus, failure?.retryAfterMs, failure?.outcome, failure?.runDir], ['claude-code', 429, 30_000, 'failed', '/work/run']);
+});

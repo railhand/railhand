@@ -92,7 +92,7 @@ export async function saveGateOutcome(ctx: ExecContext, done: Extract<NewOutcome
     return;
   }
   const part = done.partNumber === undefined ? {} : { partNumber: done.partNumber };
-  const failure: StepFailure = { storyKey: failureOf.storyKey, ...part, unitId: done.id, step: done.promptId, state: failureOf.state, kind: error.errorKind ?? 'transient', message: error.reason, logExcerpt: error.excerpt, time: now.toISOString() };
+  const failure: StepFailure = { storyKey: failureOf.storyKey, ...part, ...error.errorFacts, unitId: done.id, step: done.promptId, state: failureOf.state, kind: error.errorKind ?? 'transient', message: error.reason, logExcerpt: error.excerpt, time: now.toISOString() };
   ctx.services.failures.report(failure);
   await saveOutcome(storyDir, { id: done.id, promptId: done.promptId, round: done.round, ...part, step: 'gates', ok: false, failure }, now);
 }

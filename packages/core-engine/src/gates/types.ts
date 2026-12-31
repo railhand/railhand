@@ -96,6 +96,17 @@ export interface ReviewOutcome {
   costUsd: number;
 }
 
+/** The facts of a failed review run besides its kind, so the Team Lead treats the gate like a failed unit (AC-702.7, AC-703.2, AC-703.6). */
+export interface GateErrorFacts {
+  system?: string;
+  httpStatus?: number;
+  retryAfterMs?: number;
+  /** How the run ended, for example `waiting-for-input`. */
+  outcome?: string;
+  /** The folder with the full log. */
+  runDir?: string;
+}
+
 /** The result of one gate (AC-401.1). */
 export interface GateResult {
   gate: GateId;
@@ -111,6 +122,8 @@ export interface GateResult {
   checks: CheckResult[];
   /** The error kind for the Team Lead when the status is `ERROR` (AC-401.3). */
   errorKind?: ErrorKind;
+  /** More facts of the error, for a failed review run of Gate 1 or Gate 6. */
+  errorFacts?: GateErrorFacts;
   /** Gate 2: the files that the format command changed. They go into the commit of the part. */
   changedFiles?: string[];
   /** Gate 3: the new code coverage in percent. */

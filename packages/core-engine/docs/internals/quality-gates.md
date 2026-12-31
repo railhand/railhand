@@ -61,7 +61,7 @@ These facts about the runner are important:
 A `GateResult` has the status, the command, the exit code, the duration, a log excerpt and a reason. The status of a gate is the worst status of its checks, in this order: `ERROR`, `FAILED`, `NOT_VERIFIED`, `PASSED`.
 
 - `NOT_VERIFIED` means that the engine could not check, for example because the profile has no command. It never blocks, and the report shows it as a warning.
-- `ERROR` means that the tool itself failed. It goes to the Team Lead as kind `transient` and never to a fix agent.
+- `ERROR` means that the tool itself failed. It goes to the Team Lead as kind `transient` and never to a fix agent. A failed review run keeps the kind and the system of the agent error, so a rate limit waits and a login problem blocks.
 - `FAILED` starts a fix round.
 
 The function `afterGates(results, gateRounds, maxFixRounds)` in `rounds.ts` turns the results into one verdict: `CONTINUE`, `FIXING`, `BLOCKED` or `LEAD`. The function `loopDecision` compares a loop counter with `limits.maxFixRounds`. The bot comment loop is the one loop that does not block at the limit. It continues to `HUMAN_REVIEW`.

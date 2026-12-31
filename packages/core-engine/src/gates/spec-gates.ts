@@ -1,6 +1,6 @@
 import type { Clock, Finding, ModuleLogger, SpecFiles, StoryKind } from '@railhand/core-api';
 import type { ContextFile } from '../runs/types.ts';
-import { isBlocking, isFailure, runFindingsUnit } from './review.ts';
+import { errorGate, isBlocking, isFailure, runFindingsUnit } from './review.ts';
 import { gateFromChecks } from './result.ts';
 import { checkSpec } from './spec-check.ts';
 import type { SpecSettings } from './spec-check.ts';
@@ -59,7 +59,7 @@ export async function runGate1(input: Gate1Input, agents: ReviewRunner, clock: C
   );
   if (isFailure(outcome)) {
     const failed = gateFromChecks(1, [scriptCheck, { id: 'review-spec', status: 'ERROR', reason: outcome.reason }], clock.now().getTime() - started);
-    return { ...failed, errorKind: 'agent', scriptFindings: [] };
+    return { ...errorGate(failed, outcome), scriptFindings: [] };
   }
   const blocking = outcome.findings.filter(isBlocking);
   const review: CheckResult =

@@ -36,7 +36,7 @@ flowchart LR
 - AC-701.4 A tick reads all its stories first and starts units later. A unit that ends in between has an outcome that the tick did not read, so THE tick SHALL NOT start a unit that ended after the tick began. The next tick starts from the outcome. Without this rule one unit can run twice (for example `resolve-conflicts` or a review, twice the cost) when many stories are active.
 
 #### FR-702 Failure handling
-- AC-702.1 THE default action per error kind SHALL be: `transient` gives `wait` and then retry, not counted as a fix round: the wait is `retryAfterMs` as given (at most `teamLead.maxWaitMinutes`), else 10 s doubled each time up to 5 minutes. After `teamLead.maxTransientRetries` (default 10) retries of one unit family (the unit ID without the round) the action is `block`. The number of retries is a counter in the story record (`counters.transientRetries`, key: the unit family). The Team Lead adds 1 when it saves a `LEAD-TRANSIENT` decision. It removes the key when the block `LEAD-TRANSIENT-LIMIT` is saved, so a `resume` starts with a new count, and when a unit of the family ended well. The limit SHALL NOT depend on the list `decisions`, which keeps only the last 20 entries. `permanent` gives `block` at once. `agent` and `unknown` give `ask`.
+- AC-702.1 THE default action per error kind SHALL be: `transient` gives `wait` and then retry, not counted as a fix round: the wait is `retryAfterMs` as given (at most `teamLead.maxWaitMinutes`), else 10 s doubled each time up to 5 minutes. After `teamLead.maxTransientRetries` (default 10) retries of one unit family (the unit ID without the round) the action is `block`. The number of retries is a counter in the story record (`counters.transientRetries`, key: the unit family). The Team Lead adds 1 when it saves a `LEAD-TRANSIENT` decision. It removes the key when the block `LEAD-TRANSIENT-LIMIT` is saved, so a `resume` starts with a new count, and when a unit of the family ended well. The limit SHALL NOT depend on the list `decisions`, which keeps only the last 20 entries. `permanent` gives `block` at once. `agent` and `unknown` give `ask`. A failed review run of Gate 1 or Gate 6 keeps the kind, the system, the HTTP status, `retryAfterMs` and the outcome of the agent run, so the rules of FR-702 and FR-703 treat it like a failed unit.
 - AC-702.2 WHERE `teamLead.onError` maps a kind to `retry`, `ask` or `block` THE mapping SHALL replace the default.
 - AC-702.3 WHEN a round limit is reached THE action SHALL be `block` (except the bot comment loop, AC-313.4), and the advisor SHALL only write the report.
 - AC-702.4 EACH agent run that a Team Lead action starts SHALL count as a round of the same loop (`limits.maxFixRounds`). A failed run of an agent unit SHALL count as a round too, WHEN its failure kind is not `transient` (an HTTP 429 stays `transient`, AC-702.7). It adds 1 to the counter that a successful run of the unit would add to. A unit that has no counter of its own counts in the loop of its part (`gateRounds`) or, for a story unit, of its story (`specFixRounds`). So three failed runs in a row reach the limit and the Team Lead blocks the unit with the rule `LEAD-LIMIT`.
@@ -156,13 +156,14 @@ flowchart LR
 | TC-737 | AC-706.5 | a story with failure records `retrying`, `waiting` and `blocked` | `set-state` to `DONE` | the first two are `resolved` with the reason "The story is done.", the `blocked` record is unchanged |
 | TC-738 | AC-702.1 | `git` against a server on `127.0.0.1` that answers 503 or 401, refuses the connection or never answers, an aborted call, the environment of `git` and typical error texts. The test reads no system and no global git config | `runGit`, `gitEnv`, `classifyGitFailure` | 401 is `permanent`, the other failures are `transient`, an abort is reported, no prompt is possible, network commands get a long time limit, and no credential helper of the computer runs |
 | TC-739 | AC-701.3 | a unit that waited more than 8 hours, a new ready unit, and a stalled failure that asks the advisor | ticks and the executor | each start is a `lead-decision` with `LEAD-STARVATION` or `LEAD-START`, its reason and inputs. The decision of the advisor has `askRule: LEAD-STALL` in its inputs |
+| TC-740 | AC-702.1, AC-702.7 | a review run of Gate 1 or Gate 6 that fails with HTTP 429 | the gate and the executor | the gate is `ERROR` of kind `transient`, and the Team Lead gets the system, the status, `retryAfterMs`, the outcome and the run folder |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-701 | TC-701, TC-703, TC-739 (T-10), TC-702, TC-732 (T-11) | T-10, T-11 |
-| FR-702 | TC-704 to TC-710, TC-729, TC-730, TC-738 | T-10 |
+| FR-702 | TC-704 to TC-710, TC-729, TC-730, TC-738, TC-740 | T-10 |
 | FR-703 | TC-711 to TC-716 | T-10 |
 | FR-704 | TC-717 to TC-721 (T-10), TC-722 (T-11) | T-10, T-11 |
 | FR-705 | TC-723, TC-733 | T-10 |

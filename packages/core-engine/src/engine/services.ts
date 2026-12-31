@@ -1,5 +1,5 @@
 import type { ErrorKind, Finding, GateId, GateStatus, QuestionRound, RoundAnswers, SpecFiles, StoryKind, StoryRecord, TrackerUser } from '@railhand/core-api';
-import type { CheckResult, ReviewOutcome } from '../gates/types.ts';
+import type { CheckResult, GateErrorFacts, ReviewOutcome } from '../gates/types.ts';
 import type { PlannedReview } from '../runs/review-checks.ts';
 import type { ContextFile, UnitInput, UnitResult } from '../runs/types.ts';
 import type { Autonomy } from '../workflow/part-types.ts';
@@ -96,6 +96,8 @@ export interface GateReport {
   status: GateStatus;
   /** The error kind for the Team Lead when the status is `ERROR` (AC-401.3). */
   errorKind?: ErrorKind;
+  /** The facts of a failed review run of Gate 1 or Gate 6. */
+  errorFacts?: GateErrorFacts;
   command: string;
   exitCode?: number;
   durationMs: number;
