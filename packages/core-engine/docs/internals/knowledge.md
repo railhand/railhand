@@ -101,7 +101,7 @@ The source clone is separate from the part checkouts. The plan prompts read it, 
 
 ## Best practices
 
-`syncBestPractices` in `bp-sync.ts` takes the technologies of the inventory (at most `bestPractices.maxTechnologies`). It reads the matching files from the `BestPracticesProvider` and merges them into `best-practices/<technology>.md`. A file older than `bestPractices.maxAge` gives a warning for the PR report. The command `best-practices update` refreshes the library with an agent that can search the web. It runs only in the mode `local`, outside any story.
+`syncBestPractices` in `bp-sync.ts` takes the technologies of `profile.md` (at most `bestPractices.maxTechnologies`). It reads the matching files from the `BestPracticesProvider` and merges them into `best-practices/<technology>.md`. A file older than `bestPractices.maxAge` and a missing file of a version line give a warning for the PR report. The command `best-practices update` refreshes the library with an agent that can search the web. It runs only in the mode `local`, outside any story.
 
 ## The commands
 
@@ -109,7 +109,7 @@ The source clone is separate from the part checkouts. The plan prompts read it, 
 |---|---|
 | `knowledge refresh <repo>` | Marks all files as expired and runs `prepare`. Changes files, so it takes the lock or writes a request |
 | `knowledge show [<repo>]` | Prints the freshness from `inventory.json`. Reads only |
-| `knowledge clear <repo>` | Deletes the knowledge, but keeps `overrides.md` |
+| `knowledge clear <repo>` | Moves the knowledge files and the approval to `history/`, but keeps `overrides.md` |
 | `best-practices status`, `best-practices update` | See [Replace modules](../guide/replace-modules.md) for the module that holds the library |
 
 ## Where to change
