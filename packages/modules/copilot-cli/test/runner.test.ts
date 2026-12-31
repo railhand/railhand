@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expectOrchError } from '@railhand/core-testkit';
@@ -220,6 +220,29 @@ test('TC-868 a secret that the cut of an error message would divide is masked be
   assert.equal(outcome.status, 'crashed');
   assert.match(outcome.message ?? '', /xxx \*\*\*/);
   assert.ok(!(outcome.message ?? '').includes('tok-3'), outcome.message);
+});
+
+test('TC-868 a secret in the text of the credit limit is masked before the cut', async (t) => {
+  const setup = await setupRun(t);
+  const fixture = join(setup.root, 'limit.jsonl');
+  // The error cuts the text of the CLI after 300 characters, which is in the middle of the secret.
+  const data = { warningType: 'session_limits', message: `${'x'.repeat(289)} ${CUT_SECRET}` };
+  await writeFile(fixture, `${JSON.stringify({ type: 'session.warning', data })}\n`);
+  await setup.fake.configure({ fixture });
+  setup.ctx.mask = (text) => text.replaceAll(CUT_SECRET, '***');
+  const error = await expectOrchError(() => setup.runner.run(setup.input, NEVER));
+  assert.match(error.message, /AI credit limit.*x \*\*\*/);
+  assert.ok(!error.message.includes('tok-3'), error.message);
+});
+
+test('TC-868 a secret in the line of a refusal is masked before the cut', async (t) => {
+  const setup = await setupRun(t);
+  // The error cuts the line after 300 characters, which is in the middle of the secret.
+  await setup.fake.configure({ exitCode: 1, stderr: `Access denied by policy settings ${'x'.repeat(256)} ${CUT_SECRET}` });
+  setup.ctx.mask = (text) => text.replaceAll(CUT_SECRET, '***');
+  const error = await expectOrchError(() => setup.runner.run(setup.input, NEVER));
+  assert.match(error.message, /Access denied by policy settings x+ \*\*\*/);
+  assert.ok(!error.message.includes('tok-3'), error.message);
 });
 
 test('TC-1308 each line is masked before it is written, so agent.log of a killed run has no secret (AC-804.3)', async (t) => {
