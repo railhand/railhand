@@ -132,6 +132,7 @@
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`android`: the `targetSdk` API level' }
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`nodejs`: the version of `engines.node`, `.nvmrc` or the base image' }
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`micronaut` and `quarkus`: the platform version' }
+- { prompt: refresh-knowledge, ac: AC-2002.2, phrase: 'keep each technology `name` like the folder of the best-practices library' }
 
 # T-75 commands.install (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: analyze-repository, ac: AC-2002.2, phrase: '`install` installs the dependencies needed before the checks' }

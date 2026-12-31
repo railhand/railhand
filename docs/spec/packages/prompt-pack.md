@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2027-01-02
+updated: 2026-12-27
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -55,7 +55,7 @@ THIRD_PARTY_LICENSES.md
 - AC-2002.6 THE review prompts SHALL require a `ruleId` and a `quote` for each finding, use the rule priority `overrides.md`, `limitations.md`, `standards.md`, `best-practices/`, and SHALL NOT report what Gates 2 to 5 already check. `review-plan` and `review-code-spec` SHALL also read `requirements.md` and `decisions.md` of the story, because the engine gives both files to the runs of a part.
 - AC-2002.7 `review-code-spec` SHALL make a missing, empty, disabled or skipped required test a `HIGH` finding, and SHALL report tests coupled to the implementation and tests that compute the expected value like the code.
 - AC-2002.8 `lead-triage` SHALL choose one action of the allowed list in the incident file, and SHALL have no confidence field.
-- AC-2002.9 `update-best-practices` SHALL use only public names and versions of technologies in search queries, never code or internal names. It SHALL also ask for compact files (`common.md` at most about 12 KB, a line file at most about 8 KB, the hard limit stays 20 KB, AC-2102.1), and SHALL never reuse the ID of a removed rule or change the topic of a rule ID.
+- AC-2002.9 `update-best-practices` SHALL use only public names and versions of technologies in search queries, never code or internal names.
 
 #### FR-2003 Roles
 - AC-2003.1 THE pack SHALL have the four role files of section 3.2, each with a charter of at most 15 lines: duties and what the role must never do.
