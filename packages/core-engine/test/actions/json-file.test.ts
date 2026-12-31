@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '@railhand/core-testkit';
 import { z } from 'zod';
+import { readReports } from '../../src/actions/code-gates.ts';
 import { readDelivery, readPlanTasks, saveDelivery } from '../../src/actions/delivery.ts';
 import { readJsonFile, readTextOr } from '../../src/actions/json-file.ts';
 import { outcomesDir, readOutcomes, saveOutcome } from '../../src/actions/outcomes.ts';
+import { readSpec, readSpecLinks } from '../../src/actions/spec-files.ts';
 import { discardFailedOutcome } from '../../src/engine/discard.ts';
 
 const NUMBERS = z.object({ n: z.number() });
@@ -58,4 +60,18 @@ test('a broken tasks.json is a permanent error with the file name', async (t) =>
   assert.deepEqual(await readPlanTasks(dir), []);
   await writeFile(join(dir, 'tasks.json'), '[{"id":');
   await assert.rejects(readPlanTasks(dir), /tasks\.json/);
+});
+
+test('TC-367 a broken spec.json, links.json or gate-reports.json is a permanent error with the file name, a missing one is empty', async (t) => {
+  const dir = await tempDir(t);
+  assert.equal(await readSpec(dir), undefined);
+  assert.equal(await readSpecLinks(dir), undefined);
+  assert.deepEqual(await readReports(dir), []);
+  await mkdir(join(dir, 'spec'));
+  await writeFile(join(dir, 'spec', 'spec.json'), '{"index":');
+  await writeFile(join(dir, 'spec', 'links.json'), '[]');
+  await writeFile(join(dir, 'gate-reports.json'), '{"gate":1}');
+  for (const [name, read] of [['spec.json', readSpec], ['links.json', readSpecLinks], ['gate-reports.json', readReports]] as const) {
+    await assert.rejects(read(dir), (error: Error & { kind?: string }) => error.kind === 'permanent' && error.message.includes(name));
+  }
 });

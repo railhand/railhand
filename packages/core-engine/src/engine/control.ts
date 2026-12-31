@@ -208,7 +208,8 @@ class EngineControl implements ControlApi {
   async #summary(record: StoryRecord, shared: { counts: Map<string, number>; blocked: FailureDetails[]; queue: QueueEntry[] }): Promise<StorySummary> {
     const { masker, paths, options } = this.#orch.engine;
     const issue = await this.#issueFacts(record.key);
-    const specUrl = (await readSpecLinks(paths.storyDir(record.key)))?.root;
+    // The list only shows the link, so a broken file of one story does not break the whole list (D-20).
+    const specUrl = (await readSpecLinks(paths.storyDir(record.key)).catch(() => undefined))?.root;
     const blocked = shared.blocked.filter((entry) => entry.storyKey === record.key).at(-1);
     const place = shared.queue.find((entry) => entry.storyKey === record.key);
     return summaryOf(record, {

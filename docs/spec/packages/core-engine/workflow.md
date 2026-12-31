@@ -229,7 +229,7 @@ General rules: any state can go to `BLOCKED` (limit or error) or `CANCELLED` (pe
 
 A write that is not idempotent and that the engine cannot find in the external system is sent once and is not repeated by the HTTP helper (`retries: 0`, AC-812.2): the PR review create (also its second call of AC-1208.2), the thread reply, the draft PR create, the Jira sub-task create, the Jira comment and the Jira attachment upload. When such a write fails, the engine repeats the whole action, and the lookup of the table above finds the marker of a write that did happen (D-47).
 
-Persisted story files (D-20): A JSON file that the engine wrote in the story folder (`delivery.json`, the outcome files, `tasks.json`) and that is broken or has the wrong shape is a `permanent` error that names the file. Only a missing file means "empty". The tick logs "The story could not be read" with the file name and skips that story. The `lead status` snapshot and the breaker file keep a skip of a bad file or entry on purpose, because they only help the display and the breaker.
+Persisted story files (D-20): A JSON file that the engine wrote in the story folder (`delivery.json`, the outcome files, `tasks.json`, `spec/spec.json`, `spec/links.json`, `gate-reports.json`) and that is broken or has the wrong shape is a `permanent` error that names the file. Only a missing file means "empty". WHEN the tick cannot read such a file it logs "The story could not be read" with the file name and skips that story. The `lead status` snapshot, the breaker file and the story list of the web page skip a bad file or entry on purpose, because they only show it. A bad `knowledge-answers.json` only means that the approval question is asked again.
 
 ### 4.3 File layout
 
@@ -337,6 +337,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 | TC-363 | AC-316.3, AC-316.6 | a rebase after a passed Gate 6, with and without a pull request. A part that was implemented again after its review. The check limit | decide and execute with a temp git repository | Gates 2 to 5 run and Gate 6 does not. A part without a pull request checks the default branch again, then pushes and asks for the description. At the check limit it pushes after the gates. The part that was implemented again runs Gate 6 |
 | TC-364 | AC-316.3, AC-316.7 | a part with a pushed branch and a checkout. A person pushes a commit to the branch: before a rebase, before agent work, while the checkout has its own commit, and after the rebase started. A rebase of the orchestrator that is not pushed yet | the executor with a temp git repository | the commit of the person stays on the remote. A branch that is only behind is fast forwarded. Own and foreign commits, and a refused push, block the part with a message. The own rebase does not block |
 | TC-365 | AC-316.7 | a person merges the default branch into the part branch, with an own change in the merge commit and without one | `rebase` step `start` | the merge with an own change blocks the part and stays on the remote. The clean merge does not stop the rebase |
+| TC-367 | D-20 | a broken `spec.json`, `links.json` and `gate-reports.json`, the same files missing, and a story with a broken `links.json` in the web page | the readers and `listStories` | a broken file is a `permanent` error with the file name, a missing one is empty, and the story list still shows the story without the spec link |
 | TC-361 | AC-310.2 | part 1 is merged on the default branch before part 2 starts coding | `start-coding` and `create-checkout` with a real remote | the checkout of part 2 is a new full clone and its branch starts at the merged head of the default branch |
 | TC-362 | AC-312.3, AC-312.8 | local tracker and spec links, paths in model text, a gate finding, a gate report line, a warning and an open comment, allowed URL and relative path examples, web routes that start with `/users/`, `/home/` or `/root/`, and the home folder alone | `open-or-update-pr` with a fake code host and the real `markdown` module | safe key labels in `## Links`, no code host write call on a path, a permanent error with the section, line and type and no path value, updated bodies checked again, and a safe retry opens or updates the pull request |
 
@@ -347,7 +348,7 @@ All unit tests call `decide` with a record and an observation built by small hel
 | FR-301 | TC-301, TC-302 | T-06 |
 | FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353 | T-06 |
 | FR-303, FR-814 | TC-2316 to TC-2319 | T-79 |
-| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-362 (T-81) | T-07, T-69, T-73, T-81 |
+| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-362 (T-81), TC-367 (T-07) | T-07, T-69, T-73, T-81 |
 | FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71), TC-363 (T-82), TC-364, TC-365 | T-07, T-71, T-82 |
 | FR-320 | TC-337 to TC-340, TC-344 | T-23 |
 | FR-321 | TC-346 to TC-349 | T-23 |
