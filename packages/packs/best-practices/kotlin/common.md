@@ -1,124 +1,164 @@
 ---
 technology: kotlin
-updated: "2026-11-28"
+updated: "2027-01-02"
 ---
 # Kotlin: common rules
 
 ## Rules
 
-### BP-KOTLIN-001 Use val by default
-Declare local variables and properties with `val`. Use `var` only when the value must change.
-Good: `val total = items.sumOf { it.price }`
-Bad: `var total = 0; items.forEach { total += it.price }`
-
-### BP-KOTLIN-002 Avoid the not-null assertion
-Prefer `?.`, `?:`, `requireNotNull` with a message, or a better type. Use `!!` only where the compiler cannot prove that the value is not null, and say why in a short comment. Prefer a safe cast `as?` to an unchecked `as` on a value that you did not check.
+### BP-KOTLIN-002 Avoid the not-null assertion and unsafe casts
+`!!` and `as T` fail at runtime when the value is null or has another type. Use `?:`, `requireNotNull` with a message, `as?` or a better type. Where `!!` is needed, say why in a comment.
 Good: `val name = user.name ?: return Result.NotFound`
 Bad: `val name = user.name!!`
 
 ### BP-KOTLIN-003 Model closed sets with sealed types
-Use `sealed interface` or `sealed class` and an exhaustive `when` without `else`. The compiler then finds every missed case.
+Use a sealed type or an `enum class` and a `when` without `else`. A new case is then a compile error and not a silent fallback.
 Good: `when (result) { is Ok -> use(result.value); is Failed -> log(result.error) }`
 Bad: `when (result) { is Ok -> use(result.value); else -> log("failed") }`
 
 ### BP-KOTLIN-004 Use data classes for plain values
-Use `data class` with `val` properties for values. Use `copy` to change a value. The generated `toString` prints every property, so override it when a property holds a secret or personal data.
+Use `val` properties and `copy` for changes. The generated `toString` prints every constructor property, so override it when one holds a secret or personal data. An `Array` property is compared by reference.
 Good: `data class Money(val amount: BigDecimal, val currency: String)`
-Bad: a class with mutable fields and hand-written `equals` and `hashCode`.
-
-### BP-KOTLIN-005 Prefer expressions and named arguments
-Use `if`, `when` and `try` as expressions. Name the arguments when a call has several parameters of the same primitive type or a `Boolean` parameter, unless the meaning is clear from the context.
-Good: `createUser(name = n, email = e, active = true)`
-Bad: `createUser(n, e, true)`
-
-### BP-KOTLIN-006 Avoid nested scope functions
-Use `let`, `apply`, `also` and `run` for small and clear blocks. The official guide advises you not to nest scope functions, because the meaning of `this` and `it` becomes unclear.
-Good: `val port = config.port?.let { it + offset }`
-Bad: `a?.let { b?.let { c?.let { use(it) } } }`
-
-### BP-KOTLIN-007 Use collection operators, not index loops
-Use `map`, `filter`, `groupBy` and `associateBy`. For a long chain on a large collection, consider `asSequence()` to avoid temporary lists.
-Good: `orders.filter { it.paid }.map { it.id }`
-Bad: `val ids = mutableListOf<Long>(); for (i in 0 until orders.size) { ... }`
+Bad: `data class Login(val user: String, val password: String)` that is logged.
 
 ### BP-KOTLIN-008 Return read-only collection types
-Public APIs return `List`, `Set` and `Map`, not the mutable types. These types are read-only views, not immutable, so copy an internal mutable collection before you return it.
+Public APIs return `List`, `Set` and `Map`, not mutable types. These types are only views, so copy an internal mutable collection before you return it.
 Good: `fun items(): List<Item> = items.toList()`
-Bad: `fun items(): MutableList<Item> = items`
+Bad: `fun items(): List<Item> = items` where `items` is a `MutableList` field.
 
 ### BP-KOTLIN-009 Structured concurrency for coroutines
-Start coroutines in a scope that has an owner. Avoid `GlobalScope`, because the library marks it as a delicate API. A background job that must live as long as the application is the only normal use, and it needs an explicit opt-in. A new `CoroutineScope(...)` that nobody cancels has the same problems. Never swallow `CancellationException`. `runCatching` and `catch (e: Exception)` around a suspend call also catch it, so rethrow it, or call `currentCoroutineContext().ensureActive()` before you handle the failure.
+Start coroutines in a scope with an owner that cancels it, not in `GlobalScope` or a new `CoroutineScope(...)` that nobody cancels. Do not pass a new `Job` to a builder, because it cuts the link to the parent.
 Good: `coroutineScope { launch { work() } }`
-Bad: `GlobalScope.launch { work() }`
+Bad: `launch(SupervisorJob()) { work() }`
 
 ### BP-KOTLIN-010 Do not block inside suspend functions
-Move blocking calls to `withContext(Dispatchers.IO)`. Pass the dispatcher as a parameter so tests can replace it. Use `delay` and not `Thread.sleep`.
+Move blocking calls (JDBC, file I/O, `Future.get`) to `withContext` with an injected dispatcher, `Dispatchers.IO` in production. Use `delay` and not `Thread.sleep`. Do not call `runBlocking` inside a coroutine, which can deadlock.
 Good: `suspend fun read() = withContext(io) { file.readText() }`
-Bad: `suspend fun read() = file.readText()` on the default dispatcher.
-
-### BP-KOTLIN-011 Choose one error style for each expected outcome
-This is a design choice for the team. Use exceptions for programming errors and unexpected failures. For an expected business outcome such as "not found", prefer a nullable value or a sealed result type, and do not also throw for the same case.
-Good: `fun find(id: Id): Customer?` or `sealed interface FindResult`
-Bad: `fun find(id: Id): Customer` that throws `Exception` for "not found".
-
-### BP-KOTLIN-012 Validate input with require and check
-Use `require` for arguments and `check` for state. The messages should name the value.
-Good: `require(quantity > 0) { "quantity must be positive: $quantity" }`
-Bad: `if (quantity <= 0) throw Exception()`
-
-### BP-KOTLIN-013 Keep extension functions close to their use
-Write extensions for small, focused helpers and restrict their visibility as much as it makes sense. Avoid business logic or I/O in an extension on a common type.
-Good: `private fun Order.isOverdue(now: Instant) = due < now`
-Bad: a public `fun String.sendEmail()` extension.
-
-### BP-KOTLIN-014 Use value classes for typed identifiers
-Wrap IDs and units in `@JvmInline value class` so that `UserId` and `OrderId` cannot be mixed. The compiler boxes a value class when it is nullable, generic or used as an interface type. Java code sees changed function names for functions that take one. Test the serialization and persistence libraries that handle the type before you use it at a boundary.
-Good: `@JvmInline value class UserId(val value: Long)`
-Bad: `fun load(userId: Long, orderId: Long)`
-
-### BP-KOTLIN-015 Prefer constructor injection
-Pass required dependencies through the primary constructor and initialize properties where you declare them. Use `lateinit` only when a framework or a test setup must set the value later.
-Good: `class Billing(private val gateway: PaymentGateway)`
-Bad: `lateinit var gateway: PaymentGateway` that application code sets by hand.
-
-### BP-KOTLIN-016 Check the coding conventions in the build
-Follow the official Kotlin coding conventions and consider a formatter or linter in the build, for example the third-party tools ktlint or detekt. A tool ends style discussions in reviews.
-Good: the build fails on a formatter or linter finding.
-Bad: a style that differs from file to file.
-
-### BP-KOTLIN-017 Write tests with clear names
-Prefer backtick names that say the behavior, and test one behavior per test. The official conventions allow backtick names only in tests, and the Android runtime supports them only from API level 30. Consider real objects and fakes before mocks, because they keep tests close to the real behavior.
-Good: ``fun `rejects a negative quantity`()``
-Bad: `fun test1()`
+Bad: `suspend fun user() = runBlocking { repo.load() }`
 
 ### BP-KOTLIN-018 Handle Java interop at the border
-Treat platform types (`String!`) as nullable at the border and declare the Kotlin type once. A Java API with nullability annotations, such as JSpecify, already gives a real Kotlin type, and the compiler checks it. Use `@JvmStatic`, `@JvmOverloads` and `@Throws` only for APIs that Java code calls.
+A Java value without nullability annotations has a platform type (`String!`) without compiler checks. Declare its Kotlin type at the border, nullable unless the Java API promises a value. Add `@Throws` when Java callers must catch a checked exception.
 Good: `val name: String? = javaObject.name`
-Bad: `val name = javaObject.name` and later `name.length` without a check.
+Bad: `fun name() = javaObject.name` as a public function.
 
 ### BP-KOTLIN-019 Do not expose mutable flows
-Keep a `MutableStateFlow` or `MutableSharedFlow` private and expose `StateFlow` or `SharedFlow`, for example with `asStateFlow()`. Change a state flow with `update { }`, which is atomic. Its lambda can run more than once, so it must have no side effects. Since Kotlin 2.4 an explicit backing field can replace the private twin property.
-Good: `val state: StateFlow<UiState> = _state.asStateFlow()`
-Bad: `val state = MutableStateFlow(UiState())` as a public property.
+Keep a `MutableStateFlow` or `MutableSharedFlow` private and expose the read-only type (`asStateFlow()`, `asSharedFlow()`, or an explicit backing field from Kotlin 2.4). Change state with `update { }`, which is atomic and can run its lambda more than once.
+Good: `_state.update { it.copy(count = it.count + 1) }`
+Bad: `_state.value = _state.value.copy(count = _state.value.count + 1)`
 
 ### BP-KOTLIN-020 Test coroutines with runTest
-Use `runTest` from `kotlinx-coroutines-test` for tests that call suspend functions. It skips delays with virtual time and fails a test that runs longer than its timeout. Give the code under test a `StandardTestDispatcher` that shares the test scheduler. Start helper coroutines in `backgroundScope`, so that they end with the test.
-Good: `@Test fun retries() = runTest { advanceTimeBy(1.seconds); runCurrent() }`
-Bad: `@Test fun retries() = runBlocking { delay(1000) }` that really waits.
+Use `runTest` from `kotlinx-coroutines-test`, which skips delays with virtual time. Pass a `StandardTestDispatcher(testScheduler)` to the code under test. Start collectors that never end in `backgroundScope`.
+Good: `@Test fun retries() = runTest { client.start(); advanceTimeBy(1.seconds); runCurrent() }`
+Bad: `@Test fun retries() = runBlocking<Unit> { client.start(); delay(5_000) }`
 
-### BP-KOTLIN-021 Consider explicit API mode for libraries
-A library that others depend on can turn on explicit API mode. The compiler then requires a visibility modifier and a type on each public declaration, so no public API appears by accident. Start with the warning mode if the library already exists. It does not apply to an application module.
-Good: `kotlin { explicitApi() }` in the build of a published library.
-Bad: a public function of a library with an inferred return type and no visibility modifier.
+### BP-KOTLIN-023 Do not swallow CancellationException
+`runCatching`, `catch (e: Exception)` and `catch (e: Throwable)` around a suspend call also catch cancellation. Catch specific types (not `IllegalStateException`, which includes cancellation), or call `currentCoroutineContext().ensureActive()` in the handler. A suspend call in `finally` needs `withContext(NonCancellable)`.
+Good: `try { api.load() } catch (e: IOException) { fallback() }`
+Bad: `runCatching { api.load() }.getOrDefault(emptyList())`
 
-### BP-KOTLIN-022 Check library versions before you use a new API
-The Kotlin line of a project is the version of the compiler or of the Kotlin Gradle or Maven plugin. The standard library and other Kotlin libraries have their own versions, and they can be older. A project can use Kotlin 2.3 with `kotlinx-coroutines` 1.10, for example. The Kotlin Gradle plugin adds `kotlin-stdlib` in the version of the plugin, unless the build declares it or sets `coreLibrariesVersion`. The compiler option `-api-version` limits the standard library APIs that the code may use. Before you use an API that a line file names, such as `kotlin.time.Clock` from 2.3, check the version of the library that has it. `runTest` in rule 020 needs `kotlinx-coroutines-test` 1.7 or newer. Treat `kotlin-stdlib-common` as a leftover: `kotlin-stdlib` is enough since 1.9.20, and the JAR is removed in 2.1.0.
-Good: Kotlin 2.3 with `kotlin-stdlib` 2.3 and `kotlinx-coroutines` 1.10, and no `kotlin-stdlib-common` dependency.
-Bad: a `kotlin.time.Clock` call in a module whose standard library or API version is older than 2.3.
+### BP-KOTLIN-024 Do not lose a timeout
+Give each remote call a timeout. `withTimeout` throws a `CancellationException` that can end a `launch` silently, so use `withTimeoutOrNull` and handle `null`. A timeout stops only code that suspends or checks `ensureActive()`, so wrap interruptible blocking calls in `runInterruptible`.
+Good: `withTimeoutOrNull(2.seconds) { client.sync() } ?: throw SyncTimeout()`
+Bad: `launch { withTimeout(2.seconds) { client.sync() } }`
+
+### BP-KOTLIN-025 Run independent calls in parallel, with a limit
+`async { }.await()` one by one is sequential. Start all calls and then use `awaitAll`. For a large or unknown input, limit the parallel calls with a `Semaphore`.
+Good: `ids.map { async { limit.withPermit { load(it) } } }.awaitAll()`
+Bad: `ids.map { async { load(it) }.await() }`
+
+### BP-KOTLIN-026 Create a shared flow once
+`stateIn` and `shareIn` start a new sharing coroutine on each call. Keep the result in a property. A function or getter that calls them adds a coroutine each time.
+Good: `val users = repo.users().stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())`
+Bad: `fun users() = repo.users().stateIn(scope, SharingStarted.Eagerly, emptyList())`
+
+### BP-KOTLIN-027 Do not lose events in a SharedFlow
+On a default `MutableSharedFlow()`, `tryEmit` returns `false` and sends nothing while someone collects, so use `emit` or a buffer. Both still drop a value when nobody collects. Use a `Channel` when an event must not be lost.
+Good: `private val events = Channel<Event>(Channel.BUFFERED)` with `events.send(e)`
+Bad: `MutableSharedFlow<Event>().tryEmit(e)` with an ignored result.
+
+### BP-KOTLIN-028 Put immutable values into a StateFlow
+`StateFlow` skips a new value that is equal to the old one. A change inside a mutable object that it already holds sends no update.
+Good: `items.update { it + item }`
+Bad: `items.value.add(item)` on a `MutableStateFlow<MutableList<Item>>`.
+
+### BP-KOTLIN-029 Keep the context and errors of a flow clean
+Use `flowOn`, because `emit` inside another `withContext` fails at runtime. Handle upstream errors with the `catch` operator. A `try` around `emit` also catches errors of the collector.
+Good: `flow { emit(api.load()) }.flowOn(io).catch { emit(fallback) }`
+Bad: `flow { withContext(io) { emit(api.load()) } }`
+
+### BP-KOTLIN-030 Protect shared mutable state
+A `var` or mutable collection in an `object` or singleton is shared by threads. Use atomics, `ConcurrentHashMap` or a `Mutex` (not reentrant), and hold no JVM lock across a suspend call. `getOrPut` on a `ConcurrentMap` can run its lambda for a present key, so use `computeIfAbsent`.
+Good: `clients.computeIfAbsent(host) { createClient(it) }`
+Bad: `object Cache { val clients = mutableMapOf<String, Client>() }`
+
+### BP-KOTLIN-031 Carry thread-local context into coroutines
+A coroutine can resume on another thread, so MDC and other `ThreadLocal` values are lost or belong to other work. Add `MDCContext()` or `asContextElement()` to the coroutine context.
+Good: `withContext(io + MDCContext()) { log.info("load") }`
+Bad: `MDC.put("requestId", id); withContext(io) { log.info("load") }`
+
+### BP-KOTLIN-032 Handle BigDecimal with care
+`==` on `BigDecimal` also compares the scale, and `/` keeps the scale of the left value. Compare with `compareTo`, and divide with an explicit scale and `RoundingMode`.
+Good: `total.divide(count, 2, RoundingMode.HALF_UP)`
+Bad: `BigDecimal("1") / BigDecimal("3")`, which is `0`.
+
+### BP-KOTLIN-033 Use SecureRandom for secrets
+`kotlin.random.Random`, `random()` and `shuffled()` are not safe for tokens, passwords or codes. Use `java.security.SecureRandom`.
+Good: `ByteArray(32).also(SecureRandom()::nextBytes)`
+Bad: `(1..32).map { alphabet.random() }.joinToString("")`
+
+### BP-KOTLIN-034 Do not put input into commands with string templates
+A template with outside input in SQL, JPQL, a shell command or HTML allows injection. Use bound parameters, an argument list for `ProcessBuilder` and an escaping template engine.
+Good: `jdbc.query("SELECT * FROM users WHERE email = ?", mapper, email)`
+Bad: `jdbc.query("SELECT * FROM users WHERE email = '$email'", mapper)`
+
+### BP-KOTLIN-035 Set the locale for machine-readable text
+`"%.2f".format(x)` uses the default locale, which can write `1,50`. Pass `Locale.ROOT` for CSV, JSON, keys and protocols.
+Good: `"%.2f".format(Locale.ROOT, price)`
+Bad: `"%.2f".format(price)` in a CSV export.
+
+### BP-KOTLIN-036 Watch for duplicate keys
+`associate`, `associateBy` and `toMap` keep only the last value of a key without a message. Use `groupBy`, or check that the keys are unique.
+Good: `orders.groupBy { it.customerId }`
+Bad: `orders.associateBy { it.customerId }` when a customer has many orders.
+
+### BP-KOTLIN-037 Inject a clock and measure with a monotonic source
+Logic gets the time from an injected clock, for example `kotlin.time.Clock` (stable from 2.3, with `kotlin.time.Instant`). Measure durations with `measureTime` or `TimeSource.Monotonic`, because a wall clock can jump.
+Good: `val elapsed = measureTime { sync() }`
+Bad: `val elapsed = System.currentTimeMillis() - start`
+
+### BP-KOTLIN-038 Compile against the Java API of the runtime
+A `jvmTarget` below the JDK of the build still allows calls to newer Java methods. For example, `list.removeFirst()` can bind to a Java 21 method and fail on Java 17. Use a toolchain of the runtime version or `-Xjdk-release`.
+Good: `kotlin { jvmToolchain(17) }` for a service on Java 17.
+Bad: `jvmTarget` 17 on JDK 21 without `-Xjdk-release=17`.
+
+### BP-KOTLIN-039 Keep a published API binary compatible
+In a library, a new default parameter or `data class` property breaks compiled callers. Keep the old signature as an overload (from 2.5 `@IntroducedAt` can create it), and declare public return types.
+Good: `fun send(m: Message) = send(m, retries = 0)` kept next to the new function.
+Bad: `fun send(m: Message, retries: Int = 0)` that replaces the released `send(m)`.
+
+### BP-KOTLIN-040 Configure one Json instance on purpose
+Create a kotlinx.serialization `Json` once and share it. By default it fails on unknown keys and does not write a property that has its default value. Set `ignoreUnknownKeys`, `encodeDefaults` or `@EncodeDefault` as the contract needs.
+Good: `val apiJson = Json { ignoreUnknownKeys = true }` at top level.
+Bad: `Json { ignoreUnknownKeys = true }.decodeFromString<User>(body)` in each call.
+
+### BP-KOTLIN-041 Decode untrusted JSON safely
+kotlinx.serialization before 1.12.0 allows denial of service with recursive JSON (CVE-2026-135271), so use 1.13.0 or newer. Error messages contain parts of the input by default. For private data do not log or return them, or set `exceptionsWithDebugInfo = false` (experimental, from 1.11).
+Good: `catch (e: SerializationException) { log.warn("invalid user payload") }`
+Bad: `catch (e: SerializationException) { return badRequest(e.message) }`
+
+### BP-KOTLIN-042 Let test functions return Unit
+JUnit does not run a `@Test` function that returns a value, and the build stays green. An expression body such as `= runBlocking { }` or `= assertThrows<E> { }` can return one. Use a block body or `runBlocking<Unit>`.
+Good: `@Test fun loads() = runBlocking<Unit> { repo.load() shouldBe user }`
+Bad: `@Test fun loads() = runBlocking { repo.load() shouldBe user }`
+
+### BP-KOTLIN-043 Remove static and object mocks after the test
+`mockkStatic`, `mockkObject` and `mockkConstructor` change code for the whole JVM and can break later tests. Use the block form of `mockkStatic` or `mockkObject`, or call `unmockkAll()` after each test.
+Good: `mockkObject(Config) { assertDefaults() }`
+Bad: `mockkObject(Config)` with no `unmockkObject` or `unmockkAll`.
 
 ## Change log
 
 - 2026-10-31: first version from the public Kotlin documentation.
-- 2026-11-22: fact check against the official documentation. Softened BP-KOTLIN-006, 008, 011, 015, 016 and 017 (reason given in each rule), added the named-argument condition to 005, and added the visibility advice to 013.
-- 2026-11-22: second fact check. Softened 002 (the official guide allows `!!` when the compiler cannot prove non-null) and 009 (`GlobalScope` has documented legitimate uses). Added the `runCatching` and `ensureActive` facts to 009, `toString` to 004, boxing and Java name changes to 014, annotated Java types to 018, and new rules 019 to 021.
-- 2026-11-28: added rule 022 (the Kotlin line is the compiler version, and the standard library and other libraries can be older).
+- 2026-11-22: two fact checks. Softened and extended several rules, added 019 to 021.
+- 2026-11-28: added 022 (compiler version and library versions).
+- 2027-01-02: removed 001, 005 to 007, 011 to 017, 021 and 022 (style, design choice or checked by the compiler). Fixed the other old rules, moved the cancellation text of 009 to 023, and added 023 to 042. Fact check fixes.

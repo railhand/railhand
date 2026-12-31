@@ -1,90 +1,131 @@
 ---
 technology: junit
-updated: "2026-11-28"
+updated: "2027-01-02"
 ---
 # JUnit: common rules
 
-These rules are true for JUnit 5 and JUnit 6. Examples use JUnit Jupiter, the programming model of both lines. Line files add the facts that differ.
+These rules are true for JUnit 5 and JUnit 6. They use JUnit Jupiter and, for mocks, Mockito. Line files add the facts that differ.
 
 ## Rules
 
-### BP-JUNIT-001 Use the JUnit line of the repository, and the latest line for new code without a requirement
-Find the JUnit version of the repository first (see `index.md`) and apply the rules of that line. A new project with no named version uses the latest line (today JUnit 6). When the line cannot be determined, read the imports and the build files again. If it is still not clear, use the line of the nearest existing test module and tell the user about the doubt. Never mix lines in one module. Never put JUnit 4 types (`org.junit.Test`, `@RunWith`, `@Rule`) into a Jupiter test, because only the Vintage engine runs them, and the Jupiter engine does not.
-Good: `import org.junit.jupiter.api.Test;` in a module that uses `junit-bom` 6.1.3.
-Bad: `import org.junit.Test;` or `@RunWith(...)` in a class of a Jupiter module.
+### BP-JUNIT-001 Use the JUnit line of the repository, not JUnit 4 annotations
+Use JUnit 6 for new code with no required version. Jupiter ignores `@Before` and `@After` of JUnit 4, and without the migration support module also `@Rule` and `@Ignore`. On the JUnit Platform, JUnit 4 tests run only with the Vintage engine.
+Good: `@BeforeEach void setUp()` in a class with `org.junit.jupiter.api.Test`.
+Bad: `@org.junit.Before void setUp()` in the same class, which never runs.
 
-### BP-JUNIT-002 Test one behavior in each test
-A test checks one behavior and its name tells which one. When a test fails, the name should show the cause without a debugger. Use several tests instead of one long test with many steps.
-Good: `void rejectsNegativeAmount() { assertThrows(IllegalArgumentException.class, () -> account.deposit(-1)); }`
-Bad: `void testAccount()` that creates, deposits, withdraws and closes in one method.
+### BP-JUNIT-016 Declare tests so that JUnit runs them
+JUnit skips a `@Test` method that is `private`, `static` or returns a value, and the build stays green. A `@Nested` class must be an inner class (in Kotlin `inner class`). From 5.13, set `junit.platform.discovery.issue.severity.critical=WARNING` in `junit-platform.properties` to fail the run on such mistakes.
+Good: `@Nested class WhenEmpty { @Test void rejects() { ... } }`
+Bad: `@Test private void rejectsNull() { ... }`
 
-### BP-JUNIT-003 Use a parameterized test with a source for a table of cases
-When the same logic runs for many inputs, write one `@ParameterizedTest` with a source such as `@ValueSource`, `@CsvSource`, `@EnumSource` or `@MethodSource`. Each case is reported on its own. The module `junit-jupiter-params` must be on the test classpath (the artifact `junit-jupiter` includes it).
-Good: `@ParameterizedTest @CsvSource({"2, 4", "3, 9"}) void squares(int n, int expected) { assertEquals(expected, n * n); }`
-Bad: `for (int n : new int[] {2, 3}) { assertEquals(n * n, square(n)); }` inside one `@Test`.
+### BP-JUNIT-017 Make sure that each assertion can fail the test
+A failed assertion on another thread or in a callback often does not reach the test. An assertion in a loop over an empty collection never runs. Wait for the result, assert on the test thread, and check the size before you check each element.
+Good: `assertEquals("ok", executor.submit(service::load).get(2, SECONDS));`
+Bad: `executor.submit(() -> assertEquals("ok", service.load()));`
 
-### BP-JUNIT-004 Use assertThrows and not try and catch
-`assertThrows` fails when no exception is thrown or when the type is wrong, and it returns the exception so you can check the message. A `try` and `catch` block passes silently when no exception is thrown, unless you add `fail`. The annotation attribute `expected` of JUnit 4 does not exist in Jupiter.
-Good: `var e = assertThrows(IllegalStateException.class, () -> service.close()); assertEquals("closed", e.getMessage());`
-Bad: `try { service.close(); } catch (IllegalStateException e) { }` with no `fail` after the call.
+### BP-JUNIT-018 Do not use an assumption to check behavior
+A failed assumption aborts the test and does not fail it, so the build stays green. Use `assumeTrue` only for a condition of the environment, such as a missing tool. Check the code under test with assertions.
+Good: `assumeTrue(System.getenv("DOCKER_HOST") != null, "no Docker");`
+Bad: `assumeTrue(order.isPaid());`
 
-### BP-JUNIT-005 Use @TempDir for files and folders
-The `@TempDir` extension creates a fresh temporary directory and deletes it after the test. It works on a field, or on a parameter of a test method, a lifecycle method or a constructor. Use an instance field or a parameter, so each test has its own folder. A `static` field shares one folder between the tests of the class.
-Good: `@Test void writes(@TempDir Path dir) throws IOException { Files.writeString(dir.resolve("a.txt"), "x"); }`
-Bad: `Files.createTempFile("test", ".txt")` or a fixed path such as `/tmp/test.txt` that is never deleted.
+### BP-JUNIT-004 Assert the exact exception of one call
+`assertThrows` also accepts a subclass, so `Exception.class` passes for an unexpected `NullPointerException`. Name the most specific type and keep only the call under test in the lambda. A `try` and `catch` with no `fail` passes when nothing is thrown.
+Good: `var order = validOrder(); assertThrows(LimitExceededException.class, () -> account.pay(order));`
+Bad: `assertThrows(RuntimeException.class, () -> account.pay(buildOrder()));`
+
+### BP-JUNIT-014 Check the order of assertion arguments
+Jupiter takes the expected value first and the message last. Code in the JUnit 4 order, with the message first, can compile and always pass, for example with `assertNotNull` or `assertNotEquals` on strings.
+Good: `assertNotNull(name, "user name");`
+Bad: `assertNotNull("user name", name);`, which checks only the literal.
+
+### BP-JUNIT-019 Know which thread a timeout uses
+`assertTimeoutPreemptively` and `@Timeout(threadMode = SEPARATE_THREAD)` run code on another thread. A Spring test transaction is not there, so writes can be committed and not rolled back. `assertTimeout` does not stop code that hangs.
+Good: `@Timeout(5) @Test @Transactional void savesOrder()`
+Bad: `assertTimeoutPreemptively(ofSeconds(5), () -> repo.save(order));` in a `@Transactional` test.
 
 ### BP-JUNIT-006 Never wait with a fixed sleep
-A fixed `Thread.sleep` followed by an assertion makes the test slow on a fast machine and flaky on a slow one. Wait for the event: use a `CountDownLatch` or another signal with a limit of time. A poll loop with a short pause is acceptable when you bound it with `@Timeout`. Inject a clock into the code under test instead of waiting for real time.
-Good: `assertTrue(done.await(2, TimeUnit.SECONDS));` with a `CountDownLatch done`.
-Bad: `Thread.sleep(2000); assertTrue(flag.get());`
+A fixed sleep makes a test slow and flaky. Wait for the event with a time limit, for example with a `CountDownLatch`, a `Future.get` or `verify(mock, timeout(...))`. Inject a `Clock` into code that reads the time.
+Good: `verify(listener, timeout(2000)).onDone();`
+Bad: `Thread.sleep(2000); verify(listener).onDone();`
 
-### BP-JUNIT-007 Keep tests independent of order and of shared state
-By default JUnit creates a new test class instance for each test method, and it runs the methods in an order that is stable but not obvious. Do not depend on that order. Do not keep mutable state in `static` fields or in a shared database row. If you use `@TestInstance(Lifecycle.PER_CLASS)`, reset the fields in `@BeforeEach`.
-Good: `@BeforeEach void init() { cart = new Cart(); }` with a non-static field.
-Bad: `static List<String> log = new ArrayList<>();` that test B reads after test A wrote to it.
+### BP-JUNIT-007 Do not share mutable state between tests
+JUnit creates a new test instance for each method, but `static` fields, singletons and database rows stay. No test may need data or an order from another test. With `@TestInstance(PER_CLASS)`, reset instance fields in `@BeforeEach`.
+Good: `@BeforeEach void init() { cart = new Cart(); }`
+Bad: `static List<Order> saved = new ArrayList<>();` that several tests change.
 
-### BP-JUNIT-008 Give each test a clear name
-Use a method name that states the behavior, or `@DisplayName` for a readable report text. A `@DisplayName` always wins over a generated name. In Kotlin a function name in backticks also works. Avoid names such as `test1`.
-Good: `@Test @DisplayName("rejects an empty name") void rejectsEmptyName() { ... }`
-Bad: `@Test void test1() { ... }`
+### BP-JUNIT-005 Use @TempDir for files and folders
+`@TempDir` gives a new folder and deletes it later. Do not write to a fixed path. A `static` `@TempDir` field is shared by all tests of the class.
+Good: `@Test void exports(@TempDir Path dir) { ... }`
+Bad: `Path out = Path.of("/tmp/report.csv");`
 
-### BP-JUNIT-009 Group related assertions with assertAll
-`assertAll` runs every assertion in the group and reports all failures together. Use it when several checks describe one result, so one failure does not hide the others. Do not use it for steps that depend on each other.
-Good: `assertAll("person", () -> assertEquals("Jane", p.first()), () -> assertEquals("Doe", p.last()));`
-Bad: two `assertEquals` calls in a row for one object, where the second never runs after the first fails.
+### BP-JUNIT-020 Do not expect per-test setup for dynamic tests
+`@BeforeEach` and `@AfterEach` run once for a `@TestFactory` method, not for each `DynamicTest`. Fields and mocks keep their state between the dynamic tests. Create the state inside each executable, or use a parameterized test.
+Good: `dynamicTest(name, () -> { var cart = new Cart(); check(cart, item); })`
+Bad: dynamic tests that all add items to one `cart` field from `@BeforeEach`.
 
-### BP-JUNIT-010 Use extensions and not copy-paste setup
-Put shared setup, such as a fake server or a clock, in a Jupiter extension. Register it with `@ExtendWith` for a plain extension, or with `@RegisterExtension` on a field when it needs constructor arguments. The extension model replaces the JUnit 4 runners and rules. For one-class setup, `@BeforeEach` is enough.
-Good: `@ExtendWith(FakeClockExtension.class) class OrderTests { ... }`
-Bad: the same 15 lines of setup copied in the `@BeforeEach` method of ten classes.
+### BP-JUNIT-021 Check what a parameter source really passes
+In `@CsvSource` an empty unquoted column is `null` and `''` is an empty string. Extra columns are ignored by default, so an expected value can stay unused. With 5.12 or newer, `junit.jupiter.params.argumentCountValidation=strict` turns this into an error.
+Good: `@CsvSource({"abc, 3", "'', 0"}) void length(String text, int expected)`
+Bad: `@CsvSource("abc, 3") void reads(String text)`, which never checks the `3`.
+
+### BP-JUNIT-022 Keep the state of an extension in the Store
+One extension instance can serve many tests, also in parallel. A field in the extension leaks state from one test to another. Keep per-test values in `context.getStore(namespace)`.
+Good: `context.getStore(NS).put("start", clock.instant());`
+Bad: `private Instant start;` in an extension, set in `beforeEach`.
+
+### BP-JUNIT-023 Use a static field for RegisterExtension with class callbacks
+With the default lifecycle, JUnit silently ignores `BeforeAllCallback` and `AfterAllCallback` of a non-static `@RegisterExtension` field. Make the field `static` (`@JvmStatic` in a Kotlin `companion object`).
+Good: `@RegisterExtension static ServerExtension server = new ServerExtension();`
+Bad: `@RegisterExtension ServerExtension server` for an extension that starts in `beforeAll`.
+
+### BP-JUNIT-015 Lock shared resources before you run tests in parallel
+Parallel execution needs `junit.jupiter.execution.parallel.enabled=true` and a concurrent mode. `@ResourceLock` protects only against tests that declare the same resource. Lock every test that writes it (`READ_WRITE`) or reads it (`READ`), and remove fixed ports and shared files.
+Good: `@ResourceLock(value = Resources.SYSTEM_PROPERTIES, mode = ResourceAccessMode.READ)`
+Bad: a lock only on the test that calls `System.setProperty`, while other tests read the value.
+
+### BP-JUNIT-024 Keep strict stubs in Mockito tests
+`MockitoExtension` uses strict stubs. They report unused stubs (`UnnecessaryStubbingException`) and calls with other arguments (`PotentialStubbingProblem`). Fix the stub or the code, and do not make a whole class lenient.
+Good: `lenient().when(config.zone()).thenReturn(UTC);` for one shared stub.
+Bad: `@MockitoSettings(strictness = Strictness.LENIENT)` on a test class.
+
+### BP-JUNIT-025 Close static and constructor mocks
+`mockStatic` and `mockConstruction` stay active on the thread until closed and can break later tests. Open them in try-with-resources. They work only on the current thread, so code on another thread calls the real method.
+Good: `try (var ids = mockStatic(Ids.class)) { ids.when(Ids::next).thenReturn("1"); }`
+Bad: `mockStatic(Ids.class);` in `@BeforeEach` with no `close`.
+
+### BP-JUNIT-026 Remember that typed matchers do not match null
+`any(Type.class)`, `anyString()` and `anyInt()` do not match `null`. A `never()` check with them passes when the code passes `null`. Use `any()`, `isNull()` or `nullable(Type.class)` when `null` counts.
+Good: `verify(mailer, never()).send(any());`
+Bad: `verify(mailer, never()).send(anyString());` when the address can be `null`.
+
+### BP-JUNIT-027 Construct the object under test yourself
+`@InjectMocks` reports no failure when it cannot inject a dependency, and can pass `null` to a constructor. Call the constructor, so the compiler shows a new dependency.
+Good: `service = new OrderService(repository, mailer);`
+Bad: `@InjectMocks OrderService service;`
+
+### BP-JUNIT-028 Stub a spy with doReturn
+`when(spy.method())` calls the real method while you stub it, with its side effects and exceptions. Use `doReturn(value).when(spy).method()`.
+Good: `doReturn(rate).when(client).fetchRate();` for a spy `client`.
+Bad: `when(client.fetchRate()).thenReturn(rate);`, which calls the real service.
 
 ### BP-JUNIT-011 Give every @Disabled a reason
-`@Disabled` may be written without a reason, but then nobody knows when to enable the test again. The JUnit team recommends a short reason. Add an issue key when the team uses a tracker. For a condition, such as an operating system, prefer an annotation of the package `org.junit.jupiter.api.condition` with `disabledReason`. Remove a disabled test that has no owner.
-Good: `@Disabled("PROJ-123: flaky on the build server")`
-Bad: `@Disabled` with no text.
+Do not disable, delete or weaken a failing test to pass the build. Give each `@Disabled` a reason, with an issue key when the team has a tracker. For one platform, use a condition such as `@DisabledOnOs`.
+Good: `@Disabled("PROJ-123: the fake server has no TLS yet")`
+Bad: `@Disabled` with no reason on a test that started to fail.
 
-### BP-JUNIT-012 Align the JUnit artifacts with one BOM or one version
-All JUnit artifacts must have versions that fit each other. Import the bill of materials `org.junit:junit-bom`, or declare `junit-jupiter` with a version and let it bring the BOM (Gradle). In Gradle, also declare `org.junit.platform:junit-platform-launcher` as `testRuntimeOnly` without a version. In a Spring Boot build, do not import the BOM yourself. Change the version with the property `junit-jupiter.version` only for a good reason, because a Spring Boot version can manage an older release than the latest one. Check the resolved version before you use a feature that needs a newer release.
-Good: `testImplementation(platform("org.junit:junit-bom:6.1.3"))` with `testImplementation("org.junit.jupiter:junit-jupiter")`.
-Bad: `junit-jupiter-api` 5.10.0 together with `junit-jupiter-engine` 5.14.4.
+### BP-JUNIT-012 Align the JUnit artifacts with one BOM
+Align `org.junit` artifacts with `junit-bom` or the BOM of the framework. Do not override a framework version without a reason. In Gradle, also declare `junit-platform-launcher` as `testRuntimeOnly`.
+Good: `testImplementation(platform("org.junit:junit-bom:6.1.3"))`
+Bad: `junit-jupiter-api` 5.10.0 with `junit-jupiter-engine` 5.14.5.
 
-### BP-JUNIT-013 Kotlin: use JvmStatic or a per-class lifecycle for BeforeAll
-In Kotlin, `@BeforeAll` and `@AfterAll` need a static method. Put them in a `companion object` with `@JvmStatic`, or use `@TestInstance(Lifecycle.PER_CLASS)` and write normal methods. The same holds for a `@MethodSource` factory. Prefer `assertThrows<T> { ... }` from `org.junit.jupiter.api`, which uses a reified type.
-Good: `@TestInstance(TestInstance.Lifecycle.PER_CLASS) class DbTests { @BeforeAll fun start() { } }`
-Bad: `class DbTests { @BeforeAll fun start() { } }` with no companion object and the default lifecycle.
-
-### BP-JUNIT-014 Put the expected value first and the message last
-Jupiter assertions take the expected value first and the actual value second, and an optional message last. A message may be a `Supplier`, which is built only when the assertion fails. In JUnit 4 the message was the first argument, so check this when you move code.
-Good: `assertEquals(3, list.size(), () -> "items: " + list);`
-Bad: `assertEquals("size", 3, list.size());` in the JUnit 4 order, which matches no Jupiter method.
-
-### BP-JUNIT-015 Prepare shared resources before you run tests in parallel
-Jupiter runs tests one after the other. To change this, set `junit.jupiter.execution.parallel.enabled=true` and then choose an execution mode, with the default mode setting or with `@Execution`. Before you turn it on, remove shared mutable `static` state, fixed ports and shared files. Declare a global resource that tests must not use at the same time with `@ResourceLock`, for example `Resources.SYSTEM_PROPERTIES`, `Resources.LOCALE` or a name of your own.
-Good: `@ResourceLock(Resources.SYSTEM_PROPERTIES) @Test void readsProperty() { ... }`
-Bad: turn on `junit.jupiter.execution.parallel.mode.default=concurrent` while tests change `System.setProperty` with no lock.
+### BP-JUNIT-013 Kotlin: add JvmStatic to BeforeAll in a companion object
+Without `@JvmStatic`, JUnit never calls a `@BeforeAll` or `@AfterAll` in a `companion object`, and reports nothing. `@TestInstance(PER_CLASS)` with normal methods also works.
+Good: `companion object { @JvmStatic @BeforeAll fun startDb() { ... } }`
+Bad: `companion object { @BeforeAll fun startDb() { ... } }`
 
 ## Change log
 
 - 2026-11-22: first version, checked against the JUnit user guide of 6.1.3 and 5.14.4.
 - 2026-11-22: second review. BP-JUNIT-011 follows the JUnit guide: a reason is recommended and an issue key is a team choice. BP-JUNIT-012 warns that a Spring Boot version can manage an older JUnit release. Added BP-JUNIT-015 for parallel execution.
 - 2026-11-28: fact check. BP-JUNIT-015 now says that `@Execution` works only when parallel execution is enabled. All other rules were checked against the user guide of 6.1.3 and the release notes of 5.14.5.
+- 2027-01-02: removed advice on style (002, 003, 008, 009, 010). Added 016 to 028 on tests that do not run or cannot fail, timeouts, extensions and Mockito. Sharpened the other rules. Fact check fixes.

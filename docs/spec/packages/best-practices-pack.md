@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-10-25
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -29,8 +29,8 @@ best-practices/
 ## 2. Requirements
 
 #### FR-2101 Technologies and version lines
-- AC-2101.1 THE pack SHALL have folders for `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript` (D-06) and `junit` (lines 5 and 6, added on the decision of the owner of 2026-11-22, because many repositories still use JUnit 5 and new code uses the latest line).
-- AC-2101.2 EACH `index.md` SHALL have front matter `technology`, `versionModel` (`minor` for Kotlin, Spring Boot, gRPC, WebFlux, Python, TypeScript, `major` for Java, JUnit and JavaScript as ECMAScript editions), `lines[]`, `latest`, `checked`.
+- AC-2101.1 THE pack SHALL have folders for `kotlin`, `java`, `spring-boot`, `grpc`, `webflux`, `python`, `javascript`, `typescript` (D-06), `junit` (lines 5 and 6, added on the decision of the owner of 2026-11-22, because many repositories still use JUnit 5 and new code uses the latest line) and `android`, `angular`, `gradle`, `ktor`, `maven`, `micronaut`, `nodejs`, `quarkus`, `react` and `vue` (added on a later decision of the owner, D-06).
+- AC-2101.2 EACH `index.md` SHALL have front matter `technology`, `versionModel` (`minor` for Kotlin, Spring Boot, gRPC, WebFlux, Python, TypeScript, `major` for Java, JUnit, JavaScript as ECMAScript editions, Android as the target SDK API level, Angular, Gradle, Ktor, Maven, Micronaut, Node.js, Quarkus, React and Vue), `lines[]`, `latest`, `checked`.
 - AC-2101.3 THE pack SHALL keep the latest version line that has a file and each line used by the two JVM fixture repositories, and SHALL keep older files in `<technology>/history/`.
 
 #### FR-2102 File content
@@ -53,7 +53,7 @@ Bad: `var total = 0; items.forEach { total += it.price }`
 
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
-| TC-2101 | AC-2101.1, AC-2101.2 | the pack | a structure test | 9 folders, each `index.md` valid |
+| TC-2101 | AC-2101.1, AC-2101.2 | the pack | a structure test | 19 folders, each `index.md` valid |
 | TC-2102 | AC-2101.3 | `index.md` lines and the fixture profiles | test | the fixture lines exist |
 | TC-2103 | AC-2102.1, AC-2102.2 | every file | `checkKnowledgeFile` of core-engine and the manifest schema | no finding |
 | TC-2104 | AC-2102.3 | the PR of T-18 | person review (`manual`) | approved by a person |
