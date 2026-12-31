@@ -134,6 +134,19 @@ test('TC-2203 the diagnostics say who has the work folder lock', async (t) => {
   assert.match(await describeLock(workDir), /process 2000000000 is not running/);
 });
 
+test('TC-2203 the diagnostics say when the process of the work folder lock cannot be checked', async (t) => {
+  const workDir = await mkdtemp(join(tmpdir(), 'railhand-stuck-nops-'));
+  const path = process.env.PATH ?? '';
+  t.after(() => {
+    process.env.PATH = path;
+    return rm(workDir, { recursive: true, force: true });
+  });
+  await writeFile(join(workDir, '.lock'), JSON.stringify({ pid: 4711 }));
+  // With this PATH neither `ps` nor `tasklist` can start, like in a container without them.
+  process.env.PATH = workDir;
+  assert.match(await describeLock(workDir), /process 4711 cannot be checked: .*ENOENT/);
+});
+
 test('TC-2203 a long failure message keeps its start and its end', () => {
   const text = `START${'x'.repeat(10_000)}the reason of the failure`;
   const short = shorten(text, 1000);

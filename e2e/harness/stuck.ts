@@ -74,12 +74,15 @@ function callLines(result: DriveResult): string[] {
   });
 }
 
-/** What the system says about a process, or `undefined` when it has no process with this ID. */
-function processLine(pid: number): string | undefined {
+/** What the system says about a process, as the words after `process <pid>`. */
+function processState(pid: number): string {
   const [program, args] = process.platform === 'win32' ? ['tasklist', ['/FI', `PID eq ${String(pid)}`, '/FO', 'CSV', '/NH']] as const : ['ps', ['-o', 'lstart=,command=', '-p', String(pid)]] as const;
-  const out = spawnSync(program, args, { encoding: 'utf8' }).stdout.trim();
+  const run = spawnSync(program, args, { encoding: 'utf8' });
+  // A program that cannot start, for example in a slim container, gives no output. The diagnostics must not fail then.
+  if (run.error !== undefined) return `cannot be checked: ${run.error.message}`;
+  const out = run.stdout.trim();
   // `tasklist` answers with a text that starts with `INFO:` when no process matches.
-  return out === '' || out.startsWith('INFO:') ? undefined : out.slice(0, 300);
+  return out === '' || out.startsWith('INFO:') ? 'is not running' : `is running: ${out.slice(0, 300)}`;
 }
 
 /**
@@ -91,8 +94,7 @@ export async function describeLock(workDir: string): Promise<string> {
   if (text === undefined) return 'work folder lock: none';
   const pid = Number(/"pid":(\d+)/.exec(text)?.[1]);
   if (!Number.isInteger(pid)) return `work folder lock: ${text}`;
-  const found = processLine(pid);
-  return `work folder lock: ${text}\nprocess ${String(pid)} ${found === undefined ? 'is not running' : `is running: ${found}`}`;
+  return `work folder lock: ${text}\nprocess ${String(pid)} ${processState(pid)}`;
 }
 
 /** Cuts the middle out of a long text. The end of a failed call has the error text, so it must stay. */
