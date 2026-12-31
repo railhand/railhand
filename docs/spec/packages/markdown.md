@@ -147,9 +147,8 @@ Answer:
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
 | TC-1101 | AC-1101.1 | empty dir, then a dir with an edited `README.md` | first start | all files created. Second: `README.md` unchanged |
-| TC-1118 | AC-1101.1, AC-1101.2 | a `markdown.dir` that does not exist, then one that is a file or lies below a file or in a folder without the write right | `create()`, `check()`, `findStarts`, `listChanged`, `start`, `review`, `acceptStart` | `create()`, `check()` and `findStarts` write nothing, the first write of the others makes all first files, and a folder that cannot be used fails |
 | TC-1102 | AC-1102.1 | `stories/TASK-0007`, `archive/TASK-0009`, an inbox file `ready` | poll | new key `TASK-0010`, file moved with `key` |
-| TC-1103 | AC-1102.2, AC-1102.3, AC-1102.5 | a `draft` file, a file with `type: epic` and a `type: pr-fix` file with no pull request URL | poll | draft ignored, the other two stay with a reason in `ATTENTION.md` |
+| TC-1103 | AC-1102.2, AC-1102.3, AC-1102.5 | a `draft` file, a draft with a missing title or pull request URL, a file with `type: epic` and a `type: pr-fix` file with no pull request URL | poll, `check()` | the drafts are ignored and not listed, the other two stay with a reason in `ATTENTION.md` |
 | TC-1104 | AC-1102.4 | `railhand review https://github.com/o/r/pull/42` | command | inbox file with `type: review`, `pullRequest` set, `status: ready` |
 | TC-1105 | AC-1103.1, AC-1103.2 | round 1 answered, round 2 posted and answered with multi-line answers | read | round 1 file unchanged, answers of round 2 with full text |
 | TC-1106 | AC-1104.1 to AC-1104.3 | publish, then review with `01-api.md: rename field`, `decision: changes-requested`, then new review | DocsStore | comment bound to `01-api.md`, old file renamed `spec-review-01.md`, new one `pending` |
@@ -164,6 +163,7 @@ Answer:
 | TC-1115 | AC-1105.1, AC-1106.1 | the adapters | `core-testkit` contracts | pass |
 | TC-1116 | AC-1110.4 | config `owner: jdoe`, a story file without `owner` | `currentUser`, `readIssue` | `currentUser` is `{ id: jdoe, name: jdoe }`, and it is the reporter and the assignee of the story |
 | TC-1117 | AC-1108.2 | a story with two parts whose history does not change, a `blocked` and a `pr-ready` notification that come before the state change | block and resume the part, and for the other item a review, a rebase and a merge of the part | each item stays while the part is in its state and is gone after the resume or the merge |
+| TC-1118 | AC-1101.1, AC-1101.2 | a `markdown.dir` that does not exist, then one that is a file or lies below a file or in a folder without the write right | `create()`, `check()`, `findStarts`, `listChanged`, `start`, `review`, `acceptStart` | `create()`, `check()` and `findStarts` write nothing, the first write of the others makes all first files, and a folder that cannot be used fails |
 
 ## 5. Traceability
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { expectOrchError, tempDir } from '@railhand/core-testkit';
 import { parseDocument, setFrontMatterValue } from '../src/front-matter.ts';
+import { brokenFiles } from '../src/person-files.ts';
 import { at, makeFixture, put, read, storyText } from './helpers.ts';
 
 test('TC-1102 the next key is one more than the highest key in stories and archive', async (t) => {
@@ -66,6 +67,15 @@ test('TC-1103 a draft is ignored and an invalid file stays with a reason in ATTE
   await put(dir, 'inbox/epic.md', storyText({ type: 'bug' }));
   assert.equal((await runtime.tracker.findStarts()).length, 2);
   assert.match(await read(dir, 'ATTENTION.md'), /Nothing waits for you now/);
+});
+
+test('TC-1103 a draft with a wrong or missing field is ignored, also by the check of doctor', async (t) => {
+  const { runtime, dir } = await makeFixture(t);
+  await put(dir, 'inbox/no-title.md', '---\nstatus: draft\n---\nNot ready yet.\n');
+  await put(dir, 'inbox/no-url.md', storyText({ status: 'draft', type: 'review' }));
+  assert.deepEqual(await runtime.tracker.findStarts(), []);
+  assert.deepEqual(runtime.env.attention.problems, []);
+  assert.deepEqual(await brokenFiles(runtime.env, ['no-title.md', 'no-url.md'], []), []);
 });
 
 test('TC-1103 a review story needs a pull request URL and a file without front matter is invalid', async (t) => {

@@ -7,17 +7,17 @@ import { parseDocument, setFrontMatterValue, toLf, yamlScalar } from './front-ma
 import { readTemplate } from './first-start.ts';
 import { checkedStoryKey } from './keys.ts';
 import { formatKey } from './layout.ts';
-import { checkStoryFile, PRIORITY_NUMBERS } from './story-file.ts';
+import { checkStoryFile, isDraft, PRIORITY_NUMBERS } from './story-file.ts';
 
 /** Reads one inbox file and says what it is: a start request, a draft or a problem. */
 async function readInboxFile(env: Env, path: string): Promise<{ start?: StartRequest; problem?: string }> {
   const loaded = await env.cache.load(path);
   if (loaded.kind === 'missing') return {};
   if (loaded.kind === 'invalid') return { problem: loaded.reason };
+  if (isDraft(loaded.doc)) return {};
   const checked = checkStoryFile(loaded.doc);
   if (!checked.ok) return { problem: checked.reason };
   const story = checked.story;
-  if (story.status === 'draft') return {};
   const start: StartRequest = {
     ref: path,
     title: story.title,
