@@ -110,7 +110,7 @@ test('TC-1307 a failing --version is a permanent error', async (t) => {
   assert.equal((await expectOrchError(() => setup.runner.run(setup.input, NEVER))).kind, 'permanent');
 });
 
-test('agent.log keeps the lines of a run while the process still runs and after it is stopped', async (t) => {
+test('TC-1352 agent.log keeps the lines of a run while the process still runs and after it is stopped', async (t) => {
   const setup = await setupRun(t, { fake: { hang: true }, input: { stallMs: 20000, timeoutMs: 20000 } });
   const logFile = join(setup.runDir, 'agent.log');
   const controller = new AbortController();
@@ -126,7 +126,7 @@ test('agent.log keeps the lines of a run while the process still runs and after 
   assert.ok((await readFile(logFile, 'utf8')).startsWith(text), 'the lines are kept after the stop');
 });
 
-test('a write error of agent.log logs a warning and does not stop the run', async (t) => {
+test('TC-1352 a write error of agent.log logs a warning and does not stop the run', async (t) => {
   const setup = await setupRun(t);
   const warnings: string[] = [];
   const runner = createCursorCliRunner({

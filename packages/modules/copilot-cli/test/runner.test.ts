@@ -158,7 +158,7 @@ test('TC-1308 version() reads the number from copilot --version and capabilities
   await assert.rejects(() => broken.version());
 });
 
-test('agent.log keeps the lines of a run while the process still runs and after it is stopped', async (t) => {
+test('TC-1352 agent.log keeps the lines of a run while the process still runs and after it is stopped', async (t) => {
   const setup = await setupRun(t, { fake: { hang: true }, input: { stallMs: 20000, timeoutMs: 20000 } });
   const logFile = join(setup.runDir, 'agent.log');
   const controller = new AbortController();
@@ -197,7 +197,7 @@ test('TC-1305 an empty final answer of the model (exit code 1, result.json writt
   assert.equal((await noResult.runner.run(noResult.input, NEVER)).status, 'crashed');
 });
 
-test('a write error of agent.log logs a warning and does not stop the run', async (t) => {
+test('TC-1352 a write error of agent.log logs a warning and does not stop the run', async (t) => {
   const setup = await setupRun(t);
   const warnings: string[] = [];
   const runner = createCopilotRunner({

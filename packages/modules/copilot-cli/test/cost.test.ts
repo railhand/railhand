@@ -49,7 +49,7 @@ test('TC-1318 a usage file with no number, a broken file and no file give no cos
 });
 
 // The read-only guard of the engine refuses each new file of a run folder that is not the result or a log.
-test('a run leaves no usage file in the run folder, also when it ends in an error', async (t) => {
+test('TC-1318 a run leaves no usage file in the run folder, also when it ends in an error', async (t) => {
   const usageFile = join(REAL, 'success.usage.json');
   const good = await setupRun(t, { fake: { fixture: join(REAL, 'success.jsonl'), usageFile } });
   assert.equal((await good.runner.run(good.input, NEVER)).costUsd, 0.00103068);

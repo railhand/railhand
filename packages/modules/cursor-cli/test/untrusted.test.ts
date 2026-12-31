@@ -44,13 +44,13 @@ async function assertReviewed(setup: RunSetup, untrustedCheckout = true): Promis
   assert.equal((await review(setup, [], untrustedCheckout)).status, 'completed');
 }
 
-test('a review request of a checkout with .cursor/hooks.json starts no process', async (t) => {
+test('TC-1351 a review request of a checkout with .cursor/hooks.json starts no process', async (t) => {
   const setup = await setupRun(t);
   await put(setup.cwd, '.cursor/hooks.json', JSON.stringify({ version: 1, hooks: {} }));
   await assertRefused(setup, '.cursor/hooks.json');
 });
 
-test('a review request of a checkout with a hooks key in a Claude settings file starts no process', async (t) => {
+test('TC-1351 a review request of a checkout with a hooks key in a Claude settings file starts no process', async (t) => {
   for (const file of SETTINGS) {
     for (const text of [HOOKS, '{"permissions": {}, "hooks": {}}', `\uFEFF${HOOKS}`]) {
       const setup = await setupRun(t);
@@ -60,7 +60,7 @@ test('a review request of a checkout with a hooks key in a Claude settings file 
   }
 });
 
-test('a review request of a checkout with a settings file that cannot be parsed or read starts no process', async (t) => {
+test('TC-1351 a review request of a checkout with a settings file that cannot be parsed or read starts no process', async (t) => {
   for (const file of SETTINGS) {
     const broken = await setupRun(t);
     await put(broken.cwd, file, '{"hooks": // a comment\n');
@@ -71,7 +71,7 @@ test('a review request of a checkout with a settings file that cannot be parsed 
   }
 });
 
-test('a review request of a checkout with a link as a hook file or a settings file starts no process', { skip: NO_LINKS }, async (t) => {
+test('TC-1351 a review request of a checkout with a link as a hook file or a settings file starts no process', { skip: NO_LINKS }, async (t) => {
   for (const file of SETTINGS) {
     const setup = await setupRun(t);
     await put(setup.cwd, 'config/clean.json', PERMISSIONS);
@@ -85,14 +85,14 @@ test('a review request of a checkout with a link as a hook file or a settings fi
   await assertRefused(dangling, '.cursor/hooks.json');
 });
 
-test('a review request of a checkout with a linked .claude folder finds the hooks in it', { skip: NO_LINKS }, async (t) => {
+test('TC-1351 a review request of a checkout with a linked .claude folder finds the hooks in it', { skip: NO_LINKS }, async (t) => {
   const setup = await setupRun(t);
   await put(setup.cwd, 'shared/settings.json', HOOKS);
   await symlink(join(setup.cwd, 'shared'), join(setup.cwd, '.claude'));
   await assertRefused(setup, '.claude/settings.json');
 });
 
-test('a review request of a checkout with permissions and other keys, but no hooks, is reviewed', async (t: TestContext) => {
+test('TC-1351 a review request of a checkout with permissions and other keys, but no hooks, is reviewed', async (t: TestContext) => {
   const setup = await setupRun(t);
   await put(setup.cwd, '.claude/settings.json', PERMISSIONS);
   await put(setup.cwd, '.claude/settings.local.json', '\uFEFF{"env": {"NAME": "hooks"}}');
@@ -100,14 +100,14 @@ test('a review request of a checkout with permissions and other keys, but no hoo
   await assertReviewed(setup);
 });
 
-test('a run in a checkout that is not marked as untrusted keeps its hooks and runs', async (t) => {
+test('TC-1351 a run in a checkout that is not marked as untrusted keeps its hooks and runs', async (t) => {
   const setup = await setupRun(t);
   await put(setup.cwd, '.cursor/hooks.json', JSON.stringify({ version: 1, hooks: {} }));
   await put(setup.cwd, '.claude/settings.json', HOOKS);
   await assertReviewed(setup, false);
 });
 
-test('a hook file with another letter case counts where the file system ignores the case', async (t) => {
+test('TC-1351 a hook file with another letter case counts where the file system ignores the case', async (t) => {
   const setup = await setupRun(t);
   await put(setup.cwd, '.Cursor/Hooks.json', '{}');
   const found = await access(join(setup.cwd, '.cursor', 'hooks.json')).then(() => true, () => false);

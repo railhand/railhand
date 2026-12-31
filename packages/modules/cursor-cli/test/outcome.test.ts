@@ -84,7 +84,7 @@ function inResult(text: string): [string, unknown] {
   return mapped({ summary: parseStream([JSON.stringify({ type: 'result', is_error: true, result: text })]), exitCode: 1, timedOut: false, aborted: false });
 }
 
-test('a status 429 or 503 on stderr is transient and 401 is permanent, as in a result event', () => {
+test('TC-1307 a status 429 or 503 on stderr is transient and 401 is permanent, as in a result event', () => {
   const cases: [string, string, number][] = [
     ['Error: Request failed with status code 429', 'error:transient', 429],
     ['Error: HTTP 503 Service Unavailable', 'error:transient', 503],
@@ -98,14 +98,14 @@ test('a status 429 or 503 on stderr is transient and 401 is permanent, as in a r
   }
 });
 
-test('a number that is not named as an HTTP status does not count as one', () => {
+test('TC-1307 a number that is not named as an HTTP status does not count as one', () => {
   for (const text of ['Error in line 512 of the file', 'The error log has 503 lines', 'The status of the 500 files is unknown']) {
     assert.deepEqual(inResult(text), ['failed', undefined], text);
     assert.deepEqual(onStderr(text), ['crashed', undefined], text);
   }
 });
 
-test('a network error is transient, on stderr and in a result event', () => {
+test('TC-1307 a network error is transient, on stderr and in a result event', () => {
   for (const text of [
     'TypeError: fetch failed',
     'Error: connect ECONNREFUSED 127.0.0.1:1',

@@ -43,7 +43,7 @@ const AUTH_PATTERN = /not logged in|no authentication|copilot login|\/login|auth
  * (AC-1304.12). A new try gives the same answer.
  */
 export const REFUSAL_PATTERN = /access denied by (?:copilot )?policy/i;
-/** The CLI text when the model ends a run with no final answer. The CLI exits with 1, but the work and `result.json` are done (AC-1301.7). */
+/** The CLI text when the model ends a run with no final answer. The CLI exits with 1, but the work and `result.json` are done (AC-1304.3). */
 const EMPTY_ANSWER_PATTERN = /model returned an empty response/i;
 /**
  * The CLI text when the model of the config does not exist or the plan has no access to it. Only a change of the config helps, so it is permanent.
@@ -154,7 +154,7 @@ function reachedLimit(done: Finished, text: string): Decision {
   return { error: { kind: 'permanent', message, details: {} } };
 }
 
-/** Maps the facts of a finished process to an outcome or an error. `rules` adds texts from the config (AC-1308.2). Pure. */
+/** Maps the facts of a finished process to an outcome or an error (AC-1304.13). `rules` adds texts from the config (AC-1308.2). Pure. */
 export function decideOutcome(done: Finished, rules: OutcomeRules = NO_RULES): Decision {
   const first = early(done);
   if (first !== undefined) return first;
