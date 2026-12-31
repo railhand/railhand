@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, stat, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, stat, symlink, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { FakeCodeHost, fixedClock, runGit, tempDir } from '@railhand/core-testkit';
+import { directoryLinkType, FakeCodeHost, fixedClock, runGit, tempDir } from '@railhand/core-testkit';
 import type { TestContext } from 'node:test';
 import { RepositoryLocator } from '../../src/repos/locator.ts';
 import type { GitCall } from '../../src/repos/locator.ts';
@@ -188,4 +188,15 @@ test('TC-822 a failed pull or fetch keeps the repository, reads the last fetched
   const offline = await locator.locate('lib', { targetPath: f.target });
   assert.equal(offline?.readFromRemote, true);
   assert.equal(lines.filter((line) => line.startsWith('warn:The related repository could not be updated')).length, 2);
+});
+
+test('readFile refuses a path that a linked folder takes out of the related repository (AC-808.6, D-37)', async (t) => {
+  const f = await fixture(t);
+  const outside = join(f.root, 'outside');
+  await mkdir(outside, { recursive: true });
+  await writeFile(join(outside, 'secret.txt'), 'secret\n');
+  await symlink(outside, join(f.related, 'out'), directoryLinkType());
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: CONFIG });
+  const found = { name: 'lib', path: f.related, origin: 'local' as const, readFromRemote: false, defaultBranch: 'main' };
+  await assert.rejects(locator.readFile(found, 'out/secret.txt'), /not a regular file inside/);
 });

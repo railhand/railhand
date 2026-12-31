@@ -137,8 +137,7 @@ Settings (M5.1): `src/settings-api.ts` (new) has the handlers of AC-1706.1. `src
 
 | FR | TC | Task |
 |---|---|---|
-| FR-1701 | TC-1701, TC-1702 | T-22 |
-| FR-1701 | TC-1729 | T-34, T-35 |
+| FR-1701 | TC-1701, TC-1702 (T-22), TC-1729 (T-34, T-35) | T-22, T-34, T-35 |
 | FR-1702 | TC-1703 to TC-1706 | T-22 |
 | FR-1703 | TC-1707 to TC-1709 (T-22), TC-1727 (T-83), TC-1731 (T-22), TC-1732 (T-22) | T-22, T-83 |
 | FR-1704 | TC-1710 | T-22 |

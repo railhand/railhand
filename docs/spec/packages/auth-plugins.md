@@ -125,5 +125,4 @@ A try is refused when one of the tables has a lock for its key. A refusal by the
 | FR | TC | Task |
 |---|---|---|
 | FR-1901 | TC-1901 to TC-1904, TC-1909, TC-1921, TC-1922 | T-34 |
-| FR-1902 | TC-1905 to TC-1918, TC-1923 to TC-1926 | T-35 |
-| FR-1902 | TC-1919, TC-1920 | T-87 |
+| FR-1902 | TC-1905 to TC-1918, TC-1923 to TC-1926 (T-35), TC-1919, TC-1920 (T-87) | T-35, T-87 |

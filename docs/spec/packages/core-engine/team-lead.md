@@ -134,7 +134,7 @@ A due time is checked at the next tick. It does not start a tick.
 | TC-705 | AC-702.1 | `transient` with `retryAfterMs` 120000 | tick | wait 120 s (not doubled) |
 | TC-706 | AC-702.2 | `onError: {unknown: block}` | `unknown` failure | `block`, no advisor |
 | TC-707 | AC-702.3 | fix counter at the limit, and three failed agent units in a row | failure | `block`, advisor called only for the report. The three failures end in `LEAD-LIMIT` |
-| TC-708 | AC-702.4 | `maxFixRounds: 3`, advisor returns `retry` after round 3. A failed agent unit, and a unit with a `transient` failure | check | `block`. The failed agent unit adds a round, the `transient` one does not |
+| TC-708 | AC-702.4, AC-311.3 | `maxFixRounds: 3`, advisor returns `retry` after round 3. A failed agent unit, and a unit with a `transient` failure | check | `block`. The failed agent unit adds a round, the `transient` one does not |
 | TC-709 | AC-702.6 | part 1 blocked | tick | part 2 and another story still get units |
 | TC-710 | AC-702.7 | agent unit fails with HTTP 429 | tick | all units of the agent module wait |
 | TC-711 | AC-703.1, AC-703.4 | `maxRestarts: 3`, an orphan unit cut off by a process restart 3 times with no new saved state | tick after each restart | started again after the first and the second cut, `block` with `restart-limit` after the third |

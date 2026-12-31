@@ -335,8 +335,8 @@ pi:
 | FR-1304 | TC-1305, TC-1308, TC-1314, TC-1317, TC-1318, TC-1345 to TC-1348, TC-1350 | T-30 |
 | FR-1305 | TC-1311 | T-29 |
 | FR-1306 | TC-1309 | T-14 |
-| FR-1308 | TC-1315 | T-14, T-30 |
 | FR-1307 | TC-1310, TC-1311 (T-14, T-30), TC-1316 (T-14, T-30), TC-1312 (T-00, `scripts/scrub-fixture.ts`, which module tasks run with `npm run scrub-fixture -- <file>`), TC-1349 (T-14, `scripts/record-agent-fixtures.ts`), TC-1352 (T-14, T-30, T-57) | T-00, T-14, T-29, T-30, T-57 |
+| FR-1308 | TC-1315 | T-14, T-30 |
 | FR-1309 | TC-1319 to TC-1322 (T-56), TC-1341 (T-64), TC-2221 (T-58), TC-1343 (T-74) | T-56, T-64, T-74 |
 | FR-1310 | TC-1323 to TC-1326, TC-1329 (T-57), TC-1344 (T-85) | T-57, T-85 |
 | FR-1311 | TC-1323, TC-1327, TC-1328, TC-1334 (T-57), TC-1343 (T-74) | T-57, T-74 |

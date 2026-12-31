@@ -205,7 +205,7 @@ verified: true
 | TC-518 | AC-509.4 | library `common.md` updated after the merge, and a file older than 90 days | service | merge again, warning line |
 | TC-519 | AC-509.5 | `technologies` without `spring-boot` | service | `best-practices/spring-boot.md` moved to `history/` |
 | TC-520 | AC-510.1, AC-510.2 | two repositories with knowledge | `knowledge show`, `best-practices status` | freshness per file, missing and old files listed |
-| TC-521 | AC-510.3 | mode `service`, and an agent without `webSearch` | `best-practices update kotlin` | exit 2 with message in both cases |
+| TC-521 | AC-510.3, AC-510.4 | mode `service`, an agent without `webSearch`, and a provider that is read only | `best-practices update` | exit 2 with a message in each case, and no agent run |
 | TC-522 | AC-510.4 | update result with two files, provider writable | command | files written, `git diff` printed, no `workDir/.lock` touched |
 | TC-523 | AC-512.1 | commands `mvn verify && rm -rf x`, `FOO=1 mvn test`, and `[mvn, -pl, "{module}", test]` | profile check | two failures, the list form passes |
 | TC-524 | AC-512.2, AC-512.3 | a new profile, then the same commands at the next story, then a changed `fullCheck` | knowledge step | one approval round before any command runs, no round the second time, a new round after the change |
