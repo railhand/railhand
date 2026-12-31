@@ -38,7 +38,7 @@ export interface LocalModelStart {
 }
 
 /** The agent runner of the module `agentId`, or the first one. It does not need the other adapters (`doctor` has no tracker). */
-function agentOf(adapters: readonly AdapterInstance[], agentId: string): AgentRunner | undefined {
+export function agentOf(adapters: readonly AdapterInstance[], agentId: string): AgentRunner | undefined {
   const agents = adapters.filter((entry) => entry.port === 'AgentRunner');
   return (agents.find((entry) => entry.id === agentId) ?? agents[0])?.adapter;
 }

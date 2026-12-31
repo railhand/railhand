@@ -9,6 +9,7 @@ import { webBlock } from '../plugins/selection.ts';
 import type { StartedModules } from '../plugins/start-modules.ts';
 import type { StartError } from '../plugins/types.ts';
 import type { PreparedStart } from '../plugins/start.ts';
+import { printRoles } from './doctor-roles.ts';
 import { describeOverrides, describePlugin } from './plugin-list.ts';
 
 /** The oldest `gitleaks` that has the commands `dir` and `stdin` (D-14). */
@@ -152,7 +153,8 @@ function printWebLogin(options: DoctorOptions, io: CommandIo): boolean {
 
 /**
  * `railhand doctor` (AC-212.2): the same as `plugin list`, the `zod` version of each plugin, the
- * result of each module check, the notifiers that are on, the source of the git author, start errors, and the versions of `git` and `gitleaks`.
+ * result of each module check, the model and the effort of each role, the notifiers that are on, the source of the git
+ * author, start errors, and the versions of `git` and `gitleaks`.
  * Exit code 1 when `gitleaks` or `git` is missing, `gitleaks` is older than 8.19, a check or start rule fails, or the login
  * method of the web page is missing.
  */
@@ -167,6 +169,8 @@ export async function doctorCommand(options: DoctorOptions, io: CommandIo): Prom
   printModuleChecks(options, io);
   const webFailed = printWebLogin(options, io);
   const localFailed = printLocalModel(options, io);
+  const adapters = options.modules.live.flatMap((module) => module.instance.adapters);
+  await printRoles({ config: options.prepared.loaded.config, registry, adapters, localModel: options.localModel }, io);
   printNotifiers(options, io);
   await printGitAuthor(options, io);
   const problems = [...options.startErrors, ...(options.localModel?.errors ?? []), ...options.modules.errors.filter((error) => !options.modules.checks.some((check) => check.packageName === error.package))];

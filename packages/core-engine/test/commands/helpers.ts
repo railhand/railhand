@@ -47,7 +47,8 @@ export function output(): Output {
 /** Plugins folder with the `markdown` module and a content pack with the preset `team`. */
 export async function prepare(t: TestContext, yaml: string, env: Record<string, string> = {}, options: { withHosts?: boolean; plugins?: readonly FakePlugin[] } = {}): Promise<{ prepared: PreparedStart; root: string }> {
   const root = await tempDir(t);
-  for (const plugin of options.plugins ?? []) await writePlugin(`${root}/plugins`, plugin.name, plugin);
+  // A folder name has no `/`, so a scoped package name is flattened like `plugin add` does it.
+  for (const plugin of options.plugins ?? []) await writePlugin(`${root}/plugins`, plugin.name.replace('@', '').replace('/', '-'), plugin);
   if (options.withHosts === true) await writePlugin(`${root}/plugins`, 'hosts', { name: 'hosts', manifest: moduleManifest('hosts', { configKeys: ['codeHosts'] }), linkZod: true, code: HOSTS_CODE });
   await writePlugin(`${root}/plugins`, 'markdown', { name: '@railhand/markdown', manifest: MARKDOWN_MANIFEST, linkZod: true, code: MARKDOWN_CODE });
   await writePlugin(`${root}/plugins`, 'team', { name: 'team-pack', manifest: { kind: 'content-pack', coreApi: 1 }, files: { 'presets/team.yaml': 'extraContext: from the team preset\n' } });
