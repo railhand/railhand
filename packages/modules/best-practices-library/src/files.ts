@@ -49,7 +49,8 @@ export async function listLibrary(root: string): Promise<LibraryFileRef[]> {
   const refs: LibraryFileRef[] = [];
   const technologies = (await readdir(root, { withFileTypes: true })).filter((entry) => entry.isDirectory() && !IGNORED_FOLDERS.has(entry.name) && SAFE_NAME.test(entry.name));
   for (const technology of technologies.map((entry) => entry.name).sort()) {
-    const files = (await readdir(join(root, technology), { withFileTypes: true })).filter((entry) => entry.isFile() && SAFE_NAME.test(entry.name) && entry.name.endsWith('.md'));
+    // The same rule as for `read` and `write`, so `list` never names a file that they refuse.
+    const files = (await readdir(join(root, technology), { withFileTypes: true })).filter((entry) => entry.isFile() && isSafeRef({ technology, file: entry.name }));
     for (const file of files.map((entry) => entry.name).sort()) {
       const updated = readUpdated((await readTextOrUndefined(join(root, technology, file))) ?? '');
       refs.push({ technology, file, ...(updated === undefined ? {} : { updated }) });

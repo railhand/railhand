@@ -44,6 +44,7 @@ The module implements the port `BestPracticesProvider`. The adapter ID is `libra
 - A folder named `history`, `docs` or `node_modules`, and a folder whose name does not start with a letter or a digit, such as `.git`.
 - A file that is not directly in a technology folder, and a file that does not end with `.md`.
 - A link to a file or to a folder. Only real files and folders are listed.
+- A name that breaks the [reference rules](#reference-rules), for example a name with `..`, because `read` refuses it.
 
 A file without a front matter, or with a YAML error, is still listed. It has no `updated` date. A failure of the folder gives a `permanent` error with the path.
 

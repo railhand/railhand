@@ -93,6 +93,13 @@ test('TC-1402 a reference that leaves the folder is refused', async (t) => {
   }
 });
 
+test('TC-1402 list leaves out the names that read and write refuse', async (t) => {
+  const dir = await tempDir(t);
+  await writeTree(dir, { 'kotlin/common.md': libraryFile('2026-10-02', ''), 'kotlin/a..b.md': 'x', 'x..y/common.md': 'x', 'kotlin/.hidden.md': 'x' });
+  const library = await makeProvider({ dir });
+  assert.deepEqual((await library.list()).map((ref) => `${ref.technology}/${ref.file}`), ['kotlin/common.md']);
+});
+
 test('TC-1403 read returns the override rule and keeps the other rules', async (t) => {
   const packRoot = await makePack(t);
   const overrideDir = await tempDir(t);
