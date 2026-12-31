@@ -27,7 +27,7 @@
       "missedLines": [4, 10],
       "methods": [
         { "name": "<init>", "firstLine": 4, "lastLine": 7, "lineCoverage": 0, "complexity": 1 },
-        { "name": "blank", "firstLine": 8, "lastLine": 9, "lineCoverage": 1, "complexity": 2 },
+        { "name": "blank", "firstLine": 8, "lastLine": 11, "lineCoverage": 1, "complexity": 2 },
         { "name": "lambda$blank$0", "firstLine": 10, "lastLine": 11, "lineCoverage": 0.5, "complexity": 1 }
       ]
     }

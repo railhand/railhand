@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-10-25
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -23,7 +23,7 @@ Reads a JaCoCo XML report into the normalized `CoverageModel` of `core-api`. It 
 
 #### FR-1501 Parse the report
 - AC-1501.1 THE reader SHALL return one file entry per `<sourcefile>` with `path` = `<package name>/<sourcefile name>`, `coveredLines` from `<line>` elements with `ci > 0`, and `missedLines` from `<line>` elements with `ci = 0` and `mi > 0`.
-- AC-1501.2 THE reader SHALL return one method entry per `<method>` of the classes of the file, with `firstLine` from the `line` attribute, `lastLine` as the line before the next method (or the last `<line>` of the file), `lineCoverage` from the `LINE` counter (`covered / (covered + missed)`), and `complexity` from the `COMPLEXITY` counter (`covered + missed`). THE reader SHALL read no other counter, so there is no branch data (`BRANCH` counters, and the `mb` and `cb` attributes of a `<line>`, are ignored).
+- AC-1501.2 THE reader SHALL return one method entry per `<method>` of the classes of the file, with `firstLine` from the `line` attribute, `lastLine` as the line before the next method (or the last `<line>` of the file). A nested method SHALL NOT end the range of a method that is not nested, because code after it still belongs to the outer method. A method is nested when its name starts with `lambda$` (javac), has `$lambda$` or `$lambda-` with a number (Kotlin), or is `<outer>$<local>` where `<outer>` is a method of the same class that starts earlier (a Kotlin local function), or when its class name has a part after `$` that starts with a digit (an anonymous or local class). THE reader SHALL take `lineCoverage` from the `LINE` counter (`covered / (covered + missed)`), and `complexity` from the `COMPLEXITY` counter (`covered + missed`). THE reader SHALL read no other counter, so there is no branch data (`BRANCH` counters, and the `mb` and `cb` attributes of a `<line>`, are ignored).
 - AC-1501.3 THE parser SHALL skip the `DOCTYPE` and SHALL NOT load external entities or decode entities other than the five XML entities and numeric character references.
 - AC-1501.4 IF the file is not a JaCoCo report (no `<report>` root) THEN THE reader SHALL throw kind `permanent` with the path.
 - AC-1501.5 THE reader SHALL read a 20 MB report in at most 5 seconds on a CI runner.
@@ -38,7 +38,7 @@ Files: `src/index.ts`, `src/reader.ts`, `src/xml.ts` (a small tokenizer for elem
 
 | ID | Covers | Given | When | Then |
 |---|---|---|---|---|
-| TC-1501 | AC-1501.1, AC-1501.2 | `sample.xml` (T-15), and later the two real reports (T-20) | `read` | equal to the committed `expected.json` of each report |
+| TC-1501 | AC-1501.1, AC-1501.2 | `sample.xml` (T-15), and later the two real reports (T-20). Also small reports with a lambda, a Kotlin local function and an anonymous class | `read` | equal to the committed `expected.json` of each report |
 | TC-1502 | AC-1501.3 | a report with a `DOCTYPE` and an external entity | `read` | no file read outside the report, entity text kept as is |
 | TC-1503 | AC-1501.4 | an lcov file | `read` | `permanent` error with the path |
 | TC-1504 | AC-1501.5 | the 20 MB report | `read` | at most 5 s |
