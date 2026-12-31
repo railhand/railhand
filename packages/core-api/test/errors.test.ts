@@ -51,7 +51,7 @@ test('TC-106 errorFromHttp uses the system and the message of the caller', () =>
   assert.equal(errorFromHttp(404, new Headers(), NOW).message, 'HTTP 404');
 });
 
-test('isOrchError accepts OrchError and error-like copies, and rejects other values', () => {
+test('TC-106 isOrchError accepts OrchError and error-like copies, and rejects other values', () => {
   assert.equal(isOrchError(new OrchError('transient', 'x')), true);
   const copy = Object.assign(new Error('x'), { name: 'OrchError', kind: 'permanent', system: 's' });
   assert.equal(isOrchError(copy), true);
@@ -102,7 +102,7 @@ test('TC-107 Retry-After wins over the rate limit headers', () => {
   assert.equal(errorFromHttp(429, headers, NOW).retryAfterMs, 2000);
 });
 
-test('errorMessage gives the message of an Error and the text of any other value', () => {
+test('TC-106 errorMessage gives the message of an Error and the text of any other value', () => {
   assert.equal(errorMessage(new Error('boom')), 'boom');
   assert.equal(errorMessage('plain'), 'plain');
   assert.equal(errorMessage(42), '42');
@@ -110,7 +110,7 @@ test('errorMessage gives the message of an Error and the text of any other value
   assert.equal(errorMessage(undefined), 'undefined');
 });
 
-test('errorCode gives the code string of a Node.js error and undefined for anything else', () => {
+test('TC-106 errorCode gives the code string of a Node.js error and undefined for anything else', () => {
   assert.equal(errorCode(Object.assign(new Error('x'), { code: 'ENOENT' })), 'ENOENT');
   assert.equal(errorCode(new Error('x')), undefined);
   assert.equal(errorCode(Object.assign(new Error('x'), { code: 12 })), undefined);
