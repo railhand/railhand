@@ -61,7 +61,7 @@ The method `run(input, signal)` calls the program with this argument list. The p
 | `cursorCli.extraArgs` | at the end, when the config sets it |
 
 The CLI accepts all these flags (checked with `agent` 2026.12.10). An unknown option gives exit code 1.
-The module starts the process with the checkout as the working folder. It sends the content of `prompt.md` on standard input. It gives the process only the environment that the engine built. It passes `timeoutMs` and `stallMs` to the `exec` helper of the engine, and that helper stops the process when a limit is reached. The module has no timer of its own.
+The module starts the process with the checkout as the working folder. It sends the content of `prompt.md` on standard input. It gives the process only the environment that the engine built, with two variables of [Limits and safety](#limits-and-safety) added. It passes `timeoutMs` and `stallMs` to the `exec` helper of the engine, and that helper stops the process when a limit is reached. The module has no timer of its own.
 
 ### Read the stream
 
@@ -132,6 +132,7 @@ The module creates `agent.log` empty at the start of a run. It appends each line
 - **No retry in the module.** An error of kind `transient` is retried by the engine and the Team Lead, by their rules. An error of kind `permanent` needs your action. See [Troubleshooting](troubleshooting.md#common-problems).
 - **A config can add arguments.** `cursorCli.extraArgs` is added without a check. A wrong argument can weaken these rules. The patterns of the config only add error texts.
 - **No secret.** The module reads no `process.env` and stores no login. The CLI gets only the environment of the engine, without names that look like secrets.
+- **No shell startup files.** Before its first command, the CLI starts your shell once as an interactive login shell and gives its variables, functions and aliases to each command of the agent. So the module sets `ZDOTDIR=/dev/null`, and `zsh` reads no startup file of your user. It also sets `CURSOR_LOGIN_SHELL=0`, because a login shell of macOS or Debian changes `PATH`, and the real `git` then comes before the wrapper of railhand (AC-1303.6). When `zsh` is not installed, the CLI uses `bash`, which still reads `~/.bashrc`. These facts come from the code of the CLI 2026.12.14 and from runs of `zsh`. The CLI was not run.
 - **No shell.** The module starts the program with an argument list and never builds a command text.
 - **Skills.** The CLI has no skills folder. The engine lists the skills in `prompt.md`.
 - **Review requests.** For a review request, the engine sets `untrustedCheckout`. The CLI runs the hooks of the checkout as shell commands, so the module refuses a checkout with hooks before any process starts. The [README](../README.md#review-requests-and-hooks) has the exact rule and the way out. No option of the Cursor CLI is known that ignores the rules of the workspace, so the CLI can still load rules from the checkout of the pull request. This is a residual risk (D-56). The module `claude-code` does better here. See the [README of claude-code](../../claude-code/README.md).

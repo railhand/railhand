@@ -6,6 +6,7 @@ import { buildArgs } from './args.ts';
 import { parseVersion, resolveCommand } from './command.ts';
 import { DEFAULT_COMMAND } from './config.ts';
 import { decideOutcome, maskFinished } from './outcome.ts';
+import { SHELL_ENV } from './shell.ts';
 import { StreamParser } from './stream.ts';
 import { refuseHooks } from './untrusted.ts';
 
@@ -124,7 +125,7 @@ async function runOnce(options: CursorCliRunnerOptions, command: string, input: 
   try {
     const result = await ctx.exec(command, args, {
       cwd: input.cwd,
-      env: { ...input.env, ...options.extraEnv },
+      env: { ...input.env, ...SHELL_ENV, ...options.extraEnv },
       input: prompt,
       timeoutMs: input.timeoutMs,
       stallMs: input.stallMs,

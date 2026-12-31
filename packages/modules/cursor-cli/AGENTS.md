@@ -21,7 +21,7 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 
 ## Layout
 
-- `src/index.ts` (provider and exports), `src/runner.ts` (process and outcome), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/command.ts` (`agent` or `cursor-agent`), `src/check.ts` (`doctor`), `src/flags.ts` (free flag check of `doctor`), `src/untrusted.ts` (hook check of a review request), `src/config.ts`
+- `src/index.ts` (provider and exports), `src/runner.ts` (process and outcome), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/command.ts` (`agent` or `cursor-agent`), `src/check.ts` (`doctor`), `src/flags.ts` (free flag check of `doctor`), `src/untrusted.ts` (hook check of a review request), `src/shell.ts` (variables against the shell startup files of the user, AC-1303.6), `src/config.ts`
 - `test/fixtures/<cli version>/` (real recordings and one hand-written folder, D-26), `test/helpers/` (fake CLI binary, real `exec`), `test/real-runs.test.ts` (the real stderr texts of 2026-12-12)
 
 ## Check commands
