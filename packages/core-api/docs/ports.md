@@ -173,6 +173,7 @@ These ports serve the web page, the prompts, the best practices and the coverage
 | `PromptStore.get(id)` | Returns a `Prompt`. |
 | `PromptStore.role(id)` | Returns a `Role`. |
 | `PromptStore.skill(name)` | Returns a `Skill`. |
+| `BestPracticesProvider.writable` | Optional. `false` means that `best-practices update` stops before the agent run. Without it the provider counts as writable. |
 | `BestPracticesProvider.list()` | Lists the `LibraryFileRef` values of the library. |
 | `BestPracticesProvider.read(ref)` | Reads one file, or returns `undefined`. |
 | `BestPracticesProvider.write(ref, content)` | Writes one file. Call it only when the provider is writable. |

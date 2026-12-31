@@ -1,7 +1,7 @@
 ---
 type: spec
 status: Approved
-updated: 2026-12-27
+updated: 2027-01-02
 approved: 2026-10-25
 tags: [railhand, spec, package]
 ---
@@ -171,6 +171,7 @@ interface AuthProvider {
 interface PromptStore { get(id: string): Prompt; role(id: string): Role; skill(name: string): Skill }
 interface BestPracticesProvider {
   readonly id: string;                                 // library | none
+  readonly writable?: boolean;                         // false: update stops before the agent run (AC-1402.4). Missing means writable
   list(): Promise<LibraryFileRef[]>;                   // technology, file (index, common, version line), updated
   read(ref: LibraryFileRef): Promise<string | undefined>;
   write(ref: LibraryFileRef, content: string): Promise<void>; // only when the provider is writable

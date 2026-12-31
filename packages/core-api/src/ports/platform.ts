@@ -109,6 +109,11 @@ export interface LibraryFileRef {
 /** Lists, reads and writes best-practices files. It never merges. */
 export interface BestPracticesProvider {
   readonly id: string;
+  /**
+   * `false` when the provider knows before a write that it cannot write, so `best-practices update` stops before the agent run
+   * (AC-1402.4). Without the member the provider counts as writable.
+   */
+  readonly writable?: boolean;
   list(): Promise<LibraryFileRef[]>;
   read(ref: LibraryFileRef): Promise<string | undefined>;
   /** Only when the provider is writable. */

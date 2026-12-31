@@ -21,11 +21,8 @@ export interface BestPracticesCommandDeps {
   mode: RunMode;
   config: { knowledge: Pick<CoreConfig['knowledge'], 'maxFileKb'>; bestPractices: Pick<CoreConfig['bestPractices'], 'maxAge' | 'maxTechnologies'> };
   clock: Clock;
-  /**
-   * Missing for the adapter `none`. `writable` is set by a provider that knows before a write that it cannot write
-   * (the library provider without `dir`). Then `update` stops before the agent run. A missing value means writable.
-   */
-  provider?: (Pick<BestPracticesProvider, 'id' | 'list' | 'read' | 'write'> & { readonly writable?: boolean }) | undefined;
+  /** Missing for the adapter `none`. */
+  provider?: Pick<BestPracticesProvider, 'id' | 'writable' | 'list' | 'read' | 'write'> | undefined;
   /** True when the agent module has `capabilities.webSearch`. */
   webSearch: boolean;
   /** True while the config has `localModel`. A local model has no web search (AC-608.5). */
