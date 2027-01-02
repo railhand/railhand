@@ -247,6 +247,8 @@ Every limit has a number in the config. When a limit is reached, the story or th
 | Cost of one agent run | `agent.maxCostUsd` | 10 |
 | Time of one agent run | `agent.timeoutMinutes` | 90 |
 
+When a loop used all its fix rounds or question rounds, the problem list also has a record of the type `limit`. The list is on the web page and in `railhand lead status`.
+
 The block report in the tracker and in the notification has five parts:
 
 1. The goal and the step.

@@ -8,7 +8,7 @@ import type { Delivery, PartObservation } from './part-types.ts';
 import { workflowBlockReport } from './block-report.ts';
 import { blockAction, changedOutsidePlan } from './gate-problems.ts';
 import { effectiveState } from './part-state.ts';
-import { notify, people } from './step-helpers.ts';
+import { limitWrites, notify } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 import type { Outcome } from './types.ts';
 
@@ -145,23 +145,35 @@ export function outsidePlanMarker(storyKey: string, partNumber: number): string 
 }
 
 /**
- * Stops the part: a notification, then `BLOCKED` with the state before and all pending outcomes of the part marked as used,
- * so `resume` starts the step again (FR-318). The loop that reached its limit is reset by `resume`.
+ * The notification and the state change of a block of a part: `BLOCKED` with the state before and all pending outcomes of the
+ * part marked as used, so `resume` starts the step again (FR-318). The loop that reached its limit is reset by `resume`.
  * A part in `FIXING` or `REBASING` also keeps the state that it came from (for example `HUMAN_REVIEW`), so `resume` can restore it.
- * With `gates`, the failed gate results that caused the block, the report names them and also goes to the tracker (AC-408.10).
+ * With `gates`, the failed gate results that caused the block, the report names them (AC-408.10).
  */
-export function blockPart(pc: PartContext, reason: string, gates: readonly GateReport[] = []): Action[] {
+function blockOfPart(pc: PartContext, reason: string, gates: readonly GateReport[] = []): { key: string; report: string; notice: Action; state: Action } {
   const { record, part } = pc;
   // The key uses data that does not change when the record is saved: the epoch of the part and the outcomes and counters of the block.
   const facts = `${pendingPartIds(pc).join(',')}|${Object.values(part.counters).join(',')}`;
   const key = partMarker(record.key, 'blocked', part.number, resumeEpoch(record, part.number)) + `-${createHash('sha256').update(facts).digest('hex').slice(0, 8)}`;
   const report = workflowBlockReport(pc, reason, part, gates);
   const text = { part: part.number, title: `${subTaskOf(pc)} is blocked`, action: blockAction(gates), report };
-  const message: Action[] = gates.length === 0 ? [] : [{ kind: 'post-message', storyKey: record.key, message: { marker: `${key}:message`, body: report, mentions: people(pc) }, idempotencyKey: `${key}:message` }];
   const outside = changedOutsidePlan(gates) ? [outsidePlanMarker(record.key, part.number)] : [];
   const nested = (part.state === 'FIXING' || part.state === 'REBASING') && part.stateBefore !== undefined ? [returnMarkerOf(record, part.number, part.stateBefore)] : [];
   const stateBefore = part.state === 'BLOCKED' ? part.stateBefore ?? 'PLANNING' : part.state;
-  return [notify(pc, 'blocked', key, text), ...message, setPart(pc, 'BLOCKED', reason, { stateBefore, handle: [...pendingPartIds(pc), ...nested, ...outside] })];
+  return { key, report, notice: notify(pc, 'blocked', key, text), state: setPart(pc, 'BLOCKED', reason, { stateBefore, handle: [...pendingPartIds(pc), ...nested, ...outside] }) };
+}
+
+/** Stops the part: a notification, then `BLOCKED`. A loop at its limit uses `blockPartAtRoundLimit`. */
+export function blockPart(pc: PartContext, reason: string): Action[] {
+  const { notice, state } = blockOfPart(pc, reason);
+  return [notice, state];
+}
+
+/** Like `blockPart`, for a loop of the part that used all its rounds: with a `limit` record and a tracker message (AC-702.12). */
+export function blockPartAtRoundLimit(pc: PartContext, rounds: number, reason: string, gates: readonly GateReport[] = []): Action[] {
+  const { key, report, notice, state } = blockOfPart(pc, reason, gates);
+  const writes = limitWrites(pc, key, report, { partNumber: pc.part.number, step: pc.part.state, rounds, limit: pc.cfg.limits.maxFixRounds, reason });
+  return [writes.record, notice, writes.message, state];
 }
 
 /** True when the first plan of the part has passed (AC-310.1). */

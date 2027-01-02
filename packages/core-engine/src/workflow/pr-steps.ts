@@ -3,7 +3,7 @@ import { excerpt } from '../gates/excerpt.ts';
 import { loopDecision } from '../gates/rounds.ts';
 import type { Action } from './actions.ts';
 import { HIDDEN_MARKER_START, isHandled, partMarker } from './ids.ts';
-import { blockPart, deliveryOf, pendingPartIds, partUnit, setPart, subTaskOf } from './part-helpers.ts';
+import { blockPart, blockPartAtRoundLimit, deliveryOf, pendingPartIds, partUnit, setPart, subTaskOf } from './part-helpers.ts';
 import type { PartContext } from './part-helpers.ts';
 import { notify } from './step-helpers.ts';
 
@@ -84,7 +84,7 @@ function enterFixing(pc: PartContext, reason: string): Action[] {
 function ciFix(pc: PartContext, failed: readonly CheckRun[]): Action[] {
   const { part, record } = pc;
   const decision = loopDecision('ci', part.counters.ciRounds, pc.cfg.limits.maxFixRounds);
-  if (decision.state !== 'FIXING') return blockPart(pc, `The required checks still fail after ${String(part.counters.ciRounds)} fix rounds (limit ${String(pc.cfg.limits.maxFixRounds)}): ${failed.map((run) => run.name).join(', ')}.`);
+  if (decision.state !== 'FIXING') return blockPartAtRoundLimit(pc, part.counters.ciRounds, `The required checks still fail after ${String(part.counters.ciRounds)} fix rounds (limit ${String(pc.cfg.limits.maxFixRounds)}): ${failed.map((run) => run.name).join(', ')}.`);
   const findings = failedChecksText(pc, failed);
   return [
     { kind: 'create-checkout', storyKey: record.key, part: part.number, from: 'branch' },

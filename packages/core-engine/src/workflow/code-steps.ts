@@ -6,7 +6,7 @@ import type { Action, CommitPushAction } from './actions.ts';
 import { afterBaseCheck, checkAfterReview, checkBase, checksLeft, needsBaseCheck, rebasingBeforePr, reviewedBeforeRebase } from './base-check.ts';
 import { deliver } from './delivery-steps.ts';
 import { isHandled, partMarker, stagePrompt } from './ids.ts';
-import { blockPart, lastOf, nextRound, nextUnitId, partContext, partUnit, pendingPartIds, setPart, subTaskOf } from './part-helpers.ts';
+import { blockPartAtRoundLimit, lastOf, nextRound, nextUnitId, partContext, partUnit, pendingPartIds, setPart, subTaskOf } from './part-helpers.ts';
 import { planProblemFailure, planProblemMarker } from './plan-problem.ts';
 import type { PartContext } from './part-helpers.ts';
 import { decideWaitingPrFix } from './pr-steps.ts';
@@ -121,7 +121,7 @@ function afterFailure(pc: PartContext, failed: GateReport[], stage: string): Act
   const { part, cfg } = pc;
   const decision = loopDecision('gates', part.counters.gateRounds, cfg.limits.maxFixRounds);
   const names = failed.map((report) => `Gate ${String(report.gate)}`).join(', ');
-  if (decision.state !== 'FIXING') return blockPart(pc, `${names} still failed after ${String(part.counters.gateRounds)} fix rounds (limit ${String(cfg.limits.maxFixRounds)}).`, failed);
+  if (decision.state !== 'FIXING') return blockPartAtRoundLimit(pc, part.counters.gateRounds, `${names} still failed after ${String(part.counters.gateRounds)} fix rounds (limit ${String(cfg.limits.maxFixRounds)}).`, failed);
   const first = failed[0];
   if (first === undefined) return [];
   const review = failed.find((report) => report.gate === 6);

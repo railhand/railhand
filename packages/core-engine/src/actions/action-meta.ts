@@ -24,7 +24,7 @@ const LOCAL: ActionMeta = {};
 export const META: Record<ActionKind, ActionMeta> = {
   'accept-start': LOCAL, 'adopt-pr': CODE_HOST, 'update-record': LOCAL, schedule: LOCAL, log: LOCAL, 'record-decisions': LOCAL, 'report-failure': LOCAL, notify: LOCAL, lead: LOCAL,
   'run-unit': LOCAL, 'prepare-knowledge': LOCAL, 'run-gates': LOCAL, 'write-spec-files': LOCAL, 'write-requirements': LOCAL, 'run-code-gates': LOCAL, 'review-gates': { heavy: true },
-  'write-plan-files': LOCAL, 'remove-checkout': LOCAL, 'update-delivery': LOCAL, 'stop-runs': LOCAL, 'publish-spec': { system: 'docs' },
+  'record-limit': LOCAL, 'write-plan-files': LOCAL, 'remove-checkout': LOCAL, 'update-delivery': LOCAL, 'stop-runs': LOCAL, 'publish-spec': { system: 'docs' },
   'set-state': TRACKER, 'set-part-state': TRACKER, 'close-subtask': TRACKER, 'attach-plan': TRACKER, 'set-dependencies': TRACKER,
   'post-questions': TRACKER, 'post-message': TRACKER, 'start-new-review': TRACKER, 'upsert-subtasks': TRACKER,
   'create-checkout': CODE_HOST, 'open-or-update-pr': CODE_HOST, 'request-reviewers': CODE_HOST, 'request-bot-review': CODE_HOST, 'reply-thread': CODE_HOST, 'post-pr-comment': CODE_HOST, 'create-review': CODE_HOST,

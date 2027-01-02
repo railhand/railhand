@@ -201,6 +201,21 @@ export interface NotifyAction {
   idempotencyKey: string;
 }
 
+/** Writes the `limit` failure record of a block at a round limit (AC-702.13, AC-706.1). */
+export interface RecordLimitAction {
+  kind: 'record-limit';
+  storyKey: string;
+  partNumber?: number;
+  /** The state of the story or the part that was blocked. */
+  step: string;
+  /** The rounds that the loop used, and its limit. */
+  rounds: number;
+  limit: number;
+  reason: string;
+  report: string;
+  idempotencyKey: string;
+}
+
 /** Gives a failure to the Team Lead. */
 export interface ReportFailureAction {
   kind: 'report-failure';
@@ -270,6 +285,7 @@ type ActionShape =
   | StartNewReviewAction
   | UpsertSubtasksAction
   | NotifyAction
+  | RecordLimitAction
   | ReportFailureAction
   | ScheduleAction
   | RecordDecisionsAction

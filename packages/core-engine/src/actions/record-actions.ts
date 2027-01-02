@@ -1,10 +1,11 @@
 import { join } from 'node:path';
 import { errorMessage, formatRepoRef } from '@railhand/core-api';
 import type { StartRequest, StoryRecord } from '@railhand/core-api';
-import { closeRecordsOfEnd } from '../lead/records.ts';
+import { closeRecordsOfEnd, openFailureRecord, updateFailureRecord } from '../lead/records.ts';
+import type { Failure } from '../lead/types.ts';
 import { readRunLog } from '../log/run-log.ts';
 import { atomicWrite } from '../platform/files.ts';
-import type { AcceptStartAction, DecisionEntry, LogAction, RecordDecisionsAction, RecordPatch, ScheduleAction, SetStateAction, UpdateRecordAction } from '../workflow/actions.ts';
+import type { AcceptStartAction, DecisionEntry, LogAction, RecordDecisionsAction, RecordLimitAction, RecordPatch, ScheduleAction, SetStateAction, UpdateRecordAction } from '../workflow/actions.ts';
 import { hasOpenStatus, markRequestCleared, REVIEW_AGAIN, markStatusChange, markStatusWritten, statusMark, usedRequestMark } from '../workflow/status-sync.ts';
 import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
@@ -194,6 +195,25 @@ export async function updateRecord(ctx: ExecContext, action: UpdateRecordAction)
 export async function schedule(ctx: ExecContext, action: ScheduleAction): Promise<void> {
   await ctx.update(action.storyKey, (record) => {
     record.due = [...record.due.filter((entry) => entry.unit !== action.unit), { unit: action.unit, time: action.time }];
+  });
+}
+
+/**
+ * Writes the failure record of a block at a round limit (AC-706.1). Its status is `blocked`, so it counts as a problem until a
+ * `resume`. The key of the action is saved, so a repeat after a kill does not add the record again.
+ */
+export async function recordLimit(ctx: ExecContext, action: RecordLimitAction): Promise<void> {
+  const { storyKey, partNumber, step, reason, report, idempotencyKey } = action;
+  if ((await ctx.load(storyKey)).handled.commentIds.includes(idempotencyKey)) return;
+  const time = ctx.clock.now().toISOString();
+  const part = partNumber === undefined ? {} : { partNumber };
+  const failure: Failure = { storyKey, ...part, unitId: idempotencyKey, step, state: step, kind: 'permanent', message: reason, outcome: 'limit', time };
+  const log = ctx.runLog(storyKey);
+  const id = await openFailureRecord(log, failure, { status: 'blocked', attempt: action.rounds, limit: action.limit, decision: 'block', what: 'limit' });
+  // The second event keeps the reason and the report, like a block of the Team Lead.
+  await updateFailureRecord(log, id, 'blocked', { decision: 'block', reason, report });
+  await ctx.update(storyKey, (record) => {
+    addHandled(record, [idempotencyKey]);
   });
 }
 

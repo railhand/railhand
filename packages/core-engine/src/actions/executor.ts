@@ -10,7 +10,7 @@ import { failureFromError } from './failures.ts';
 import { takeSlot } from './heavy-actions.ts';
 import { checkHold, familyOf, holdUndecided, isTrackedAction, nextTryId, partOf, releaseTries, settleSuccess, systemOf } from './instant-failures.ts';
 import { runLeadAction } from './lead-actions.ts';
-import { acceptStart, logEvent, recordDecisions, schedule, setState, updateRecord } from './record-actions.ts';
+import { acceptStart, logEvent, recordDecisions, recordLimit, schedule, setState, updateRecord } from './record-actions.ts';
 import { writeRequirements, writeSpecFiles } from './spec-files.ts';
 import { notifyPeople, postMessage, postQuestions, publishSpec, reportFailure, startNewReview, upsertSubtasks } from './tracker-actions.ts';
 import { prepareKnowledge, runGates, runUnit } from './unit-actions.ts';
@@ -41,6 +41,7 @@ const HANDLERS: { [K in ActionKind]: Handler<K> } = {
   'record-decisions': recordDecisions,
   'report-failure': reportFailure,
   notify: notifyPeople,
+  'record-limit': recordLimit,
   lead: runLeadAction,
   'run-unit': runUnit,
   'prepare-knowledge': prepareKnowledge,

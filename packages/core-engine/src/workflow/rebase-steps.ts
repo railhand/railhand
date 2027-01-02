@@ -1,7 +1,7 @@
 import { AgentResultSchema } from '@railhand/core-api';
 import type { Action } from './actions.ts';
 import { decideCode } from './code-steps.ts';
-import { blockPart, lastOf, nextRound, partUnit } from './part-helpers.ts';
+import { blockPart, blockPartAtRoundLimit, lastOf, nextRound, partUnit } from './part-helpers.ts';
 import type { PartContext } from './part-helpers.ts';
 import type { RebaseDone, UnitDone } from './types.ts';
 
@@ -19,7 +19,7 @@ function afterRebase(pc: PartContext, outcome: RebaseDone): Action[] {
   const { part, cfg } = pc;
   if (outcome.clean) return [{ kind: 'run-code-gates', storyKey: pc.record.key, part: part.number, stage: 'fix', round: nextRound(pc, 'gates-fix') }];
   if (part.counters.rebaseRounds >= cfg.limits.maxFixRounds) {
-    return blockPart(pc, `The rebase has conflicts after ${String(part.counters.rebaseRounds)} rounds (limit ${String(cfg.limits.maxFixRounds)}). Files with conflicts:\n${outcome.conflicts.map((file) => `- ${file}`).join('\n')}`);
+    return blockPartAtRoundLimit(pc, part.counters.rebaseRounds, `The rebase has conflicts after ${String(part.counters.rebaseRounds)} rounds (limit ${String(cfg.limits.maxFixRounds)}). Files with conflicts:\n${outcome.conflicts.map((file) => `- ${file}`).join('\n')}`);
   }
   const variables = { conflictedFiles: outcome.conflicts.join('\n'), newCommits: newCommits(pc) };
   return [partUnit(pc, 'resolve-conflicts', { variables, partCounter: 'rebaseRounds' })];

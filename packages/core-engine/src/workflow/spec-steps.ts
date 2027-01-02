@@ -5,7 +5,7 @@ import { marker } from './ids.ts';
 import { knowledgeStep } from './knowledge-step.ts';
 import { commentsText, findingsText, specMarkdown, toSpecFiles } from './spec-docs.ts';
 import { planSubTasks } from './subtask-plan.ts';
-import { askRound, block, lastOutcome, notify, pendingIds, setState } from './step-helpers.ts';
+import { askRound, block, blockAtRoundLimit, lastOutcome, notify, pendingIds, setState } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 import type { GatesDone, UnitDone } from './types.ts';
 
@@ -67,7 +67,7 @@ function afterGates(ctx: StepContext, gates: GatesDone): Action[] {
   if (failed.length === 0) return publish(ctx, gates, spec);
   const { counters } = ctx.record;
   if (counters.specFixRounds >= ctx.cfg.limits.maxFixRounds) {
-    return block(ctx, `Gate 1 failed after ${String(counters.specFixRounds)} fix rounds. Limit: ${String(ctx.cfg.limits.maxFixRounds)}.`);
+    return blockAtRoundLimit(ctx, counters.specFixRounds, ctx.cfg.limits.maxFixRounds, `Gate 1 failed after ${String(counters.specFixRounds)} fix rounds. Limit: ${String(ctx.cfg.limits.maxFixRounds)}.`);
   }
   return [runFix(ctx, { spec: specMarkdown(spec), findings: findingsText(failed.flatMap((report) => report.findings)) }, true)];
 }

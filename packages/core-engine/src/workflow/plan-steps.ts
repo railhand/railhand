@@ -4,7 +4,7 @@ import type { Action } from './actions.ts';
 import { buildDependencies } from './dependencies.ts';
 import type { PlanTasks } from './dependencies.ts';
 import { partMarker, planPassedMarker } from './ids.ts';
-import { blockPart, lastOf, partUnit, pendingPartIds, setPart } from './part-helpers.ts';
+import { blockPartAtRoundLimit, lastOf, partUnit, pendingPartIds, setPart } from './part-helpers.ts';
 import type { PartContext } from './part-helpers.ts';
 import { isActivePart } from './part-state.ts';
 import { checkPlan } from './plan-check.ts';
@@ -33,7 +33,7 @@ function planTasksOf(pc: PartContext): PlanTasks[] {
 
 /** Another plan fix round, or `BLOCKED` at the limit of `limits.maxFixRounds`. The counter of the gate loop counts the plan fixes while the part plans. */
 function fixPlan(pc: PartContext, plan: Plan, findings: readonly Finding[], why: string): Action[] {
-  if (pc.part.counters.gateRounds >= pc.cfg.limits.maxFixRounds) return blockPart(pc, `The plan of part ${String(pc.part.number)} still has problems after ${String(pc.part.counters.gateRounds)} fix rounds: ${why}`);
+  if (pc.part.counters.gateRounds >= pc.cfg.limits.maxFixRounds) return blockPartAtRoundLimit(pc, pc.part.counters.gateRounds, `The plan of part ${String(pc.part.number)} still has problems after ${String(pc.part.counters.gateRounds)} fix rounds: ${why}`);
   const variables = { plan: plan.plan, tasks: JSON.stringify(plan.tasks, null, 2), findings: findingsText(findings) };
   const start = pc.part.state === 'PLANNING' ? [] : [setPart(pc, 'PLANNING', 'the plan needs a fix')];
   return [...start, partUnit(pc, FIX, { variables, partCounter: 'gateRounds' })];
