@@ -79,7 +79,7 @@ All keys of this block are optional. A key in `jira.workflow` applies to every p
 | Key | Type | Default | Meaning | Required |
 |---|---|---|---|---|
 | `jira` | map | all defaults | The Jira settings | no |
-| `jira.label` | text without spaces | `railhand` | The label that starts a story. The module also puts it on sub-tasks. | no |
+| `jira.label` | text without spaces | `railhand` | The label that starts a story. The module also puts it on sub-tasks. A finished story gets `<label>-done` instead. | no |
 | `jira.pollIntervalMinutes` | integer, at least 1 | `10` | The minutes between two polls of Jira. The engine reads this key (`serve/health.ts`), not the module, and it waits this time between two ticks. | no |
 | `jira.subTask` | map | the two values below | The sub-task settings | no |
 | `jira.subTask.issueType` | text | `Sub-task` | The issue type of the sub-tasks that the module makes | no |

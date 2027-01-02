@@ -1,12 +1,11 @@
 import type { StateStore, StoryRecord } from '@railhand/core-api';
 import { attach } from './attachments.ts';
+import { markFinished } from './labels.ts';
 import { isMine } from './ownership.ts';
-import { HISTORY_FILE, HISTORY_KEEP, PROPERTY, assertPropertySize, putProperty, readTracked, skipBadProperty, type StoryProperty } from './properties.ts';
+import { HISTORY_FILE, HISTORY_KEEP, PROPERTY, assertPropertySize, isFinished, putProperty, readTracked, skipBadProperty, type StoryProperty } from './properties.ts';
 import { readFields } from './read.ts';
 import { labelJql, searchAll } from './search.ts';
 import type { JiraSession } from './session.ts';
-
-const TERMINAL = new Set(['DONE', 'CANCELLED']);
 
 /**
  * Reads one copy of `state-history.json` and gives the record with this history. `undefined` when the file is gone
@@ -82,6 +81,7 @@ export class JiraStateStore implements StateStore {
    * Writes the property with the record and the last 20 history entries, and the full history as the attachment
    * (AC-1802.1). A property over 32768 bytes after the cut fails with kind `permanent` and the size (AC-1802.2).
    * The attachment goes first, so a reader never sees a cut history without its attachment.
+   * The first save of a finished record also changes the label of the issue (AC-1802.6).
    */
   async save(record: StoryRecord): Promise<void> {
     const revision = record.revision + 1;
@@ -97,6 +97,8 @@ export class JiraStateStore implements StateStore {
       record: { ...record, revision, history: full.slice(-HISTORY_KEEP) },
     };
     assertPropertySize(this.session, record.key, PROPERTY, value, ` This is after the history is cut to ${String(HISTORY_KEEP)} entries.`);
+    // Read before the write: a `listActive` that runs at the same time can see the new state and remember the story.
+    const wasFinished = this.finished.has(record.key);
     if (full.length > HISTORY_KEEP && this.written.get(record.key) !== full.length) {
       await attach(this.session, record.key, [{ name: HISTORY_FILE, content: JSON.stringify(full, null, 2), mimeType: 'application/json' }]);
     }
@@ -104,8 +106,13 @@ export class JiraStateStore implements StateStore {
     this.written.set(record.key, full.length);
     record.revision = revision;
     this.session.tracked.set(record.key, { kind: 'story', owner: record.owner, recorded: true, added });
-    if (TERMINAL.has(record.state)) this.finished.add(record.key);
-    else this.finished.delete(record.key);
+    if (!isFinished(record)) {
+      this.finished.delete(record.key);
+      return;
+    }
+    this.finished.add(record.key);
+    // The later saves of a finished story would only send the same edit again.
+    if (!wasFinished) await markFinished(this.session, record.key);
   }
 
   /** Says once why a story that is assigned to this account is not worked on. */
@@ -130,9 +137,8 @@ export class JiraStateStore implements StateStore {
         continue;
       }
       if (property?.kind !== 'story' || property.record === undefined) continue;
-      const state = (property.record as { state?: string }).state;
       const assignee = issue.fields.assignee?.accountId;
-      if (state !== undefined && TERMINAL.has(state)) this.finished.add(issue.key);
+      if (isFinished(property.record)) this.finished.add(issue.key);
       else if (me === undefined || isMine(me, assignee, this.session.tracked.get(issue.key))) active.push(issue.key);
       else if (assignee === me) this.reportForeign(issue.key);
     }

@@ -70,6 +70,15 @@ test('TC-1826 E3: a state that maps to the answered status is an error, for a st
   assert.equal(only(messages, 'error', 'The part state PLANNED maps to the answered status "Refined"').length, 1);
 });
 
+test('TC-1850 rule W4: a missing right to edit issues is only a warning that names the project', async (t) => {
+  const jira = twoProjects();
+  jira.denied.set('OPS', new Set(['EDIT_ISSUES']));
+  const rig = await makeSection(t, jira, JIRA);
+  const messages = await messagesOf(rig);
+  assert.equal(only(messages, 'warning', 'OPS: The user has no permission "Edit issues" in the project OPS').length, 1, JSON.stringify(messages));
+  assert.equal(only(messages, 'error', 'Edit issues').length, 0);
+});
+
 test('TC-1826 E4: a missing permission is an error that names the project and the permission', async (t) => {
   const jira = twoProjects();
   jira.denied.set('OPS', new Set(['LINK_ISSUES']));
