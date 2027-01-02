@@ -3,7 +3,7 @@ import type { Action } from './actions.ts';
 import { decideCode, startCoding } from './code-steps.ts';
 import { deriveStoryState } from './derive.ts';
 import { marker } from './ids.ts';
-import { firstPlanPassed, partContext, subTaskOf } from './part-helpers.ts';
+import { firstPlanPassed, forPart, partContext, subTaskOf } from './part-helpers.ts';
 import { effectiveState, isActivePart, RUNNING_PART_STATES } from './part-state.ts';
 import type { PartContext } from './part-helpers.ts';
 import { decidePlanning } from './plan-steps.ts';
@@ -49,7 +49,7 @@ const RULE_OF_STATE: Record<PartState, (pc: PartContext, mayStart: boolean) => A
 
 /** The rule of one part, by its state. */
 function decidePart(pc: PartContext, mayStart: boolean): Action[] {
-  return RULE_OF_STATE[pc.part.state](pc, mayStart);
+  return forPart(pc.part.number, RULE_OF_STATE[pc.part.state](pc, mayStart));
 }
 
 /** The states after the first delivery: the rebase, the pull request and the human review. */

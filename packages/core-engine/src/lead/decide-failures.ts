@@ -51,7 +51,7 @@ function systemWaits(failure: Failure, until: string, ready: readonly ReadyUnit[
   const { system } = failure;
   for (const unit of ready) {
     if (!unit.needs.includes(system) || phase.waits.has(unit.id) || unit.id === failure.unitId) continue;
-    const wait: WaitLeadAction = { type: 'wait', storyKey: unit.storyKey, unit: unit.id, until, rule: 'LEAD-TRANSIENT', reason: `${system} answered HTTP 429, all units of ${system} wait.` };
+    const wait: WaitLeadAction = { type: 'wait', storyKey: unit.storyKey, ...(unit.partNumber === undefined ? {} : { partNumber: unit.partNumber }), unit: unit.id, until, rule: 'LEAD-TRANSIENT', reason: `${system} answered HTTP 429, all units of ${system} wait.` };
     phase.actions.push(wait);
     phase.waits.set(unit.id, until);
   }

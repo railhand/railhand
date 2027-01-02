@@ -161,5 +161,5 @@ test('TC-321 a blocking part that is not done keeps the later part waiting', () 
 test('TC-320 an outcome of the story itself is not used by a part', () => {
   const record = storyWith('PLANNING', [part(1, 'PLANNING')]);
   const obs = obsWith({}, { outcomes: [unitDone('write-plan', {})] });
-  assert.deepEqual(decide(record, obs, cfg, NOW), [{ kind: 'run-unit', storyKey: KEY, promptId: 'write-plan', round: 1, partNumber: 1 }]);
+  assert.deepEqual(decide(record, obs, cfg, NOW), [{ kind: 'run-unit', storyKey: KEY, promptId: 'write-plan', round: 1, partNumber: 1, partKey: 1 }]);
 });

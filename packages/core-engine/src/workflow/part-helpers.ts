@@ -88,6 +88,11 @@ export function setPart(pc: PartContext, to: PartState, reason: string, extra: P
   return { kind: 'set-part-state', storyKey: pc.record.key, part: pc.part.number, to, reason, idempotencyKey: key, ...extra };
 }
 
+/** Marks the actions as the work of one part, so a failure of one of them stops only this part (AC-702.9). */
+export function forPart(partKey: number, actions: readonly Action[]): Action[] {
+  return actions.map((action) => ({ ...action, partKey }));
+}
+
 /** A unit of the part. `variables` are the values that the rule already knows. */
 export function partUnit(pc: PartContext, promptId: string, extra: Partial<Pick<RunUnitAction, 'variables' | 'partCounter' | 'ref'>> = {}): RunUnitAction {
   return { kind: 'run-unit', storyKey: pc.record.key, promptId, round: nextRound(pc, promptId), partNumber: pc.part.number, ...extra };

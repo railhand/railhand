@@ -1,6 +1,7 @@
 import { errorMessage } from '@railhand/core-api';
 import type { CommandIo, StartRequest } from '@railhand/core-api';
 import { keepKnowledgeAnswers } from '../actions/knowledge-answers.ts';
+import type { StoppedWork } from '../actions/stopped-work.ts';
 import type { KnowledgeCommandDeps } from '../commands/knowledge.ts';
 import { knowledgeCommand } from '../commands/knowledge.ts';
 import type { LeadStatusData } from '../commands/lead-status.ts';
@@ -378,9 +379,8 @@ export class Orchestrator {
     const unreadable = active.filter((key) => !items.some((item) => item.record.key === key));
     if (!dry) for (const item of items) await keepKnowledgeAnswers(engine.paths.storyDir(item.record.key), item.units);
     const ran = await engine.executor.execute(withoutBusyCheckouts(items.flatMap((item) => item.instant), engine.running.list()));
-    const failed = new Set(ran.failedStories);
-    this.#clearSignals(items, failed, tracked);
-    const snapshot = await this.#runner.snapshot(items, this.#successes.splice(0), failed);
+    this.#clearSignals(items, new Set(ran.failedStories), tracked);
+    const snapshot = await this.#runner.snapshot(items, this.#successes.splice(0), ran.stopped);
     const decision = this.#runner.decideLead(snapshot);
     let started: string[] = [];
     let leadRan = 0;
@@ -389,7 +389,7 @@ export class Orchestrator {
     } else {
       const lead = await engine.executor.execute(decision.now);
       leadRan = lead.executed;
-      started = await this.#startUnits(decision.starts, lead.failedStories);
+      started = await this.#startUnits(decision.starts, lead.stopped);
       this.#waiting = snapshot.ready.filter((unit) => !started.includes(unit.id));
     }
     this.#lastActed = ran.executed + leadRan;
@@ -424,12 +424,12 @@ export class Orchestrator {
   }
 
   /** Starts the units of the Team Lead and logs each start as a decision (AC-701.3). Returns the IDs of the started units. */
-  async #startUnits(starts: readonly StartLeadAction[], failedStories: readonly string[]): Promise<string[]> {
+  async #startUnits(starts: readonly StartLeadAction[], stopped: StoppedWork): Promise<string[]> {
     const launched: StartLeadAction[] = [];
     for (const start of starts) {
       const { unit } = start;
       // The kill switch can change while the actions above run (AC-703.7).
-      if (failedStories.includes(unit.storyKey) || this.#stopping || this.engine.leadCfg.killSwitch) continue;
+      if (stopped.stopsPart(unit.storyKey, unit.partNumber) || this.#stopping || this.engine.leadCfg.killSwitch) continue;
       this.#launch(unit);
       launched.push(start);
     }

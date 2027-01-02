@@ -192,13 +192,13 @@ function conflictActions(pc: PartContext, failed: GateReport[], round: number): 
   const { record, part } = pc;
   const others = [...new Set(conflicts.map((conflict) => conflict.part))].filter((number) => number !== part.number);
   const edges = others.map((other) => ({ from: Math.min(part.number, other), to: Math.max(part.number, other) }));
-  const actions: Action[] = [{ kind: 'set-dependencies', storyKey: record.key, edges, idempotencyKey: partMarker(record.key, 'conflict', part.number, round) }];
-  const later = others.filter((other) => other > part.number);
-  for (const number of later) {
-    const other = record.parts.find((entry) => entry.number === number);
-    if (other === undefined || other.state === 'DONE') continue;
+  // The later parts move back to `PLANNED`. They stop when one of these writes fails, so they do not go on without the link (AC-702.10).
+  const later = record.parts.filter((other) => other.number > part.number && others.includes(other.number) && other.state !== 'DONE');
+  const alsoStops = later.map((other) => other.number);
+  const actions: Action[] = [{ kind: 'set-dependencies', storyKey: record.key, edges, alsoStops, idempotencyKey: partMarker(record.key, 'conflict', part.number, round) }];
+  for (const other of later) {
     const oc = partContext(pc, other);
-    actions.push(setPart(oc, 'PLANNED', `part ${String(part.number)} changes the same files`, { handle: pendingPartIds(oc) }));
+    actions.push({ ...setPart(oc, 'PLANNED', `part ${String(part.number)} changes the same files`, { handle: pendingPartIds(oc) }), alsoStops: [other.number] });
   }
   if (others.some((other) => other < part.number)) {
     actions.push({ kind: 'remove-checkout', storyKey: record.key, part: part.number }, setPart(pc, 'PLANNED', 'an earlier part changes the same files', { handle: pendingPartIds(pc) }));

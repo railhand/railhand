@@ -15,6 +15,7 @@ import { writeRequirements, writeSpecFiles } from './spec-files.ts';
 import { notifyPeople, postMessage, postQuestions, publishSpec, reportFailure, startNewReview, upsertSubtasks } from './tracker-actions.ts';
 import { prepareKnowledge, runGates, runUnit } from './unit-actions.ts';
 import { runCodeGates } from './code-gates.ts';
+import { StoppedWork } from './stopped-work.ts';
 import { commitPush, postPrComment, rebase, replyThread, requestBotReview, requestReviewers } from './delivery-actions.ts';
 import { attachPlan, closeSubtask, makeCheckout, removeCheckout, setDependencies, setPartState, stopRuns, updateDelivery, writePlanFiles } from './part-handlers.ts';
 import { openOrUpdatePr } from './pr-actions.ts';
@@ -116,16 +117,25 @@ function codeHostRole(error: unknown, modules: readonly string[]): string | unde
 export interface ExecutionReport {
   /** The number of actions that ran (or were printed in a dry run). */
   executed: number;
-  /** The number of actions that did not run because an earlier action of the same story failed. */
+  /** The number of actions that did not run: they wait, or an earlier action stopped their part or their story. */
   skipped: number;
-  /** The keys of the stories where an action failed. The failure went to the Team Lead. */
+  /** The keys of the stories where an action failed or waits. A failure went to the Team Lead. */
   failedStories: string[];
+  /** The parts and stories that these actions stop. Their units do not start in this tick. */
+  stopped: StoppedWork;
+}
+
+/** Notes an action that failed or waits. */
+function stop(report: ExecutionReport, storyKey: string, action: Action): void {
+  report.stopped.add(storyKey, action);
+  if (!report.failedStories.includes(storyKey)) report.failedStories.push(storyKey);
 }
 
 /**
  * Runs the actions of `decide` (FR-301, architecture section 6). Each kind has one entry in `HANDLERS`, so `tsc` reports
  * a kind without a handler. The executor saves the state before and after each external write and writes the run log (NFR-06).
- * An action that fails gives a failure to the Team Lead and stops the later actions of the same story. Other stories continue (AC-702.6).
+ * An action that fails gives a failure to the Team Lead. It stops the later actions of its part, or of the whole story for an action
+ * of the story. Other parts and stories continue (AC-702.6, AC-702.9 to AC-702.11).
  * With `dryRun` it prints each action as one JSON line and calls no write method of a port (AC-301.3).
  */
 export class ActionExecutor {
@@ -142,7 +152,7 @@ export class ActionExecutor {
 
   /** Runs the actions in order. */
   async execute(actions: readonly Action[]): Promise<ExecutionReport> {
-    const report: ExecutionReport = { executed: 0, skipped: 0, failedStories: [] };
+    const report: ExecutionReport = { executed: 0, skipped: 0, failedStories: [], stopped: new StoppedWork() };
     for (const action of actions) {
       if (this.ctx.options.dryRun === true) {
         (this.ctx.options.out ?? ((line: string) => process.stdout.write(`${line}\n`)))(JSON.stringify(action));
@@ -150,21 +160,21 @@ export class ActionExecutor {
         continue;
       }
       const key = storyKeyOf(action);
-      if (report.failedStories.includes(key)) {
+      if (report.stopped.stopsAction(key, action)) {
         report.skipped += 1;
         continue;
       }
       const hold = await checkHold(this.ctx, action, key);
       if (hold.reason !== undefined) {
         report.skipped += 1;
-        report.failedStories.push(key);
+        stop(report, key, action);
         continue;
       }
       const slot = takeSlot(this.ctx, action, key);
       if (slot.reason !== undefined) {
         // The kill switch is on or all slots are in use: the action is not a failure. It waits and `decide` gives it again at a later tick.
         report.skipped += 1;
-        report.failedStories.push(key);
+        stop(report, key, action);
         continue;
       }
       try {
@@ -175,7 +185,7 @@ export class ActionExecutor {
         // The kill hook of T-20: after an action with an `idempotencyKey` it can stop the process (test-strategy section 3).
         killAfterWrite(action);
       } catch (error) {
-        report.failedStories.push(key);
+        stop(report, key, action);
         await this.fail(action, key, error);
       } finally {
         slot.release();

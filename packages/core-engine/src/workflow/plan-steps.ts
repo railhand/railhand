@@ -67,8 +67,10 @@ function passed(pc: PartContext, plan: Plan): Action[] {
   const version = planVersionOf(pc);
   const key = partMarker(record.key, 'plan', part.number, version);
   const mine = graph.edges.filter((edge) => edge.to === part.number).map((edge) => edge.from);
+  // A planned part that gets a new link could start to code too early, so it stops when the link is not saved (AC-702.10).
+  const waiting = graph.edges.map((edge) => edge.to).filter((to) => to !== part.number && record.parts.some((other) => other.number === to && other.state === 'PLANNED'));
   return [
-    { kind: 'set-dependencies', storyKey: record.key, edges: graph.edges, idempotencyKey: `${key}:deps` },
+    { kind: 'set-dependencies', storyKey: record.key, edges: graph.edges, alsoStops: [...new Set(waiting)], idempotencyKey: `${key}:deps` },
     { kind: 'attach-plan', storyKey: record.key, part: part.number, version, idempotencyKey: `${key}:attach` },
     setPart(pc, 'PLANNED', 'plan passed', { handle: [...pendingPartIds(pc), planPassedMarker(record.key, part.number)], patch: { counters: { gateRounds: 0 }, planVersion: version, dependsOn: [...new Set([...part.dependsOn, ...mine])].sort((a, b) => a - b) } }),
   ];

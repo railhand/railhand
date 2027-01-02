@@ -246,7 +246,17 @@ export interface LogAction {
   details?: Record<string, unknown>;
 }
 
-export type Action =
+/** What a failed or deferred action stops (AC-702.9 to AC-702.11). Every action can have these fields. */
+export interface ActionScope {
+  /** The number of the part whose rule gave the action. Only this part stops. Not set for an action of the story, which stops the whole story. */
+  partKey?: number;
+  /** Other parts that stop too, because the action changes what they wait for. */
+  alsoStops?: number[];
+  /** An action of the story that ends the work of all parts, so it does not run while one of them is stopped. */
+  afterParts?: true;
+}
+
+type ActionShape =
   | AcceptStartAction
   | AdoptPrAction
   | SetStateAction
@@ -271,6 +281,8 @@ export type Action =
   | RunCodeGatesAction
   | ReviewAction
   | LeadActionAction;
+
+export type Action = ActionShape & ActionScope;
 
 /** The kind of an action. */
 export type ActionKind = Action['kind'];

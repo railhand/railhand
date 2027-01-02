@@ -58,7 +58,7 @@ export async function leadStatusData(engine: Engine, runner: TickRunner): Promis
     const item = await runner.prepare(key, true);
     if (item !== undefined) items.push(item);
   }
-  const snapshot = await runner.snapshot(items, [], new Set(), true);
+  const snapshot = await runner.snapshot(items, [], undefined, true);
   const now = engine.options.clock.now();
   const failures: FailureRecord[] = [];
   const blocked: BlockedEntry[] = [];

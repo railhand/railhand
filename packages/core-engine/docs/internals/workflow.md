@@ -57,7 +57,9 @@ An `Action` is a discriminated union in `workflow/actions.ts` and `workflow/part
 
 Both tables are typed over all kinds, so a missing entry is a compile error. A heavy action does long git or scan work inside the tick. It waits for the kill switch and takes one slot of `limits.maxParallelRuns`.
 
-The executor runs the actions of a story in order. When one action fails, it reports the failure to the Team Lead, skips the later actions of that story and goes on with the other stories. With `--dry-run` it prints each action as one JSON line and touches nothing.
+The executor runs the actions of a story in order. An action of a part carries `partKey`, the number of the part. When such an action fails or waits, the executor skips the later actions of that part only, and the units of that part do not start. When an action of the story (without `partKey`) fails or waits, the whole story stops. Other stories always go on. A failure goes to the Team Lead.
+
+Two more fields handle the links between parts. The field `alsoStops` names the parts that wait for the action too, for example for a dependency link. The field `afterParts` marks an action of the story that ends all parts (`cancel`). Such an action does not run while a part is stopped. With `--dry-run` the executor prints each action as one JSON line and touches nothing.
 
 ## Outcomes link two ticks
 

@@ -80,7 +80,7 @@ function partSyncs(record: StoryRecord, open: ReadonlySet<string>, actions: read
     const writes = actions.some((action) => action.kind === 'set-part-state' && action.part === part.number);
     if (writes || !open.has(statusMark(subTaskKeyOf(record.key, part)))) return [];
     const idempotencyKey = partMarker(record.key, 'status-sync', part.number, record.history.length);
-    return [{ kind: 'set-part-state', storyKey: record.key, part: part.number, to: part.state, reason: 'status sync', sync: true, idempotencyKey }];
+    return [{ kind: 'set-part-state', partKey: part.number, storyKey: record.key, part: part.number, to: part.state, reason: 'status sync', sync: true, idempotencyKey }];
   });
 }
 
