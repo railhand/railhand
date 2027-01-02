@@ -1,0 +1,43 @@
+{
+  "kind": "feature",
+  "targetRepository": "fake:acme/node-mini",
+  "relatedRepositories": [],
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "text": "A function writes the label of a discount with a space.",
+      "acceptanceCriteria": [
+        "The label is the minus sign, the percent, a space and the percent sign."
+      ]
+    }
+  ],
+  "dorChecks": [
+    {
+      "id": "goal",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "acceptance-criteria",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "target-repository",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "contracts",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "id": "open-questions",
+      "passed": true,
+      "note": ""
+    }
+  ],
+  "questions": [],
+  "glossaryConflicts": []
+}

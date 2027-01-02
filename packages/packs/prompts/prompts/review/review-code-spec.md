@@ -1,6 +1,6 @@
 ---
 id: review-code-spec
-version: 2
+version: 3
 description: Reviews a diff against the spec part and checks that the tests prove the requirements
 role: quality-engineer
 skills: []
@@ -36,12 +36,12 @@ The results of Gates 2 to 5 (format, lint, build, tests, coverage, architecture 
 {{gateResults}}
 </gate-results>
 
-The context files of this run have the knowledge files in `knowledge/` (`profile.md`, `standards.md`, `limitations.md`, `glossary.md`, `overrides.md` and `best-practices/`, a file that the repository does not have is missing), the plan and the tasks of the part (`plan.md` and `tasks.json`, only for a part of a story), `requirements.md` (the requirements of the story with their `REQ-` IDs) and `decisions.md` (the exact answers of the person), a file that the story does not have is missing, `pull-request.md` (only for a review of a pull request), and `gate-results.md`. The code of the repository is in the checkout. Open the changed files when the diff is not enough.
+The context files of this run have the knowledge files in `knowledge/` (`profile.md`, `standards.md`, `limitations.md`, `glossary.md`, `overrides.md` and `best-practices/`, a file that the repository does not have is missing), the plan and the tasks of the part (`plan.md` and `tasks.json`, only for a part of a story), `requirements.md` (the requirements of the story with their `REQ-` IDs) and `decisions.md` (the exact answers of the person), a file that the story does not have is missing, `pull-request.md` (only for a review of a pull request), `story-after-resume.md` (only after a person resumed the part: the text and the comments of the story now), and `gate-results.md`. The code of the repository is in the checkout. Open the changed files when the diff is not enough.
 
 ## What to check
 
 1. **Implemented.** Each requirement, criterion and error case of the spec part is in the code. Find the lines. A missing or wrong behavior is a finding.
-2. **Not extra.** The code has no behavior that the spec part did not ask for.
+2. **Not extra.** The code has no behavior that the spec part did not ask for. A change that does what a person asks in `story-after-resume.md` is not extra.
 3. **Tests exist.** Each test case ID of the spec part has a test. A missing, empty, disabled or skipped required test is a `HIGH` finding. An empty test has no assertion, or catches every error. A skip marker is, for example, `@Disabled`, `@Ignore`, `it.skip` or `@pytest.mark.skip`. Check that no test was deleted.
 4. **Tests are good.** Report tests that are coupled to the implementation (they check private methods, internal call order or mocks of your own classes) and tests that compute the expected value in the same way as the code (the expected value must be a plain value of the spec). Use the skill `test-review`.
 5. **Exact values.** The tests use the values of the spec, such as status codes, texts and numbers.

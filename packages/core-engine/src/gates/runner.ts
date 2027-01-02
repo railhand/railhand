@@ -15,9 +15,10 @@ import type { ToolContext } from './tools.ts';
 import type { GateDeps, GateInput, GateResult } from './types.ts';
 
 const DEFAULT_GATES: readonly GateId[] = [2, 3, 4, 5, 6];
-const DIFF_GATES: readonly GateId[] = [3, 5, 6];
+/** The gates that share the diff from before the tests (AC-405.1). Gate 5 reads its own diff (AC-408.9). */
+const EARLY_DIFF_GATES: readonly GateId[] = [3, 6];
 
-/** Reads the diff once for all gates of one call. A failure is kept and thrown for each user. */
+/** Reads the diff once for the gates that share it. A failure is kept and thrown for each user. */
 function lazyDiff(input: GateInput): () => Promise<GateDiff> {
   let cached: Promise<GateDiff> | undefined;
   return () => {
@@ -45,8 +46,8 @@ export async function runGates(input: GateInput, deps: GateDeps): Promise<GateRe
     for (const gate of needDependencies) wanted.delete(gate);
   }
   if (wanted.has(2)) results.push(await runGate2(ctx));
-  // Read the diff once here, after the formatter and before the tests, so Gates 3, 5 and 6 see the same diff. The tests may write build output.
-  if (DIFF_GATES.some((gate) => wanted.has(gate))) await diff().catch(() => undefined);
+  // Read the diff here, after the formatter and before the tests, so the build output of the tests does not count for Gates 3 and 6.
+  if (EARLY_DIFF_GATES.some((gate) => wanted.has(gate))) await diff().catch(() => undefined);
   if (wanted.has(3)) {
     results.push(
       await runGate3(ctx, {
@@ -62,7 +63,9 @@ export async function runGates(input: GateInput, deps: GateDeps): Promise<GateRe
   if (wanted.has(4)) results.push(await runGate4(ctx));
   if (wanted.has(5)) {
     const format = results.find((result) => result.gate === 2)?.changedFiles ?? [];
-    results.push(await runGate5(ctx, { input, patterns: await loadPatterns(), formatChanged: [...(input.formatChanged ?? []), ...format], diff }));
+    // A new diff: the commit takes every file that git does not ignore, also a file that the tests wrote (AC-408.9).
+    const commitDiff = (): Promise<GateDiff> => collectGateDiff(input.checkout, input.baseRef);
+    results.push(await runGate5(ctx, { input, patterns: await loadPatterns(), formatChanged: [...(input.formatChanged ?? []), ...format], diff: commitDiff }));
   }
   if (wanted.has(6) && !results.some((result) => result.status === 'FAILED' || result.status === 'ERROR')) {
     results.push(await runReview(input, deps, diff, results));

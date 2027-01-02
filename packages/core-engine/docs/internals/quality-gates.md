@@ -29,10 +29,11 @@ Figure: the order of one gate run and the next step.
 ```mermaid
 flowchart LR
   IN[checkout, profile, base ref]:::data --> G2[Gate 2: format and lint]:::core
-  G2 --> DIFF[read the diff once]:::core
+  G2 --> DIFF[read the diff of Gates 3 and 6]:::core
   DIFF --> G3[Gate 3: tests, coverage, CRAP]:::core
   G3 --> G4[Gate 4: architecture]:::core
-  G4 --> G5[Gate 5: safety]:::core
+  G4 --> DIFF5[read the diff of Gate 5]:::core
+  DIFF5 --> G5[Gate 5: safety]:::core
   G5 --> ANY{any FAILED or ERROR}:::core
   ANY -->|no| G6[Gate 6: AI reviews]:::agent
   ANY -->|yes| V[afterGates]:::core
@@ -52,7 +53,8 @@ Legend: blue is the core, pink is an AI review, yellow is an input, teal is a pa
 These facts about the runner are important:
 
 - Gates 2 to 5 always all run when asked for, so one call shows every problem. Gate 6 runs only when none of them failed.
-- The diff is read once, after the formatter and before the tests. The tests may write build output, and it must not be in the diff.
+- The diff of Gates 3 and 6 is read once, after the formatter and before the tests. The tests may write build output, and it must not count for coverage or the reviews.
+- Gate 5 reads its own diff after Gate 4. The commit takes every file that git does not ignore, so Gate 5 must see each of them, also a file that a test wrote.
 - The dependencies are `exec`, the coverage readers, `agents` (anything with `run(UnitInput)`), the clock and an optional logger. A test replaces `exec` and `agents`.
 - The runner reads the diff with `safeGit`, which turns off the hooks and drivers of the checkout. It never writes into the checkout.
 
@@ -87,7 +89,7 @@ A path in a diff header can be quoted. `diff-paths.ts` is the only reader of the
 2. A change under `.github/`, in `protectedPaths`, in a path of `overrides.md` or in a generated folder.
 3. A deleted test file, fewer test cases in a file, or a new skip marker. The patterns per language are in `test-patterns.yaml`. A test that is turned into a comment counts as removed, also when only the start and the end of a block comment are new. For this `comments.ts` removes the comments from the old and the new text of each changed test file, and `test-sources.ts` reads these texts together with the diff. The reader takes one pass over a text: a test file of a reviewed pull request can be made to be slow, and the reader blocks the process.
 4. A new dependency in a build or lock file. Then `commands.licenses` runs.
-5. A changed file that is not in the `touches` list of the plan. A file that belongs to another running part adds a dependency.
+5. A changed file that is not in the `touches` list of the plan. A file that belongs to another running part adds a dependency. A build or a test that leaves files that git does not ignore fails this check. The block report then says how to fix it. After the resume of such a block the check also accepts `.gitignore` files and build and lock files.
 6. A secret in the diff. `gitleaks stdin` scans the text, and `gitleaks dir` scans binary files in a temp folder.
 
 The rules of `gitleaks` come from the `.gitleaks.toml` of the merge base, never from the checkout, because the agent can write that file. For the same reason a `gitleaks:allow` comment does not hide a secret (`--ignore-gitleaks-allow`). To allow a test value, add it to the allowlist in `.gitleaks.toml` of the base branch. The report never holds the secret.

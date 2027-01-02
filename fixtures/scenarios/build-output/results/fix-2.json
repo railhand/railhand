@@ -1,0 +1,7 @@
+{
+  "summary": "Added out/ to .gitignore, as the story asks now.",
+  "changedFiles": [
+    ".gitignore"
+  ],
+  "notes": []
+}

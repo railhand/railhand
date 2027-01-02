@@ -1,0 +1,7 @@
+{
+  "summary": "The tests write the folder out/. Only a person decides about it, so no change was made.",
+  "changedFiles": [],
+  "notes": [
+    "node --test writes out/label.txt."
+  ]
+}

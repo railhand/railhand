@@ -1,0 +1,30 @@
+schemaVersion: 1
+steps:
+  analyze-repository:
+    - result: ../_shared/results/analyze-repository.json
+  analyze-requirements:
+    - result: results/analyze-1.json
+  write-spec:
+    - result: results/spec-1.json
+  review-spec:
+    - result: ../_shared/results/no-findings.json
+  write-plan#1:
+    - result: results/plan-1.json
+  review-plan:
+    - result: ../_shared/results/no-findings.json
+  implement-part#1:
+    - result: results/impl-1.json
+      patch: patches/part-1.diff
+  # The test of part 1 writes out/label.txt, so Gate 5 fails. Two fixes change nothing and the part is blocked. After the
+  # requirement of the person and `resume`, the third fix adds out/ to .gitignore.
+  fix-gate:
+    - result: results/fix-1.json
+    - result: results/fix-1.json
+    - result: results/fix-2.json
+      patch: patches/ignore-out.diff
+  review-code-spec:
+    - result: ../_shared/results/no-findings.json
+  review-code-standards:
+    - result: ../_shared/results/no-findings.json
+  write-pr-description#1:
+    - result: results/pr-1.json

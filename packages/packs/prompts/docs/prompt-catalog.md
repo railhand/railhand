@@ -65,6 +65,7 @@ Some facts are not clear from the table:
 - The prompts `review-code-spec` and `review-code-standards` are also the two AI reviews of a review request. A review request is a story of the kind `review`.
 - The prompt `lead-triage` uses the limits `teamLead.maxTurns` and `teamLead.maxCostUsd`. The other prompts use the limits `agent.*`.
 - No prompt continues the session of an earlier run. Each run starts a new session.
+- After a person resumed a part, `implement-part`, `fix-gate`, `fix-findings` and the reviews of Gate 6 get the context file `story-after-resume.md`. It has the text and the comments of the story as they are then. So a requirement that the person added after a block reaches the agent.
 - `implement-part`, `fix-gate` and `fix-findings` can get a section "Earlier run of this unit" in `prompt.md`. It means that the run before was cut off. The prompts tell the agent to read `git status` and `git diff` first and to keep the correct work.
 
 ## Variables of each prompt

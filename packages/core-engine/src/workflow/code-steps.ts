@@ -121,7 +121,7 @@ function afterFailure(pc: PartContext, failed: GateReport[], stage: string): Act
   const { part, cfg } = pc;
   const decision = loopDecision('gates', part.counters.gateRounds, cfg.limits.maxFixRounds);
   const names = failed.map((report) => `Gate ${String(report.gate)}`).join(', ');
-  if (decision.state !== 'FIXING') return blockPart(pc, `${names} still failed after ${String(part.counters.gateRounds)} fix rounds (limit ${String(cfg.limits.maxFixRounds)}).`);
+  if (decision.state !== 'FIXING') return blockPart(pc, `${names} still failed after ${String(part.counters.gateRounds)} fix rounds (limit ${String(cfg.limits.maxFixRounds)}).`, failed);
   const first = failed[0];
   if (first === undefined) return [];
   const review = failed.find((report) => report.gate === 6);

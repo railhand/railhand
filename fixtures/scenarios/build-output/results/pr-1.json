@@ -1,0 +1,4 @@
+{
+  "title": "Add the discount label",
+  "body": "Adds `discountLabel(percent)` with a test.\n\nThe folder `out/` of the tests is now in `.gitignore`."
+}
