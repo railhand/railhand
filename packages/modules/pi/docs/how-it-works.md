@@ -105,7 +105,7 @@ The error text is the message of the last assistant message, then the final erro
 
 ### Check the module
 
-The check of `railhand doctor` runs `pi --version` and reads `pi --help`. It warns for a flag that the help does not list. It never warns about a version. See [Troubleshooting](troubleshooting.md#check-the-module).
+The check of `railhand doctor` runs `pi --version` and reads `pi --help`. Without `pi.authEnv`, and when not every run uses a local model, it also looks for `shellPath` and `shellCommandPrefix` in `~/.pi/agent/settings.json`, and it warns when one is there. It warns for a flag that the help does not list. It never warns about a version. See [Troubleshooting](troubleshooting.md#check-the-module).
 
 ## Files and data
 
@@ -122,7 +122,7 @@ The module writes nothing outside the run directory.
 
 ## Limits and safety
 
-- **Isolation.** By default `pi` loads no extension, no MCP server and no skill of your user. It loads no context file and no project setting. [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md) lets it load your extensions, MCP servers, skills and prompt templates, and nothing of the checkout. A file of the checkout cannot change the run. With a local model or with `pi.authEnv`, a setting of your user cannot change it either. In `local` mode without both, `pi` uses your own agent folder, so your user settings apply. See [Configuration](configuration.md#what-pi-reads-with-piauthenv).
+- **Isolation.** By default `pi` loads no extension, no MCP server and no skill of your user. It loads no context file and no project setting. [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md) lets it load your extensions, MCP servers, skills and prompt templates, and nothing of the checkout. A file of the checkout cannot change the run. With a local model or with `pi.authEnv`, a setting of your user cannot change it either. In `local` mode without both, `pi` uses your own agent folder, so your user settings apply, also `shellPath` and `shellCommandPrefix` of `settings.json`. `railhand doctor` warns about these two keys. See [Configuration](configuration.md#what-pi-reads-with-piauthenv).
 - **Tools.** A read-only run has no `bash` and no `edit`. The engine also guards read-only runs and reverts a changed checkout. The folder `pi-agent` is allowed in a read-only run.
 - **No web search.** `pi` has no such tool, so a run with the profile `web-research` does not start.
 - **Turn limit.** The module stops the process when a turn would start after `agent.maxTurns` turns. A run that ends in exactly `agent.maxTurns` turns is completed.

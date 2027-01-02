@@ -4,7 +4,7 @@ Use this page to check that the module `pi` finds the `pi` program and to find t
 
 ## Check the module
 
-The module has a check that `railhand doctor` runs. It also runs when `railhand serve` starts. The check writes nothing and starts no model run, so it costs nothing. It runs `pi --version` and reads `pi --help`.
+The module has a check that `railhand doctor` runs. It also runs when `railhand serve` starts. The check writes nothing and starts no model run, so it costs nothing. It runs `pi --version` and reads `pi --help`. For a run that uses your folder `~/.pi/agent`, it also looks for two keys in `settings.json`.
 
 1. Run the doctor:
 
@@ -23,6 +23,7 @@ The module has a check that `railhand doctor` runs. It also runs when `railhand 
 4. A flag that `pi --help` does not list gives a warning that names the flag. The result stays `ok`. Update `railhand` or remove the flag from `pi.extraArgs`.
 5. When `pi.authEnv` is set and its variable is empty, the check fails and names the variable.
 6. With the block `localModel`, `railhand doctor` also prints the line `Local model: ...` or `error: local model: ...`. The probe of the server is part of the core, not of this module.
+7. Without `pi.authEnv`, and when not every run uses a local model, `~/.pi/agent/settings.json` with `shellPath` or `shellCommandPrefix` gives a warning. The result stays `ok`. A file that is not a JSON object, or that cannot be read, gives a warning too.
 
 `pi: ok` checks that `pi --version` and `pi --help` work and that the variable named by `pi.authEnv` is not empty. It makes no model request. It does not prove that the DeepSeek key, provider and model are correct. When `pi.authEnv` is set and its variable is empty, `doctor` fails and names the variable. The message is `the environment variable NAME is empty or not set`.
 
@@ -39,6 +40,7 @@ A message of a failed run is in the log `agent.log` of the run directory. See [F
 | `pi.authEnv` is missing | `pi.authEnv is required in mode service` | `service` and `github-actions` mode cannot use your login. | Add `pi.authEnv` and `pi.provider`. In `service` mode you can also run every role on the local model (`localModel` without `roles`). With `localModel.roles` the key is still required. |
 | A model is missing | `pi needs a model when pi.authEnv is set. Set agent.model or the model of the role` | A cloud run with a key needs a model name. | Set `agent.model` or `roles.<id>.model`. |
 | A refused flag | The start stops with `pi.extraArgs must not hold the flag ...` | The entry changes the isolation, the tools, the provider, the mode or the session. Examples are `--provider`, `--api-key` and `--agent-dir`. | Remove the entry. |
+| Your shell settings reach a run | `warning: ~/.pi/agent/settings.json sets shellPath` or `shellCommandPrefix` | Without `pi.authEnv` and a local model, `pi` uses your agent folder and reads `settings.json`. Your own `git` can then come before the `git` wrapper of `railhand`. | Remove the two keys there, or set `pi.authEnv` and `pi.provider`. |
 | No web search | `pi has no web search tool` | A prompt asked for the profile `web-research`. | Use another agent module for this prompt, for example `claude-code`. |
 | No local target | `pi has a local model in its context, but the run has no local model target. The run is not started` | The block `localModel` is set, but the engine gave a run without a target. This is a fault of the engine or of a wrapper. | Report it with the log. The module stops on purpose, so no cloud call happens. |
 | Login problem | An error of kind `permanent` with `pi login or key problem: ...` | The text of the error has 401 or 403, or a text of `pi.authPatterns`. | For a cloud run, check the key in the variable of `pi.authEnv`. In `local` mode without `pi.authEnv`, log in with `pi`. A run on the local model does not read your login, so check the key in the variable of `localModel.apiKeyEnv`. |

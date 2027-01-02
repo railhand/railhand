@@ -11,7 +11,7 @@ By default an agent run is isolated from your own settings, plugins, skills and 
 | `claude-code` | nothing of your user settings |
 | `cursor-cli` | with your stored login: your rules, skills, hooks, plugins and MCP servers. With `cursorCli.authEnv`: rule files of folders above the checkout |
 | `copilot-cli` | your sign-in, your proxy and your blocked URLs |
-| `pi` | without `pi.authEnv` and `localModel`: the settings of your agent folder |
+| `pi` | without `pi.authEnv` and `localModel`: `settings.json` of your folder `~/.pi/agent`, also `shellPath` and `shellCommandPrefix`. `doctor` warns about these two keys |
 
 `railhand doctor` and the pages of the modules say more.
 

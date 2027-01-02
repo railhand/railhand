@@ -157,6 +157,8 @@ A key saved only with `/login` in `pi`, or only in the global `~/.pi/agent/model
 
 Without `pi.authEnv` in `local` mode, `pi` uses the user's own agent folder. In that case the railhand sandbox does not pass a shell `DEEPSEEK_API_KEY` unless `agent.buildCredentials` names it. For a reproducible API-key setup, set `pi.authEnv`.
 
+Your agent folder also holds `settings.json`, and `pi` reads it in such a run, with `agent.loadUserSettings` and without it. Its keys `shellPath` and `shellCommandPrefix` change the shell of the run. Your shell setup can then reach the run, and your own `git` can come before the `git` wrapper of `railhand`. `railhand doctor` warns about these two keys. Remove them there, or set `pi.authEnv` and `pi.provider`.
+
 For the private agent folder, extensions and custom providers, see [How it works](how-it-works.md#limits-and-safety). For common problems and their fixes, see [Troubleshooting](troubleshooting.md#common-problems).
 
 ## Full example

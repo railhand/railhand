@@ -132,6 +132,8 @@ The block is strict, an unknown key stops the start. The limits of a run (`agent
 - With `pi.authEnv`: the variable that the config names. The engine puts only that variable into the run environment. The folder `<runDir>/pi-agent/` is private (mode 700).
 - For a run on the local model: no cloud key. The file `models.json` holds `$<apiKeyEnv>` or the word `local`, never a key value.
 
+Without `pi.authEnv` and without a local model, the run uses your folder `~/.pi/agent`, because your login is there. Then `pi` also reads your `settings.json`, with `agent.loadUserSettings` and without it. A `shellPath` or `shellCommandPrefix` there changes the shell of a run, so `doctor` warns about these two keys (AC-1311.5).
+
 With `pi.authEnv`, the run uses the private folder `<runDir>/pi-agent` and does not read `~/.pi/agent/auth.json` or `~/.pi/agent/models.json`. A key saved only with `/login` in `pi`, or only in the global `models.json`, is not used. Set `pi.authEnv` for a reproducible API-key setup. See [Configuration](docs/configuration.md#environment-variables-and-secrets).
 
 With [`agent.loadUserSettings`](../../core-engine/docs/guide/agent-settings.md) the module leaves out `--no-extensions`, `--no-mcp`, `--no-skills` and `--no-prompt-templates` (AC-1311.23), so `pi` loads your extensions, MCP servers, skills and prompt templates. The context files and project files of the checkout stay off, and a review request stays isolated. With `pi.authEnv` or a local model the run keeps its own agent folder, so nothing of `~/.pi/agent` is loaded. Not checked with a real run of `pi`.
@@ -142,6 +144,7 @@ With [`agent.loadUserSettings`](../../core-engine/docs/guide/agent-settings.md) 
 
 - fails when the program cannot start, `--version` ends with a non-zero code, or the variable of `pi.authEnv` is empty,
 - reports the version and never warns about it,
+- warns when a run uses your folder `~/.pi/agent` and its `settings.json` has `shellPath` or `shellCommandPrefix`, or cannot be read. It looks only for these two keys and prints no value (AC-1311.5, AC-1311.6),
 - warns for each flag of `buildArgs` and `pi.extraArgs` that `pi --help` does not list (AC-1307.6). The call costs nothing. The result stays `ok`.
 
 It does not check the login, because that needs a real model call.

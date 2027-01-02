@@ -9,6 +9,7 @@ Milestone: M7. Spec: `../../../docs/spec/packages/agent-modules.md` (FR-1310 to 
 ## Boundaries
 
 - The module never starts `splash` and never reads or writes `~/.pi/agent/models.json`. It writes only below `<runDir>`.
+- `check()` reads `~/.pi/agent/settings.json` only for the presence of `shellPath` and `shellCommandPrefix` (AC-1311.5, AC-1311.6). It never prints a value, and the module never opens `auth.json`.
 - The isolation flags of `buildArgs` (`--no-extensions`, `--no-mcp`, `--no-skills`, `--no-context-files`, `--no-approve`, `--no-session`) stay. Do not remove one without a decision of Kiryl. `pi.extraArgs` must not change them (AC-1310.3).
 - The file `models.json` never holds a key value and never an `apiKey` that starts with `!`.
 - The module reads no `process.env`. It uses the environment of the engine (`AgentRunInput.env`). `process.platform` is read only to choose the tools.
@@ -19,7 +20,7 @@ Milestone: M7. Spec: `../../../docs/spec/packages/agent-modules.md` (FR-1310 to 
 
 ## Layout
 
-- `src/index.ts` (provider and exports), `src/runner.ts` (process, limits and outcome), `src/args.ts` (pure argument builder), `src/models-json.ts` (pure), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/config.ts`, `src/check.ts` (`doctor`), `src/flags.ts` (free flag check of `doctor`)
+- `src/index.ts` (provider and exports), `src/runner.ts` (process, limits and outcome), `src/args.ts` (pure argument builder), `src/models-json.ts` (pure), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/config.ts`, `src/check.ts` (`doctor`), `src/user-settings.ts` (the two shell keys of the user for `doctor`), `src/flags.ts` (free flag check of `doctor`)
 - `test/fixtures/<pi version>/` (event streams), `test/helpers/` (fake `pi` binary, real `exec`)
 
 ## Check commands

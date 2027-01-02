@@ -161,9 +161,13 @@ The agent CLIs change often. These config keys let a user follow a change withou
   - with `authEnv` and no local model: `--agent-dir <runDir>/pi-agent --provider <pi.provider>`
   - with neither (local mode only): no `--agent-dir`, and `--provider <pi.provider>` WHEN it is set
 
+  With neither, `pi` uses the folder `~/.pi/agent` of the user, because the login of the user is there and `pi` renews it. This is an exception from AC-606.5 (D-144): `pi` reads the `settings.json` of that folder, so its `shellPath` and `shellCommandPrefix` apply to the shell tool, also without `loadUserSettings: true`. Without that key the flags of AC-1310.1 still keep the extensions, MCP servers, skills and prompt templates away. `doctor` warns about the two keys (AC-1311.5).
+
   WHEN the call has `--agent-dir`, THE module SHALL remove `<runDir>/pi-agent` (a link itself, never its target) and create it new and empty with mode `0o700` before the process starts, and on POSIX it SHALL then call `chmod(0o700)`. An agent of an earlier try can write this path, so no link and no old file is used. On `win32` the mode is ignored.
 - AC-1311.3 WHEN `authEnv` is set, there is no local model and `input.model` is empty, THE module SHALL throw an `OrchError` of kind `permanent` with "pi needs a model when pi.authEnv is set. Set agent.model or the model of the role", and start no process.
 - AC-1311.4 `check()` SHALL run `pi --version` and report the version without a version warning (as AC-1302.2). It SHALL check the flags with the list of `pi --help` (AC-1307.6).
+- AC-1311.5 (D-144) WHEN `pi.authEnv` is not set, and `ctx.localModel` is not set or has `roles`, `check()` SHALL read `.pi/agent/settings.json` below the home folder. WHEN the file has the key `shellPath` or `shellCommandPrefix`, THE check SHALL add one warning that names the keys that are there, `pi.authEnv` and `agent.loadUserSettings`. The warning is the same with and without `agent.loadUserSettings`. A missing file gives no warning. A file that cannot be read as a JSON object gives one warning that asks the user to check the two keys. Such a warning does not fail the check.
+- AC-1311.6 (D-144) Of `settings.json`, THE module SHALL use only whether the two keys of AC-1311.5 are there. No warning, error or log line SHALL hold a value or a text of the file, also not the error of the JSON parser. THE module SHALL NOT open `auth.json` or another file of `~/.pi/agent`. WHEN `pi.authEnv` is set, or every run uses a local model, it SHALL NOT read `settings.json`.
 - AC-1311.23 (AC-606.15, D-143) WHEN the input has `loadUserSettings: true`, THE module SHALL NOT pass `--no-extensions`, `--no-mcp`, `--no-skills` and `--no-prompt-templates`. The other flags of AC-1310.1 stay, so no context file and no project resource of the checkout is loaded (D-91). The agent folder follows AC-1311.2: with `authEnv` or a local model the run uses its own folder, so nothing of `~/.pi/agent` is loaded.
 
 #### FR-1312 `pi` with a local model (M7, task T-57)
@@ -280,6 +284,7 @@ pi:
 | `src/outcome.ts` | pure, AC-1313.2, FR-1314 |
 | `src/runner.ts` | the run |
 | `src/check.ts` | AC-1311.1, AC-1311.4 |
+| `src/user-settings.ts` | AC-1311.5, AC-1311.6 |
 | `src/flags.ts` | the flag check with `pi --help` (AC-1307.6) |
 | `test/helpers/fake-cli.mjs`, `test/helpers/fake-pi.ts` | the fake `pi` |
 | `test/fixtures/1.10.0/*.jsonl` | the scrubbed recordings of AC-1307.3 |
@@ -347,6 +352,9 @@ pi:
 | TC-1364 | AC-1301.23 | a `claude-code` input with `loadUserSettings: true` | `buildArgs` | `--setting-sources user,project`, no `--strict-mcp-config`, and `--settings` stays |
 | TC-1365 | AC-1304.23 | a `copilot-cli` input with `loadUserSettings: true`, with a checkout and without one | run with fake `copilot` | no `COPILOT_HOME`, the working folder of the input, the tool rules of AC-1304.8 stay |
 | TC-1366 | AC-1311.23 | a `pi` input with `loadUserSettings: true` | `buildArgs` | no `--no-extensions`, `--no-mcp`, `--no-skills` and `--no-prompt-templates`, the other flags stay |
+| TC-1367 | AC-1311.5, D-144 | a temp home folder whose `.pi/agent/settings.json` has `shellPath`, `shellCommandPrefix` or both, then no file and a file without the two keys. Then a local model for only some roles | `check()` | `ok` with one warning that names the keys of the file, `pi.authEnv` and `agent.loadUserSettings`, then no warning, then the warning |
+| TC-1368 | AC-1311.5, AC-1311.6 | `pi.authEnv`, then a local model for every role, each with a `settings.json` that has `shellPath` and with one that is not valid JSON | `check()` | no warning |
+| TC-1369 | AC-1311.6 | a `settings.json` with secrets as values and an `auth.json` with a secret, then files that are not a JSON object and hold a secret, then a folder at the path of the file | `check()` | no secret and no other key in the result and the log, then one warning each that asks to check the file, and `ok` stays true |
 | TC-1370 | AC-1313.25 | a failed request with `agent_end` and `willRetry: true`, then a retry that answers, then the final `agent_end` | `parseStream`, run with fake `pi` | `agentEnd` is false after the first event, and the run is `completed` |
 | TC-1371 | AC-1313.25, AC-1307.10 | a stream that ends after `willRetry: true`: with an unknown error text, after a good answer of the retry, and the recorded 503 run cut after its first `agent_end` | run with fake `pi` | `crashed`, `crashed`, and a `transient` error |
 | TC-1372 | AC-1313.25, AC-1307.4 | the event with `willRetry: true`, then a process that stays silent | run with fake `pi` | `stalled` |
@@ -373,7 +381,7 @@ pi:
 | FR-1308 | TC-1315 | T-14, T-30 |
 | FR-1309 | TC-1319 to TC-1322 (T-56), TC-1341 (T-64), TC-2221 (T-58), TC-1343 (T-74) | T-56, T-64, T-74 |
 | FR-1310 | TC-1323 to TC-1326, TC-1329 (T-57), TC-1344 (T-85) | T-57, T-85 |
-| FR-1311 | TC-1323, TC-1327, TC-1328, TC-1334 (T-57), TC-1343 (T-74), TC-1366 | T-57, T-74 |
+| FR-1311 | TC-1323, TC-1327, TC-1328, TC-1334 (T-57), TC-1343 (T-74), TC-1366, TC-1367 to TC-1369 (D-144) | T-57, T-74 |
 | FR-1312 | TC-1326, TC-1332, TC-1333 (T-57), TC-2221 (T-58), TC-1343 (T-74) | T-57, T-74 |
 | FR-1313 | TC-1329, TC-1330 (T-57), TC-1336 (T-63), TC-1342 (T-64), TC-1370 to TC-1372 | T-57, T-63, T-64 |
 | FR-1314 | TC-1331, TC-1332 | T-57 |
