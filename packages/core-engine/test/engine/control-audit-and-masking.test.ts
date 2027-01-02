@@ -4,10 +4,12 @@ import { test } from 'node:test';
 import { OrchError } from '@railhand/core-api';
 import type { AuthUser } from '@railhand/core-api';
 import { buildStartRequest } from '@railhand/core-testkit';
+import { buildEngine } from '../../src/engine/build.ts';
 import { createControlApi } from '../../src/engine/control.ts';
 import type { ControlOptions } from '../../src/engine/control.ts';
 import type { StepFailure } from '../../src/engine/services.ts';
 import { readRunLog } from '../../src/log/run-log.ts';
+import { buildPartRecord, KEY } from '../builders.ts';
 import { buildRecord, makeEngine } from './helpers.ts';
 import type { EngineHarness } from './helpers.ts';
 
@@ -89,4 +91,18 @@ test('TC-868 the engine hides a registered secret before the stack of a bug is c
   await h.orch.engine.executor.execute([{ kind: 'accept-start', request: buildStartRequest(), owner: 'jdoe', idempotencyKey: 'k' }]);
   assert.equal(reported[0]?.logExcerpt?.split('\n').at(-1), 'key *** rest');
   await h.orch.stop();
+});
+
+test('TC-1235 the composed engine hides a registered secret in a reply and keeps the e-mail address of a person (AC-804.8)', async (t) => {
+  const h = await makeEngine(t);
+  h.options.masker?.register(SECRET);
+  const engine = await buildEngine(h.options, () => undefined);
+  const part = buildPartRecord({ number: 1, state: 'PR_REVIEW', subTaskKey: `${KEY}-01`, pr: { number: 1, url: 'https://github.yourcompany.example/yourcompany/sample/pull/1' } });
+  await h.addStory(buildRecord('IMPLEMENTING', { repository: 'github:yourcompany/sample', parts: [part] }));
+  const repo = { hostId: 'github', owner: 'yourcompany', name: 'sample' };
+  await h.host.openDraftPullRequest(repo, { title: 't', body: 'b', head: 'ai/x', base: 'main' });
+  const first = { id: 'c1', author: 'jdoe', authorType: 'User' as const, body: 'Use test@test.com', createdAt: '2026-10-28T09:00:00Z' };
+  h.host.addThread(repo, 1, { id: 'human-1', isResolved: false, isOutdated: false, authorType: 'User', comments: [first] });
+  await engine.executor.execute([{ kind: 'reply-thread', storyKey: KEY, part: 1, threadId: 'human-1', reply: `test@test.com ${SECRET}`, withCommitLink: false, resolve: false, idempotencyKey: 'r-1' }]);
+  assert.equal(h.host.calls.of('replyToThread')[0]?.args[3], 'test@test.com ***\n\n<!-- r-1 -->');
 });

@@ -4,6 +4,7 @@ import { releaseCheckoutOf } from './checkout-folder.ts';
 import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
 import { saveGateOutcome, saveOutcome } from './outcomes.ts';
+import { publicText } from './public-text.ts';
 import { fitToBody, mapFindings, patchLines, postedFingerprints, renderReviewBody } from './review-mapping.ts';
 import { diffIsCut } from './review-units.ts';
 import { reviewCheckoutKey } from './review-checkout.ts';
@@ -47,10 +48,11 @@ export async function createReview(ctx: ExecContext, action: CreateReviewAction)
   if (found === undefined || repo === undefined) throw new OrchError('permanent', `No code host for the pull request of ${action.storyKey}`, { system: 'code-host' });
   const reviews = await found.host.listReviews(repo, facts.number);
   const posted = new Set([...(await readPosted(storyDir)), ...postedFingerprints(await found.host.listReviewThreads(repo, facts.number), reviews)]);
-  const all = mapFindings(action.findings, { minSeverity: action.minSeverity, maxComments: action.maxComments, patchLines: patchLines(facts.files), posted });
+  const hide = (text: string): string => publicText(ctx, text);
+  const all = mapFindings(action.findings, { minSeverity: action.minSeverity, maxComments: action.maxComments, patchLines: patchLines(facts.files), posted, mask: hide });
   const diffCut = await diffIsCut(facts.checkout, facts.baseBranch);
   const hidden = `<!-- ${action.idempotencyKey} -->`;
-  const extras = { checks: await readCheckResults(storyDir), noIssue: facts.issueKeys.length === 0, diffCut };
+  const extras = { mask: hide, checks: hide(await readCheckResults(storyDir)), noIssue: facts.issueKeys.length === 0, diffCut };
   // Findings that do not fit into the body are left out here, so they are not saved as posted.
   const mapped = fitToBody(all, extras, hidden);
   const earlier = reviews.find((review) => review.body.includes(hidden));

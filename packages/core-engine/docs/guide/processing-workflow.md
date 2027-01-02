@@ -112,6 +112,14 @@ You can add commits to the branch of the pull request. Railhand takes them befor
 - When the part has a bot reviewer (`codeHosts.botReviewer: copilot`), the orchestrator answers the bot comments. After `limits.maxFixRounds` rounds it goes on to `HUMAN_REVIEW` and lists the open comments in the pull request.
 - When you change a part of the spec and approve it again, that part goes back to `PLANNING`.
 
+### What is hidden in a pull request
+
+An agent writes the title, the description, the replies and the review findings, and it can copy a secret from a log. So the orchestrator masks each of these texts before it sends it to the code host.
+
+- A secret and a token become `***`. The value after the word `Bearer` or `Basic` is hidden too, so "Basic authentication" becomes "Basic ***".
+- An email address becomes `j***@yourcompany.example`.
+- A reply to a review thread keeps an address that a person wrote in the same thread, for example `test@yourcompany.example`. A secret and a token stay hidden there too.
+
 ## Review requests
 
 A review request is a story of the kind `review`. You start it with `railhand review <pr-url>`. It reviews a pull request of another developer. It never builds or runs the code of that pull request.

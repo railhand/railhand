@@ -34,10 +34,11 @@ export type RunLogSource = (storyKey: string) => Pick<RunLog, 'append' | 'mask'>
 export interface ExecutorOptions {
   workDir: string;
   /**
-   * Hides secrets in a text, before the executor cuts it (AC-804.5). `createOrchestrator` gives the shared `Masker`.
+   * Hides secrets in a text, before the executor cuts it (AC-804.5) or sends it to the code host (AC-804.8). An email
+   * address of `keepEmails` stays (AC-313.6). `createOrchestrator` gives the shared `Masker`.
    * Without it only the known token formats and e-mail addresses are hidden.
    */
-  mask?: (text: string) => string;
+  mask?: (text: string, keepEmails?: ReadonlySet<string>) => string;
   /** Print each action as one JSON line and call no write method (AC-301.3). */
   dryRun?: boolean;
   /** Where the dry run prints. Default `process.stdout`. */

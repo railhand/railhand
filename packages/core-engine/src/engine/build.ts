@@ -177,7 +177,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   const normalizeRepository = repositoryNormalizer(core.repositories.catalog, hosts);
   const executor = new ActionExecutor(ports, services, adapters.state, runLog, options.clock, {
     workDir: core.workDir,
-    mask: (text) => masker.mask(text),
+    mask: (text, keepEmails) => masker.mask(text, keepEmails),
     logger,
     lead,
     codeHostModules: core.codeHosts.map((host) => host.type),

@@ -75,6 +75,29 @@ test('TC-338 TC-339 TC-340 a review request runs knowledge, analysis, diff check
   assert.equal(h.notifier.ofKind('story-ready').length, 1);
 });
 
+test('TC-1233 the inline comments and the body of a review hide a registered secret, and the hidden keys stay (AC-804.8)', async (t) => {
+  const { h } = await setup(t);
+  const host = h.codeHost;
+  assert.ok(host);
+  // The value has an `@`: it must be hidden before the review breaks each `@` to stop mentions.
+  const secret = 'pa55@word-value';
+  h.masker.register(secret);
+  h.units.queue('analyze-requirements', ANALYSIS);
+  const leak = (id: string, line: number | undefined) => ({ ...appFinding(id, 'HIGH', line), ruleId: `RULE-${secret}`, text: `The log has ${secret}`, fix: `Remove ${secret}` });
+  queueReviews(h, [leak('1', 2), leak('2', 99)]);
+  await h.start(featureStart());
+  await until(h, (entry) => entry.state === 'REVIEWED');
+  const posted = host.createdReviews(REPO, 1)[0];
+  assert.ok(posted);
+  assert.equal(posted.comments.length, 1);
+  for (const text of [posted.body, posted.comments[0]?.body ?? '']) {
+    assert.doesNotMatch(text, /pa55/);
+    assert.match(text, /The log has \*\*\*/);
+    assert.match(text, /Remove \*\*\*/);
+    assert.match(text, /<!-- railhand:review:[0-9a-f]{16} -->/);
+  }
+});
+
 test('TC-338 the review runs get the diff, the pull request text, the check results and the checkout of the pull request', async (t) => {
   const { h } = await setup(t);
   const host = h.codeHost;

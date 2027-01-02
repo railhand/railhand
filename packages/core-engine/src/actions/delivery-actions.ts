@@ -12,6 +12,7 @@ import type { GitContext, PushTarget } from './git.ts';
 import { foreignCommitsError, takeRemoteCommits } from './part-branch.ts';
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
+import { emailsOfPeople, publicText } from './public-text.ts';
 import { saveOutcome } from './outcomes.ts';
 import { addHandled } from './record-actions.ts';
 
@@ -99,7 +100,8 @@ export async function replyThread(ctx: ExecContext, action: ReplyThreadAction): 
     if (thread?.comments.some((comment) => comment.body.includes(marker)) !== true) {
       const link = action.withCommitLink && delivery.headSha !== undefined ? `\n\nFixed in ${pr.url}/commits/${delivery.headSha}` : '';
       const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'code-host', target: action.threadId, action: 'reply-thread', idempotencyKey: action.idempotencyKey };
-      await externalWrite(ctx, event, () => env.host.replyToThread(env.repo, pr.number, action.threadId, `${action.reply}${link}\n\n${marker}`));
+      const reply = publicText(ctx, action.reply, emailsOfPeople(thread));
+      await externalWrite(ctx, event, () => env.host.replyToThread(env.repo, pr.number, action.threadId, `${reply}${link}\n\n${marker}`));
     }
     await ctx.update(action.storyKey, (record) => {
       findPart(record, action.part).handledThreadIds.push(action.threadId);
@@ -138,7 +140,7 @@ async function commentOnce(ctx: ExecContext, action: PostPrCommentAction): Promi
   const marker = `<!-- ${action.idempotencyKey} -->`;
   if (!(await env.host.listReviews(env.repo, number)).some((review) => review.body.includes(marker))) {
     const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'code-host', target: String(number), action: 'post-pr-comment', idempotencyKey: action.idempotencyKey };
-    await externalWrite(ctx, event, () => env.host.createReview(env.repo, number, { body: `${action.body}\n\n${marker}`, comments: [] }));
+    await externalWrite(ctx, event, () => env.host.createReview(env.repo, number, { body: `${publicText(ctx, action.body)}\n\n${marker}`, comments: [] }));
   }
   await ctx.update(action.storyKey, (record) => {
     addHandled(record, [action.idempotencyKey]);

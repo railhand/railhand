@@ -78,7 +78,7 @@ A pass with `--issue` handles one story only. It leaves a `start <key>`, `resume
 
 The logger (`log/logger.ts`) writes JSON lines with `time`, `level`, `msg` and context fields. It appends each file line synchronously, so a crash cannot lose a line.
 
-The `Masker` (`log/mask.ts`) replaces secrets with `***`. It knows the values that were read through `secrets.get`, the common token formats and e-mail addresses. A value shorter than 4 characters is not masked. Every log line, failure text, notification and control API answer passes through it.
+The `Masker` (`log/mask.ts`) replaces secrets with `***`. It knows the values that were read through `secrets.get`, the common token formats and e-mail addresses. A value shorter than 4 characters is not masked. Every log line, failure text, notification and control API answer passes through it. The same is true for each text that goes to the code host: the title and the body of a pull request, replies, comments and reviews. A reply keeps an e-mail address that a person wrote in the same thread.
 
 The run log (`log/run-log.ts`) is one JSON line for each event of a story, in `stories/<KEY>/logs/run-log.jsonl`. Each external write is one event with the user, the tool, the target, the action and the result. Failures that belong to no story go to `logs/process.jsonl`.
 

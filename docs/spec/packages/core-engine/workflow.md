@@ -180,6 +180,7 @@ General rules: a story that is not `DONE` or `CANCELLED` can go to `CANCELLED` w
 - AC-313.3 THE orchestrator SHALL resolve only threads opened by bots and SHALL save the IDs of handled threads.
 - AC-313.4 WHEN the bot loop reaches `limits.maxFixRounds` THE part SHALL continue to `HUMAN_REVIEW` and the open comments SHALL be listed in the PR body and the tracker message. Each `handle-pr-comment` run counts as one round, except a run that failed with a `transient` error (AC-702.4).
 - AC-313.5 WHERE `botReviewer` is `none` THE orchestrator SHALL request no bot review and SHALL NOT handle threads, and the PR report SHALL say so.
+- AC-313.6 A reply to a review thread SHALL keep an email address WHEN a comment of that thread by a person has the same address, compared without regard to letter case. A comment of a bot and a comment with the hidden marker `<!-- railhand:` (the orchestrator) do not count. Every other email address of the reply SHALL be masked. A secret and a token SHALL be masked also when a comment of the thread has it. The address is masked in every other text, also in the body of the pull request (AC-804.8).
 
 #### FR-314 Human review of a part
 - AC-314.1 WHEN the required checks pass and the bot review is finished THE orchestrator SHALL keep the PR as a draft, request reviewers, set the sub-task status of `HUMAN_REVIEW`, write the PR link to the sub-task, notify the owner, and remove the checkout (FR-803). A person marks the PR ready and merges it. The orchestrator never marks a PR ready and never merges.
@@ -334,6 +335,7 @@ Tests of `decide` use a record and an observation from the helpers in `test/buil
 | TC-327 | AC-312.6 | profile `autonomy: unverified` | `open-or-update-pr` | label `not-verified` |
 | TC-328 | AC-313.1 to AC-313.3 | a bot thread and a human thread, `handle-pr-comment` returns `fix` | decide and execute | fix round, reply with commit link, only the bot thread resolved, thread ID saved |
 | TC-329 | AC-313.4, AC-313.5 | bot loop at the limit with 2 open threads, and a second repo with `botReviewer: none` | decide | `HUMAN_REVIEW` with the 2 threads in the body. Second repo: no bot actions and the report says "bot review skipped" |
+| TC-884 | AC-313.6 | a thread with an address of a person, of a bot and of an earlier reply, a token and a secret in the comment of the person, an address in another thread, and a reply with all of them and a link | `reply-thread` | only the address of the person stays, all other values are masked, the link and the hidden key stay |
 | TC-330 | AC-314.1, AC-314.2 | checks pass, bot done, then PR merged, then another PR closed | decide | draft kept (no `mark-ready`), reviewers, notify, `remove-checkout`, then `DONE`, then `BLOCKED` |
 | TC-331 | AC-315.1, AC-315.2 | set 1: `PLANNED`, `PLAN_REVIEW`. Set 2: `CODING`, `PLANNED`. Set 3: `HUMAN_REVIEW`, `DONE`. Set 4: `DONE`, `DONE`. Set 5: `BLOCKED` with `stateBefore: PLANNED`, `PLANNED`. Set 6: set 2 with story own state `NEEDS_REFINEMENT`. Set 7: set 2 with own state `SPEC_REVIEW`. Set 8: no part, own state `PLANNING` | `deriveStoryState` | `PLANNING`, `IMPLEMENTING`, `HUMAN_REVIEW`, `DONE` (story end), `PLANNING`, `NEEDS_REFINEMENT`, `SPEC_REVIEW`, `PLANNING` |
 | TC-332 | AC-315.3 | last part becomes `HUMAN_REVIEW`, later all `DONE`. A story with one PR and one with two PRs | decide | one message with all PR links, later story `DONE`. The notice has the PR link as its place for one PR, and for two PRs it lists both links and keeps the story as its place |
@@ -385,7 +387,7 @@ Tests of `decide` use a record and an observation from the helpers in `test/buil
 | FR-301 | TC-301, TC-302 | T-06 |
 | FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353, TC-368, TC-371, TC-372 | T-06 |
 | FR-303, FR-814 | TC-2316 to TC-2319 | T-79 |
-| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-361 (T-78), TC-362 (T-81), TC-367 (T-07) | T-07, T-69, T-73, T-78, T-81 |
+| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-361 (T-78), TC-362 (T-81), TC-367 (T-07), TC-884 (T-07) | T-07, T-69, T-73, T-78, T-81 |
 | FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71), TC-359 (T-78), TC-363 (T-82), TC-364, TC-365, TC-369, TC-370 (T-07) | T-07, T-71, T-78, T-82 |
 | FR-320 | TC-337 to TC-340, TC-344 | T-23 |
 | FR-321 | TC-346 to TC-349 | T-23 |

@@ -40,6 +40,8 @@ export interface Harness {
   gates: FakeGates;
   knowledge: FakeKnowledge;
   failures: FakeFailures;
+  /** The masker of the run log and of the texts that the executor sends out. A test registers a secret here. */
+  masker: Masker;
   executor: ActionExecutor;
   /** The fake code host, when the option `codeHost` is set. */
   codeHost: FakeCodeHost | undefined;
@@ -104,6 +106,7 @@ interface ExecutorParts {
   services: ExecutorServices;
   state: FakeStateStore;
   runLog: (key: string) => RunLog;
+  masker: Masker;
   clock: FixedClock;
   out: string[];
 }
@@ -113,6 +116,7 @@ function makeExecutor(parts: ExecutorParts): ActionExecutor {
   const ports: ExecutorPorts = { ...parts.ports, ...(options.locator === undefined ? {} : { locator: options.locator }), ...(options.storyRepositories === undefined ? {} : { storyRepositories: options.storyRepositories }), ...(codeHost === undefined ? {} : { codeHost: (id: string) => (id === codeHost.hostId ? codeHost : undefined), codeHostOfUrl: (url: string) => hostOfUrl([codeHost], url) }) };
   return new ActionExecutor(ports, parts.services, parts.state, parts.runLog, parts.clock, {
     workDir: parts.workDir,
+    mask: (text, keepEmails) => parts.masker.mask(text, keepEmails),
     dryRun: options.dryRun === true,
     out: (line) => parts.out.push(line),
     resolveRepository: repositoryResolver(options.catalog ?? {}, codeHost === undefined ? [] : [codeHost]),
@@ -157,7 +161,7 @@ export async function makeHarness(t: TestContext, options: HarnessOptions = {}):
   const codeHost = options.codeHost === true ? await FakeCodeHost.create({ dir: join(workDir, 'remote'), hostId: 'github', clock }) : undefined;
   const cfg = buildCfg(options.config, repositoryNormalizer(options.catalog ?? {}, [codeHost ?? GITHUB_HOST]));
   const stopped: string[] = [];
-  const executor = makeExecutor({ options, workDir, stopped, codeHost, ports: { tracker, docs, notifier }, services: { units, gates, knowledge, failures, profiles }, state, runLog, clock, out });
+  const executor = makeExecutor({ options, workDir, stopped, codeHost, ports: { tracker, docs, notifier }, services: { units, gates, knowledge, failures, profiles }, state, runLog, masker, clock, out });
 
   const observe = async (record: StoryRecord): Promise<Observation> => {
     const storyDir = paths.storyDir(record.key);
@@ -194,6 +198,7 @@ export async function makeHarness(t: TestContext, options: HarnessOptions = {}):
     gates,
     knowledge,
     failures,
+    masker,
     executor,
     codeHost,
     stopped,

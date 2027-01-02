@@ -16,6 +16,7 @@ import { readKnowledgeChanges, readKnowledgeWarnings } from './knowledge-read.ts
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
 import { composePrBody, labelsOf } from './pr-body.ts';
+import { publicText } from './public-text.ts';
 import { safePrLink, findLocalPath, localPathError } from './pr-links.ts';
 import type { BodyLink } from './pr-body.ts';
 import { readSpecLinks } from './spec-files.ts';
@@ -54,6 +55,7 @@ const BUDGET_NOT_VERIFIED = 'The agent module reports no cost, so the story cost
 /**
  * Opens a draft pull request, or updates the one that exists for the branch (AC-312.2). The code host is asked first, so a retry
  * after a crash opens no second pull request. The body has the description, the links and the gate report, and no tool mark (AC-312.3).
+ * The title and the body pass the mask before the code host gets them (AC-804.8).
  * The labels follow the profile (AC-312.6, AC-312.7).
  * A title or a body with a local path stops the action before any call of the code host. Its text and warnings are not saved,
  * so a later try without them is not stopped (AC-312.8, D-108).
@@ -86,16 +88,18 @@ export async function openOrUpdatePr(ctx: ExecContext, action: OpenOrUpdatePrAct
     links: await linksOf(ctx, env),
   });
   const roots = [ctx.paths.storyDir(action.storyKey), ctx.paths.workDir, homedir(), ctx.paths.checkoutsDir, env.checkoutDir];
+  // The check reads the text before the mask, because the mask can change a part of a path.
   const finding = findLocalPath(text.title, body, roots);
   if (finding !== undefined) throw new OrchError('permanent', localPathError(finding), { system: 'code-host' });
   if (action.text !== undefined) await savePrText(env.subTaskDir, action.text);
   await saveDelivery(env.subTaskDir, (old) => ({ ...old, warnings }));
   const info = await env.host.repoInfo(env.repo);
+  const published = { title: publicText(ctx, text.title), body: publicText(ctx, body) };
   const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'code-host', target: branch, action: 'open-or-update-pr', idempotencyKey: action.idempotencyKey };
   const number = await externalWrite(ctx, event, async () => {
     const existing = await env.host.findPullRequest(env.repo, branch);
-    if (existing === undefined) return (await env.host.openDraftPullRequest(env.repo, { title: text.title, body, head: branch, base: info.defaultBranch })).number;
-    await env.host.updatePullRequest(env.repo, existing.number, { title: text.title, body });
+    if (existing === undefined) return (await env.host.openDraftPullRequest(env.repo, { ...published, head: branch, base: info.defaultBranch })).number;
+    await env.host.updatePullRequest(env.repo, existing.number, published);
     return existing.number;
   });
   const pr = await env.host.readPullRequest(env.repo, number);

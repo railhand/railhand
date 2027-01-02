@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mask, Masker, maskValue } from '../../src/log/mask.ts';
+import { emailsIn, mask, Masker, maskValue } from '../../src/log/mask.ts';
 
 test('TC-814 mask replaces secrets, token formats, Bearer values and emails', () => {
   const secret = 'S3cr3t-value-42';
@@ -92,4 +92,12 @@ test('TC-814 mask stays fast on a long line that looks like many starts of a tok
     // A pattern with quadratic time needs minutes here, a linear one far under 1 s.
     assert.ok(performance.now() - started < 10_000, `the mask took too long for ${piece}`);
   }
+});
+
+test('TC-1234 an e-mail address of the keep list stays, and a token or a secret never does (AC-313.6)', () => {
+  const keep = new Set(['test@test.com', 'key@yourcompany.example']);
+  const masker = new Masker();
+  masker.register('key@yourcompany.example');
+  assert.equal(masker.mask('TEST@test.com, jdoe@test.com, key@yourcompany.example', keep), 'TEST@test.com, j***@test.com, ***');
+  assert.deepEqual(emailsIn('a Test@test.com, b <jdoe@yourcompany.example>. c@d and @octocat'), ['test@test.com', 'jdoe@yourcompany.example']);
 });
