@@ -101,7 +101,7 @@ The source clone is separate from the part checkouts. The plan prompts read it, 
 
 ## Best practices
 
-`syncBestPractices` in `bp-sync.ts` takes the technologies of `profile.md` (at most `bestPractices.maxTechnologies`). It reads the matching files from the `BestPracticesProvider` and merges them into `best-practices/<technology>.md`. A file older than `bestPractices.maxAge` and a missing file of a version line give a warning for the PR report. The command `best-practices update` refreshes the library with an agent that can search the web. It runs only in the mode `local`, outside any story.
+`syncBestPractices` in `bp-sync.ts` takes the technologies of `profile.md` (at most `bestPractices.maxTechnologies`). It reads the matching files from the `BestPracticesProvider` and merges them into `best-practices/<technology>.md`. A file older than `bestPractices.maxAge` and a missing file of a version line give a warning for the PR report. The command `best-practices update` refreshes the library with an agent that can search the web. It reads the files without the override rules of the provider (`readWithoutOverrides`). It runs only in the mode `local`, outside any story.
 
 ## The commands
 

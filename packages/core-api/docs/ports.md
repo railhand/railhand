@@ -176,6 +176,7 @@ These ports serve the web page, the prompts, the best practices and the coverage
 | `BestPracticesProvider.writable` | Optional. `false` means that `best-practices update` stops before the agent run. Without it the provider counts as writable. |
 | `BestPracticesProvider.list()` | Lists the `LibraryFileRef` values of the library. |
 | `BestPracticesProvider.read(ref)` | Reads one file, or returns `undefined`. |
+| `BestPracticesProvider.readWithoutOverrides(ref)` | Optional. Reads one file as the library holds it, without local override rules. `best-practices update` uses it. A provider whose `read` changes the stored text must have it. Without it `update` uses `read`. |
 | `BestPracticesProvider.write(ref, content)` | Writes one file. Call it only when the provider is writable. |
 | `CoverageReader.format` | The name of the report format, for example `jacoco`. |
 | `CoverageReader.read(reportPath)` | Reads a report into a `CoverageModel`. |

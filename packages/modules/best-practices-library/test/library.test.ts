@@ -211,3 +211,17 @@ test('TC-1401 list gives the date of a file with a BOM or with spaces after ---'
   const library = await makeProvider({ dir });
   assert.deepEqual((await library.list()).map((ref) => ref.updated), ['2026-10-02', '2026-10-03']);
 });
+
+test('TC-1410 readWithoutOverrides gives the library file as it is, and read still applies the override', async (t) => {
+  const dir = await tempDir(t);
+  const overrideDir = await tempDir(t);
+  await writeTree(dir, { 'kotlin/common.md': libraryFile('2026-10-02', COMMON_BODY) });
+  await writeTree(overrideDir, { 'kotlin/common.md': '### BP-KOTLIN-003 Prefer data classes\nOVERRIDE text.\n' });
+  const library = await makeProvider({ dir, overrideDir });
+  const ref = { technology: 'kotlin', file: 'common.md' };
+  assert.equal(await library.readWithoutOverrides(ref), libraryFile('2026-10-02', COMMON_BODY));
+  assert.match((await library.read(ref)) ?? '', /OVERRIDE text\./);
+  assert.equal(await library.readWithoutOverrides({ technology: 'kotlin', file: 'none.md' }), undefined);
+  const error = await expectOrchError(() => library.readWithoutOverrides({ technology: '..', file: 'x.md' }));
+  assert.equal(error.kind, 'permanent');
+});

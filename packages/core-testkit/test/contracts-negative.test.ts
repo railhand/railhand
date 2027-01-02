@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { test } from 'node:test';
-import type { AgentRunStatus, IssueTracker, QuestionRound, RepoLocator, StoryRecord, SubTaskInput, SubTaskRef, TrackerMessage } from '@railhand/core-api';
+import type { AgentRunStatus, BestPracticesProvider, IssueTracker, QuestionRound, RepoLocator, StoryRecord, SubTaskInput, SubTaskRef, TrackerMessage } from '@railhand/core-api';
 import {
   FakeCodeHost,
   FakeIssueTracker,
@@ -18,8 +18,9 @@ import {
   agentRunnerContractCases,
   type AgentRunnerSubject,
   coverageReaderContractCases,
+  bestPracticesContractCases,
 } from '../src/index.ts';
-import { stubModule } from './stubs.ts';
+import { stubBestPractices, stubModule } from './stubs.ts';
 
 function find<T>(cases: ContractCase<T>[], part: string): ContractCase<T> {
   const found = cases.find((entry) => entry.name.includes(part));
@@ -213,4 +214,11 @@ test('TC-902 a tracker that adds the same link again fails the contract', async 
 test('TC-902 a coverage reader that reads no files fails the contract', async () => {
   const read = find(coverageReaderContractCases({ reportPath: 'report.xml' }), 'read gives a model');
   await assert.rejects(runContractCase(() => ({ format: 'none', read: () => Promise.resolve({ files: [] }) }), read), /no file/);
+});
+
+test('TC-1413 a readWithoutOverrides with a wrong result fails the best-practices contract', async () => {
+  const broken = (): BestPracticesProvider => ({ ...stubBestPractices(true), readWithoutOverrides: () => Promise.resolve('other text') });
+  const cases = bestPracticesContractCases();
+  await assert.rejects(runContractCase(broken, find(cases, 'unknown file')), /'other text'/);
+  await assert.rejects(runContractCase(broken, find(cases, 'write then read')), /'other text'/);
 });

@@ -71,12 +71,17 @@ export class LibraryProvider implements BestPracticesProvider {
   }
 
   async read(ref: LibraryFileRef): Promise<string | undefined> {
-    this.assertSafe(ref);
-    const text = await this.readText(refPath(this.root(), ref));
+    const text = await this.readWithoutOverrides(ref);
     const overrideDir = this.config.overrideDir;
     if (text === undefined || overrideDir === undefined) return text;
     const override = await this.readText(refPath(this.ctx.paths.expand(overrideDir), ref));
     return override === undefined ? text : applyOverride(text, override);
+  }
+
+  /** The file of the used source as it is stored. The override folder is not looked at (AC-1401.4). */
+  async readWithoutOverrides(ref: LibraryFileRef): Promise<string | undefined> {
+    this.assertSafe(ref);
+    return this.readText(refPath(this.root(), ref));
   }
 
   async write(ref: LibraryFileRef, content: string): Promise<void> {

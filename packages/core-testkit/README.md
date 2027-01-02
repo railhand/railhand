@@ -215,7 +215,7 @@ Paths are relative to the folder of the scenario file. A run takes the next step
 
 ### Contract tests (FR-901)
 
-Each port has `describe<Port>Contract(name, factory, options?)`, which registers `node:test` tests. The factory is called once for each test, so each test gets a fresh adapter. The lists of cases of seven contracts are public: `issueTrackerContractCases()`, `stateStoreContractCases()`, `codeHostContractCases(options)`, `moduleProviderContractCases(options)`, `repoLocatorContractCases(options?)`, `agentRunnerContractCases(options?)` and `coverageReaderContractCases(options)`. Each gives a list of `{ name, run(subject) }`. `runContractCase(factory, case)` runs one case. A test can use them to check that a broken adapter fails (TC-902, TC-903). The other contracts have no public list.
+Each port has `describe<Port>Contract(name, factory, options?)`, which registers `node:test` tests. The factory is called once for each test, so each test gets a fresh adapter. The lists of cases of eight contracts are public: `issueTrackerContractCases()`, `stateStoreContractCases()`, `codeHostContractCases(options)`, `moduleProviderContractCases(options)`, `repoLocatorContractCases(options?)`, `agentRunnerContractCases(options?)`, `coverageReaderContractCases(options)` and `bestPracticesContractCases(options?)`. Each gives a list of `{ name, run(subject) }`. `runContractCase(factory, case)` runs one case. A test can use them to check that a broken adapter fails (TC-902, TC-903). The other contracts have no public list.
 
 | Function | Factory gives | Options | What it checks |
 |---|---|---|---|
@@ -230,7 +230,7 @@ Each port has `describe<Port>Contract(name, factory, options?)`, which registers
 | `describeWebUiContract` | `WebUi` | none | `start` gives an http URL, `stop` can be called (the URL is not called) |
 | `describeAuthProviderContract` | `AuthProvider` | none | kind, step fits kind, `complete` for `none`, refusal of wrong data for the other kinds |
 | `describePromptStoreContract` | `PromptStore` | `promptId?`, `roleId?`, `skillName?` | unknown names fail with `OrchError`, known names have valid fields |
-| `describeBestPracticesProviderContract` | `BestPracticesProvider` | `writable?` (default true) | list, unknown read, write then read, or refusal when read only |
+| `describeBestPracticesProviderContract` | `BestPracticesProvider` | `writable?` (default true) | list, unknown read, write then read, or refusal when read only, and the same reads for `readWithoutOverrides` when the provider has it |
 | `describeCoverageReaderContract` | `CoverageReader` | `reportPath` (a path, required) | model has at least one file and passes `CoverageModelSchema`, `/` separators, missing report is an `OrchError` |
 | `describeModuleProviderContract` | the default export of the module | `packageDir` (required), `validConfig?` | `ModuleProviderSchema`, `ManifestSchema`, manifest ID equals provider ID, `configSchema` rejects an unknown key, `zod` major version equals the core one |
 

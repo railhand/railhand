@@ -285,3 +285,43 @@ test('TC-546 update without --version takes the line with the highest number, an
   assert.match(io.errors.join('\n'), /Usage: railhand best-practices update <technology> \[--version <line>\] \| --all/);
   assert.equal(rig.units.count('update'), 1);
 });
+
+/** A provider with override rules: `read` gives the text with the override, `readWithoutOverrides` gives the stored text. */
+class Overridden extends Writable {
+  override async read(ref: LibraryFileRef): Promise<string | undefined> {
+    const stored = await this.readWithoutOverrides(ref);
+    return stored?.replaceAll('Shared text.', 'OVERRIDE text.');
+  }
+
+  readWithoutOverrides(ref: LibraryFileRef): Promise<string | undefined> {
+    return super.read(ref);
+  }
+}
+
+/** Runs `update kotlin` with the given provider and gives the texts that the agent got. */
+async function textsForTheAgent(t: Parameters<typeof makeRig>[0], provider: Writable): Promise<string[]> {
+  const rig = await makeRig(t);
+  provider.files.set('kotlin/index.md', `${kotlinIndex(['2.3'])}### BP-KOTLIN-900 In the index\nShared text.\n`);
+  provider.files.set('kotlin/common.md', libraryFile('2026-10-01', '### BP-KOTLIN-001 A rule\nShared text.\n'));
+  provider.files.set('kotlin/2.3.md', libraryFile('2026-10-01', '### BP-KOTLIN-2.3-001 A rule\nShared text.\n'));
+  assert.equal(await bestPracticesCommand(['update', 'kotlin'], depsOf(rig, { provider }), output()), 0);
+  const call = rig.units.calls.find((entry) => entry.unit === 'update')?.call;
+  assert.ok(call);
+  assert.equal(call.variables.versionLine, '2.3');
+  return [...(call.contextFiles ?? []).map((file) => file.content ?? ''), call.variables.currentFile ?? ''];
+}
+
+test('TC-1411 update gives the agent the library files without the override rules', async (t) => {
+  const texts = await textsForTheAgent(t, new Overridden());
+  assert.equal(texts.length, 3);
+  for (const text of texts) {
+    assert.match(text, /Shared text\./);
+    assert.doesNotMatch(text, /OVERRIDE/);
+  }
+});
+
+test('TC-1412 update reads with read when the provider has no readWithoutOverrides', async (t) => {
+  const texts = await textsForTheAgent(t, new Writable());
+  assert.equal(texts.length, 3);
+  for (const text of texts) assert.match(text, /Shared text\./);
+});

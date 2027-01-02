@@ -4,9 +4,9 @@ Use this page to learn how the module `best-practices-library` finds, reads and 
 
 ## Main flow
 
-The engine owns the work. The module only answers three calls of the port `BestPracticesProvider`: `list`, `read` and `write`. The module also has a check for `railhand doctor`.
+The engine owns the work. The module only answers the calls of the port `BestPracticesProvider`: `list`, `read`, `readWithoutOverrides` and `write`. The module also has a check for `railhand doctor`.
 
-Figure: the path of a `read` call. A `write` call uses only the folder `dir` and has no override step.
+Figure: the path of a `read` call. A `readWithoutOverrides` call stops before the override step. A `write` call uses only the folder `dir` and has no override step.
 
 ```mermaid
 flowchart TB
@@ -52,6 +52,8 @@ A file without a front matter, or with a YAML error, is still listed. It has no 
 
 `read` returns the text of one file, or `undefined` when the file is missing. When `overrideDir` is set and has the same file, the module replaces rules in the text. The replaced rules are in the returned text. The file on the disk does not change. The override file is used only when the library file exists.
 
+`readWithoutOverrides` returns the file of the source folder as it is on the disk. It never looks at `overrideDir`. The command `best-practices update` uses it.
+
 ### Write a file
 
 `write` saves the text into `<dir>/<technology>/<file>.md`. It works only in `local` mode with `dir` set. In every other case it throws a `permanent` error with the text `best-practices source is read only`. The pack is never written, also when the folder of the pack allows it.
@@ -67,7 +69,7 @@ The core commands call these functions. The module does not know about them.
 | Command | What it calls | What it does |
 |---|---|---|
 | `railhand best-practices status` | `list`, `read` | Prints the age of the files of each technology of your repositories. It writes nothing. |
-| `railhand best-practices update <technology>` | `list`, `read`, `write` | Starts an agent run with web search for one technology. It writes the new files into `dir`. |
+| `railhand best-practices update <technology>` | `list`, `readWithoutOverrides`, `write` | Starts an agent run with web search for one technology. It writes the new files into `dir`. |
 | The knowledge step | `list`, `read` | Merges `common.md` and the file of the version line into the knowledge of a repository. |
 
 Warning: `railhand best-practices update` starts a real agent run, so it can cost money. Before it starts the run, the core asks the provider if it can write (`writable`). With no `dir`, or in a mode other than `local`, the command stops at once with exit code 2 and the text `The best-practices source is read only, so it cannot be updated. Set bestPracticesLibrary.dir to a folder that can be written`. No run starts. See [Troubleshooting](troubleshooting.md#common-problems).
@@ -75,7 +77,7 @@ Warning: `railhand best-practices update` starts a real agent run, so it can cos
 What `update` does, step by step:
 
 1. The command stops with exit code 2 when the mode is not `local`, the agent has no web search, no provider is set or the source is read only.
-2. It reads `index.md`, `common.md` and the file of the version line through the module. So the text that the agent sees has your override rules.
+2. It reads `index.md`, `common.md` and the file of the version line with `readWithoutOverrides`. So the agent does not see your override rules, and they are not written into the library.
 3. The agent returns new file texts. The command checks each file, and it writes nothing when one file fails.
 4. It writes each file with `write`.
 5. It prints `Written: <technology>/<file>.md` for each file. When `dir` is a Git repository, it also prints `git diff -- .` of the folder. A new file that Git does not track is not in that diff.

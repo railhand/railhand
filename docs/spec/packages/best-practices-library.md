@@ -25,6 +25,9 @@ Lists, reads and writes best-practices library files. It never merges and never 
 - AC-1401.1 WHEN `bestPracticesLibrary.dir` is not set, and always in `github-actions` and `service` mode, THE provider SHALL read the files of the installed pack package `bestPracticesLibrary.pack` (default `@railhand/best-practices`), resolved with `import.meta.resolve`.
 - AC-1401.2 WHERE `bestPracticesLibrary.dir` is set in local mode THE provider SHALL read that folder instead of the pack and SHALL be writable.
 - AC-1401.3 WHERE `bestPracticesLibrary.overrideDir` is set THE provider SHALL return, for a rule ID that exists in the override file and in the library file, the override rule (matched by the `### <RULE-ID>` heading). A rule block ends before the next heading of level 1 to 3 outside a code fence. A byte order mark at the start of the override file is ignored. A rule that exists only in the override file SHALL NOT be added.
+- AC-1401.4 THE provider SHALL have the port method `readWithoutOverrides(ref)`. It SHALL give the file of the used source (`dir` or the pack) as it is stored, with no rule of `overrideDir`, `undefined` for a missing file, and it SHALL refuse the names of AC-1402.5. The port method is optional, so `coreApi` stays 1. A provider whose `read` changes the stored text SHALL have it.
+- AC-1401.5 `railhand best-practices update` SHALL read each library file (`index.md`, `common.md` and the file of the version line) with `readWithoutOverrides`, and with `read` for a provider without it. So the agent does not get the override rules and they are not written into the library. The knowledge step and `best-practices status` SHALL keep to `read`.
+- AC-1401.6 WHERE a provider has `readWithoutOverrides`, THE `BestPracticesProvider` contract tests SHALL check that it gives `undefined` for an unknown file and, for a writable provider, the last written text.
 
 #### FR-1402 Operations
 - AC-1402.1 `list()` SHALL return one entry per `<technology>/<file>.md` with the `updated` date of its front matter.
@@ -46,10 +49,14 @@ Config block `bestPracticesLibrary`: `pack`, `dir` (optional), `overrideDir` (op
 | TC-1403 | AC-1401.3 | override file with `### BP-KOTLIN-003` changed text, a heading in a code fence, a byte order mark | `read(kotlin/common.md)` | rule 003 has the override text, other rules unchanged |
 | TC-1404 | AC-1402.3 | `dir: /missing`, a `dir` that is a file, a pack that cannot be resolved, and an `overrideDir` that is not a folder | `check()` | fails with the path or the pack name. The override folder gives a warning |
 | TC-1405 | AC-1402.1, AC-1402.2 | the provider | `describeBestPracticesProviderContract` | pass |
+| TC-1410 | AC-1401.4 | `dir` and an override file for `kotlin/common.md`, a missing file, a bad reference | `readWithoutOverrides()`, `read()` | the stored text without the override, while `read` has it. `undefined`, and kind `permanent` |
+| TC-1411 | AC-1401.5 | a provider whose `read` adds override rules to `index.md`, `common.md` and the line file | `best-practices update` (in core-engine) | no text that the agent gets has an override rule |
+| TC-1412 | AC-1401.5 | a provider without `readWithoutOverrides` | `best-practices update` (in core-engine) | the agent gets the text of `read` |
+| TC-1413 | AC-1401.6 | a provider whose `readWithoutOverrides` gives a wrong text | the contract cases (in core-testkit) | they fail |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
-| FR-1401 | TC-1401 to TC-1403 | T-15 |
+| FR-1401 | TC-1401 to TC-1403, TC-1410 to TC-1413 | T-15 |
 | FR-1402 | TC-1401, TC-1402, TC-1404, TC-1405 (T-15), TC-521 (T-09, T-60, in core-engine) | T-15 |

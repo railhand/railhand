@@ -11,7 +11,7 @@ Module for `railhand` that lists, reads and writes the best-practices library fi
 - Lists the library files by technology and file name, with the `updated` date from the front matter.
 - Reads a file and writes it back (writing works only in `local` mode with `dir` set).
 - Reads the files from the installed `@railhand/best-practices` pack, or from a folder that you choose.
-- Replaces single rules of the library with your own rules from an override folder, matched by rule ID.
+- Replaces single rules of the library with your own rules from an override folder, matched by rule ID. `best-practices update` reads the library without these rules, so they are not written into it.
 - Refuses any file name that could leave the library folder.
 - Never merges files and never starts an agent. The core does that.
 
@@ -149,6 +149,8 @@ const provider = instance.adapters[0]?.adapter; // BestPracticesProvider, id "li
 
 const files = await provider.list(); // [{ technology: 'kotlin', file: 'common.md', updated: '2026-10-02' }, ...]
 const text = await provider.read({ technology: 'kotlin', file: 'common.md' });
+// The file as it is stored, without the rules of overrideDir:
+const stored = await provider.readWithoutOverrides?.({ technology: 'kotlin', file: 'common.md' });
 await provider.write({ technology: 'kotlin', file: 'common.md' }, newText); // only with dir in local mode
 ```
 

@@ -177,6 +177,7 @@ interface BestPracticesProvider {
   readonly writable?: boolean;                         // false: update stops before the agent run (AC-1402.4). Missing means writable
   list(): Promise<LibraryFileRef[]>;                   // technology, file (index, common, version line), updated
   read(ref: LibraryFileRef): Promise<string | undefined>;
+  readWithoutOverrides?(ref: LibraryFileRef): Promise<string | undefined>; // the stored text, for update (AC-1401.5)
   write(ref: LibraryFileRef, content: string): Promise<void>; // only when the provider is writable
 }
 interface CoverageReader { readonly format: string; read(reportPath: string): Promise<CoverageModel> }

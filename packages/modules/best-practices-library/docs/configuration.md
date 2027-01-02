@@ -83,7 +83,7 @@ The module has no credential. The folders hold only rules, and the module reads 
 
 ## Full example
 
-This config uses all three keys. The module reads and writes the folder `dir`. Rules from `overrideDir` replace rules of the same ID when a file is read. The core keys make the age limit shorter and allow eight technologies for each repository.
+This config uses all three keys. The module reads and writes the folder `dir`. Rules from `overrideDir` replace rules of the same ID when a file is read. The command `best-practices update` reads without them, so they are not written into `dir`. The core keys make the age limit shorter and allow eight technologies for each repository.
 
 ```yaml
 # example-config
