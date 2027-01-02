@@ -77,7 +77,13 @@ async function request(url: string, init: HttpInit | undefined, deps: HttpDeps):
     throw networkError(error, url, deps);
   }
   if (response.ok) return response;
-  throw errorFromHttp(response.status, response.headers, deps.clock.now(), { system: deps.system, message: `HTTP ${String(response.status)} from ${safeUrl(url, deps)}` });
+  // As the core does: the error of a 403 has the start of the answer text.
+  const details = response.status === 403 ? { responseText: deps.mask(await response.text().catch(() => '')).slice(0, 500) } : undefined;
+  throw errorFromHttp(response.status, response.headers, deps.clock.now(), {
+    system: deps.system,
+    message: `HTTP ${String(response.status)} from ${safeUrl(url, deps)}`,
+    ...(details === undefined ? {} : { details }),
+  });
 }
 
 /** `ctx.http.json`: an answer that is not JSON is a `permanent` error, as in the core. */

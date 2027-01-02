@@ -107,7 +107,7 @@ interface IssueTracker {
   findStarts(): Promise<StartRequest[]>;                       // read only: inbox files, label railhand. local mode: only the stories of the person, also listChanged and listActive (AC-302.4)
   acceptStart(req: StartRequest): Promise<string>;             // the write that takes a start (markdown: move the file, give a key). Returns the key. req.explicit: a person added it by name (AC-302.7)
   listChanged(sinceIso: string | undefined): Promise<string[]>; // keys of tracked stories that changed
-  readIssue(key: string): Promise<Issue>;                       // text, comments, links, attachments, type, status, priority 1..5, reporter, assignee
+  readIssue(key: string): Promise<Issue>;                       // text, comments, links, attachments, type, status, priority 1..5, reporter, assignee, repository?
   readSignals(key: string, expected: ExpectedStatus): Promise<Signal[]>; // needs-refinement, answered, approved, changes-requested, resume, cancel, final, pause (AC-1804.1)
   setStatus(key: string, target: StoryState | PartState): Promise<ExpectedStatus>;
   postMessage(key: string, message: TrackerMessage): Promise<{ id: string }>; // idempotent by message.marker
@@ -189,7 +189,7 @@ interface LeadAdvisor { readonly id: string; advise(incident: Incident, signal: 
 
 `AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`, `onToolState?(running)` (true while a tool of the agent runs, AC-602.1), `localModel?` (the local server, set only for a run of a local role, section 3.12, D-93, D-101).
 `AgentRunOutcome`: `status` (`completed`, `failed`, `stalled`, `timeout`, `waiting-for-input`, `crashed`), `sessionId?`, `costUsd?`, `turns?`, `usage?` (`AgentUsage`: `inputTokens`, `outputTokens`, `cacheReadTokens?`, `cacheWriteTokens?`, FR-112), `logFile`, `message?`. The engine reads `result.json` itself.
-`Notification`: `kind` (`questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing`, `reminder`, `breaker`, `process-crash`), `storyKey?`, `projectKey?`, `title`, `action` (what to do), `where` (path or URL), `report?`, `recipients: TrackerUser[]`.
+`Notification`: `kind` (`questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing`, `reminder`, `breaker`, `process-crash`), `storyKey?`, `projectKey?`, `part?` (the number of the part, left out for the whole story), `title`, `action` (what to do), `where` (path or URL), `report?`, `recipients: TrackerUser[]`.
 
 ### 3.3 Manifest and module provider
 

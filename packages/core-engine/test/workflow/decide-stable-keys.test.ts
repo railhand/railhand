@@ -45,3 +45,11 @@ test('the pull request update, thread reply and part state keys do not depend on
   assert.equal(must(first, 'reply-thread').idempotencyKey, must(second, 'reply-thread').idempotencyKey);
   assert.equal(must(first, 'set-part-state').idempotencyKey, must(second, 'set-part-state').idempotencyKey);
 });
+
+test('TC-2012 the notifications of a part name the part', () => {
+  const limit = cfg.limits.maxFixRounds;
+  const counters = { gateRounds: 0, ciRounds: 0, botRounds: 0, rebaseRounds: limit, replans: 0 };
+  const record = storyWith('IMPLEMENTING', [part(1, 'REBASING', { stateBefore: 'PR_REVIEW', counters })]);
+  const blocked = must(decide(record, obsWith({}, { outcomes: [partRebase(1, ['src/a.kt'], 1)] }), cfg, NOW), 'notify');
+  assert.deepEqual([blocked.notification.kind, blocked.notification.part], ['blocked', 1]);
+});

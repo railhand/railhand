@@ -71,9 +71,22 @@ export async function isFile(path: string): Promise<boolean> {
   return stat(path).then((entry) => entry.isFile(), () => false);
 }
 
+/**
+ * The repository and the pull request that an issue names, for a start request that is made from the issue. Without them
+ * the first record of the story would lose what its story file says (AC-1102.49).
+ */
+export function storyTargets(issue: Issue): Pick<StartRequest, 'repository' | 'pullRequestUrl'> {
+  // The tracker gives the pull request of a story file as a link, for example a `pr-fix` story of `markdown`.
+  const pullRequestUrl = issue.links.find((link) => link.relation === 'pull request')?.url;
+  return {
+    ...(issue.repository === undefined ? {} : { repository: issue.repository }),
+    ...(pullRequestUrl === undefined ? {} : { pullRequestUrl }),
+  };
+}
+
 /** The start request of a key that a person names. Without an owner the reporter of the issue is the owner. */
 function startRequestOf(issue: Issue, owner: string | undefined): StartRequest {
-  return { ref: issue.key, key: issue.key, title: issue.title, kind: issue.kind, owner: owner ?? issue.reporter?.id ?? 'unknown', priority: issue.priority, explicit: true };
+  return { ref: issue.key, key: issue.key, title: issue.title, kind: issue.kind, owner: owner ?? issue.reporter?.id ?? 'unknown', priority: issue.priority, explicit: true, ...storyTargets(issue) };
 }
 
 /**

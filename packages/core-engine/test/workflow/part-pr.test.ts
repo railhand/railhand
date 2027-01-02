@@ -195,6 +195,12 @@ test('TC-330 passed checks and a finished bot review make the part ready for peo
   assert.equal(must(actions, 'notify').notification.kind, 'pr-ready');
 });
 
+test('TC-2012 the notice that a part is ready for review names the part', () => {
+  const review = { id: 'r1', author: 'copilot', submittedAt: '2026-10-28T09:10:00Z', state: 'COMMENTED', body: '' };
+  const actions = decide(record(), obsWith(facts({ botReview: review })), cfg, at(20));
+  assert.equal(must(actions, 'notify').notification.part, 1);
+});
+
 test('TC-330 a merged pull request is DONE and a closed one blocks the part', () => {
   const merged = decide(record('HUMAN_REVIEW'), obsWith(facts({ pr: pullRequest({ state: 'closed', merged: true }) })), cfg, at(20));
   assert.equal(must(merged, 'set-part-state').to, 'DONE');

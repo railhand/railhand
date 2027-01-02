@@ -23,6 +23,14 @@ interface Required {
   strict: boolean;
 }
 
+/**
+ * GitHub can refuse a request for a secondary rate limit with a 403 that has no `Retry-After` and still has requests left.
+ * `ctx.http` cannot see that it is a rate limit, and only the text of the answer says so.
+ */
+const SECONDARY_LIMIT = /secondary rate limit|abuse detection/i;
+/** GitHub asks for a wait of at least one minute when it names no time. */
+const SECONDARY_LIMIT_WAIT_MS = 60_000;
+
 /** Removes user and password from a URL. */
 function withoutCredentials(url: string): string {
   try {
@@ -35,6 +43,25 @@ function withoutCredentials(url: string): string {
   }
 }
 
+/**
+ * The answer for a failed read of the protection or of the rules (AC-1203.1). A 404, and a 403 that is not a rate limit,
+ * mean no required checks. Every other failure is thrown, because an empty list would let a pull request pass too early.
+ */
+function noRequiredChecks(client: GithubClient, error: unknown, warning: string, branch: string): Required {
+  const none: Required = { checks: [], strict: false };
+  const status = client.statusOf(error);
+  if (status === 404) return none;
+  // A 403 with a wait time in the headers is already `transient`.
+  if (status !== 403 || !client.ctx.isOrchError(error) || error.kind === 'transient') throw error;
+  const text = error.details?.responseText;
+  if (typeof text === 'string' && SECONDARY_LIMIT.test(text)) {
+    const limited = client.ctx.error('transient', 'GitHub refused the request because of a secondary rate limit.');
+    throw Object.assign(limited, { retryAfterMs: SECONDARY_LIMIT_WAIT_MS });
+  }
+  client.ctx.logger.warn(warning, { branch });
+  return none;
+}
+
 /** Reads the branch protection. A missing or hidden protection gives no required checks. */
 async function fromProtection(client: GithubClient, repo: RepoRef, branch: string): Promise<Required> {
   const path = `${repoPath(repo)}/branches/${encodeURIComponent(branch)}/protection`;
@@ -44,14 +71,7 @@ async function fromProtection(client: GithubClient, repo: RepoRef, branch: strin
     const names = [...(required?.contexts ?? []), ...(required?.checks ?? []).map((check) => check.context)];
     return { checks: names, strict: required?.strict === true };
   } catch (error) {
-    const status = client.statusOf(error);
-    if (status === 404) return { checks: [], strict: false };
-    const transient = client.ctx.isOrchError(error) && error.kind === 'transient';
-    if (status === 403 && !transient) {
-      client.ctx.logger.warn('Cannot read the branch protection (admin rights are needed). Required checks may be incomplete.', { branch });
-      return { checks: [], strict: false };
-    }
-    throw error;
+    return noRequiredChecks(client, error, 'Cannot read the branch protection (admin rights are needed). Required checks may be incomplete.', branch);
   }
 }
 
@@ -68,15 +88,8 @@ async function fromRules(client: GithubClient, repo: RepoRef, branch: string): P
     }
     return { checks, strict };
   } catch (error) {
-    const status = client.statusOf(error);
-    if (status === 404) return { checks: [], strict: false };
-    const transient = client.ctx.isOrchError(error) && error.kind === 'transient';
     // Private repos without GitHub Pro, or tokens without Administration, answer 403 here.
-    if (status === 403 && !transient) {
-      client.ctx.logger.warn('Cannot read the branch rules. Required checks may be incomplete.', { branch });
-      return { checks: [], strict: false };
-    }
-    throw error;
+    return noRequiredChecks(client, error, 'Cannot read the branch rules. Required checks may be incomplete.', branch);
   }
 }
 

@@ -116,6 +116,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 #### FR-812 Module context
 - AC-812.1 `createModuleContext(moduleId, deps)` SHALL give each module its `ModuleContext` (FR-108) with a logger that masks (FR-804), a `dataDir` that it creates at `<workDir>/modules/<id>/`, `records.parseStoryRecord`, `isOrchError`, `fs.writeFileAtomic` and `mask` (AC-804.5).
 - AC-812.2 `ctx.http.json`, `ctx.http.text` and `ctx.http.request` SHALL use `fetch` with a 30 s timeout (or `init.timeoutMs`), map errors with `errorFromHttp`, retry `transient` errors at most 3 times with waits of `retryAfterMs` or 1 s, 2 s, 4 s, and then throw the `OrchError`. WHEN `retryAfterMs` is more than 60 s THE call SHALL NOT wait and retry, it SHALL throw the `OrchError` at once with the full `retryAfterMs`, so a rate limit does not hold a tick and the Team Lead waits (AC-702.1). WHERE `init.retries` is set THE number of retries SHALL be `init.retries`, and `0` SHALL send the request once. The body of a good answer is read inside the call, so a broken body is `transient`. An answer of `json` that is not JSON is `permanent`.
+- AC-812.49 WHEN the answer has the status 403, THE `OrchError` of `ctx.http` SHALL have the first 500 characters of the answer text in `details.responseText`, with secrets masked before the cut. A module reads there a rate limit that only the text names. Other statuses give no answer text.
 - AC-812.3 `ctx.secrets.get('NAME')` SHALL read the environment variable, and `ctx.secrets.get('keychain:<entry>')` SHALL run `security find-generic-password -w -s <entry>` on macOS and `secret-tool lookup service <entry>` on Linux. On Windows a `*Keychain` key SHALL fail the start with "keychain not supported on Windows, use an environment variable".
 - AC-812.4 WHEN a module calls `ctx.exec` without `options.env`, THE context SHALL give the program only the variables of the sandbox allowlist (AC-606.1, for example `PATH` and `HOME`) that the orchestrator has, so a program that starts with `#!/usr/bin/env node` can run and no secret reaches it. WHEN the module gives `options.env`, THE context SHALL use it as it is and add nothing.
 
@@ -320,6 +321,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-1233 | AC-804.8 | a registered secret with an `@` in the rule, the text and the fix of two findings | a review request runs to `REVIEWED` | the inline comment and the review body show `***` for the secret, and the hidden keys of the findings stay |
 | TC-1234 | AC-804.2, AC-313.6 | a list of email addresses to keep that also holds a registered secret | `mask`, and the reader of the addresses of a text | only a listed address that is not a secret stays, and the addresses are read in lower case |
 | TC-1235 | AC-804.8 | the composed engine, a registered secret, and a thread where a person wrote an email address | `reply-thread` with both values | the secret is `***` and the address stays |
+| TC-1229 | AC-812.49 | a 403 with a long text that has a secret, and a 404 | `ctx.http.text` of the core and of `testModuleContext` | the error of the 403 has 500 masked characters of the text, and the error of the 404 has no details |
 | TC-875 | AC-802.3 | a `BLOCKED` story and a second story with a ready unit, then a sub-task key as `--issue` | `resume <key> --issue <key>` and `cancel <key> --issue <key>` | only the named story changes, and the sub-task key gives exit 2, names the story and changes nothing |
 | TC-876 | AC-801.4 | a distribution folder with its own `version`, no distribution folder, a config file that does not exist, and `--version` or `-v` after a command | `main`, `bin.js`, `--help` | the version of the distribution, else the one of `core-engine`, exit 0 and no config error. After a command the word is refused with exit 2. `--help` names `--version` |
 | TC-877 | AC-801.2 | work that fails after `SIGINT` or `SIGTERM`, work that fails without a signal, and `doctor` with a local model server that never answers | the signal during the work and during the probe | exit code 130 or 1 and no error line, without a signal the error stays an error |
@@ -348,7 +350,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | FR-809 | TC-381 (T-11), TC-826 (T-11), TC-827, TC-831 (T-32), TC-845 | T-11, T-32 |
 | FR-810 | TC-828 | T-11 |
 | FR-811 | TC-829, TC-845 | T-11 |
-| FR-812 | TC-832, TC-833, TC-846 | T-04 |
+| FR-812 | TC-832, TC-833, TC-846, TC-1229 | T-04 |
 | FR-813 | TC-834, TC-840 (T-38), TC-847, TC-848 (T-83) | T-38, T-83 |
 | FR-814 | TC-835 (T-11), TC-2315 (T-79) | T-11, T-79 |
 | FR-815 | TC-841 to TC-844 | T-48 |

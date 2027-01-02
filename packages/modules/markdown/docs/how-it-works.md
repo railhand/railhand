@@ -46,7 +46,7 @@ The engine calls the adapters of the module. This section groups the methods of 
 
 The method `findStarts` reads each `.md` file of `inbox/`. It returns a start request for each valid file with `status: ready`. It writes nothing, so `run-once --list-due` and `run-once --dry-run` change no file. A file with a wrong front matter stays in `inbox/`, and the poll `listChanged` adds a line for it to `ATTENTION.md`.
 
-The method `acceptStart` takes one start request. It chooses the key (one more than the highest key in `stories/` and `archive/`), moves the file to `stories/<KEY>/story.md` and adds the key. When a request already has a key and the folder has a `story.md`, it returns the key and changes nothing. This helps after a crash.
+The method `acceptStart` takes one start request. It chooses the key (one more than the highest key in `stories/` and `archive/`), moves the file to `stories/<KEY>/story.md` and adds the key. When a request already has a key and the folder has a `story.md`, it returns the key and changes nothing. This helps after a crash. The engine then reads the story with `readIssue`, which gives its `repository` and `pullRequest`, so the first record keeps both.
 
 When the move of the file fails, the module removes the new folder again. A story folder without `story.md` and `state.json` can stay when the process stops at this moment. The poll and `BOARD.md` ignore such a folder.
 
@@ -96,9 +96,9 @@ The method `readReview` returns the decision and the comments. The comments are 
 
 ### Notifications
 
-The notifier `markdown-attention` adds a notification to `ATTENTION.md`. It accepts the kinds `questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing` and `reminder`. It ignores all other kinds, such as `breaker` and `process-crash`. A new item for the same story and kind replaces the old one.
+The notifier `markdown-attention` adds a notification to `ATTENTION.md`. It accepts the kinds `questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing` and `reminder`. It ignores all other kinds, such as `breaker` and `process-crash`. A new item for the same story, part and kind replaces the old one, so each part of a story has its own item. The heading of such an item names the part, for example `(part 2)`.
 
-An item ends when its story is `DONE` or `CANCELLED`, or after 14 days. It also ends when the story and its parts leave the state of the item. For example, the item of a blocked part ends after `resume`, and the item of a pull request ends after the merge.
+An item ends when its story is `DONE` or `CANCELLED`, or after 14 days. It also ends when the story and its parts leave the state of the item. An item of a part ends when that part leaves the state, also when another part is still in it. For example, the item of a blocked part ends after `resume`, and the item of a pull request ends after the merge.
 
 The state of an item is:
 

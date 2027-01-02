@@ -54,7 +54,7 @@ The module implements the `CodeHost` port. Each group below is a set of port met
 ### Reviewers and bot review
 
 - `requestReviewers` asks users and teams for a review. With no names in the call, it uses `reviewers` and `reviewerTeams` of the entry. The author of the pull request is removed from the users. With no name left, it makes no call, and GitHub uses CODEOWNERS.
-- `requestBotReview` asks the Copilot bot with REST. It reads the requested reviewers back and uses a GraphQL call when the bot is missing.
+- `requestBotReview` asks the Copilot bot with REST. It reads the requested reviewers back and uses a GraphQL call when the bot is missing. The bot is an account of the type `Bot` with the login `Copilot` or `copilot-pull-request-reviewer[bot]`.
 - `latestBotReview` returns the newest review of the bot after a given time.
 
 ### Checks
@@ -93,7 +93,7 @@ The engine writes the log lines of the module into its own log files. The engine
 ### Requests, retries and limits
 
 - Each call goes through `ctx.http` of the engine. It has a time limit of 30 seconds.
-- A transient error is retried up to 3 times, after 1, 2 and 4 seconds or after the time that GitHub names. Network errors, HTTP 408, 429 and 5xx are transient. A 403 with a `Retry-After` header or with `x-ratelimit-remaining: 0` is a rate limit and also transient.
+- A transient error is retried up to 3 times, after 1, 2 and 4 seconds or after the time that GitHub names. Network errors, HTTP 408, 429 and 5xx are transient. A 403 with a `Retry-After` header or with `x-ratelimit-remaining: 0` is a rate limit and also transient. For the branch protection and the rules, a 403 whose text says `secondary rate limit` or `abuse detection` is transient too, with a wait of 60 seconds.
 - A connection that breaks while the module reads an answer is also a transient error. The module does not send the request again. The engine repeats the step later.
 - GraphQL reports an error in an answer with HTTP 200. A rate limit there is transient and has the wait time of the headers. The text `Something went wrong` without an error type is a failure of the GitHub server, so it is transient too.
 - A wait of more than 60 seconds is not served inside the call. The error comes at once, and the Team Lead waits.

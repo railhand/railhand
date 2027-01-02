@@ -335,3 +335,26 @@ test('TC-832 a complete answer that is not JSON is permanent, and a body that al
   await assert.rejects(ctx.http.json(`${fake.url}/html`), { name: 'OrchError', kind: 'permanent', message: /is not valid JSON/ });
   assert.equal(fake.requestsTo('GET', '/html').length, 1);
 });
+
+test('TC-1229 the error of a 403 answer has the start of its text with secrets masked, and other errors have none', async (t) => {
+  t.after(blockExternalFetch());
+  const server = await startFakeHttp(
+    [
+      { method: 'GET', path: '/forbidden', status: 403, body: `secondary rate limit for s3cret-token ${'x'.repeat(600)}` },
+      { method: 'GET', path: '/missing', status: 404, body: 'Not Found' },
+    ],
+    t,
+  );
+  const r = await rig(t);
+  r.masker.register('s3cret-token');
+  const ctx = await createModuleContext('github', r.deps);
+  await assert.rejects(ctx.http.text(`${server.url}/forbidden`), (error: unknown) => {
+    assert.ok(error instanceof OrchError);
+    const text = error.details?.responseText;
+    assert.ok(typeof text === 'string');
+    assert.ok(text.startsWith('secondary rate limit for *** x'));
+    assert.equal(text.length, 500);
+    return true;
+  });
+  await assert.rejects(ctx.http.text(`${server.url}/missing`), (error: unknown) => error instanceof OrchError && error.details === undefined);
+});

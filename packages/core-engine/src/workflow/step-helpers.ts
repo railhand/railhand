@@ -41,10 +41,11 @@ export function ownerOf(ctx: StepContext): TrackerUser {
 }
 
 /** A notification action with an idempotency key. With `ownerOnly` the notice goes to the owner, otherwise to the reporter and the assignee. */
-export function notify(ctx: StepContext, kind: NotificationKind, key: string, input: Pick<NotifyInput, 'title' | 'action'> & Partial<Pick<NotifyInput, 'report' | 'whereRef' | 'where'>> & { ownerOnly?: boolean }): Action {
+export function notify(ctx: StepContext, kind: NotificationKind, key: string, input: Pick<NotifyInput, 'title' | 'action'> & Partial<Pick<NotifyInput, 'part' | 'report' | 'whereRef' | 'where'>> & { ownerOnly?: boolean }): Action {
   const notification: NotifyInput = {
     kind,
     storyKey: ctx.record.key,
+    ...(input.part === undefined ? {} : { part: input.part }),
     title: input.title,
     action: input.action,
     ...(input.where === undefined ? { whereRef: input.whereRef ?? 'story' } : { where: input.where }),

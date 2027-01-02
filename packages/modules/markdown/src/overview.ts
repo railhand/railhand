@@ -28,18 +28,23 @@ function waitsForReview(part: PartRecord): boolean {
   return part.removed !== true && (state === 'PR_REVIEW' || state === 'HUMAN_REVIEW');
 }
 
-/** True while the story or one of its parts is in the state that an item of this kind is about. */
-function isInStateOf(kind: string, record: StoryRecord): boolean {
-  switch (kind) {
+/**
+ * True while the story or one of its parts is in the state that an item of this kind is about. An item of a part looks
+ * at that part only, so it goes when its part moves on, also while another part is still in the state.
+ */
+function isInStateOf(item: AttentionItem, record: StoryRecord): boolean {
+  const parts = record.parts.filter((part) => item.part === undefined || part.number === item.part);
+  const story = item.part === undefined ? record.state : undefined;
+  switch (item.kind) {
     case 'questions':
       return record.state === 'NEEDS_REFINEMENT';
     case 'spec-review':
       return record.state === 'SPEC_REVIEW';
     case 'blocked':
-      return record.state === 'BLOCKED' || record.parts.some((part) => part.removed !== true && part.state === 'BLOCKED');
+      return story === 'BLOCKED' || parts.some((part) => part.removed !== true && part.state === 'BLOCKED');
     case 'pr-ready':
     case 'story-ready':
-      return record.state === 'HUMAN_REVIEW' || record.state === 'REVIEWED' || record.parts.some(waitsForReview);
+      return story === 'HUMAN_REVIEW' || story === 'REVIEWED' || parts.some(waitsForReview);
     default:
       return waitsForPerson(record.state);
   }
@@ -59,7 +64,7 @@ export function isItemDone(item: AttentionItem, summary: Summary | undefined, no
   const record = summary.record;
   if (record === undefined) return false;
   if (record.state === 'DONE' || record.state === 'CANCELLED') return true;
-  if (isInStateOf(item.kind, record)) return false;
+  if (isInStateOf(item, record)) return false;
   return item.confirmed === true || Date.parse(record.history.at(-1)?.time ?? item.created) > Date.parse(item.created);
 }
 
@@ -120,7 +125,10 @@ export class Overview implements OverviewWriter {
     for (const summary of summaries) {
       const open = this.env.attention.items.filter((item) => item.storyKey === summary.key);
       const items = open.length > 0 ? open : summary.record !== undefined && waitsForPerson(summary.record.state) ? [derivedItem(summary, summary.record, now)] : [];
-      for (const item of items) shown.push({ item, heading: `${summary.key}: ${summary.title}` });
+      for (const item of items) {
+        const part = item.part === undefined ? '' : ` (part ${String(item.part)})`;
+        shown.push({ item, heading: `${summary.key}: ${summary.title}${part}` });
+      }
     }
     for (const item of this.env.attention.items.filter((entry) => entry.storyKey === undefined)) shown.push({ item, heading: item.title });
     return shown;
@@ -137,7 +145,7 @@ export class Overview implements OverviewWriter {
       attention.dropItems((item) => isItemDone(item, summaryOfItem(item), now));
       attention.confirmItems((item) => {
         const record = summaryOfItem(item)?.record;
-        return record !== undefined && isInStateOf(item.kind, record);
+        return record !== undefined && isInStateOf(item, record);
       });
       const rows: BoardRow[] = summaries.map((summary) => ({
         key: summary.key,

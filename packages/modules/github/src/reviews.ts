@@ -71,21 +71,31 @@ export async function createReview(client: GithubClient, repo: RepoRef, n: numbe
 /** The login that GitHub shows for a user who was deleted. */
 const DELETED_USER = 'ghost';
 
-/** All submitted reviews of a pull request, oldest first. A pending review has no submit time and is left out. */
-export async function listReviews(client: GithubClient, repo: RepoRef, n: number): Promise<Review[]> {
+/** A review that was submitted. A pending review has no submit time. */
+export type SubmittedReview = ApiReview & { submitted_at: string };
+
+function isSubmitted(review: ApiReview): review is SubmittedReview {
+  return review.submitted_at !== undefined && review.submitted_at !== null;
+}
+
+/** All submitted reviews of a pull request as GitHub gives them, oldest first. A pending review is left out. */
+export async function submittedReviews(client: GithubClient, repo: RepoRef, n: number): Promise<SubmittedReview[]> {
   const reviews = await client.paged<ApiReview>(`${repoPath(repo)}/pulls/${String(n)}/reviews?per_page=100`);
-  return reviews.flatMap((review) =>
-    review.submitted_at === undefined || review.submitted_at === null
-      ? []
-      : [
-          {
-            id: String(review.id),
-            author: review.user?.login ?? DELETED_USER,
-            submittedAt: review.submitted_at,
-            state: review.state,
-            body: review.body ?? '',
-            ...(review.html_url === undefined ? {} : { url: review.html_url }),
-          },
-        ],
-  );
+  return reviews.filter(isSubmitted);
+}
+
+export function toReview(review: SubmittedReview): Review {
+  return {
+    id: String(review.id),
+    author: review.user?.login ?? DELETED_USER,
+    submittedAt: review.submitted_at,
+    state: review.state,
+    body: review.body ?? '',
+    ...(review.html_url === undefined ? {} : { url: review.html_url }),
+  };
+}
+
+/** The submitted reviews of a pull request (AC-1208.3). */
+export async function listReviews(client: GithubClient, repo: RepoRef, n: number): Promise<Review[]> {
+  return (await submittedReviews(client, repo, n)).map(toReview);
 }

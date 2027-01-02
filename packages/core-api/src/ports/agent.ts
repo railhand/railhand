@@ -126,6 +126,8 @@ export interface Notification {
   kind: NotificationKind;
   storyKey?: string;
   projectKey?: string;
+  /** The number of the part that the notification is about. Left out for a notification about the whole story. */
+  part?: number;
   title: string;
   /** What to do. */
   action: string;

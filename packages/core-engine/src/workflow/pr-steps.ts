@@ -137,7 +137,7 @@ function humanReview(pc: PartContext, pr: PullRequestDetails, openComments: stri
   const host = pc.po.host;
   const sha = pr.headSha.slice(0, 8);
   const message: Action[] = openComments.length === 0 ? [] : [{ kind: 'post-message', storyKey: record.key, issueKey: subTaskOf(pc), message: { marker: `${partMarker(record.key, 'open-comments', part.number)}:${sha}`, body: `Open comments of the bot on ${pr.url}:\n${openComments.map((line) => `- ${line}`).join('\n')}` }, idempotencyKey: `${partMarker(record.key, 'open-comments', part.number)}:${sha}` }];
-  const text = { title: `${subTaskOf(pc)} is ready for review`, action: 'Review the pull request', where: pr.url, ownerOnly: true };
+  const text = { part: part.number, title: `${subTaskOf(pc)} is ready for review`, action: 'Review the pull request', where: pr.url, ownerOnly: true };
   const delivery: Action[] = pc.policy.ownsPullRequest
     ? [
         { kind: 'open-or-update-pr', storyKey: record.key, part: part.number, openComments, warnings, idempotencyKey: `${partMarker(record.key, 'pr-final', part.number)}:${sha}` },

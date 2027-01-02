@@ -7,6 +7,8 @@ const SCHEMA_VERSION = 1;
 
 const ItemSchema = z.object({
   storyKey: z.string().optional(),
+  /** The number of the part of the story. Left out for an item about the whole story. */
+  part: z.number().optional(),
   kind: z.string(),
   title: z.string(),
   action: z.string(),
@@ -75,10 +77,10 @@ export class AttentionStore {
     }
   }
 
-  /** Adds an item. A new item for the same story and kind replaces the old one. */
+  /** Adds an item. A new item for the same story, part and kind replaces the old one. */
   addItem(item: AttentionItem): void {
     const same = (other: AttentionItem): boolean =>
-      other.kind === item.kind && other.storyKey === item.storyKey && (item.storyKey !== undefined || other.title === item.title);
+      other.kind === item.kind && other.storyKey === item.storyKey && other.part === item.part && (item.storyKey !== undefined || other.title === item.title);
     this.items = [...this.items.filter((other) => !same(other)), item];
     this.dirty = true;
   }

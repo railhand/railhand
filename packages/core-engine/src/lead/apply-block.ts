@@ -99,11 +99,12 @@ function reportOf(ctx: ExecContext, record: StoryRecord, action: BlockLeadAction
 }
 
 /** Tells the people and the tracker (AC-705.1). */
-async function announce(ctx: ExecContext, record: StoryRecord, failure: Failure, report: string, action: string): Promise<void> {
+async function announce(ctx: ExecContext, record: StoryRecord, failure: Failure, report: string, block: { action: string; partNumber: number | undefined }): Promise<void> {
   // The key comes from the unit of the saved decision, so a repeat after a kill finds the key that it saved.
   const key = `${marker(record.key, 'blocked')}-${failureId(failure.unitId)}`;
   const owner = ownerOf(record);
-  const text = { title: `${record.key} is blocked`, action, report };
+  const part = block.partNumber === undefined ? {} : { part: block.partNumber };
+  const text = { ...part, title: `${record.key} is blocked`, action: block.action, report };
   await notifyPeople(ctx, { kind: 'notify', storyKey: record.key, idempotencyKey: key, notification: { kind: 'blocked', storyKey: record.key, ...text, whereRef: 'story', recipients: [owner] } });
   await postMessage(ctx, { kind: 'post-message', storyKey: record.key, idempotencyKey: `${key}:message`, message: { marker: key, body: report, mentions: [owner] } });
 }
@@ -123,7 +124,7 @@ export async function applyBlock(ctx: ExecContext, action: BlockLeadAction): Pro
   const ids = await pendingIdsOf(ctx, record, action.partNumber, action.failure?.unitId);
   const gates = await lastGatesOf(ctx, record.key, action.partNumber);
   const report = reportOf(ctx, record, action, failure, advised, gates);
-  await announce(ctx, record, failure, report, blockAction(gates));
+  await announce(ctx, record, failure, report, { action: blockAction(gates), partNumber: action.partNumber });
   if (action.partNumber === undefined) await blockStory(ctx, record, action, ids);
   else await blockPart(ctx, record, action.partNumber, [...ids, ...(changedOutsidePlan(gates) ? [outsidePlanMarker(record.key, action.partNumber)] : [])], action.reason);
   await updateFailureRecord(ctx.runLog(record.key), failureId(failure.unitId), 'blocked', { decision: 'block', reason: action.reason, report });

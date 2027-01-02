@@ -41,6 +41,7 @@ Code host adapter for any number of GitHub sites at the same time (github.com an
 #### FR-1203 Repository info
 - AC-1203.1 `repoInfo` SHALL return the default branch, the clone URL without credentials, the required status checks from branch protection and from rules (`GET /repos/{o}/{r}/rules/branches/{branch}`), and whether the branch must be up to date before merge. A 404 answer of the protection or the rules means no required checks. A 403 that is not a rate limit does the same and logs a warning.
 - AC-1203.2 `repoInfo` SHALL keep its answer for 5 minutes for each repository, so the three reads (repository, protection and rules) run once in that time and not in each tick.
+- AC-1203.49 A 403 of the protection or the rules whose text says `secondary rate limit` or `abuse detection` is a rate limit, also without `Retry-After` and with requests left. `repoInfo` SHALL then throw kind `transient` with a wait of 60 s and SHALL NOT report an empty list of required checks (AC-812.49).
 
 #### FR-1204 Pull requests
 - AC-1204.1 `findPullRequest` SHALL return the open PR whose head is `<owner>:<branch>`.
@@ -57,8 +58,8 @@ Code host adapter for any number of GitHub sites at the same time (github.com an
 - AC-1206.2 `replyToThread` SHALL reply to the first comment of the thread. `resolveThread` SHALL use `resolveReviewThread`.
 
 #### FR-1207 Bot reviewer
-- AC-1207.1 WHERE `botReviewer` is `copilot` `requestBotReview` SHALL call `POST .../pulls/{n}/requested_reviewers` with `reviewers: ["copilot-pull-request-reviewer[bot]"]`, read the requested reviewers back, and WHEN the bot is missing it SHALL call GraphQL `requestReviewsByLogin` with `botLogins` (D-16). A 422 answer of the REST call SHALL also lead to the GraphQL call.
-- AC-1207.2 `latestBotReview` SHALL use the same list as `listReviews` (AC-1208.3) and SHALL return the newest review by a login that starts with `copilot-pull-request-reviewer` and was submitted after the given time.
+- AC-1207.1 WHERE `botReviewer` is `copilot` `requestBotReview` SHALL call `POST .../pulls/{n}/requested_reviewers` with `reviewers: ["copilot-pull-request-reviewer[bot]"]`, read the requested reviewers back, and WHEN the bot (a user of the type `Bot` with the login `Copilot` or `copilot-pull-request-reviewer[bot]`) is missing it SHALL call GraphQL `requestReviewsByLogin` with `botLogins` (D-16). A 422 answer of the REST call SHALL also lead to the GraphQL call.
+- AC-1207.2 `latestBotReview` SHALL use the same list as `listReviews` (AC-1208.3) and SHALL return the newest review by an account of the type `Bot` with the login `copilot-pull-request-reviewer[bot]` or `Copilot` that was submitted after the given time. A login that only starts like these does not count.
 - AC-1207.3 WHERE `botReviewer` is `none` `requestBotReview` SHALL return `disabled` without an API call.
 
 #### FR-1208 Review comments
@@ -106,6 +107,8 @@ Files: `src/index.ts` (provider), `src/client.ts` (REST and GraphQL helpers, pag
 | TC-1224 | AC-1202.6 | an entry without `orgs` | parse URLs of several owners | all are read |
 | TC-1225 | AC-1202.48 | three entries of one web host: two with one organization each and a last one without `orgs` | parse URLs of the two organizations and of another owner | each organization goes to its entry, the other owner to the last one |
 | TC-1226 | AC-1202.5 | two App entries of one web host, one for each organization, and a second case with one App entry with two organizations | `gitAuthEnv` of the entry that reads the URL | each entry sends the token of the installation of its own organization. The entry with two organizations asks only for the installation of the first one |
+| TC-1227 | AC-1207.1, AC-1207.2 | accounts of the types `User` and `Bot` with logins that start like the Copilot bot, also a `User` with its exact login | `requestBotReview`, `latestBotReview` | only a known login of the type `Bot` counts |
+| TC-1228 | AC-1203.49 | a 403 with requests left and no `Retry-After` whose text names a secondary rate limit or abuse detection, on the protection or the rules | `repoInfo` | kind `transient` with `retryAfterMs` 60000 |
 
 ## 5. Traceability
 
@@ -113,10 +116,10 @@ Files: `src/index.ts` (provider), `src/client.ts` (REST and GraphQL helpers, pag
 |---|---|---|
 | FR-1201 | TC-1201 | T-13 |
 | FR-1202 | TC-1202, TC-1204 (T-13), TC-1203 (T-32), TC-1220 to TC-1226 | T-13, T-32 |
-| FR-1203 | TC-1205, TC-1215 | T-13 |
+| FR-1203 | TC-1205, TC-1215, TC-1228 | T-13 |
 | FR-1204 | TC-1206 | T-13 |
 | FR-1205 | TC-1207 | T-13 |
 | FR-1206 | TC-1208 | T-13 |
-| FR-1207 | TC-1209, TC-1210 | T-13 |
+| FR-1207 | TC-1209, TC-1210, TC-1227 | T-13 |
 | FR-1208 | TC-1211, TC-1216, TC-1217 | T-13 |
 | FR-1209 | TC-1212 to TC-1214, TC-1218 | T-13 |

@@ -55,3 +55,13 @@ test('a block for the restart limit starts the count of the unit again, so a res
   const actions = decideLead(snapOf({ stories: [story], ready: [unitOf({ id: unit, partNumber: 1, orphan: true })] }), h.cfg, h.clock.now());
   assert.deepEqual(started(actions), [unit]);
 });
+
+test('TC-2012 the block notification of the Team Lead names the part, and none for the whole story', async (t) => {
+  const record = buildRecord('IMPLEMENTING', { parts: [buildPartRecord({ number: 2, state: 'CODING', subTaskKey: 'TASK-0001-02' })] });
+  const h = await makeLeadHarness(t, record);
+  await h.tracker.upsertSubTask('TASK-0001', buildSubTaskInput(2));
+  const block = { type: 'block' as const, storyKey: 'TASK-0001', rule: 'LEAD-NO-PROGRESS' as const, reason: 'no-progress', reportBy: 'template' as const, inputs: {} };
+  await h.run([{ ...block, partNumber: 2 }]);
+  await h.run([{ ...block, reason: 'the story cannot go on', failure: failureOf({ kind: 'permanent', state: 'IMPLEMENTING' }) }]);
+  assert.deepEqual(h.notifier.ofKind('blocked').map((notification) => notification.part), [2, undefined]);
+});

@@ -54,3 +54,30 @@ test('TC-1117 the item of a pull request stays during the review and a rebase, a
   await save({ state: 'DONE' });
   assert.match(await attention(), NOTHING);
 });
+
+test('TC-2011 ATTENTION.md keeps one item for each part, and each item goes with the state of its own part', async (t) => {
+  const fixture = await makeFixture(t);
+  const key = await openStory(fixture);
+  const save = async (states: PartRecord['state'][]): Promise<void> => {
+    fixture.clock.advance(1000);
+    const parts = states.map((state, index) => buildPartRecord({ number: index + 1, state }));
+    await fixture.runtime.state.save(buildStoryRecord({ key, state: 'IMPLEMENTING', parts }));
+  };
+  const notify = async (part: number, action: string): Promise<void> => {
+    fixture.clock.advance(1000);
+    await fixture.runtime.notifier.notify({ kind: 'blocked', storyKey: key, part, title: action, action, where: PR_URL, recipients: [] });
+  };
+  const attention = () => read(fixture.dir, 'ATTENTION.md');
+  await save(['CODING', 'CODING']);
+  await notify(1, 'Old text of part one');
+  await notify(1, 'Read report one');
+  await notify(2, 'Read report two');
+  await save(['BLOCKED', 'BLOCKED']);
+  assert.match(await attention(), /## TASK-0001: Add discount endpoint \(part 1\)[^#]*Read report one/);
+  assert.match(await attention(), /## TASK-0001: Add discount endpoint \(part 2\)[^#]*Read report two/);
+  assert.doesNotMatch(await attention(), /Old text/);
+  // Part 1 is resumed, and part 2 stays blocked.
+  await save(['CODING', 'BLOCKED']);
+  assert.doesNotMatch(await attention(), /Read report one/);
+  assert.match(await attention(), /Read report two/);
+});

@@ -106,3 +106,15 @@ test('TC-372 an explicit start of a story that another person started changes no
   assert.equal(h.tracker.calls.of('acceptStart').length, 1);
   await assert.rejects(createControlApi(h.orch).addIssue('TASK-0922', LOCAL), /already tracked/);
 });
+
+test('TC-2010 a start of a key keeps the repository and the pull request of the issue', async (t) => {
+  const h = await makeEngine(t);
+  await issueOfColleague(h, 'TASK-0915');
+  const url = 'https://github.yourcompany.example/yourcompany/sample/pull/1';
+  const read = h.tracker.readIssue.bind(h.tracker);
+  h.tracker.readIssue = async (key) => ({ ...(await read(key)), repository: 'github:yourcompany/sample', links: [{ url, relation: 'pull request' }] });
+  await h.orch.start('TASK-0915');
+  await tickOnce(h);
+  const record = await h.state.load('TASK-0915');
+  assert.deepEqual([record?.repository, record?.pullRequestUrl], ['github:yourcompany/sample', url]);
+});

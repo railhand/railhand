@@ -68,6 +68,11 @@ export interface Issue {
   priority: number;
   reporter?: TrackerUser;
   assignee?: TrackerUser;
+  /**
+   * The repository that the story names, as the person wrote it (URL, `host:owner/name` or catalog key). Only a tracker
+   * with such a field gives it, for example `markdown`. A pull request of the story is a link with the relation `pull request`.
+   */
+  repository?: string;
   labels: string[];
   comments: IssueComment[];
   links: IssueLink[];

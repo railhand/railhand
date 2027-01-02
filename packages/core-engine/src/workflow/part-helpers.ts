@@ -156,7 +156,7 @@ export function blockPart(pc: PartContext, reason: string, gates: readonly GateR
   const facts = `${pendingPartIds(pc).join(',')}|${Object.values(part.counters).join(',')}`;
   const key = partMarker(record.key, 'blocked', part.number, resumeEpoch(record, part.number)) + `-${createHash('sha256').update(facts).digest('hex').slice(0, 8)}`;
   const report = workflowBlockReport(pc, reason, part, gates);
-  const text = { title: `${subTaskOf(pc)} is blocked`, action: blockAction(gates), report };
+  const text = { part: part.number, title: `${subTaskOf(pc)} is blocked`, action: blockAction(gates), report };
   const message: Action[] = gates.length === 0 ? [] : [{ kind: 'post-message', storyKey: record.key, message: { marker: `${key}:message`, body: report, mentions: people(pc) }, idempotencyKey: `${key}:message` }];
   const outside = changedOutsidePlan(gates) ? [outsidePlanMarker(record.key, part.number)] : [];
   const nested = (part.state === 'FIXING' || part.state === 'REBASING') && part.stateBefore !== undefined ? [returnMarkerOf(record, part.number, part.stateBefore)] : [];

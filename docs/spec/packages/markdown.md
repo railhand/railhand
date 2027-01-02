@@ -53,6 +53,7 @@ The first tracker setup. Stories, questions, spec review, sub-tasks and state li
 - AC-1102.3 IF the front matter is invalid THEN THE file SHALL stay in `inbox/`, and the next poll of `listChanged` SHALL write the reason to `ATTENTION.md` and the log. `findStarts` SHALL write no file and no log line, also with such a file, because `run-once --list-due` and `run-once --dry-run` call it. An inbox entry that cannot be read SHALL NOT stop `listChanged`. For a wrong field the reason starts with the name of the field, for example `type: type must be feature, bug, review or pr-fix`.
 - AC-1102.4 `railhand start <file>` and `railhand markdown start <file>` SHALL copy the file to `inbox/` with `status: ready`. A file without front matter gets `type: feature` and the first `# ` heading, else the file name, as title. The copy ends with `.md` and gets `-2`, `-3` and so on when the name exists. A file that is not valid is not copied. `railhand review <pr-url>` and `railhand markdown review <pr-url>` SHALL create an inbox file from `templates/review.md` of the folder, else the shipped one, with `type: review` and `pullRequest: <url>`. A second request for the same pull request gives the first file while it is in `inbox/`. Only an `http` or `https` URL is accepted.
 - AC-1102.5 A story of type `pr-fix` SHALL have the pull request URL in `pullRequest`. WHEN that is empty THE module SHALL take the first URL of the form `http(s)://<host>/<path>/pull/<n>` of the text. WITHOUT a URL the file SHALL stay in `inbox/` with a reason (AC-1102.3).
+- AC-1102.49 `readIssue` of a story SHALL give the `repository` of `story.md` in `Issue.repository`, and its `pullRequest` as a link with the relation `pull request`. So a story whose record is made again after a stop between `acceptStart` and the first save keeps both (AC-302.49).
 
 #### FR-1103 Questions
 - AC-1103.1 `postQuestions` SHALL create `questions/round-NN.md` (section 3.2) with `status: open`, one `## Q<n>. <title>` per question with context, options and an empty `Answer:` line, and SHALL NOT change older round files. The file SHALL tell the person to write the letter of the chosen option after `Answer:` (for example `B`), and the letter of "other" with an own text (for example `D: my own answer`).
@@ -82,7 +83,8 @@ The first tracker setup. Stories, questions, spec review, sub-tasks and state li
 
 #### FR-1108 Board and attention
 - AC-1108.1 AFTER each step THE module SHALL write `BOARD.md` (one table row per story: key with link, title, state, who acts next, PR links) and `ATTENTION.md` (each waiting item with the exact file to open and what to do). A story that waits for a person and has no item of a notification SHALL get one from its state. `ATTENTION.md` also lists each person file that cannot be read, with the reason. `BOARD.md` shows the stories of `stories/`, not of `archive/`.
-- AC-1108.2 THE notifier `markdown-attention` SHALL add each notification of kind `questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing` and `reminder` to `ATTENTION.md` until its item is done. A new item of the same story and kind replaces the old one. It SHALL be on whenever `modules.tracker` is `markdown`. An item SHALL be done WHEN its story is `DONE` or `CANCELLED`, WHEN the story is no longer in `stories/`, or after 14 days. Before that an item of a story SHALL stay while the story or a part is in the state of the item. Otherwise it SHALL be done WHEN a refresh saw that state before, or WHEN the state of the story changed after the item was made, because a notification comes before the state change. The state is `NEEDS_REFINEMENT` for `questions` and `SPEC_REVIEW` for `spec-review`. A `blocked` item is in its state while the story or a part is `BLOCKED`. A `pr-ready` or `story-ready` item is in its state while the story or a part waits for a review, also during a rebase of such a part. For `reminder` and `best-practices-missing` it is any state that waits for a person.
+- AC-1108.2 THE notifier `markdown-attention` SHALL add each notification of kind `questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing` and `reminder` to `ATTENTION.md` until its item is done. A new item of the same story, part and kind replaces the old one. It SHALL be on whenever `modules.tracker` is `markdown`. An item SHALL be done WHEN its story is `DONE` or `CANCELLED`, WHEN the story is no longer in `stories/`, or after 14 days. Before that an item of a story SHALL stay while the story or a part is in the state of the item. Otherwise it SHALL be done WHEN a refresh saw that state before, or WHEN the state of the story changed after the item was made, because a notification comes before the state change. The state is `NEEDS_REFINEMENT` for `questions` and `SPEC_REVIEW` for `spec-review`. A `blocked` item is in its state while the story or a part is `BLOCKED`. A `pr-ready` or `story-ready` item is in its state while the story or a part waits for a review, also during a rebase of such a part. For `reminder` and `best-practices-missing` it is any state that waits for a person.
+- AC-1108.49 A notification with `part` SHALL make an item of that part, so the items of two parts of one story do not replace each other. Such an item is in its state only WHILE this part is in the state (AC-1108.2), also when the story or another part is. Its heading in `ATTENTION.md` SHALL name the part as `(part <n>)`.
 - AC-1108.3 THE saved state of the notifier (`attention.json` in the `dataDir`) SHALL have `schemaVersion: 1` (D-20). A newer version SHALL stop with an error of kind `permanent`. A broken file or items of the wrong shape SHALL give an empty list.
 
 #### FR-1109 Archive
@@ -174,18 +176,19 @@ The title, the context and each option are written on one line each.
 | TC-1119 | AC-1107.4 | a question round and a spec review of a story | the person sets `status: answered` and a `decision`, `readSignals` | `answered` with `approved` or `changes-requested`, and no signal for a sub-task |
 | TC-1120 | AC-1108.3 | `attention.json` that is valid, of a newer version, broken or with items of a wrong shape | load | the items, `permanent`, and an empty list |
 | TC-382 | AC-1105.36 | a broken `state.json` and a finished story | `listActive` | only the key of the broken story |
+| TC-2011 | AC-1108.49 | a story with two parts, `blocked` notifications of both, two of them for part 1 | block both parts, then resume part 1 | `ATTENTION.md` has one item for each part with its number. After the resume only the item of part 2 stays |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-1101 | TC-1101, TC-1118 | T-12 |
-| FR-1102 | TC-1102 to TC-1104, TC-1114 | T-12 |
+| FR-1102 | TC-1102 to TC-1104, TC-1114, TC-2010 | T-12 |
 | FR-1103 | TC-1105 | T-12 |
 | FR-1104 | TC-1106 | T-12 |
 | FR-1105 | TC-382, TC-1107, TC-1115 | T-12 |
 | FR-1106 | TC-1108, TC-1115 | T-12 |
 | FR-1107 | TC-1109 to TC-1111, TC-1119 | T-12 |
-| FR-1108 | TC-1112 (T-12), TC-1117 (T-83), TC-1120 (T-12) | T-12, T-83 |
+| FR-1108 | TC-1112 (T-12), TC-1117 (T-83), TC-1120 (T-12), TC-2011 (T-12) | T-12, T-83 |
 | FR-1109 | TC-1113 | T-12 |
 | FR-1110 | TC-1114, TC-1116 | T-12 |

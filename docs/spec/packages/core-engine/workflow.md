@@ -109,6 +109,7 @@ General rules: a story that is not `DONE` or `CANCELLED` can go to `CANCELLED` w
 - AC-302.6 A start request from a request file or from `railhand start <key>` SHALL stay in the memory of the process until it is accepted or refused. WHEN the issue cannot be read THE orchestrator SHALL NOT decide the start. After a failure the next poll SHALL try again, and only a `permanent` error ends the request.
 - AC-302.7 A start that a person adds by name (`railhand start <key>` or the web page) SHALL have `explicit: true` in the start request, so the tracker can keep the story for this person.
 - AC-302.8 WHEN an explicit start names a story that has a record with the same owner, is not `DONE` or `CANCELLED` and is not in `listActive` THE orchestrator SHALL call `acceptStart` again and SHALL keep the record. The web page SHALL NOT refuse such a key as already tracked.
+- AC-302.49 WHEN the orchestrator makes the start request of a story from its issue (a key of `listChanged` without a record, or `start <key>`), THE request SHALL have the `repository` of the issue and the URL of its link with the relation `pull request`, WHEN the issue has them.
 
 #### FR-303 Analyze requirements and Gate 0
 - AC-303.1 WHEN a story is `ANALYZING` THE orchestrator SHALL read the description, all comments, links and attachments into the run `context/`, locate the target and related repositories (FR-808) and run `analyze-requirements`. WHEN the story has a target repository THE orchestrator SHALL load or refresh the repository knowledge (FR-501) first. Without one the analysis runs without knowledge, and the knowledge step runs in `SPEC_DRAFTING`. An attachment gets a name of safe characters only, and a repeated name gets `-2`, `-3` before the extension, so no file is overwritten (D-53). An attachment larger than 2,000,000 bytes, or one that cannot be read, is skipped and listed in `attachments.md`.
@@ -186,6 +187,7 @@ General rules: a story that is not `DONE` or `CANCELLED` can go to `CANCELLED` w
 #### FR-314 Human review of a part
 - AC-314.1 WHEN the required checks pass and the bot review is finished THE orchestrator SHALL keep the PR as a draft, request reviewers, set the sub-task status of `HUMAN_REVIEW`, write the PR link to the sub-task, notify the owner, and remove the checkout (FR-803). A person marks the PR ready and merges it. The orchestrator never marks a PR ready and never merges.
 - AC-314.2 WHEN the PR is merged THE part SHALL become `DONE`. WHEN it is closed without merge THE part SHALL become `BLOCKED`.
+- AC-314.49 A notification about a part (`pr-ready` of AC-314.1, and `blocked` of the workflow and of the Team Lead) SHALL have the number of the part in `part`. A notification about the whole story SHALL NOT have it.
 
 #### FR-315 Derived story state and end
 - AC-315.1 AFTER the sub-tasks exist THE story state SHALL be computed by `deriveStoryState(ownState, parts)` at each tick (the record keeps the last value only for display): `DONE` when every part is `DONE`, `PLANNING` when no part is past `PLANNED`, `HUMAN_REVIEW` when every part is `HUMAN_REVIEW` or `DONE`, else `IMPLEMENTING`. Removed parts do not count, and a `BLOCKED` part counts with its `stateBefore`.
@@ -381,6 +383,8 @@ Tests of `decide` use a record and an observation from the helpers in `test/buil
 | TC-370 | D-20, AC-318.1, AC-318.2 | a story in `SPEC_REVIEW` with a broken `spec.json`, then `resume` and `cancel`. A second story in `IMPLEMENTING` with a broken `spec.json` and a `cancel` that is not used yet | ticks | `BLOCKED` with one notification without a path, no second one in the next tick, `BLOCKED` again after `resume`, then `CANCELLED`. The second story becomes `CANCELLED` with no block notification |
 | TC-371 | AC-302.5, AC-302.7 | an issue that a colleague reported, with and without a tracker account of the configured person, and a lookup that fails. Modes `local` and `service` | `start <key>` from the command line, from a request file and from the web page | in `local` mode the owner is the tracker account, else `user.name`, and the request is explicit. A short lookup error fails the start. In `service` mode the owner is the reporter |
 | TC-372 | AC-302.8 | a tracked story that `listActive` leaves out, of the configured person and of another person | `start <key>` and the web page | for the own story `acceptStart` is called again and the record stays. For the other story there is no call, and the web page says that it is already tracked |
+| TC-2010 | AC-302.49, AC-1102.49 | a story that the tracker took and that has no record, and a `start <key>`, both with an issue that has a repository and a pull request link. A `markdown` story with both | a tick, `start <key>`, `readIssue` | the record has the repository and the pull request URL, and `readIssue` of `markdown` gives both |
+| TC-2012 | AC-314.49 | a part that is ready for review, a part that the workflow blocks, and a block of the Team Lead for a part and for the story | decide, lead actions | the notifications of a part have its number in `part`, and the notification of the story has none |
 | TC-379 | AC-318.4 | an active story with a blocked part, with a sub-task key of `markdown` and of Jira | `cancel <sub-task>` with and without `--issue`, and a queued `cancel` request | exit code 2 and a message that only a whole story can be cancelled, the request goes to `requests/failed/`, and nothing changes |
 | TC-380 | AC-318.4, AC-813.1 | an active story with a blocked part | `ControlApi.act(<sub-task>, 'cancel', user)` | refused with the same reason, no request file, and an audit event with `failed` |
 | TC-2316 | AC-814.2, AC-303.3 | a story without a repository and an `analyze-requirements` result with `targetRepository: railhand/railhand` and catalog `{railhand: "public:railhand/railhand"}`, and a story whose record already has the canonical repository | decide | `set-state SPEC_DRAFTING` with `patch.repository` `public:railhand/railhand`, no `post-questions`, `write-requirements` gets the canonical value, and a record that already has the value gets no second patch |
@@ -393,9 +397,9 @@ Tests of `decide` use a record and an observation from the helpers in `test/buil
 | FR | TC | Task |
 |---|---|---|
 | FR-301 | TC-301, TC-302 | T-06 |
-| FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353, TC-368, TC-371, TC-372 | T-06 |
+| FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353, TC-368, TC-371, TC-372, TC-2010 | T-06 |
 | FR-303, FR-814 | TC-2316 to TC-2319 | T-79 |
-| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-361 (T-78), TC-362 (T-81), TC-367 (T-07), TC-884 (T-07) | T-07, T-69, T-73, T-78, T-81 |
+| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-361 (T-78), TC-362 (T-81), TC-367 (T-07), TC-884 (T-07), TC-2012 (T-07) | T-07, T-69, T-73, T-78, T-81 |
 | FR-313 | TC-378 (D-154) | T-07 |
 | FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71), TC-359 (T-78), TC-363 (T-82), TC-364, TC-365, TC-369, TC-370 (T-07), TC-885, TC-886 (T-07) | T-07, T-71, T-78, T-82 |
 | FR-318 | TC-379, TC-380 (D-155) | T-07 |
