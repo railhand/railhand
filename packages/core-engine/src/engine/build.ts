@@ -13,6 +13,7 @@ import { readFrozenGitConfig } from '../platform/git-config.ts';
 import { RepoNames } from '../repos/names.ts';
 import { RepositoryLocator } from '../repos/locator.ts';
 import { GitGuard } from '../runs/git-guard.ts';
+import { StoryRepositories } from '../repos/story-repositories.ts';
 import { snapshotEnv } from '../runs/sandbox.ts';
 import { checkoutsOption, cloneRootOf, workPaths } from '../work/layout.ts';
 import type { WorkPaths } from '../work/layout.ts';
@@ -160,6 +161,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   const hosts = await tokenHosts(adapters.codeHosts, logger);
   const gitGuard = new GitGuard(paths.gitStateDir, logger);
   const locator = options.locator ?? adapters.locator ?? new RepositoryLocator({ cloneRoot, mode: options.mode, clock: options.clock, logger, hosts, config: core.repositories });
+  const storyRepositories = new StoryRepositories({ cloneRoot, workDir: core.workDir, mode: options.mode, hosts, catalog: core.repositories.catalog, clock: options.clock, logger });
   const sources = new RepoSources({ codeHost: (id) => hosts.find((host) => host.hostId === id), names });
   const running = new RunningUnits();
   const mutex = new KeyedMutex();
@@ -170,7 +172,7 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   const breakers = new BreakerBook();
   const lead: LeadRuntime = { cfg: leadCfg, advisor: makeAdvisor(options, core, adapters, built.tracked, paths, masker), processLog, mask: (text) => masker.mask(text), stopRun: (id) => void running.stop(id), beginAdvice: (key) => beginAdvice(running, key, core.modules.agent, options.clock.now().toISOString()), breakers, saveBreakers: () => writeBreakers(core.workDir, breakers.states()), recipients: recipients(core), place: { mode: core.mode, tracker: core.modules.tracker } };
   const services: ExecutorServices = { units: built.units, gates: built.gates, knowledge: built.knowledge, failures: sink, profiles: built.profiles };
-  const ports: ExecutorPorts = { tracker: adapters.tracker, docs: adapters.docs, notifier, locator, codeHost: (id) => hosts.find((host) => host.hostId === id), codeHostOfUrl: (url) => hostOfUrl(hosts, url) };
+  const ports: ExecutorPorts = { tracker: adapters.tracker, docs: adapters.docs, notifier, locator, storyRepositories, codeHost: (id) => hosts.find((host) => host.hostId === id), codeHostOfUrl: (url) => hostOfUrl(hosts, url) };
   const git = gitUserOf(core, options.gitUser);
   const normalizeRepository = repositoryNormalizer(core.repositories.catalog, hosts);
   const executor = new ActionExecutor(ports, services, adapters.state, runLog, options.clock, {

@@ -152,6 +152,17 @@ async function saveState(ctx: ExecContext, action: SetStateAction): Promise<void
 }
 
 /**
+ * What happens once a story is `DONE` or `CANCELLED`: its open records are closed, and the clones of the repositories that the
+ * story names are deleted (AC-808.16). A clone that cannot be deleted does not stop the story.
+ */
+async function endStory(ctx: ExecContext, storyKey: string, to: 'DONE' | 'CANCELLED'): Promise<void> {
+  await closeRecordsOfEnd(ctx.runLog(storyKey), await readRunLog(ctx.paths.runLog(storyKey)).catch(() => []), to);
+  await ctx.ports.storyRepositories?.remove(storyKey).catch((error: unknown) => {
+    ctx.options.logger?.warn('The clones of the related repositories of the story could not be deleted', { storyKey, error: errorMessage(error) });
+  });
+}
+
+/**
  * Changes the state. The new state is saved first, then the tracker status is set, then the status is saved (principle 4).
  * When the status write fails or the process stops, the record keeps the mark of the open write, and `decide` gives this action
  * again with `sync`. A sync only writes the status of the state that the record has.
@@ -168,7 +179,7 @@ export async function setState(ctx: ExecContext, action: SetStateAction): Promis
   });
   await ctx.runLog(action.storyKey).append({ kind: action.sync === true ? 'status-sync' : 'state', storyKey: action.storyKey, to, reason: action.reason });
   await clearUsedRequest(ctx, action.storyKey);
-  if (to === 'DONE' || to === 'CANCELLED') await closeRecordsOfEnd(ctx.runLog(action.storyKey), await readRunLog(ctx.paths.runLog(action.storyKey)).catch(() => []), to);
+  if (to === 'DONE' || to === 'CANCELLED') await endStory(ctx, action.storyKey, to);
 }
 
 /** Changes the record without a tracker write. */

@@ -85,13 +85,12 @@ test('FR-808 analyze-requirements of a later round gets them too, a story withou
   assert.equal((none.units.inputs[0]?.contextFiles ?? []).some((file) => file.name.startsWith('related/')), false);
 });
 
-test('FR-808 a related repository on a feature branch is read from origin and the checkout of the user is not changed', async (t) => {
+test('FR-808 a related repository on a feature branch is read as it is and the checkout of the user is not changed', async (t) => {
   const h = await setup(t, 'feature', ['lib']);
   await h.executor.execute([{ kind: 'run-unit', storyKey: KEY, promptId: 'write-spec', round: 1 }]);
   const files = h.units.inputs[0]?.contextFiles ?? [];
   const readme = files.find((file) => file.name === 'related/lib/README.md')?.content ?? '';
-  assert.match(readme, /The shared client library/);
-  assert.doesNotMatch(readme, /must not be read/);
+  assert.match(readme, /Work in progress/);
   assert.match(files.find((file) => file.name === 'repositories.md')?.content ?? '', /lib: .*\(local, related\)/);
 });
 
@@ -157,12 +156,12 @@ test('FR-808 the README of a related repository is read through locator.readFile
   assert.match(context.files.find((file) => file.name === 'related/lib/README.md')?.content ?? '', /Read through the port\./);
 });
 
-test('FR-808 only the prompts write-spec and analyze-requirements get related repositories', async (t) => {
+test('FR-808 the review prompts get no related repositories', async (t) => {
   const record = buildRecord('ANALYZING');
   const dir = await tempDir(t);
   await saveRelatedNames(dir, ['lib']);
   const locator = { locate: () => Promise.reject(new Error('must not be called')), readFile: () => Promise.reject(new Error('must not be called')) };
-  assert.deepEqual(await relatedContext(locator, record, dir, 'write-plan', undefined), { lines: [], files: [] });
+  assert.deepEqual(await relatedContext(locator, record, dir, 'review-plan', undefined), { lines: [], files: [] });
   assert.deepEqual(await relatedContext(undefined, record, dir, 'write-spec', undefined), { lines: [], files: [] });
   assert.deepEqual(plainNameOf('github:yourcompany/lib'), { name: 'lib', ref: 'github:yourcompany/lib' });
   assert.deepEqual(plainNameOf('yourcompany/lib.git'), { name: 'lib' });

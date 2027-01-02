@@ -48,11 +48,16 @@ function logger(lines: string[]) {
   return { debug: write('debug'), info: write('info'), warn: write('warn'), error: write('error') };
 }
 
+/** The config with the folder of the fixture repositories in `repositories.roots`. */
+function rooted(f: Fixture): typeof CONFIG {
+  return { ...CONFIG, roots: [join(f.root, 'dev')] };
+}
+
 test('TC-822 a related repository on the default branch with a clean tree is pulled', async (t) => {
   const f = await fixture(t);
   const calls: string[][] = [];
-  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: CONFIG, git: recorder(calls) });
-  const found = await locator.locate('lib', { targetPath: f.target });
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: rooted(f), git: recorder(calls) });
+  const found = await locator.locate('lib', {});
   assert.ok(found !== undefined);
   assert.equal(found.path, f.related);
   assert.equal(found.readFromRemote, false);
@@ -60,24 +65,48 @@ test('TC-822 a related repository on the default branch with a clean tree is pul
   assert.equal(await locator.readFile(found, 'README.md'), 'one\n');
 });
 
-test('TC-822 a related repository on a feature branch is not changed, fetch and git show are used, a warning is logged', async (t) => {
+test('TC-822 a related repository on a feature branch is read as it is, with no fetch and no change', async (t) => {
   const f = await fixture(t);
   await runGit(['checkout', '-b', 'feature'], { cwd: f.related });
   await writeFile(join(f.related, 'README.md'), 'feature work\n');
   await runGit(['commit', '-am', 'feature'], { cwd: f.related });
+  await writeFile(join(f.related, 'README.md'), 'not committed\n');
   const calls: string[][] = [];
   const lines: string[] = [];
-  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), logger: logger(lines), hosts: [], config: { ...CONFIG, roots: [join(f.root, 'dev')] }, git: recorder(calls) });
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), logger: logger(lines), hosts: [], config: rooted(f), git: recorder(calls) });
   const found = await locator.locate('lib', {});
   assert.ok(found !== undefined);
-  assert.equal(found.readFromRemote, true);
+  assert.equal(found.readFromRemote, false);
   assert.equal(await runGit(['branch', '--show-current'], { cwd: f.related }).then((text) => text.trim()), 'feature');
-  assert.equal(await readFile(join(f.related, 'README.md'), 'utf8'), 'feature work\n');
-  assert.equal(await locator.readFile(found, 'README.md'), 'one\n');
-  assert.ok(calls.some((args) => args[0] === 'fetch'));
-  assert.ok(calls.some((args) => args[0] === 'show' && args[1] === 'origin/main:README.md'));
-  assert.ok(!calls.some((args) => args[0] === 'pull'));
-  assert.ok(lines.some((line) => line.startsWith('warn:')));
+  assert.equal(await locator.readFile(found, 'README.md'), 'not committed\n');
+  assert.ok(!calls.some((args) => ['fetch', 'pull', 'checkout', 'reset', 'merge'].includes(args[0] ?? '')));
+  assert.ok(lines.some((line) => line.startsWith('info:')));
+});
+
+test('TC-555 a related repository without a remote or with a detached HEAD is read as it is', async (t) => {
+  const f = await fixture(t);
+  const alone = join(f.root, 'dev', 'alone');
+  await runGit(['init', '-b', 'main', alone]);
+  await writeFile(join(alone, 'README.md'), 'local only\n');
+  await runGit(['add', '.'], { cwd: alone });
+  await runGit(['commit', '-m', 'first'], { cwd: alone });
+  await runGit(['checkout', '--detach'], { cwd: f.related });
+  await writeFile(join(f.related, 'README.md'), 'detached work\n');
+  const calls: string[][] = [];
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: rooted(f), git: recorder(calls) });
+  const withoutRemote = await locator.locate('alone', {});
+  assert.ok(withoutRemote !== undefined);
+  assert.equal(await locator.readFile(withoutRemote, 'README.md'), 'local only\n');
+  const detached = await locator.locate('lib', {});
+  assert.ok(detached !== undefined);
+  assert.equal(await locator.readFile(detached, 'README.md'), 'detached work\n');
+  assert.ok(!calls.some((args) => args[0] === 'fetch' || args[0] === 'pull'));
+});
+
+test('TC-556 the parent folder of the target repository is not searched', async (t) => {
+  const f = await fixture(t);
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: CONFIG });
+  assert.equal(await locator.locate('lib', {}), undefined);
 });
 
 test('TC-822 a repository is also found by the URL of origin when its folder has another name', async (t) => {
@@ -157,11 +186,9 @@ test('TC-822 a clone of the orchestrator is never taken for a repository of the 
   const calls: string[][] = [];
   const config = { ...CONFIG, roots: [join(f.root, 'dev')] };
   const locator = new RepositoryLocator({ cloneRoot, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config, git: recorder(calls) });
-  // The target repository is a clone of the orchestrator too, so its parent folder holds other clones of the orchestrator.
-  assert.equal((await locator.locate('lib', { targetPath: join(cloneRoot, '.knowledge', 'app') }))?.path, f.related);
-  assert.equal((await locator.locate('lib', { targetPath: join(cloneRoot, 'TASK-0001-01') }))?.path, f.related);
-  const alone = new RepositoryLocator({ cloneRoot, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: CONFIG });
-  assert.equal(await alone.locate('lib', { targetPath: join(cloneRoot, '.knowledge', 'app') }), undefined);
+  assert.equal((await locator.locate('lib', {}))?.path, f.related);
+  const alone = new RepositoryLocator({ cloneRoot, mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), hosts: [], config: { ...CONFIG, roots: [join(cloneRoot, '.knowledge')] } });
+  assert.equal(await alone.locate('lib', {}), undefined);
 });
 
 test('TC-822 a failed pull or fetch keeps the repository, reads the last fetched origin and logs a warning', async (t) => {
@@ -176,16 +203,15 @@ test('TC-822 a failed pull or fetch keeps the repository, reads the last fetched
   await runGit(['add', '.'], { cwd: f.related });
   await runGit(['commit', '-m', 'local work'], { cwd: f.related });
   const lines: string[] = [];
-  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), logger: logger(lines), hosts: [], config: CONFIG });
-  const diverged = await locator.locate('lib', { targetPath: f.target });
+  const locator = new RepositoryLocator({ cloneRoot: join(f.workDir, 'checkouts'), mode: 'local', clock: fixedClock('2026-10-28T10:00:00Z'), logger: logger(lines), hosts: [], config: rooted(f) });
+  const diverged = await locator.locate('lib', {});
   assert.ok(diverged !== undefined);
   assert.equal(diverged.readFromRemote, true);
   assert.equal(await locator.readFile(diverged, 'README.md'), 'from the remote\n');
   assert.equal(await readFile(join(f.related, 'README.md'), 'utf8').then((text) => text.replaceAll('\r\n', '\n')), 'one\n');
-  // The remote is gone and the branch is another one: `git fetch` fails.
-  await runGit(['checkout', '-b', 'feature'], { cwd: f.related });
+  // The remote is gone: the next `git pull` on `main` fails too.
   await runGit(['remote', 'set-url', 'origin', join(f.root, 'moved.git')], { cwd: f.related });
-  const offline = await locator.locate('lib', { targetPath: f.target });
+  const offline = await locator.locate('lib', {});
   assert.equal(offline?.readFromRemote, true);
   assert.equal(lines.filter((line) => line.startsWith('warn:The related repository could not be updated')).length, 2);
 });

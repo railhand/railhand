@@ -9,7 +9,8 @@ import { findPart, partEnv } from './part-env.ts';
 import { partContextFiles, storyContextFiles } from './part-context.ts';
 import { sourceCloneOf } from './source-clone.ts';
 import { readSpec } from './spec-files.ts';
-import { readKnowledge } from './unit-inputs.ts';
+import { relatedContext } from './related-repositories.ts';
+import { declaredSource, localRelatedOf, readKnowledge } from './unit-inputs.ts';
 import { subTaskKeyOf } from '../workflow/ids.ts';
 import { previousRunNote } from './previous-run.ts';
 import { resumedUnitFiles } from './resumed-story.ts';
@@ -45,6 +46,14 @@ async function diffOf(ctx: ExecContext, storyKey: string, partNumber: number): P
   return diffText(gitContext(ctx, env.checkoutDir, {}), `origin/${info.defaultBranch}`);
 }
 
+/** The related repositories of a unit of a part: `repositories.md` and the files of each one (AC-808.17). */
+async function relatedOf(ctx: ExecContext, record: StoryRecord, promptId: string): Promise<{ files: ContextFile[]; localRelated?: string[] }> {
+  const description = async (): Promise<string> => (await ctx.ports.tracker.readIssue(record.key)).text;
+  const related = await relatedContext(ctx.ports.locator, record, ctx.paths.storyDir(record.key), promptId, declaredSource(ctx, description));
+  const list = related.lines.length === 0 ? [] : [{ name: 'repositories.md', content: related.lines.join('\n') }];
+  return { files: [...list, ...related.files], ...localRelatedOf(related) };
+}
+
 /**
  * Builds the input of a unit of a part (FR-309 to FR-313). The agent reads the spec part, the plan and the tasks of the part,
  * the repository knowledge, and the decisions of the story. The rule gives the variables that it knows, and they win.
@@ -59,7 +68,8 @@ export async function buildPartUnitInput(ctx: ExecContext, record: StoryRecord, 
   const files = await readPlanFiles(baseDir);
   const knowledge = await readKnowledge(ctx, record);
   const previousRun = await previousRunNote(ctx, record.key, { promptId: action.promptId, partNumber: part.number }, ctx.paths.checkoutDir(subTaskKey));
-  const contextFiles: ContextFile[] = [...(await storyContextFiles(storyDir)), ...(await partContextFiles(ctx, record, part.number, action.promptId, baseDir)), ...(await resumedUnitFiles(ctx, record, part.number, action.promptId))];
+  const { files: relatedFiles, ...related } = await relatedOf(ctx, record, action.promptId);
+  const contextFiles: ContextFile[] = [...(await storyContextFiles(storyDir)), ...(await partContextFiles(ctx, record, part.number, action.promptId, baseDir)), ...(await resumedUnitFiles(ctx, record, part.number, action.promptId)), ...relatedFiles];
   const variables: Record<string, string> = {
     specPart: specPart?.content ?? '',
     plan: files?.plan ?? '',
@@ -82,6 +92,7 @@ export async function buildPartUnitInput(ctx: ExecContext, record: StoryRecord, 
     variables,
     contextFiles,
     baseDir,
+    ...related,
     ...(checkout === undefined ? {} : { checkout }),
     ...(extraSkills.length === 0 ? {} : { extraSkills }),
     ...(profileEnv === undefined ? {} : { profileEnv }),

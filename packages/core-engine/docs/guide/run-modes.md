@@ -80,7 +80,7 @@ Local mode is for one developer. `railhand` uses your own logins, so you need no
 
 With the `atlassian` tracker, local mode works only on the Jira stories that are assigned to you, or that you added by name (`railhand start <KEY>` or the web page). So several developers can use one Jira project and do not take the stories of each other. See [Which stories are yours](../../../modules/atlassian/docs/how-it-works.md#which-stories-are-yours). With the `markdown` tracker every story file is handled.
 
-The agent works in a new full clone for each part, so it never changes your working copy. The only change to a local clone of yours is `git pull --ff-only` of a related repository on a clean default branch. Set `repositories.pullDefaultBranch` to `false` to turn it off.
+The agent works in a new full clone for each part, so it never changes your working copy. The only change that `railhand` itself makes to a local clone of yours is `git pull --ff-only` of a related repository on a clean default branch. Set `repositories.pullDefaultBranch` to `false` to turn it off. A clone on another branch, and a repository that a story names by its folder, are used as they are. See [Related repositories](concepts.md#related-repositories).
 
 ## GitHub Actions
 
