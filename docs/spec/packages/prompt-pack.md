@@ -59,6 +59,7 @@ THIRD_PARTY_LICENSES.md
 - AC-2002.10 `write-plan` and `fix-plan` SHALL name in `touches` every tracked file that a task changes and no generated or git-ignored file, and `review-plan` SHALL make such a file a `HIGH` finding.
 - AC-2002.11 `analyze-repository` SHALL ask for compact files, a version that is only a number, the allowed values of `commitFormat`, `autonomy` and `coverageFormat`, the Spring Framework version for `webflux`, and `commands.install`. `fix-profile` and `refresh-knowledge` SHALL know `commands.install` (AC-503.3 to AC-503.5, AC-504.6).
 - AC-2002.12 `write-pr-description` SHALL forbid local paths, `file:` URLs and links to local files (AC-312.3, AC-312.8).
+- AC-2002.42 (D-162) `fix-spec` SHALL keep every ID that is in use and SHALL NOT renumber, with one exception. WHEN a finding with the rule `spec/duplicate-part` says that parts have the same number, it SHALL keep that number on one of these parts, give each other one a number that no part uses, and update every `dependsOn` and text that names a renumbered part.
 
 #### FR-2003 Roles
 - AC-2003.1 THE pack SHALL have the four role files of section 3.2, each with a charter of at most 15 lines: duties and what the role must never do.

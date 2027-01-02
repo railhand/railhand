@@ -44,6 +44,7 @@ The orchestrator runs every gate itself and never trusts what an agent reports. 
 - AC-402.3 THE Gate 1 script SHALL fail on `TBD`, `TODO`, `???`, empty placeholders `<...>`, and the words of `gates.spec.vagueWords` (default `fast`, `robust`, `as needed`, `etc.`, `user-friendly`, `appropriate`, `scalable`) when the same sentence has no number. The script does not check code blocks and inline code. The digits of an ID such as `AC-001.1` are not a number.
 - AC-402.4 THE Gate 1 script SHALL find the IDs of D-33 (`REQ-001`, `AC-001.1`, `TC-001`) and SHALL fail WHEN an acceptance criterion has no test case, a test case has no acceptance criterion, or a decision `DEC-NNN` of `decisions.md` is not referenced. A test case that needs a `Covers` link is a table row or a list item that starts with `TC-NNN`. A Markdown heading such as `### TC-001` is a detail heading only and SHALL NOT count as a test case without a criterion.
 - AC-402.5 WHEN the script passes THE orchestrator SHALL run `review-spec` with only the spec and the knowledge files (no issue history), and Gate 1 SHALL pass only with no `CRITICAL` or `HIGH` finding.
+- AC-402.42 (D-162) THE Gate 1 script SHALL fail WHEN two or more parts of the spec have the same number. The finding names the number and the titles of these parts.
 
 #### FR-403 Gate 2
 - AC-403.1 THE gate SHALL run `commands.format` and then `commands.lint` in the checkout, and SHALL be `FAILED` on a non-zero exit code.
@@ -191,13 +192,14 @@ Glob rules (D-49): THE matcher for `protectedPaths`, `generatedPaths`, the paths
 | TC-456 | AC-408.12 | a change that removes a token and a private key: from a changed, a deleted, a renamed and a binary file. Old tokens stay in a hunk header and in a file that only gets a new name | Gate 5 | the secret scan passes, and the text for gitleaks has no removed line and no text after a hunk header |
 | TC-457 | AC-408.13 | a new private key, a key that replaces lines, a moved line, a token and a key that go to other files, a renamed file with a new token, a `gitleaks:allow` comment, and a copy of a file with the git setting `diff.renames=copies` | Gate 5 with the real `gitleaks` | each secret is found in its new file |
 | TC-458 | AC-408.12 | a diff with removed lines and a last line without a line end, and a report with a line of the text | Gate 5 | the violation has the file and line of the new file |
+| TC-465 | AC-402.42, D-162 | a spec with the parts 1, 2 and 1, and one with the parts 1, 2 and 3 | Gate 1 script | the first has one `HIGH` finding that names the number 1 and the two titles, the second has no finding |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-401 | TC-401, TC-402, TC-428, TC-432 to TC-436 | T-08 |
-| FR-402 | TC-403 to TC-407 | T-08 |
+| FR-402 | TC-403 to TC-407, TC-465 | T-08 |
 | FR-403 | TC-408 | T-08 |
 | FR-404 | TC-409, TC-410 | T-08 |
 | FR-405 | TC-411, TC-412, TC-444 | T-08 |

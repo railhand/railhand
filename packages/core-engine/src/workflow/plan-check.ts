@@ -1,4 +1,5 @@
 import type { Finding, PlanTask } from '@railhand/core-api';
+import { repeated } from '../gates/repeated.ts';
 
 /** The facts of the spec part that the plan must cover. */
 export interface PlanTarget {
@@ -43,8 +44,9 @@ function findCycle(tasks: readonly PlanTask[]): string[] | undefined {
 }
 
 /**
- * The code check of a plan (AC-309.2). It passes only when each requirement ID and each required test case ID of the part
- * is in a task and the task graph has no cycle. A dependency on an unknown task is a finding too. Each finding is `HIGH`.
+ * The code check of a plan (AC-309.2, AC-309.42). It passes only when each requirement ID and each required test case ID of
+ * the part is in a task, each task has its own ID and the task graph has no cycle. A dependency on an unknown task is a
+ * finding too. Each finding is `HIGH`.
  */
 export function checkPlan(part: PlanTarget, tasks: readonly PlanTask[]): Finding[] {
   const findings: Finding[] = [];
@@ -53,6 +55,10 @@ export function checkPlan(part: PlanTarget, tasks: readonly PlanTask[]): Finding
   }
   for (const id of missingIds(part.testCaseIds, tasks, (task) => task.testCaseIds)) {
     findings.push(high('PLAN-COVER', `PLAN-COVER-${id}`, id, `Test case ${id} of part ${String(part.number)} is in no task.`, `Add ${id} to the testCaseIds of the task that writes the test.`));
+  }
+  // The graph checks below take a task by its ID. A second task with the same ID would hide the dependencies of the first.
+  for (const id of repeated(tasks.map((task) => task.id))) {
+    findings.push(high('PLAN-ID', `PLAN-ID-${id}`, id, `More than one task has the ID ${id}.`, 'Give each task its own ID and check every dependsOn that names this ID.'));
   }
   const known = new Set(tasks.map((task) => task.id));
   for (const task of tasks) {

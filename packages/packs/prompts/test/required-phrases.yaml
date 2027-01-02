@@ -66,6 +66,11 @@
 - { prompt: fix-spec, ac: AC-2002.2, phrase: 'in one place of the spec only' }
 - { prompt: fix-spec, ac: AC-2002.2, phrase: 'Parts are independent unless a part really needs the code of another part' }
 - { prompt: fix-spec, ac: AC-2002.2, phrase: 'Do not add `dependsOn` only because two parts change the same file' }
+# AC-2002.42 fix-spec repairs a part number that is used twice (listed under AC-2002.2 because the test accepts AC-2002.2 to AC-2002.12)
+- { prompt: fix-spec, ac: AC-2002.2, phrase: 'a finding with the rule `spec/duplicate-part`' }
+- { prompt: fix-spec, ac: AC-2002.2, phrase: 'Give each other part a new number that no part uses' }
+- { prompt: fix-spec, ac: AC-2002.2, phrase: 'Do not change any other number or ID' }
+- { prompt: fix-spec, ac: AC-2002.2, phrase: 'Update each reference to a renumbered part' }
 
 # AC-2002.5 implement-part
 - { prompt: implement-part, ac: AC-2002.5, phrase: 'Edit and build only in the checkout' }

@@ -101,7 +101,7 @@ The matcher for paths is `glob.ts`. It supports `*`, `**`, `?` and `{a,b}`. A pa
 ## Gates 0, 1 and 6
 
 - Gate 0 reads the result of `analyze-requirements`. It passes only when every `dorChecks` item passed and `questions` is empty.
-- Gate 1 first runs the script `checkSpec`. It checks the required sections, the words `TBD` and `TODO`, vague words without a number, and the links between requirement IDs, acceptance criteria and test cases. Then the agent run `review-spec` reads only the spec and the knowledge files.
+- Gate 1 first runs the script `checkSpec`. It checks that no part number is used twice. It also checks the required sections, the words `TBD` and `TODO`, vague words without a number, and the links between requirement IDs, acceptance criteria and test cases. Then the agent run `review-spec` reads only the spec and the knowledge files.
 - Gate 6 runs `review-code-spec`, `review-code-standards` and one run for each plugin review check whose `appliesTo` matches a changed file. All runs are read only. A finding without `ruleId` is dropped. A `CRITICAL` or `HIGH` finding of a core review fails the gate. A plugin check only adds findings.
 
 ## The report

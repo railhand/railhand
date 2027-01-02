@@ -140,6 +140,7 @@ General rules: a story that is not `DONE` or `CANCELLED` can go to `CANCELLED` w
 - AC-307.1 THE orchestrator SHALL create one sub-task per part with the title `[AI] NN <part title>` and a description with the goal, the requirement IDs and the link to the spec part.
 - AC-307.2 WHEN the creation is retried after a crash THE tracker SHALL return the existing sub-task (key from story key and part number), so no second sub-task exists.
 - AC-307.3 WHEN a changed spec removes a part THE orchestrator SHALL close its sub-task and SHALL NOT delete it.
+- AC-307.42 (D-162) IF the approved spec has a part number that is used more than once THEN THE orchestrator SHALL NOT create, update or close a sub-task, and THE story SHALL become `BLOCKED` with a reason that names the number and `spec/spec.json`. This check does not depend on Gate 1, because `spec/spec.json` can hold a spec that did not pass it.
 
 #### FR-308 Dependencies
 - AC-308.1 THE orchestrator SHALL add a "blocked by" link for each `dependsOn` of the spec and for each pair of parts whose plans touch the same file (the lower part number first). Build and config files count.
@@ -154,6 +155,7 @@ General rules: a story that is not `DONE` or `CANCELLED` can go to `CANCELLED` w
 - AC-309.3 WHEN the code check passes THE orchestrator SHALL run `review-plan` in a separate run, and the plan SHALL pass only with no `CRITICAL` or `HIGH` finding.
 - AC-309.4 WHEN the plan passes THE orchestrator SHALL attach `spec-NN-<slug>.md`, `plan-NN-<slug>-vV.md` and `tasks-NN-<slug>-vV.json` to the sub-task and set `PLANNED`.
 - AC-309.5 WHEN the code check or the plan review fails THE orchestrator SHALL run `fix-plan`, at most `limits.maxFixRounds` times, and then THE part SHALL become `BLOCKED`.
+- AC-309.42 (D-162) THE code check of a plan SHALL NOT pass WHEN two or more tasks have the same ID.
 
 #### FR-310 Implement
 - AC-310.1 THE orchestrator SHALL start coding a part only WHEN the first plan of every part has passed and every blocking part is `DONE`, and at most `limits.maxParallelParts` parts of the story are then past `PLANNED` and before `HUMAN_REVIEW`, without the `BLOCKED` parts (AC-310.4).
@@ -391,6 +393,8 @@ Tests of `decide` use a record and an observation from the helpers in `test/buil
 | TC-2012 | AC-314.49 | a part that is ready for review, a part that the workflow blocks, and a block of the Team Lead for a part and for the story | decide, lead actions | the notifications of a part have its number in `part`, and the notification of the story has none |
 | TC-379 | AC-318.4 | an active story with a blocked part, with a sub-task key of `markdown` and of Jira | `cancel <sub-task>` with and without `--issue`, and a queued `cancel` request | exit code 2 and a message that only a whole story can be cancelled, the request goes to `requests/failed/`, and nothing changes |
 | TC-380 | AC-318.4, AC-813.1 | an active story with a blocked part | `ControlApi.act(<sub-task>, 'cancel', user)` | refused with the same reason, no request file, and an audit event with `failed` |
+| TC-466 | AC-307.42, D-162 | a story in `SPEC_REVIEW` with an approved spec whose two parts have the number 1, without and with existing sub-tasks | decide | no `upsert-subtasks` and no `close-subtask`, a notification, and `BLOCKED` with a reason that names the number and `spec/spec.json` |
+| TC-467 | AC-309.42, D-162 | a plan with two tasks `T1`, where only the first one is in a cycle with `T2` | the code check of the plan | one `HIGH` finding that names `T1` |
 | TC-2316 | AC-814.2, AC-303.3 | a story without a repository and an `analyze-requirements` result with `targetRepository: railhand/railhand` and catalog `{railhand: "public:railhand/railhand"}`, and a story whose record already has the canonical repository | decide | `set-state SPEC_DRAFTING` with `patch.repository` `public:railhand/railhand`, no `post-questions`, `write-requirements` gets the canonical value, and a record that already has the value gets no second patch |
 | TC-2317 | AC-814.2, AC-814.4 | an answered `Q-REPOSITORY` round with the answers `A: https://github.com/railhand/railhand`, `Q1: other, https://github.com/railhand/railhand`, `railhand`, `public:railhand/railhand` and `railhand/railhand` | decide | one `set-state` to `ANALYZING` with `patch.repository` `public:railhand/railhand`, and `record-decisions` keeps the exact answer text |
 | TC-2318 | AC-814.3, AC-814.4 | answers to `Q-REPOSITORY` that are a random word, a URL of another host, an SSH URL, an unknown host ID, an ambiguous short form or empty, then new questions at the round limit, a story without a repository, and stories in `ANALYZING` and `SPEC_DRAFTING` with a saved value that no configured code host reads | decide | no `patch.repository`, the decision keeps the answer, the limit gives `BLOCKED`, and the question names a URL, `host:owner/name` and `repositories.catalog`. A saved bad value gives no knowledge step and a new `Q-REPOSITORY` |
@@ -403,7 +407,7 @@ Tests of `decide` use a record and an observation from the helpers in `test/buil
 | FR-301 | TC-301, TC-302 | T-06 |
 | FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353, TC-368, TC-371, TC-372, TC-2010 | T-06 |
 | FR-303, FR-814 | TC-2316 to TC-2319 | T-79 |
-| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-361 (T-78), TC-362 (T-81), TC-367 (T-07), TC-884 (T-07), TC-2012 (T-07) | T-07, T-69, T-73, T-78, T-81 |
+| FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-361 (T-78), TC-362 (T-81), TC-367 (T-07), TC-884 (T-07), TC-2012 (T-07), TC-466, TC-467 | T-07, T-69, T-73, T-78, T-81 |
 | FR-310 | TC-384, TC-385 (D-157) | T-07 |
 | FR-313 | TC-378 (D-154) | T-07 |
 | FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71), TC-359 (T-78), TC-363 (T-82), TC-364, TC-365, TC-369, TC-370 (T-07), TC-885, TC-886 (T-07) | T-07, T-71, T-78, T-82 |

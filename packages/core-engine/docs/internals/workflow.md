@@ -46,6 +46,8 @@ The signature is `decide(record, obs, cfg, now): Action[]`. It does no I/O, read
 
 The part rules are split by step: `plan-steps.ts`, `code-steps.ts`, `delivery-steps.ts`, `pr-steps.ts` and `rebase-steps.ts`. The file `pr-fix-steps.ts` has the start of a `pr-fix` story. Other helpers are `dependencies.ts` (the blocking links between parts), `plan-check.ts` (the code check of a plan), `subtask-plan.ts` (the changed spec rules) and `derive.ts`.
 
+Each part of a spec has its own number. Gate 1 checks this, and `spec-steps.ts` checks it again before it makes the sub-tasks, because a person can edit `spec/spec.json`. A number that is used twice blocks the story, so one part cannot overwrite the sub-task of another part.
+
 The function `deriveStoryState` runs at each tick once the sub-tasks exist. The story state is then a result of the part states, and the record keeps the last value only for display.
 
 ## Actions
