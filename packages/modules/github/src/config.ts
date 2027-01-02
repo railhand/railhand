@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { deriveSite } from './site.ts';
+import { API_URL_HELP, deriveSite } from './site.ts';
 
 const EnvName = z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'Must be the name of an environment variable');
 
@@ -13,9 +13,7 @@ const AuthSchema = z.union([
 export const CodeHostEntrySchema = z.strictObject({
   id: z.string().min(1),
   type: z.string().min(1),
-  apiUrl: z
-    .string()
-    .refine((value) => deriveSite(value) !== undefined, 'Use https://api.github.com or https://<host>/api/v3'),
+  apiUrl: z.string().refine((value) => deriveSite(value) !== undefined, API_URL_HELP),
   orgs: z.array(z.string().min(1)).default([]),
   botReviewer: z.enum(['copilot', 'none']).default('none'),
   reviewers: z.array(z.string().min(1)).default([]),

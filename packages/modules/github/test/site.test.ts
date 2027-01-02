@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CodeHostEntrySchema } from '../src/config.ts';
 import { deriveSite } from '../src/site.ts';
 import { API, graphqlRoute, makeHost, REPO } from './helpers.ts';
 
@@ -64,4 +65,32 @@ test('TC-1201 only entries of type github make a code host', async (t) => {
   const { instance } = await makeHost(t, []);
   assert.equal(instance.adapters.length, 1);
   assert.equal(instance.adapters[0]?.id, 'public');
+});
+
+test('TC-1220 plain http to another computer is refused, and the message names the rule', () => {
+  const urls = [
+    'http://api.github.com',
+    'http://github.yourcompany.example/api/v3',
+    'http://api.yourcompany.ghe.com',
+    'http://127.0.0.1.yourcompany.example/api/v3',
+    'http://localhost.yourcompany.example/api/v3',
+    'http://127.0.0.1@github.yourcompany.example/api/v3',
+    'http://192.168.0.10/api/v3',
+    'http://[::2]/api/v3',
+  ];
+  for (const apiUrl of urls) {
+    assert.equal(deriveSite(apiUrl), undefined, apiUrl);
+    const parsed = CodeHostEntrySchema.safeParse({ id: 'public', type: 'github', apiUrl, auth: { tokenEnv: 'RAILHAND_GITHUB_TOKEN' } });
+    assert.match(parsed.error?.issues[0]?.message ?? '', /Plain http is accepted only for 127\.0\.0\.1, localhost and \[::1\]/, apiUrl);
+  }
+});
+
+test('TC-1221 plain http to this computer is accepted, and the other URLs of the site stay on it', () => {
+  for (const origin of ['http://127.0.0.1:8080', 'http://localhost:8080', 'http://[::1]:8080', 'http://LOCALHOST:8080']) {
+    const site = deriveSite(`${origin}/api/v3`);
+    const expected = origin.toLowerCase();
+    assert.equal(site?.apiUrl, `${expected}/api/v3`, origin);
+    assert.equal(site.graphqlUrl, `${expected}/api/graphql`, origin);
+    assert.equal(site.webOrigin, expected, origin);
+  }
 });

@@ -55,7 +55,9 @@ These are the sites that the module accepts for `apiUrl`:
 | GitHub Enterprise Server | `https://github.yourcompany.example/api/v3` | `https://github.yourcompany.example/api/graphql` |
 | Enterprise Cloud with data residency | `https://api.yourcompany.ghe.com` | `https://api.yourcompany.ghe.com/graphql` |
 
-Any other URL stops the start with the message `its config is not valid: codeHosts.0.apiUrl: Use https://api.github.com or https://<host>/api/v3`. The text names two forms only, but the third form in the table is also accepted. The URL must not hold a user name or a password.
+Plain `http` is accepted only when the host is `127.0.0.1`, `localhost` or `[::1]`, for example for a fake server in a test. A GitHub Enterprise Server on another computer needs `https`, because the token would otherwise go over the network without encryption.
+
+Any other URL stops the start with the message `its config is not valid: codeHosts.0.apiUrl: Use https://api.github.com or https://<host>/api/v3. Plain http is accepted only for 127.0.0.1, localhost and [::1]`. The text names two forms only, but the third form in the table is also accepted. The URL must not hold a user name or a password.
 
 The check of the config applies these GitHub rules to every entry of `codeHosts`, also to an entry with another `type`. An entry of another host type that does not pass them stops the start. Today `github` is the only host module, so this does not matter yet.
 

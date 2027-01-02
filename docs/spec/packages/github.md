@@ -25,8 +25,7 @@ Code host adapter for any number of GitHub sites at the same time (github.com an
 - AC-1201.1 THE module SHALL create one `CodeHost` per `codeHosts[]` entry of type `github`, with REST base `apiUrl`. It SHALL accept three forms of `apiUrl`: `https://api.github.com` (web host `github.com`, GraphQL `https://api.github.com/graphql`), `https://<host>/api/v3` (web host `<host>`, GraphQL `https://<host>/api/graphql`) and `https://api.<name>.ghe.com` (web host `<name>.ghe.com`, GraphQL `https://api.<name>.ghe.com/graphql`). A URL with any other host or path form stops the start.
 - AC-1201.2 `parsePullRequestUrl` SHALL accept `https://<web host>/<owner>/<name>/pull/<n>` (also `http`), with any further path, query or fragment, only for the web host of this entry, compared without regard to case. `n` is 1 or more. It SHALL return `undefined` for any other text.
 - AC-1201.3 `parseRepositoryUrl` SHALL accept `https://<web host>/<owner>/<name>` (also `http`) with an optional `.git` and an optional last `/`, only for the web host of this entry. It SHALL return `undefined` for other hosts, for a path with more or fewer parts, and for text that is not a URL.
-- Note. The schema of a `codeHosts[]` entry (`CodeHostEntrySchema`) applies the GitHub rules to every entry of the list, whatever its `type`: `apiUrl` must be a GitHub API URL and `auth` must be a token or an App. The module makes an adapter only for `type: github`, but the schema check runs for all entries, so an entry of another host type that does not pass these rules stops the start. A future code host module with other keys needs a change of this schema. The check message is `codeHosts.<n>.apiUrl: Use https://api.github.com or https://<host>/api/v3`. It names two forms, and the form `https://api.<name>.ghe.com` is accepted too.
-- Note. The code also accepts the three forms of AC-1201.1 with `http`. Whether plain `http` stays allowed is an open point.
+- Note. The schema of a `codeHosts[]` entry (`CodeHostEntrySchema`) applies the GitHub rules to every entry of the list, whatever its `type`: `apiUrl` must be a GitHub API URL and `auth` must be a token or an App. The module makes an adapter only for `type: github`, but the schema check runs for all entries, so an entry of another host type that does not pass these rules stops the start. A future code host module with other keys needs a change of this schema. The check message is `codeHosts.<n>.apiUrl: Use https://api.github.com or https://<host>/api/v3. Plain http is accepted only for 127.0.0.1, localhost and [::1]`. It names two forms, and the form `https://api.<name>.ghe.com` is accepted too.
 - Note. A variable `RAILHAND__CODE_HOSTS` holds the whole list as YAML text. A key inside an entry has no variable (`RAILHAND__CODE_HOSTS__0__API_URL` gives "No config key matches this variable").
 
 #### FR-1202 Authentication
@@ -34,6 +33,7 @@ Code host adapter for any number of GitHub sites at the same time (github.com an
 - AC-1202.2 WITH `auth.appIdEnv` and `auth.privateKeyEnv` (M5) THE module SHALL create an RS256 JWT with `node:crypto` (`iat` now minus 60 s, `exp` now plus 9 minutes), find the installation of the repository owner (or use `installationId`), and cache the installation token until 5 minutes before its `expires_at`. WHEN the answer of the installation lookup has no positive whole number `id`, THE module SHALL fail with a `permanent` error and SHALL send no token request (D-53).
 - AC-1202.3 `gitAuthEnv` SHALL return `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=http.<web origin>/.extraheader` and `GIT_CONFIG_VALUE_0=AUTHORIZATION: basic <base64 of x-access-token:token>`, so the token never appears in a URL or a command argument (D-24).
 - AC-1202.4 `check()` SHALL call `GET /user` (token) or `GET /app` (App) and fail with kind `permanent` on 401 or 403.
+- AC-1202.7 THE module SHALL accept the three forms of AC-1201.1 with plain `http` only WHEN the host of `apiUrl` is `127.0.0.1`, `localhost` or `[::1]`. Every other `http` URL SHALL stop the start with a message that names this rule, so the token is never sent over plain `http` to another computer (D-147). The GraphQL URL and the web origin take the scheme of `apiUrl`.
 
 #### FR-1203 Repository info
 - AC-1203.1 `repoInfo` SHALL return the default branch, the clone URL without credentials, the required status checks from branch protection and from rules (`GET /repos/{o}/{r}/rules/branches/{branch}`), and whether the branch must be up to date before merge. A 404 answer of the protection or the rules means no required checks. A 403 that is not a rate limit does the same and logs a warning.
@@ -96,13 +96,16 @@ Files: `src/index.ts` (provider), `src/client.ts` (REST and GraphQL helpers, pag
 | TC-1216 | AC-1208.3 | a submitted review, a pending one and one of a deleted user | `listReviews` | the submitted reviews, with `ghost` for the deleted user |
 | TC-1217 | AC-1208.4 | 502 answers for a review, a thread reply and a new PR, and a 422 answer for a PR that exists | the writes | each POST is sent once. The open PR is returned for the 422 |
 | TC-1218 | AC-1209.4 | a GraphQL rate limit with a reset time, a server timeout, a broken body, an answer that is not a list or not JSON, and a list with a next link on every page | the calls | `transient` with the wait time, `transient`, `transient`, `permanent`, and 100 requests |
+| TC-1220 | AC-1202.7 | `http` URLs of the three forms for hosts that are not this computer, also a host that only starts with `127.0.0.1` or `localhost` | config check | each is refused, and the message names the three loopback hosts |
+| TC-1221 | AC-1202.7 | `http://<host>:8080/api/v3` with the hosts `127.0.0.1`, `localhost` and `[::1]` | derive the site | accepted. The REST URL, the GraphQL URL and the web origin use `http` and the same host |
+| TC-1222 | AC-1202.7, AC-1202.3 | the `gitAuthEnv` of an `https` site, real `git` | ask `git config --get-urlmatch` for an `https` and an `http` remote of this host | the header applies to the `https` remote only |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-1201 | TC-1201 | T-13 |
-| FR-1202 | TC-1202, TC-1204 (T-13), TC-1203 (T-32) | T-13, T-32 |
+| FR-1202 | TC-1202, TC-1204 (T-13), TC-1203 (T-32), TC-1220 to TC-1222 | T-13, T-32 |
 | FR-1203 | TC-1205, TC-1215 | T-13 |
 | FR-1204 | TC-1206 | T-13 |
 | FR-1205 | TC-1207 | T-13 |
