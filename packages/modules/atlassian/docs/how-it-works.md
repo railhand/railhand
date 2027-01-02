@@ -218,6 +218,7 @@ The engine can repeat an action, so each write must be safe to repeat.
 - The browser login uses a random `state` value and a server on `127.0.0.1` that stops after the login. The browser program gets only a short list of environment variables.
 - The file `oauth.json` is written to a temp file and renamed. A file with another `schemaVersion` is never replaced.
 - The settings section sends only `GET` requests.
+- A local path below the home folder holds the account name of your computer. The module writes the home folder as `~` in everything that it sends to Jira and Confluence: comments, sub-tasks, pages, issue properties and text attachments. A URL stays as it is.
 
 ## Next steps
 

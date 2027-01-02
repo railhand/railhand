@@ -1,4 +1,5 @@
-import type { Attachment } from '@railhand/core-api';
+import type { Attachment, ModuleContext } from '@railhand/core-api';
+import { jsonWithoutHome } from '../home-path.ts';
 import { readFields } from './read.ts';
 import type { JiraSession } from './session.ts';
 
@@ -7,8 +8,24 @@ interface AttachmentMeta {
   uploadLimit: number;
 }
 
-function bytesOf(content: string | Uint8Array): Uint8Array {
-  return typeof content === 'string' ? new TextEncoder().encode(content) : content;
+/**
+ * A text file without the home folder (AC-1805.30). A JSON file is read first, because the escapes of its text can hide
+ * a path, for example after a line break.
+ */
+function textWithoutHome(ctx: ModuleContext, content: string, mimeType: string | undefined): string {
+  if (mimeType === 'application/json') {
+    try {
+      return jsonWithoutHome(ctx, JSON.parse(content), 2);
+    } catch {
+      // Not valid JSON, so it is a plain text.
+    }
+  }
+  return ctx.paths.hideHome(content);
+}
+
+/** The bytes that Jira gets. Content that is already bytes stays as it is. */
+function bytesOf(ctx: ModuleContext, file: Attachment): Uint8Array {
+  return typeof file.content === 'string' ? new TextEncoder().encode(textWithoutHome(ctx, file.content, file.mimeType)) : file.content;
 }
 
 /** Reads the limits of the site (`GET /rest/api/3/attachment/meta`). */
@@ -40,7 +57,7 @@ export async function attach(session: JiraSession, key: string, files: Attachmen
   if (files.length === 0) return;
   const meta = await readMeta(session);
   if (!meta.enabled) throw session.ctx.error('permanent', 'Attachments are turned off on this Jira site.', { key });
-  const prepared = files.map((file) => ({ file, bytes: bytesOf(file.content) }));
+  const prepared = files.map((file) => ({ file, bytes: bytesOf(session.ctx, file) }));
   for (const { file, bytes } of prepared) {
     if (bytes.byteLength > meta.uploadLimit) {
       throw session.ctx.error('permanent', `The file ${file.name} has ${String(bytes.byteLength)} bytes. The site accepts at most ${String(meta.uploadLimit)} bytes per attachment.`, { key, file: file.name, bytes: bytes.byteLength, limit: meta.uploadLimit });

@@ -82,6 +82,8 @@ export interface ModulePaths {
   tmp: string;
   /** Turns `~` into the home folder and `/` into the separator of the system. */
   expand(path: string): string;
+  /** Writes the home folder in `text` as `~`, for a text that goes to another system. A URL stays as it is. */
+  hideHome(text: string): string;
 }
 
 /** File helpers. */

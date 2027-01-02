@@ -4,7 +4,7 @@ import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { errorCode, errorFromHttp, errorMessage, isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
+import { errorCode, errorFromHttp, errorMessage, hideHome, isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
 import type { Clock, ExecOptions, ExecResult, HttpInit, ModuleContext, ModuleLogger, RunMode } from '@railhand/core-api';
 import { DEFAULT_START_TIME, fixedClock } from './clock.ts';
 import { tempDir } from './temp.ts';
@@ -272,6 +272,7 @@ export async function testModuleContext(options: TestModuleContextOptions = {}):
       home,
       tmp: tmpdir(),
       expand: (path) => (path === '~' ? home : /^~[\\/]/.test(path) ? `${home}${path.slice(1)}` : path),
+      hideHome: (text) => hideHome(text, home),
     },
     dataDir,
   };

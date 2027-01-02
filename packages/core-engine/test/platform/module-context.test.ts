@@ -61,6 +61,11 @@ test('TC-832 dataDir exists, the logger masks and error() uses the module id', a
   await assert.rejects(createModuleContext('../evil', r.deps), { name: 'OrchError' });
 });
 
+test('TC-1842 ctx.paths.hideHome writes the home folder of this computer as ~', async (t) => {
+  const ctx = await createModuleContext('atlassian', (await rig(t)).deps);
+  assert.equal(ctx.paths.hideHome(`Read ${join(ctx.paths.home, 'notes.md')}`), `Read ${join('~', 'notes.md')}`);
+});
+
 test('TC-832 http.json retries 503, 503, 200 with waits of 1 s and 2 s, and 429 with Retry-After 2 three times', async (t) => {
   const restore = blockExternalFetch();
   t.after(restore);

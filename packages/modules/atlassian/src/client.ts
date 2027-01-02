@@ -1,5 +1,6 @@
 import type { HttpInit, ModuleContext } from '@railhand/core-api';
 import type { AtlassianAuth } from './auth/index.ts';
+import { jsonWithoutHome } from './home-path.ts';
 
 export type Product = 'jira' | 'confluence';
 
@@ -44,7 +45,7 @@ export class AtlassianClient {
     if (options.form !== undefined) return { method, headers, body: options.form, ...extra };
     if (options.body === undefined) return { method, headers, ...extra };
     headers['content-type'] = 'application/json';
-    return { method, headers, body: JSON.stringify(options.body), ...extra };
+    return { method, headers, body: jsonWithoutHome(this.ctx, options.body), ...extra };
   }
 
   /** The full URL of a path of one product. */

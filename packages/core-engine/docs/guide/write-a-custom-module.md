@@ -254,6 +254,7 @@ Legend: blue is the engine, green is your module, yellow is a secret store, gray
 | `ctx.secrets.get('NAME')` | The value of an environment variable. The value is then masked in every log. |
 | `ctx.clock` | The time. Never call `Date.now()`. |
 | `ctx.mask?.(text)` | Hides secrets in a text. Call it before you cut a text that can hold a secret. |
+| `ctx.paths.hideHome(text)` | Writes the home folder as `~`. Call it for a text that goes to another system, so the account name of the computer does not go with it. |
 | `ctx.error(kind, message)` | An error of the kind `transient`, `permanent`, `agent` or `unknown`. The Team Lead decides from the kind. |
 | `ctx.exec(command, args)` | A program with an argument list and no shell. |
 | `ctx.fs.writeFileAtomic(path, data)` | A safe write of a file. |

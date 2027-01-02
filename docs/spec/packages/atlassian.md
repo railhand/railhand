@@ -58,6 +58,7 @@ The second tracker setup, for Jira Cloud and Confluence Cloud of any site. Site 
 - AC-1805.3 THE adapter SHALL find the question comment of a round by the marker `railhand:<key>:round-<n>` for a question round and by the marker `railhand:<key>:approval-<n>` for an approval round of a repository profile. Both kinds share one number sequence, and `readAnswers` SHALL read the answers that follow the comment of either kind.
 - AC-1805.4 THE comment of a question round SHALL tell the person to write the number of the question and the letter of the chosen option (for example `Q1: B`), and to write the letter of "other" with an own text (for example `Q2: D, my own answer`). `readAnswers` returns the exact words of the person.
 - AC-1805.5 `readAnswers` SHALL skip a comment whose first or last line is a marker of the orchestrator. An answer starts with a line `Q<n>:` (also `Q<n>.`, `Q<n>)` or `Q<n>-`), where `<n>` is the number of a question of the round, and goes on to the next such line. A later answer to the same question replaces an earlier one.
+- AC-1805.30 (D-150) EVERY text that the module sends to Jira or Confluence SHALL have the home folder of the computer written as `~`, with `ctx.paths.hideHome` (AC-108.30): comments (also of `jira-mention`), the summary and description of a sub-task, issue and page properties, page titles and bodies, and text attachments. A JSON attachment SHALL be read first, so a path after a line break is found. The title and body of a page SHALL be hidden before the content hash and the search by title (AC-1808.1). Attachments that are bytes and URLs stay as they are.
 - AC-1805.31 EVERY person who can comment on the issue SHALL be able to answer a round (AC-1805.3), in every mode. THE module SHALL NOT filter answers by the author, the assignee, the reporter or the owner.
 
 #### FR-1806 Markdown conversion
@@ -263,6 +264,8 @@ The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Cl
 | TC-1833 | AC-1809.2 | Linux, a fake `xdg-open` that runs the "browser" in the foreground, and one that starts it in the background and ends | `atlassian login` | the login ends with exit 0 and no message, the browser process still runs, and `ctx.exec` is not used |
 | TC-1834 | AC-1808.6 | published pages of a story, then a `schemaVersion` of 2 in the property of the root page or of a part page, with and without the story key | publish, read, new review, and publish of another story | `permanent` with the page ID and no write of the story. The other story is published |
 | TC-1835 | AC-1807.3 | a fake Jira and Confluence that answer 502 to one write that is not idempotent, and 409 to a page update | the write | one request with `retries: 0`, and the error is `transient` |
+| TC-1840 | AC-1805.30 | a macOS and a Windows home folder in a message, a question round, a `jira-mention` notification, a sub-task, a record with 21 history entries and text and JSON attachments, and a URL that has the same path | post, upsert, save, load and attach | no write holds the account name, paths start with `~`, the JSON attachment stays valid and the URL is unchanged |
+| TC-1841 | AC-1805.30, AC-1808.1 | a spec with a macOS and a Windows home folder in headings, titles, text and code, and a page without its property whose title has `~` | `publishSpec` twice | no write holds the account name, the page is adopted and the second publish makes no page |
 | TC-1843 | AC-1801.31 | labelled issues that are assigned to the configured account (label added by another user), to another account and to nobody, in the modes `local`, `service` and `github-actions` | `findStarts` of two accounts | in `local` mode each account gets only its own issue with itself as owner, and no change log is read. The other modes get every issue |
 | TC-1844 | AC-1801.31 | a started story that is assigned to another account and back, and a changed sub-task of such a story | `listActive`, `listChanged` and `findStarts` of both accounts | no account works on it while it is assigned to the other one, with one `warn` line. Back, the first account goes on after a restart. `service` mode lists it |
 | TC-1845 | AC-1801.31 | an issue without the label that is assigned to another account, added by name | `acceptStart`, `save`, a new module instance | the label is added, the story stays with the account after the restart, `added` stays after `save`, and the assignee does not get it |
@@ -284,10 +287,10 @@ The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Cl
 | FR-1802 | TC-1804, TC-1805, TC-1816, TC-1831, TC-1847, TC-1849 to TC-1854 | T-25 |
 | FR-1803 | TC-1806 to TC-1808, TC-1850 | T-25 |
 | FR-1804 | TC-1809 | T-25 |
-| FR-1805 | TC-1810 (T-25), TC-1816 (T-25), TC-1817 (T-26), TC-1819, TC-1820, TC-1848 (T-25) | T-25, T-26 |
+| FR-1805 | TC-1810 (T-25), TC-1816 (T-25), TC-1817 (T-26), TC-1819, TC-1820, TC-1848 (T-25), TC-1840 | T-25, T-26 |
 | FR-1806 | TC-1811 (T-25, T-26), TC-1832 (T-25) | T-25 (ADF), T-26 (storage format) |
 | FR-1807 | TC-1812 (T-25), TC-1835 (T-25, T-26) | T-25, T-26 |
-| FR-1808 | TC-1813, TC-1818, TC-1834 | T-26 |
+| FR-1808 | TC-1813, TC-1818, TC-1834, TC-1841 | T-26 |
 | FR-1809 | TC-1814 (T-25, T-26, T-32), TC-1833 (T-26) | T-25 (`api-token`), T-26 (`oauth2-3lo`), T-32 (`oauth2-client-credentials`) |
 | FR-1810 | TC-1815, TC-1821 | T-25 |
 | FR-1811 | TC-1822 to TC-1830 | T-50 |

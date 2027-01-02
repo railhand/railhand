@@ -1,6 +1,7 @@
 // The public entry of core-api. It only re-exports.
 export * from './domain.ts';
 export * from './errors.ts';
+export * from './home-path.ts';
 export * from './manifest.ts';
 export * from './module.ts';
 export * from './records.ts';

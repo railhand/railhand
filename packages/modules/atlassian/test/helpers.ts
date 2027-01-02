@@ -36,6 +36,8 @@ export interface MakeOptions {
   mode?: RunMode;
   clock?: ReturnType<typeof fixedClock>;
   secrets?: Record<string, string>;
+  /** The home folder of `ctx.paths`. Default: the folder that `testModuleContext` makes. */
+  home?: string;
 }
 
 export interface Made {
@@ -46,6 +48,11 @@ export interface Made {
   ctx: TestModuleContext;
 }
 
+/** The parts of the context that a test sets only when it needs them. */
+function overridesOf({ clock, home }: MakeOptions): { clock?: ReturnType<typeof fixedClock>; home?: string } {
+  return { ...(clock === undefined ? {} : { clock }), ...(home === undefined ? {} : { home }) };
+}
+
 /** Starts a fake server with the routes and makes the module through the provider. */
 export async function makeModule(t: TestContext, routes: FakeHttpRoute[], options: MakeOptions = {}): Promise<Made> {
   t.after(blockExternalFetch());
@@ -54,7 +61,7 @@ export async function makeModule(t: TestContext, routes: FakeHttpRoute[], option
     moduleId: 'atlassian',
     mode: options.mode ?? 'local',
     secrets: options.secrets ?? { [EMAIL_ENV]: EMAIL, [TOKEN_ENV]: TOKEN },
-    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...overridesOf(options),
   });
   const parsed = provider.configSchema.parse({
     atlassian: {
