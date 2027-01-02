@@ -114,6 +114,7 @@ export const moduleContext: Record<keyof ModuleContext, true> = {
   paths: true,
   dataDir: true,
   localModel: true,
+  bestPracticesPackDir: true,
 };
 export const moduleProvider: Record<keyof ModuleProvider<unknown>, true> = { id: true, configSchema: true, create: true, check: true };
 

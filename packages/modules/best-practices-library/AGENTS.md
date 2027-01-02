@@ -18,7 +18,7 @@ Milestone: M1. Spec: `../../../docs/spec/packages/best-practices-library.md`. Re
 ## Layout
 
 - `src/index.ts` (module provider, default export), `src/provider.ts` (`LibraryProvider`), `src/rules.ts` (split and replace rule blocks by `### <RULE-ID>`), `src/config.ts` (the `bestPracticesLibrary` schema), `src/files.ts` (list, front matter, read). Writes go through `ctx.fs.writeFileAtomic`.
-- `test/library.test.ts` (TC-1401 to TC-1405), `test/rules.test.ts` (TC-1403), `test/helpers.ts` (fixture pack builder)
+- `test/library.test.ts` (TC-1401 to TC-1405), `test/rules.test.ts` (TC-1403), `test/plugin-pack.test.ts` (TC-1414, TC-1415), `test/helpers.ts` (fixture pack builder)
 
 ## Check commands
 

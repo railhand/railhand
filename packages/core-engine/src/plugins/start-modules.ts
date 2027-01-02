@@ -43,6 +43,16 @@ export interface StartModulesOptions {
   tolerateCheck?: boolean;
 }
 
+/**
+ * `ctx.bestPracticesPackDir` of every module (AC-1401.8). A module cannot look at the plugins itself. The loader refuses a
+ * package name that is installed twice (AC-207.4), so one name has one folder.
+ */
+function packDirLookup(registry: Registry): (packageName: string) => string | undefined {
+  const packs = registry.plugins.filter((plugin) => plugin.manifest.kind === 'best-practices-pack');
+  const folders = new Map(packs.map((plugin) => [plugin.packageName, plugin.dir]));
+  return (packageName) => folders.get(packageName);
+}
+
 function failure(plugin: LoadedPlugin, message: string): { check: ModuleCheck; error: StartError } {
   const id = pluginId(plugin);
   return {
@@ -62,6 +72,7 @@ function describe(plugin: LoadedPlugin, result: CheckResult): ModuleCheck {
  */
 export async function startModules(options: StartModulesOptions): Promise<StartedModules> {
   const result: StartedModules = { live: [], checks: [], errors: [] };
+  const bestPracticesPackDir = packDirLookup(options.registry);
   for (const plugin of selectModules(options.config, options.registry).modules) {
     const provider = plugin.provider;
     if (provider === undefined) continue;
@@ -74,7 +85,7 @@ export async function startModules(options: StartModulesOptions): Promise<Starte
     }
     let instance: ModuleInstance;
     try {
-      const ctx = await options.createContext(pluginId(plugin));
+      const ctx: ModuleContext = { ...(await options.createContext(pluginId(plugin))), bestPracticesPackDir };
       // Defaults of the module schema can hold `~`, so the paths are expanded again (AC-201.3).
       expandPathValues(parsed.data as Record<string, unknown>, [], options.platform, ctx.paths.home);
       instance = await provider.create(parsed.data, ctx);

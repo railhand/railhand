@@ -339,6 +339,46 @@ The manifest `kind` is one of four values. Only a `module` has code.
 | `best-practices-pack` | Best practices files | Give your own rules for technologies. |
 | `content-pack` | Prompts, roles, skills, review checks, presets | Share the rules of a company without code. |
 
+### Make a best practices pack
+
+A best practices pack is a package with Markdown files and no code. It has one folder for each technology, with the layout of the [best practices pack](../../../packs/best-practices/docs/file-format.md):
+
+```text
+best-practices/
+  package.json
+  kotlin/
+    index.md
+    common.md
+    2.4.md
+```
+
+The `package.json` needs a name of your own, the manifest and the list of the folders that `npm pack` puts into the package:
+
+```json
+{
+  "name": "@yourcompany/best-practices",
+  "version": "1.0.0",
+  "files": ["kotlin"],
+  "railhand": { "kind": "best-practices-pack", "coreApi": 1 }
+}
+```
+
+Install it from the folder of the pack:
+
+```bash
+npm pack
+railhand plugin add ./yourcompany-best-practices-1.0.0.tgz
+```
+
+Then name the pack in the config. The module `best-practices-library` reads it in place of `@railhand/best-practices`:
+
+```yaml
+bestPracticesLibrary:
+  pack: "@yourcompany/best-practices"
+```
+
+`railhand doctor` shows the folder that is read. Your pack replaces the whole library, so it has the rules for every technology that you want. To change only some rules of the default pack, use `bestPracticesLibrary.overrideDir`. To install a new version, remove the old folder in `plugins.dir`, then run `plugin add` again.
+
 A tracker setup must give all three of its ports, because one run uses exactly one. An agent module needs the contract test `describeAgentRunnerContract`. A company module may wrap the public runner of `claude-code`. See [Customize the workflow](customize-workflow.md) for review checks and `replaces`.
 
 ## Rules to follow

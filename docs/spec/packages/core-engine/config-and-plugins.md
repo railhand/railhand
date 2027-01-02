@@ -483,6 +483,8 @@ localModel:
 | TC-288 | AC-205.1, AC-205.3, AC-205.4 | `extends` with `base.yml`, `./base.yml` and a path with `..`, a child with the empty map `catalog: {}`, and two content packs with the preset ID `team` | load | the path starts at the folder of the file, the empty map replaces the map of the parent, and the preset of the first pack by package name wins |
 | TC-289 | AC-606.15, D-143 | no key, `agent.loadUserSettings: true` in the file, `RAILHAND__AGENT__LOAD_USER_SETTINGS=true` and a value that is no boolean | load | `false`, `true`, `true`, and an error that names `agent.loadUserSettings` |
 | TC-290 | AC-606.18, D-143 | a config without `agent.loadUserSettings` and one with `true` | `doctor` | the line that says that the key is `false`, or the warning line with the risk |
+| TC-292 | AC-1401.8 | `plugins.dir` with a best-practices pack, a content pack, a prompt pack and two modules | start the modules, ask `ctx.bestPracticesPackDir` | the folder of the best-practices pack, `undefined` for every other name |
+| TC-293 | AC-1401.9 | a best-practices pack that is bundled and also in `plugins.dir`, and a pack with `coreApi: 2` | load, `startChecks` | `plugin-duplicate`, and a start error for the `core-api` major version |
 | TC-295 | AC-211.8, AC-211.9 | the real `npm`, a registry on `127.0.0.1` that the `.npmrc` of the home folder names, and a project with an `.npmrc` that names another registry | `plugin add` in the project with `name@version`, with an unknown name, and with `./x`, `file:x` and `name@file:x` for a folder with a space in its name | the package is installed, the unknown name gives a message with `E404`, each relative folder is installed |
 | TC-296 | AC-211.10, AC-211.11 | a plugin that needs `npm ci` (fake `exec`), and a rename that fails as on Windows | `plugin add` | while `npm ci` runs there is only a `.add-` folder that discovery skips. A failure leaves no folder. The rename is tried again. A folder that stays locked gives exit 1, a target made in the meantime exit 2 |
 | TC-297 | AC-210.54 | a missing `prompts.overrideDir`, a `skills.overrideDir` that is a file, one from a variable and one from a preset, a missing `overrideDir` of a module block, and folders that exist | start | each missing folder stops the start with the key, the folder and the source. Folders that exist, also with `~` or through a link, are accepted |
@@ -498,6 +500,7 @@ localModel:
 | FR-203 | TC-206 | T-03 |
 | FR-204 | TC-207 to TC-212, TC-226, TC-231 | T-03 |
 | FR-205 | TC-213 to TC-215, TC-288 | T-03 |
+| FR-1401 | TC-292, TC-293 | T-15 |
 | FR-206 | TC-216 | T-03 |
 | FR-207 | TC-217, TC-218 | T-03 |
 | FR-208 | TC-219 | T-03 |

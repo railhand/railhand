@@ -14,7 +14,7 @@ flowchart TB
   B -->|not safe| X[permanent error]:::blocked
   B -->|safe| C{local mode and dir set?}:::module
   C -->|yes| D[folder dir]:::data
-  C -->|no| E[folder of the pack]:::pack
+  C -->|no| E[folder of the pack, from a plugin or an installed package]:::pack
   D --> F[read the library file]:::module
   E --> F
   F --> G{same file in overrideDir?}:::module
@@ -31,7 +31,7 @@ flowchart TB
 
 Legend: blue is the engine, green is the module, orange is the pack, yellow is a folder, red is an error and teal is the result.
 
-The module picks the source folder at each call. It uses `dir` only when the mode is `local` and `dir` is set. In every other case it uses the folder of the pack package. A file that is missing is not an error. The call `read` gives `undefined`.
+The module picks the source folder at each call. It uses `dir` only when the mode is `local` and `dir` is set. In every other case it uses the folder of the pack package. The engine gives this folder when the pack is a loaded plugin, for example a company pack in `plugins.dir`. Else Node.js finds the installed package, see [How the pack is found](configuration.md#how-the-pack-is-found). A file that is missing is not an error. The call `read` gives `undefined`.
 
 ## Functions
 

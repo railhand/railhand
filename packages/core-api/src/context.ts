@@ -112,6 +112,11 @@ export interface ModuleContext {
    * because a part of a secret is not found any more. Optional, so code for the earlier contract still compiles (D-46).
    */
   mask?(text: string): string;
+  /**
+   * The folder of a loaded plugin of the kind `best-practices-pack` with this package name, also one of `plugins.dir`
+   * (AC-1401.8). `undefined` for every other name. Optional, so code for the earlier contract still compiles (D-161).
+   */
+  bestPracticesPackDir?(packageName: string): string | undefined;
   /** Makes an `OrchError` with the ID of the module as its system. */
   error(kind: ErrorKind, message: string, details?: Record<string, unknown>): OrchError;
   /** True for an `OrchError`, also for one made by another copy of `core-api`. */

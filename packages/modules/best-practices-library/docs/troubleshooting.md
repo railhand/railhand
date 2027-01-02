@@ -34,7 +34,8 @@ The module has no network call, so each problem is about a folder, a file name o
 
 | Problem | Message or sign | Cause | Fix |
 |---|---|---|---|
-| Pack not found | `Cannot resolve the best-practices pack "<name>": Cannot find package ...` | The package in `bestPracticesLibrary.pack` is not installed next to the module. The name can also be wrong. A package with an `exports` field must list `./package.json`. | Install the package, fix the name, or set `dir` in `local` mode. |
+| Pack not found | `Cannot resolve the best-practices pack "<name>": Cannot find package ...` | No plugin of the kind `best-practices-pack` has the name in `bestPracticesLibrary.pack`, and no package with this name is installed next to the module. The name can be wrong, or the manifest of your pack has another `kind`. | Add the pack with `railhand plugin add`, check the name and the kind with `railhand plugin list`, or set `dir` in `local` mode. |
+| Pack installed twice | `Start problem: <name> is installed twice (<folder>)` | A pack in `plugins.dir` has the name of a bundled pack or of another folder. | Give your pack its own name, set it in `pack`, and remove the extra folder. |
 | Folder missing | `ENOENT: no such file or directory, stat '<path>'` in the check | The folder `dir` does not exist. | Create the folder or fix the path. |
 | Not a folder | `The best-practices folder is not a folder: <path>` | `dir` names a file. | Name the folder that holds the technology folders. |
 | Folder cannot be listed | `Cannot list the best-practices folder <path>: ...` | The source folder is gone or not readable after the start. | Fix the rights or the path. |

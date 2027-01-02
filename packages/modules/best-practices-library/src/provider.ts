@@ -6,7 +6,10 @@ import type { LibraryBlock } from './config.ts';
 import { isSafeRef, listLibrary, readTextOrUndefined, refPath } from './files.ts';
 import { applyOverride } from './rules.ts';
 
-/** Finds the folder of an installed pack package. It uses `import.meta.resolve`, so it works in any `node_modules` layout. */
+/**
+ * Finds the folder of an installed pack package that is not a loaded plugin. It uses `import.meta.resolve`, so it works
+ * in any `node_modules` layout. It does not look into `plugins.dir`: the engine does that (`ctx.bestPracticesPackDir`).
+ */
 export function defaultResolvePack(pack: string): string {
   return dirname(fileURLToPath(import.meta.resolve(`${pack}/package.json`)));
 }
@@ -102,7 +105,8 @@ export class LibraryProvider implements BestPracticesProvider {
     const dir = this.config.dir;
     if (this.writable && dir !== undefined) return this.ctx.paths.expand(dir);
     try {
-      return this.resolvePack(this.config.pack);
+      // A pack that the engine loaded as a plugin wins over a package that only Node.js finds (AC-1401.7, AC-1401.9).
+      return this.ctx.bestPracticesPackDir?.(this.config.pack) ?? this.resolvePack(this.config.pack);
     } catch (error) {
       throw this.ctx.error('permanent', `Cannot resolve the best-practices pack "${this.config.pack}": ${(error as Error).message}`, { pack: this.config.pack });
     }

@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { bundleDependencies } from './bundle-deps.ts';
 import { exists } from './lib/files.ts';
@@ -10,11 +10,18 @@ import type { Log } from './lib/types.ts';
 import { consoleLog } from './lib/types.ts';
 
 /**
- * Pack smoke test (gate G-10, TC-1001, TC-1011). It packs the workspace packages with `npm pack`, installs the
+ * Pack smoke test (gate G-10, TC-1001, TC-1011, TC-1417). It packs the workspace packages with `npm pack`, installs the
  * `railhand` package from the tarballs into a fresh temp project, runs `railhand --version` and `railhand doctor`, checks
- * that every bundled module and both packs are listed as loaded from the distribution, and adds the login plugins with
- * `plugin add`.
+ * that every bundled module and both packs are listed as loaded from the distribution, and adds the login plugins and a
+ * company best-practices pack with `plugin add`.
  */
+
+/** The best-practices pack of an invented company. */
+const COMPANY_PACK = '@yourcompany/best-practices';
+const COMPANY_PACK_FILES: Record<string, string> = {
+  'package.json': JSON.stringify({ name: COMPANY_PACK, version: '1.0.0', railhand: { kind: 'best-practices-pack', coreApi: 1 } }),
+  'kotlin/common.md': '---\nupdated: 2027-01-01\n---\n### BP-KOTLIN-001 Use our logger\nText.\n## Change log\n- first\n',
+};
 
 /** What `packSmoke` needs. */
 export interface SmokeOptions {
@@ -43,8 +50,8 @@ async function installProject(project: string, options: SmokeOptions): Promise<b
 }
 
 /** A small config for `doctor`. It selects only modules that need no network, so the smoke test calls no external system. */
-function smokeConfig(home: string): string {
-  return JSON.stringify({ mode: 'local', user: { name: 'smoke' }, modules: { tracker: 'markdown', agent: 'claude-code' }, markdown: { dir: join(home, 'stories') } }, null, 2);
+function smokeConfig(home: string, extra: Record<string, unknown> = {}): string {
+  return JSON.stringify({ mode: 'local', user: { name: 'smoke' }, modules: { tracker: 'markdown', agent: 'claude-code' }, markdown: { dir: join(home, 'stories') }, ...extra }, null, 2);
 }
 
 /** The environment of the installed `railhand`, with a home folder that is only for this test. */
@@ -103,6 +110,26 @@ async function addLoginPlugins(project: string, home: string, tarballs: Record<s
   return findings;
 }
 
+/**
+ * Installs a company best-practices pack with `plugin add` and checks that the installed `best-practices-library` reads
+ * it from `plugins.dir` (AC-1401.7). `doctor` may end with exit code 1 for a missing tool, so only its text counts.
+ */
+async function addCompanyPack(project: string, home: string, options: SmokeOptions): Promise<string[]> {
+  const source = join(options.workDir, 'company-pack');
+  for (const [path, text] of Object.entries(COMPANY_PACK_FILES)) {
+    await mkdir(dirname(join(source, path)), { recursive: true });
+    await writeFile(join(source, path), text);
+  }
+  const config = join(home, 'company-config.yaml');
+  await writeFile(config, smokeConfig(home, { bestPracticesLibrary: { pack: COMPANY_PACK } }));
+  const run = { cwd: project, env: { ...homeEnv(home, options), RAILHAND__PLUGINS__DIR: join(home, 'plugins') } };
+  const added = await options.run(railhandBin(project), ['plugin', 'add', source, '--config', config], run);
+  if (added.code !== 0) return [`plugin add of ${COMPANY_PACK} ended with exit code ${String(added.code)}: ${added.stderr.trim()}`];
+  const doctor = await options.run(railhandBin(project), ['doctor', '--config', config], run);
+  if (/best-practices-library: ok \(Best practices are read from .*yourcompany-best-practices/.test(doctor.stdout)) return [];
+  return [`the installed railhand does not read the company best-practices pack from plugins.dir: ${doctor.stdout.trim()} ${doctor.stderr.trim()}`];
+}
+
 /** Packs every public package. The bundled dependencies are copied for the pack and removed after it. */
 async function packAll(packages: readonly PackageInfo[], tarDir: string, options: SmokeOptions): Promise<{ tarballs: Record<string, string>; findings: string[] }> {
   const tarballs: Record<string, string> = {};
@@ -151,6 +178,7 @@ export async function packSmoke(options: SmokeOptions): Promise<number> {
   if (findings.length === 0 && (await installProject(project, options))) {
     findings.push(...(await runInstalled(project, home, expected, cliVersion, options)));
     findings.push(...(await addLoginPlugins(project, home, tarballs, options)));
+    findings.push(...(await addCompanyPack(project, home, options)));
   } else if (findings.length === 0) findings.push('npm install failed');
   for (const line of findings) options.log(`FAIL: ${line}`);
   options.log(findings.length === 0 ? `pack-smoke passed. Listed from the distribution: ${expected.join(', ')}` : `pack-smoke failed with ${String(findings.length)} finding(s).`);
