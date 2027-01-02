@@ -31,8 +31,8 @@ function neededSkills(registry: Registry, config: PromptConfig, store: FilePromp
 export async function bootPrompts(registry: Registry, config: PromptConfig, workDir: string, baseEnv: Record<string, string>, effortLevels?: readonly string[], readOnly = false): Promise<PromptStore> {
   const store = await FilePromptStore.load(registrySources(registry, { prompts: config.prompts, skills: config.skills }));
   const packs = registry.plugins.filter((plugin) => plugin.manifest.kind !== 'module').map((plugin) => ({ name: plugin.packageName, coreApi: plugin.manifest.coreApi }));
-  const reviewChecks = registry.reviewChecks.map((check) => ({ id: check.id, prompt: check.prompt, role: check.role }));
-  const errors = checkPrompts(store, { promptIds: CORE_PROMPT_IDS, coreApi: CORE_API_MAJOR, roles: config.roles, packs, reviewChecks }, outputSchemas).map((error) => error.message);
+  const needs = { promptIds: CORE_PROMPT_IDS, coreApi: CORE_API_MAJOR, roles: config.roles, packs, reviewChecks: registry.reviewChecks };
+  const errors = checkPrompts(store, needs, outputSchemas).map((error) => error.message);
   errors.push(...checkEffort(store, config, effortLevels));
   if (!readOnly) {
     const synced = await syncSkills({ workDir, store, names: neededSkills(registry, config, store), scan: gitleaksScan(baseEnv) });
