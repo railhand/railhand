@@ -135,7 +135,7 @@ The program must be installed and logged in on your computer. A model or an effo
 
 ## Replace the code host
 
-The only code host module today is [`github`](../../../modules/github/docs/overview.md). The list `codeHosts` names each host with its API URL and its login. You can have several entries, for example GitHub and a GitHub Enterprise Server. You can change the login from a token to a GitHub App without a change of other parts.
+The only code host module today is [`github`](../../../modules/github/docs/overview.md). The list `codeHosts` names each host with its API URL and its login. You can have several entries, for example GitHub and a GitHub Enterprise Server, or one entry for each organization on github.com (see [Owners and URLs](../../../modules/github/docs/configuration.md#owners-and-urls)). You can change the login from a token to a GitHub App without a change of other parts.
 
 Before:
 

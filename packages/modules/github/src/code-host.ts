@@ -144,19 +144,28 @@ export class GithubCodeHost implements CodeHost {
     }
   }
 
-  /** Accepts `https://<web host>/<owner>/<name>/pull/<n>` of this host only (AC-1201.2). */
+  /**
+   * True when this entry reads URLs of the owner (AC-1202.6). With `orgs`, these are its only owners, so several entries of one
+   * web host each get the URLs of their own organization. GitHub ignores the case of an owner name.
+   */
+  #readsOwner(owner: string): boolean {
+    const wanted = owner.toLowerCase();
+    return this.entry.orgs.length === 0 || this.entry.orgs.some((org) => org.toLowerCase() === wanted);
+  }
+
+  /** Accepts `https://<web host>/<owner>/<name>/pull/<n>` of this host and of its owners only (AC-1201.2, AC-1202.6). */
   parsePullRequestUrl(url: string): { repo: RepoRef; number: number } | undefined {
     const match = PULL_PATH.exec(this.#webPath(url) ?? '');
-    if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined) return undefined;
+    if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined || !this.#readsOwner(match[1])) return undefined;
     const number = Number(match[3]);
     if (!Number.isSafeInteger(number) || number < 1) return undefined;
     return { repo: { hostId: this.hostId, owner: match[1], name: match[2] }, number };
   }
 
-  /** Accepts `https://<web host>/<owner>/<name>` with an optional `.git` and last `/` of this host only (AC-1201.3). */
+  /** Accepts `https://<web host>/<owner>/<name>` with an optional `.git` and last `/` of this host and its owners only (AC-1201.3). */
   parseRepositoryUrl(url: string): RepoRef | undefined {
     const match = REPO_PATH.exec(this.#webPath(url) ?? '');
-    if (match?.[1] === undefined || match[2] === undefined || match[2] === '.git') return undefined;
+    if (match?.[1] === undefined || match[2] === undefined || match[2] === '.git' || !this.#readsOwner(match[1])) return undefined;
     return { hostId: this.hostId, owner: match[1], name: match[2] };
   }
 }

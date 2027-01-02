@@ -73,7 +73,7 @@ The module implements the `CodeHost` port. Each group below is a set of port met
 ### Search and URLs
 
 - `searchCode` searches code in the organizations of `orgs`, one request for each organization.
-- `parsePullRequestUrl` and `parseRepositoryUrl` read URLs of the web host of the entry only. For other hosts they return `undefined`.
+- `parsePullRequestUrl` and `parseRepositoryUrl` read URLs of the web host of the entry only. With names in `orgs`, they read URLs of these owners only. For other hosts and owners they return `undefined`.
 
 ## Files and data
 

@@ -183,7 +183,7 @@ export interface CodeHost {
   parsePullRequestUrl(url: string): { repo: RepoRef; number: number } | undefined;
   /**
    * Reads `https://<web host>/<owner>/<name>` (an optional `.git` and an optional last `/` are allowed) for the web host of
-   * this adapter. It returns `undefined` for any other text.
+   * this adapter. An adapter can serve only some owners of its web host. It returns `undefined` for any other text.
    */
   parseRepositoryUrl(url: string): RepoRef | undefined;
 }

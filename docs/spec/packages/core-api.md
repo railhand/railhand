@@ -152,7 +152,7 @@ interface CodeHost {
   addLabels(repo: RepoRef, n: number, labels: string[]): Promise<void>;
   searchCode(query: string): Promise<CodeSearchHit[]>;
   parsePullRequestUrl(url: string): { repo: RepoRef; number: number } | undefined;
-  parseRepositoryUrl(url: string): RepoRef | undefined; // https://<web host>/<owner>/<name>, only for the web host of this entry
+  parseRepositoryUrl(url: string): RepoRef | undefined; // https://<web host>/<owner>/<name>, only for the web host of this entry, an adapter can limit the owners
 }
 interface RepoLocator {
   locate(name: string, hints: RepoHints): Promise<LocatedRepo | undefined>;

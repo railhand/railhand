@@ -113,7 +113,7 @@ The `CodeHost` port works with one host, for example `github`. The module `githu
 | `addLabels(repo, n, labels)` | Adds labels to a pull request. |
 | `searchCode(query)` | Searches code and returns `CodeSearchHit` values with a repository and a path. |
 | `parsePullRequestUrl(url)` | Reads a pull request URL into a repository and a number, or returns `undefined`. |
-| `parseRepositoryUrl(url)` | Reads `https://<web host>/<owner>/<name>` for the web host of this adapter. Other text gives `undefined`. |
+| `parseRepositoryUrl(url)` | Reads `https://<web host>/<owner>/<name>` for the web host of this adapter. An adapter can serve only some owners. Other text gives `undefined`. |
 
 The `RepoLocator` port finds the folder of a related repository by its name.
 

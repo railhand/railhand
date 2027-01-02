@@ -257,7 +257,7 @@ Durations are text such as `30m`, `12h` or `7d`.
 | `codeHosts.id` | required | A short name, used in repository references. |
 | `codeHosts.type` | required | The module ID of the code host, for example `github`. |
 | `codeHosts.apiUrl` | required | The API URL. It holds no user name and no password. |
-| `codeHosts.orgs` | `[]` | Optional list with default `[]`. With token authentication it limits code search to these organizations. It is not a repository allowlist and does not change token permissions. With an App login, the first organization finds the installation. |
+| `codeHosts.orgs` | `[]` | Optional list with default `[]` of owners. With names, the code host reads URLs of these owners only, and code search is limited to these organizations. It does not change token permissions. With an App login, the first name finds the installation. |
 | `codeHosts.botReviewer` | `none` | `copilot` asks the Copilot review bot, `none` does not. |
 | `codeHosts.reviewers` | `[]` | Reviewers to request. When empty, GitHub uses CODEOWNERS. |
 | `codeHosts.reviewerTeams` | `[]` | Teams to request. When empty, GitHub uses CODEOWNERS. |

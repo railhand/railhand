@@ -86,7 +86,7 @@ railhand config show --config "$(npm root --global)/@railhand/cli/examples/confi
 All files:
 
 - Change `user.name`. It is the author of the commits.
-- Set the `orgs` of the code host to your GitHub user or organization.
+- Set the `orgs` of the code host to your GitHub user or organization. The code host reads repository and pull request URLs of these owners only.
 - Keep the placeholders `yourcompany` and `yourcompany.atlassian.net` only until you replace them with your own values.
 
 This is the smallest useful config. It follows `local-markdown.yaml`:

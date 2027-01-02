@@ -19,7 +19,7 @@ Milestone: M1. Spec: `../../../docs/spec/packages/github.md`. Read the spec note
 - `src/index.ts`: the provider (default export) with `create` and `check`.
 - `src/config.ts` (config schema), `src/site.ts` (API, GraphQL and web URLs), `src/auth.ts` (token source for a token and for a GitHub App, `gitAuthEnv`), `src/app-auth.ts` (PEM key parsing and the RS256 JWT).
 - `src/client.ts`: REST, paging and GraphQL helpers. Every call goes through `ctx.http`.
-- `src/code-host.ts`: the `CodeHost` class (`parsePullRequestUrl` and `parseRepositoryUrl` read URLs of the web host of the entry only). It calls `repo-info.ts`, `pulls.ts`, `pull-read.ts`, `reviewers.ts`, `checks.ts`, `threads.ts`, `bot-review.ts`, `reviews.ts` and `search.ts`. `types.ts` has the parts of the REST answers that are read.
+- `src/code-host.ts`: the `CodeHost` class (`parsePullRequestUrl` and `parseRepositoryUrl` read URLs of the web host of the entry only, and with `orgs` only of these owners). It calls `repo-info.ts`, `pulls.ts`, `pull-read.ts`, `reviewers.ts`, `checks.ts`, `threads.ts`, `bot-review.ts`, `reviews.ts` and `search.ts`. `types.ts` has the parts of the REST answers that are read.
 - `test/fixtures/`: JSON fixtures written by hand from the public API docs.
 - `test/helpers.ts` (fake server and host factory), `test/fake-github.ts` (small stateful fake for the contract test).
 

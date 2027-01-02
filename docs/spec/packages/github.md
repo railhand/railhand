@@ -23,16 +23,19 @@ Code host adapter for any number of GitHub sites at the same time (github.com an
 
 #### FR-1201 Sites and names
 - AC-1201.1 THE module SHALL create one `CodeHost` per `codeHosts[]` entry of type `github`, with REST base `apiUrl`. It SHALL accept three forms of `apiUrl`: `https://api.github.com` (web host `github.com`, GraphQL `https://api.github.com/graphql`), `https://<host>/api/v3` (web host `<host>`, GraphQL `https://<host>/api/graphql`) and `https://api.<name>.ghe.com` (web host `<name>.ghe.com`, GraphQL `https://api.<name>.ghe.com/graphql`). A URL with any other host or path form stops the start.
-- AC-1201.2 `parsePullRequestUrl` SHALL accept `https://<web host>/<owner>/<name>/pull/<n>` (also `http`), with any further path, query or fragment, only for the web host of this entry, compared without regard to case. `n` is 1 or more. It SHALL return `undefined` for any other text.
-- AC-1201.3 `parseRepositoryUrl` SHALL accept `https://<web host>/<owner>/<name>` (also `http`) with an optional `.git` and an optional last `/`, only for the web host of this entry. It SHALL return `undefined` for other hosts, for a path with more or fewer parts, and for text that is not a URL.
+- AC-1201.2 `parsePullRequestUrl` SHALL accept `https://<web host>/<owner>/<name>/pull/<n>` (also `http`), with any further path, query or fragment, only for the web host of this entry, compared without regard to case, and only for an owner that the entry reads (AC-1202.6). `n` is 1 or more. It SHALL return `undefined` for any other text.
+- AC-1201.3 `parseRepositoryUrl` SHALL accept `https://<web host>/<owner>/<name>` (also `http`) with an optional `.git` and an optional last `/`, only for the web host of this entry and for an owner that the entry reads (AC-1202.6). It SHALL return `undefined` for other hosts, for other owners, for a path with more or fewer parts, and for text that is not a URL.
 - Note. The schema of a `codeHosts[]` entry (`CodeHostEntrySchema`) applies the GitHub rules to every entry of the list, whatever its `type`: `apiUrl` must be a GitHub API URL and `auth` must be a token or an App. The module makes an adapter only for `type: github`, but the schema check runs for all entries, so an entry of another host type that does not pass these rules stops the start. A future code host module with other keys needs a change of this schema. The check message is `codeHosts.<n>.apiUrl: Use https://api.github.com or https://<host>/api/v3. Plain http is accepted only for 127.0.0.1, localhost and [::1]`. It names two forms, and the form `https://api.<name>.ghe.com` is accepted too.
 - Note. A variable `RAILHAND__CODE_HOSTS` holds the whole list as YAML text. A key inside an entry has no variable (`RAILHAND__CODE_HOSTS__0__API_URL` gives "No config key matches this variable").
 
 #### FR-1202 Authentication
 - AC-1202.1 WITH `auth.tokenEnv` THE module SHALL send `Authorization: Bearer <token>`.
-- AC-1202.2 WITH `auth.appIdEnv` and `auth.privateKeyEnv` (M5) THE module SHALL create an RS256 JWT with `node:crypto` (`iat` now minus 60 s, `exp` now plus 9 minutes), find the installation of the repository owner (or use `installationId`), and cache the installation token until 5 minutes before its `expires_at`. WHEN the answer of the installation lookup has no positive whole number `id`, THE module SHALL fail with a `permanent` error and SHALL send no token request (D-53).
+- AC-1202.2 WITH `auth.appIdEnv` and `auth.privateKeyEnv` (M5) THE module SHALL create an RS256 JWT with `node:crypto` (`iat` now minus 60 s, `exp` now plus 9 minutes), find the installation of the entry (AC-1202.5), and cache the installation token until 5 minutes before its `expires_at`. WHEN the answer of the installation lookup has no positive whole number `id`, THE module SHALL fail with a `permanent` error and SHALL send no token request (D-53).
 - AC-1202.3 `gitAuthEnv` SHALL return `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=http.<web origin>/.extraheader` and `GIT_CONFIG_VALUE_0=AUTHORIZATION: basic <base64 of x-access-token:token>`, so the token never appears in a URL or a command argument (D-24).
 - AC-1202.4 `check()` SHALL call `GET /user` (token) or `GET /app` (App) and fail with kind `permanent` on 401 or 403.
+- AC-1202.5 WITH App auth one `codeHosts[]` entry SHALL use one installation for all its calls: that of `auth.installationId`, else that of the first name in `orgs` (an organization first, then a user account), else the only installation of the App. The other names of `orgs` choose no installation. An App that works in several organizations needs one entry for each organization (D-168).
+- AC-1202.6 WHEN an entry has names in `orgs` THE module SHALL read with `parseRepositoryUrl` and `parsePullRequestUrl` only URLs whose owner is one of these names, compared without regard to case. An entry without `orgs` reads the URLs of every owner of its web host. The rule holds for token auth and for App auth. It does not limit a repository that is named as `<code host id>:<owner>/<name>` (D-168).
+- AC-1202.48 WHEN several entries of type `github` have the same web host, each entry SHALL read URLs by its own `orgs` only. The first entry in list order that reads a URL is chosen (AC-814.2), so one entry for each organization works, and an entry without `orgs` takes every owner that no entry before it takes.
 - AC-1202.7 THE module SHALL accept the three forms of AC-1201.1 with plain `http` only WHEN the host of `apiUrl` is `127.0.0.1`, `localhost` or `[::1]`. Every other `http` URL SHALL stop the start with a message that names this rule, so the token is never sent over plain `http` to another computer (D-147). The GraphQL URL and the web origin take the scheme of `apiUrl`.
 
 #### FR-1203 Repository info
@@ -99,13 +102,17 @@ Files: `src/index.ts` (provider), `src/client.ts` (REST and GraphQL helpers, pag
 | TC-1220 | AC-1202.7 | `http` URLs of the three forms for hosts that are not this computer, also a host that only starts with `127.0.0.1` or `localhost` | config check | each is refused, and the message names the three loopback hosts |
 | TC-1221 | AC-1202.7 | `http://<host>:8080/api/v3` with the hosts `127.0.0.1`, `localhost` and `[::1]` | derive the site | accepted. The REST URL, the GraphQL URL and the web origin use `http` and the same host |
 | TC-1222 | AC-1202.7, AC-1202.3 | the `gitAuthEnv` of an `https` site, real `git` | ask `git config --get-urlmatch` for an `https` and an `http` remote of this host | the header applies to the `https` remote only |
+| TC-1223 | AC-1202.6 | an entry with two names in `orgs` | parse repository and pull request URLs of these owners, also in another case, and of other owners | the URLs of the listed owners are read, the others give `undefined` |
+| TC-1224 | AC-1202.6 | an entry without `orgs` | parse URLs of several owners | all are read |
+| TC-1225 | AC-1202.48 | three entries of one web host: two with one organization each and a last one without `orgs` | parse URLs of the two organizations and of another owner | each organization goes to its entry, the other owner to the last one |
+| TC-1226 | AC-1202.5 | two App entries of one web host, one for each organization, and a second case with one App entry with two organizations | `gitAuthEnv` of the entry that reads the URL | each entry sends the token of the installation of its own organization. The entry with two organizations asks only for the installation of the first one |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-1201 | TC-1201 | T-13 |
-| FR-1202 | TC-1202, TC-1204 (T-13), TC-1203 (T-32), TC-1220 to TC-1222 | T-13, T-32 |
+| FR-1202 | TC-1202, TC-1204 (T-13), TC-1203 (T-32), TC-1220 to TC-1226 | T-13, T-32 |
 | FR-1203 | TC-1205, TC-1215 | T-13 |
 | FR-1204 | TC-1206 | T-13 |
 | FR-1205 | TC-1207 | T-13 |
