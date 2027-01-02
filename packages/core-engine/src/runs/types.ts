@@ -34,6 +34,8 @@ export interface UnitInput {
   untrustedCheckout?: true;
   /** The `env` of the repository profile. The sandbox drops secret looking names. */
   profileEnv?: Record<string, string>;
+  /** The folders of related repositories of the user that the prompt can name. A change of them is reported (AC-808.19). */
+  localRelated?: string[];
   limits?: LimitsOverride;
   /** Skills that the engine adds to the skills of the role and of the prompt, for example `bug-fix-test-first` for a bug fix (AC-319.1). */
   extraSkills?: string[];

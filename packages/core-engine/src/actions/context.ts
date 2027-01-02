@@ -7,6 +7,7 @@ import type { ExecSlots } from './heavy-actions.ts';
 import { UndecidedHolds } from './holds.ts';
 import type { LeadRuntime } from '../lead/runtime.ts';
 import type { RunLog } from '../log/run-log.ts';
+import type { StoryRepositories } from '../repos/story-repositories.ts';
 import { KeyedMutex } from '../work/keyed-mutex.ts';
 import { workPaths } from '../work/layout.ts';
 import type { WorkPaths } from '../work/layout.ts';
@@ -18,6 +19,8 @@ export interface ExecutorPorts {
   notifier: Notifier;
   /** Finds the folder of a repository for the analysis (FR-808). Optional. */
   locator?: RepoLocator;
+  /** The repositories that the description of a story names (FR-808). Optional. */
+  storyRepositories?: StoryRepositories;
   /** The code host of a host ID (the part before `:` of `host:owner/name`). Needed for the parts. */
   codeHost?: (hostId: string) => CodeHost | undefined;
   /** The code host that accepts a pull request URL, with the parsed repository and number. Needed for review requests. */

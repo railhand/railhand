@@ -190,8 +190,6 @@ export interface CodeHost {
 
 /** Hints for the search of a related repository. */
 export interface RepoHints {
-  /** The folder of the target repository. The locator searches its parent folder first. */
-  targetPath?: string;
   /** The repository as `host:owner/name`, for example from `repositories.catalog`. */
   catalogRef?: string;
   /** The host to search first. */

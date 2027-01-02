@@ -4,10 +4,16 @@ import { isOrchError } from '@railhand/core-api';
 import type { Clock, ModuleLogger, RepoRef } from '@railhand/core-api';
 import { atomicWrite } from '../platform/files.ts';
 import { localGitEnv, safeGit } from '../platform/safe-git.ts';
+import { CLONE_CONFIG } from '../work/checkouts.ts';
 import { KeyedMutex } from '../work/keyed-mutex.ts';
 import { clonesDirOf, safeSegment } from '../work/layout.ts';
 
 const USED_FILE = '.railhand-used';
+/**
+ * The settings of a clone that is only context (AC-808.15). A link of the repository becomes a plain text file, so it cannot
+ * lead an agent to a file outside the clone. The push URL names no repository, so a push from the clone fails.
+ */
+const CONTEXT_CONFIG: readonly string[] = [...CLONE_CONFIG, '--config', 'core.symlinks=false', '--config', 'remote.origin.pushurl=railhand-push-is-disabled'];
 const MB = 1024 * 1024;
 
 /** What a clone needs: where it comes from and which branch to read. */
@@ -53,8 +59,9 @@ async function folderSizeMb(dir: string): Promise<number> {
 }
 
 /**
- * The shallow clones in the managed clone root (AC-808.3, AC-808.4). A clone is made with `--depth 1` and fetched again
- * before each new use. The time of the last use is saved in a small file, so `trim` can delete the least recently used clone first.
+ * The shallow clones in the managed clone root (AC-808.3, AC-808.4, AC-808.15). A clone is made with `--depth 1` and fetched,
+ * reset and cleaned before each new use, so a change that an agent made does not stay. The time of the last use is saved in a
+ * small file, so `trim` can delete the least recently used clone first.
  */
 export class Clones {
   readonly #options: ClonesOptions;
@@ -93,6 +100,7 @@ export class Clones {
     try {
       await safeGit(['fetch', '--depth', '1', 'origin', source.defaultBranch], { cwd: dir, env });
       await safeGit(['reset', '--hard', 'FETCH_HEAD'], { cwd: dir, env: localGitEnv(env) });
+      await safeGit(['clean', '-ffdx'], { cwd: dir, env: localGitEnv(env) });
       return true;
     } catch (error) {
       if (!isOrchError(error) || error.kind !== 'permanent') throw error;
@@ -104,7 +112,7 @@ export class Clones {
   async #clone(dir: string, source: CloneSource, env: Record<string, string>): Promise<void> {
     await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     await mkdir(this.#dir, { recursive: true });
-    await safeGit(['clone', '--no-local', '--depth', '1', '--branch', source.defaultBranch, '--', source.cloneUrl, dir], { env });
+    await safeGit(['clone', ...CONTEXT_CONFIG, '--no-local', '--depth', '1', '--branch', source.defaultBranch, '--', source.cloneUrl, dir], { env });
   }
 
   async #usedAt(dir: string): Promise<number> {

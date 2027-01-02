@@ -274,12 +274,12 @@ Durations are text such as `30m`, `12h` or `7d`.
 | Key | Default | Meaning |
 |---|---|---|
 | `repositories` | block | Where the repositories are. |
-| `repositories.roots` | `[]` | Local clone folders. The first root holds short-lived checkouts at `<first-root>/railhand-checkouts/<sub-task-key>/`. With no roots, checkouts are under `<workDir>/checkouts/`. It is not the story folder or `workDir`. |
-| `repositories.pullDefaultBranch` | `true` | Run `git pull --ff-only` on a clean default branch of a local clone. |
+| `repositories.roots` | `[]` | Local clone folders. Related repositories are searched here, see [Related repositories](concepts.md#related-repositories). The first root holds short-lived checkouts at `<first-root>/railhand-checkouts/<sub-task-key>/`. With no roots, checkouts are under `<workDir>/checkouts/`. It is not the story folder or `workDir`. |
+| `repositories.pullDefaultBranch` | `true` | Run `git pull --ff-only` on a clean default branch of a local clone. A clone on another branch is never changed. |
 | `repositories.catalog` | `{}` | Optional map from a short name to `<code-host-id>:<owner>/<repo>`. It is not a required field or a folder list. |
 | `repositories.cacheMaxMb` | `5000` | The most MB that the folder `<clone root>/.clones/` keeps. |
 
-All clones of the orchestrator live in one root. It is `<first root>/railhand-checkouts/` when `repositories.roots` is not empty, else `<workDir>/checkouts/`. The root holds the part checkouts, the related clone cache in `.clones/` and the knowledge source clone in `.knowledge/<host>--<owner>--<name>/`. Use one root for one orchestrator process only. Two processes with the same `repositories.roots` are not supported. Older versions used `<workDir>/clones/` and `<workDir>/repos/<repository>/source/`. It also used `.knowledge/<repository name>/`. The new version does not read those folders. After you stop the old process, remove them by hand. A story in work needs no action: the knowledge source clone is made again when a later step needs it.
+All clones of the orchestrator live in one root. It is `<first root>/railhand-checkouts/` when `repositories.roots` is not empty, else `<workDir>/checkouts/`. The root holds the part checkouts, the related clone cache in `.clones/`, the clones of the repository links of each story in `.related/<story key>/` and the knowledge source clone in `.knowledge/<host>--<owner>--<name>/`. Use one root for one orchestrator process only. Two processes with the same `repositories.roots` are not supported. Older versions used `<workDir>/clones/` and `<workDir>/repos/<repository>/source/`. It also used `.knowledge/<repository name>/`. The new version does not read those folders. After you stop the old process, remove them by hand. A story in work needs no action: the knowledge source clone is made again when a later step needs it.
 ### Agent, prompts and roles
 
 | Key | Default | Meaning |

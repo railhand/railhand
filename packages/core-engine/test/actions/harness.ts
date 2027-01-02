@@ -10,6 +10,7 @@ import type { ExecutorPorts } from '../../src/actions/context.ts';
 import type { ExecutorServices } from '../../src/engine/services.ts';
 import { highestRounds, pendingOutcomes, readOutcomes } from '../../src/actions/outcomes.ts';
 import { hostOfUrl } from '../../src/actions/review-url.ts';
+import type { StoryRepositories } from '../../src/repos/story-repositories.ts';
 import { readSpec } from '../../src/actions/spec-files.ts';
 import { Masker } from '../../src/log/mask.ts';
 import { RunLog, readRunLog } from '../../src/log/run-log.ts';
@@ -62,6 +63,8 @@ export interface HarnessOptions {
   dryRun?: boolean;
   starts?: StartRequest[];
   locator?: RepoLocator;
+  /** The repositories that a story declares (AC-808.8). Default: none. */
+  storyRepositories?: StoryRepositories;
   maxAttachmentBytes?: number;
   /** Makes a fake code host with the host ID `github` and a bare repository `yourcompany/sample`. */
   codeHost?: boolean;
@@ -107,7 +110,7 @@ interface ExecutorParts {
 
 function makeExecutor(parts: ExecutorParts): ActionExecutor {
   const { options, codeHost, stopped } = parts;
-  const ports: ExecutorPorts = { ...parts.ports, ...(options.locator === undefined ? {} : { locator: options.locator }), ...(codeHost === undefined ? {} : { codeHost: (id: string) => (id === codeHost.hostId ? codeHost : undefined), codeHostOfUrl: (url: string) => hostOfUrl([codeHost], url) }) };
+  const ports: ExecutorPorts = { ...parts.ports, ...(options.locator === undefined ? {} : { locator: options.locator }), ...(options.storyRepositories === undefined ? {} : { storyRepositories: options.storyRepositories }), ...(codeHost === undefined ? {} : { codeHost: (id: string) => (id === codeHost.hostId ? codeHost : undefined), codeHostOfUrl: (url: string) => hostOfUrl([codeHost], url) }) };
   return new ActionExecutor(ports, parts.services, parts.state, parts.runLog, parts.clock, {
     workDir: parts.workDir,
     dryRun: options.dryRun === true,

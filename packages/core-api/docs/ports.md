@@ -119,7 +119,7 @@ The `RepoLocator` port finds the folder of a related repository by its name.
 
 | `RepoLocator` method | What it does |
 |---|---|
-| `locate(name, hints)` | Returns a `LocatedRepo`, or `undefined`. The hints can have `targetPath`, `catalogRef` and `hostId`. The `origin` of the result is `local` or `clone`. |
+| `locate(name, hints)` | Returns a `LocatedRepo`, or `undefined`. The hints can have `catalogRef` and `hostId`. The `origin` of the result is `local` or `clone`. |
 | `readFile(located, path)` | Reads one text file. A link or a special file is refused and the file must be inside the repository. It rejects when the file does not exist. |
 
 When `LocatedRepo.readFromRemote` is `true`, the folder is the checkout of the user. Read its files with `readFile` and never from disk.
