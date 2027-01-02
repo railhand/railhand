@@ -80,7 +80,7 @@ The module reads each line of standard output as JSON. Lines are split at the ne
 | `turn_start` and `turn_end` | The number of turns |
 | `message_end` of an assistant | The cost, the tokens (`usage` of one request, added to the sum), the stop reason and the error text |
 | `auto_retry_end` with `success` false | The final error |
-| `agent_end` | That the run reached its end |
+| `agent_end` | That the run reached its end. One with `willRetry: true` does not count, because `pi` retries the request |
 | `agent_settled` | Whether `pi` aborted |
 
 ### Choose the outcome
@@ -98,6 +98,8 @@ The function `decideOutcome` checks the facts of the finished process in this or
 | an error text with 429 or a 5xx status, a network text (for example `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `UND_ERR_SOCKET`, `fetch failed`, `socket hang up`, `request timed out`), or a text of `pi.transientPatterns` | error of kind `transient`. A text that starts with `429` or holds `HTTP 429` also has the status 429, so the other units of `pi` wait too. |
 | an error text with 401 or 403, or a text of `pi.authPatterns` | error of kind `permanent` |
 | another error text | outcome `failed` when `agent_end` came, else `crashed` |
+
+`pi` retries a failed request by itself, for example after a 503. The module waits for the last try and takes its result. The stall limit also counts the wait before a retry. By default `pi` waits at most 60 seconds for one retry, and `agent.stallMinutes` is 10 minutes. When the output ends before the last try, the run is not completed and not `failed`: the error text still gives `transient` or `permanent`, and another text gives `crashed`.
 
 The error text is the message of the last assistant message, then the final error of a retry, then the last three lines of stderr. The module never reports `waiting-for-input`. A local run reports a cost of 0 in the outcome and in the details of an error.
 

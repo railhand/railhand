@@ -2,7 +2,8 @@
 export const session = (id = 's-1'): unknown => ({ type: 'session', version: 3, id, timestamp: '2026-12-13T22:00:00.000Z', cwd: '/work/checkout' });
 export const turnStart = (): unknown => ({ type: 'turn_start' });
 export const turnEnd = (): unknown => ({ type: 'turn_end', toolResults: [] });
-export const agentEnd = (): unknown => ({ type: 'agent_end', messages: [], willRetry: false });
+/** `willRetry` is true when `pi` retries the request by itself, so the run goes on. */
+export const agentEnd = (willRetry = false): unknown => ({ type: 'agent_end', messages: [], willRetry });
 export const settled = (aborted = false): unknown => ({ type: 'agent_settled', aborted });
 
 /** The end of an assistant message with a cost, a stop reason and an optional error text. */

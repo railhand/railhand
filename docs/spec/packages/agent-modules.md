@@ -101,6 +101,7 @@ Each module starts one coding agent CLI as a subprocess (no SDK), follows the ru
 - AC-1307.7 `scripts/record-agent-fixtures.ts` SHALL record one call of an agent CLI: it runs the CLI in a new scratch folder and writes its stdout and `version.txt` into the fixture folder. It SHALL scrub the output as AC-1307.3 says, replace the path of the scratch folder with `/work/checkout` and the random IDs with fixed fake ones, and cut the hook events and the MCP, plugin, memory and socket entries of the `init` event. It SHALL NOT start the run for a folder that holds another CLI version. A call of a real CLI stays under the human gate of AC-1307.3, and no test makes one.
 - AC-1307.8 (D-170) A tool SHALL count as running from the start of a call to the end of the call with the same ID. `claude-code`: a `tool_use` block of an `assistant` event and the `tool_result` block of a `user` event with its ID. `cursor-cli`: a `tool_call` event with subtype `started` and `completed`, by `call_id`. `copilot-cli`: `tool.execution_start` and `tool.execution_complete`, by `data.toolCallId`. `pi`: `tool_execution_start` and `tool_execution_end`, by `toolCallId`. WHILE one of several parallel calls runs, a tool SHALL count as running. A call of a subagent counts like any other call.
 - AC-1307.9 (D-170) A call without an end event SHALL NOT count after the run is over: the `result` event of `claude-code`, `cursor-cli` and `copilot-cli`, and `agent_end` of `pi`, end all calls. FOR `claude-code` the end of a subagent call SHALL also end the calls of that subagent. Before that, such a call counts as running, and `agent.timeoutMinutes` still stops the run (AC-602.1). FOR `copilot-cli` no tool SHALL count as running WHILE a permission request has no answer, so rule 2 of AC-1304.13 still applies.
+- AC-1307.10 (D-145) A stream of `claude-code` or `pi` that ends before the final result of the CLI SHALL NOT give `completed`, and the break alone SHALL NOT make the error `transient`. For `claude-code` a broken stream without a `result` event and without a network or login text in stderr gives `crashed` WHEN the exit code is not 0, and `failed` WHEN it is 0 (AC-1301.6). For `pi` see AC-1313.25.
 
 #### FR-1308 Settings that follow changes of the CLI
 The agent CLIs change often. These config keys let a user follow a change without a new version of the module (D-86). Each key is optional and has no value until the config sets it.
@@ -179,7 +180,7 @@ The agent CLIs change often. These config keys let a user follow a change withou
   - `costUsd`: the sum of the numbers `message.usage.cost.total` of `message_end` events with `message.role` `assistant`
   - the last `stopReason` and `errorMessage` of such a message
   - `finalError` of an `auto_retry_end` event with `success: false`
-  - whether `agent_end` arrived
+  - whether `agent_end` arrived (one with `willRetry: true` does not count, AC-1313.25)
   - `agent_settled.aborted`
 - AC-1313.2 THE module SHALL map in this order, and the first rule that matches SHALL win:
   1. `timedOut` gives `timeout`.
@@ -197,6 +198,7 @@ The agent CLIs change often. These config keys let a user follow a change withou
 - AC-1313.3 THE outcome SHALL have `sessionId`, `turns` and `costUsd`, and a thrown error SHALL have `details.costUsd`, as for `claude-code`.
 - AC-1313.4 THE error text of the rule 7 of AC-1313.2 SHALL also give kind `transient` WHEN it names a network problem, with the same built-in texts as AC-1301.8, for a local run and for a cloud run. `pi` ends with exit code 0 and `agent_end` after its own 3 retries, so only the text decides. Recorded with `pi` 1.10.0 on 2026-12-15 against a closed port and against throwaway servers on `127.0.0.1`: "Connection error.: connect ECONNREFUSED 127.0.0.1:<port>" for a stopped server, "Connection error.: other side closed (UND_ERR_SOCKET)" and "terminated: other side closed (UND_ERR_SOCKET)" for a closed socket, "Connection error.: getaddrinfo ENOTFOUND <host>" for an unknown host, and "503: {...}" for a status 503 (already `transient` by the status rule). A wrong model name gives "404: ..." and stays `failed`.
 - AC-1313.5 THE parser SHALL sum `input`, `output`, `cacheRead` and `cacheWrite` of `message.usage` of the `message_end` events with `message.role` `assistant`, as the cost of AC-1313.1. Each assistant message is one request to the model, so the numbers are not a running total (checked with the recorded run `success-cloud.jsonl` of `pi` 1.10.0: input 4, 2 and 2, output 95, 76 and 34), and the usage of `message_update` and `turn_end` events is NOT added. THE outcome SHALL have `usage` with `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens` WHEN at least one such message has whole numbers of 0 or more for `input` and `output`. A message without them is skipped, a cache number that is not such a number is left out, and a stream without any gives no `usage`. A local run (AC-1312.5) has the tokens and the cost 0. A thrown error does not carry them.
+- AC-1313.25 (D-145) An `agent_end` event with `willRetry: true` is not the end of the run, because `pi` retries the failed request by itself. THE parser SHALL NOT count it as arrived, and THE module SHALL NOT stop the process for it, so the last try decides the outcome. WHEN the stream ends after such an event without a later `agent_end`, rule 6 of AC-1313.2 does not match, and rule 7 takes the error text as before: a 429, 5xx or network text stays `transient`, a login text stays `permanent`, and any other text gives `crashed`. The stall timer SHALL keep running during the wait before a retry (AC-1307.4). In the sources of `pi` 1.12.0 one wait is at most 60 s by default, below the default `agent.stallMinutes` of 10.
 
 #### FR-1314 `pi` limits (M7, task T-57)
 - AC-1314.1 WHEN a `turn_start` event arrives after `maxTurns` `turn_end` events, THE module SHALL abort the process tree and report `crashed` with "Reached maximum number of turns (<maxTurns>)". A run whose `agent_end` arrives after exactly `maxTurns` turns SHALL be `completed`.
@@ -345,6 +347,10 @@ pi:
 | TC-1364 | AC-1301.23 | a `claude-code` input with `loadUserSettings: true` | `buildArgs` | `--setting-sources user,project`, no `--strict-mcp-config`, and `--settings` stays |
 | TC-1365 | AC-1304.23 | a `copilot-cli` input with `loadUserSettings: true`, with a checkout and without one | run with fake `copilot` | no `COPILOT_HOME`, the working folder of the input, the tool rules of AC-1304.8 stay |
 | TC-1366 | AC-1311.23 | a `pi` input with `loadUserSettings: true` | `buildArgs` | no `--no-extensions`, `--no-mcp`, `--no-skills` and `--no-prompt-templates`, the other flags stay |
+| TC-1370 | AC-1313.25 | a failed request with `agent_end` and `willRetry: true`, then a retry that answers, then the final `agent_end` | `parseStream`, run with fake `pi` | `agentEnd` is false after the first event, and the run is `completed` |
+| TC-1371 | AC-1313.25, AC-1307.10 | a stream that ends after `willRetry: true`: with an unknown error text, after a good answer of the retry, and the recorded 503 run cut after its first `agent_end` | run with fake `pi` | `crashed`, `crashed`, and a `transient` error |
+| TC-1372 | AC-1313.25, AC-1307.4 | the event with `willRetry: true`, then a process that stays silent | run with fake `pi` | `stalled` |
+| TC-1373 | AC-1307.10, AC-1301.6 | a `claude-code` stream that stops in the middle of a line, without a `result` event | `decideOutcome` | `crashed` with exit code 1 and `failed` with exit code 0, no `transient` error |
 | TC-1374 | AC-1307.4, AC-1307.8, AC-602.1 | `claude-code`, `cursor-cli` and `copilot-cli`: a fake CLI that prints a recorded tool start and stays silent, and one that also prints the end of the call | run | `timeout` while the tool runs, `stalled` after it ended |
 | TC-1375 | AC-1307.8 | the recorded runs of `claude-code`, `cursor-cli` and `copilot-cli` with tool calls | parse line by line | a tool counts as running only between the start and the end of a call |
 | TC-1376 | AC-1307.8 | parallel calls, calls of a subagent and an end event of an unknown call | parse line by line | a tool counts as running until the last call ended |
@@ -357,18 +363,18 @@ pi:
 
 | FR | TC | Task |
 |---|---|---|
-| FR-1301 | TC-1301 to TC-1305, TC-1313 (T-14), TC-1335 (T-63), TC-1341 (T-64), TC-1353 (T-14), TC-1364 | T-14, T-63, T-64 |
+| FR-1301 | TC-1301 to TC-1305, TC-1313 (T-14), TC-1335 (T-63), TC-1341 (T-64), TC-1353 (T-14), TC-1364, TC-1373 | T-14, T-63, T-64 |
 | FR-1302 | TC-1306 | T-14 |
 | FR-1303 | TC-1305, TC-1307, TC-1351, TC-1354, TC-1360 to TC-1363, TC-1738, TC-1739 | T-30 |
 | FR-1304 | TC-1305, TC-1308, TC-1314, TC-1317, TC-1318, TC-1345 to TC-1348, TC-1350, TC-1365 | T-30 |
 | FR-1305 | TC-1311 | T-29 |
 | FR-1306 | TC-1309 | T-14 |
-| FR-1307 | TC-1310, TC-1311 (T-14, T-30), TC-1316 (T-14, T-30), TC-1312 (T-00, `scripts/scrub-fixture.ts`, which module tasks run with `npm run scrub-fixture -- <file>`), TC-1349 (T-14, `scripts/record-agent-fixtures.ts`), TC-1352 (T-14, T-30, T-57) | T-00, T-14, T-29, T-30, T-57 |
+| FR-1307 | TC-1310, TC-1311 (T-14, T-30), TC-1316 (T-14, T-30), TC-1312 (T-00, `scripts/scrub-fixture.ts`, which module tasks run with `npm run scrub-fixture -- <file>`), TC-1349 (T-14, `scripts/record-agent-fixtures.ts`), TC-1352 (T-14, T-30, T-57), TC-1371, TC-1373 | T-00, T-14, T-29, T-30, T-57 |
 | FR-1308 | TC-1315 | T-14, T-30 |
 | FR-1309 | TC-1319 to TC-1322 (T-56), TC-1341 (T-64), TC-2221 (T-58), TC-1343 (T-74) | T-56, T-64, T-74 |
 | FR-1310 | TC-1323 to TC-1326, TC-1329 (T-57), TC-1344 (T-85) | T-57, T-85 |
 | FR-1311 | TC-1323, TC-1327, TC-1328, TC-1334 (T-57), TC-1343 (T-74), TC-1366 | T-57, T-74 |
 | FR-1312 | TC-1326, TC-1332, TC-1333 (T-57), TC-2221 (T-58), TC-1343 (T-74) | T-57, T-74 |
-| FR-1313 | TC-1329, TC-1330 (T-57), TC-1336 (T-63), TC-1342 (T-64) | T-57, T-63, T-64 |
+| FR-1313 | TC-1329, TC-1330 (T-57), TC-1336 (T-63), TC-1342 (T-64), TC-1370 to TC-1372 | T-57, T-63, T-64 |
 | FR-1314 | TC-1331, TC-1332 | T-57 |
 | FR-1315 | TC-1324, TC-1325 | T-57 |
