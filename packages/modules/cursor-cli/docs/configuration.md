@@ -1,6 +1,6 @@
 # cursor-cli: configuration
 
-Use this page to select the module `cursor-cli`, to set the program name and to set the core keys that change how it runs. The module has one block of its own, `cursorCli`, with the key for the program and three optional keys that follow changes of the CLI.
+Use this page to select the module `cursor-cli`, to set the program name and to set the core keys that change how it runs. The module has one block of its own, `cursorCli`. It has the key for the program, a key for an API key and three optional keys that follow changes of the CLI.
 
 ## Minimal example
 
@@ -25,6 +25,7 @@ The block is `cursorCli`. It is strict, so an unknown key stops the start with a
 |---|---|---|---|---|
 | `cursorCli` | object | all defaults | The block of the module. | no |
 | `cursorCli.command` | text, at least one character | `agent` | The program to start. Use a name on `PATH` or an absolute path. | no |
+| `cursorCli.authEnv` | environment variable name | none | The variable with a Cursor API key. Each run then has a private home folder, see [Isolation of a run](how-it-works.md#isolation-of-a-run). An empty variable stops the run. | no |
 | `cursorCli.extraArgs` | list of text | none | Arguments that the module adds at the end of every call. | no |
 | `cursorCli.authPatterns` | list of text | none | Regular expressions for error texts that mean a login problem. | no |
 | `cursorCli.transientPatterns` | list of text | none | Regular expressions for error texts that mean a short problem of the service. | no |
@@ -55,6 +56,7 @@ The module also reads some core keys. You set them outside the block `cursorCli`
 | `roles.<id>.model` | empty | The model of one role. It wins over `agent.model`. |
 | `agent.timeoutMinutes` | `90` | The time limit of one run. The run ends with the outcome `timeout`. |
 | `agent.stallMinutes` | `10` | The time without any output after which the run ends as `stalled`. |
+| `agent.loadUserSettings` | `false` | Loads your own settings in a run, see [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md). |
 | `agent.maxTurns` | `80` | No effect. The CLI has no flag for turns. |
 | `agent.maxCostUsd` | `10` | No effect. The CLI has no flag for a budget. |
 | `agent.effort` | empty | No effect. The module has no effort levels, so it ignores this default. |
@@ -70,6 +72,7 @@ A variable `RAILHAND__<PATH>` sets a config key. Use two underscores between lev
 |---|---|
 | `cursorCli` | `RAILHAND__CURSOR_CLI` holds the whole block as YAML, for example `{command: cursor-agent}` |
 | `cursorCli.command` | `RAILHAND__CURSOR_CLI__COMMAND` |
+| `cursorCli.authEnv` | `RAILHAND__CURSOR_CLI__AUTH_ENV` holds the name of the variable, not the key |
 | `cursorCli.extraArgs` | `RAILHAND__CURSOR_CLI__EXTRA_ARGS` holds a YAML list, for example `[--trust]` |
 | `cursorCli.authPatterns` | `RAILHAND__CURSOR_CLI__AUTH_PATTERNS` holds a YAML list of text |
 | `cursorCli.transientPatterns` | `RAILHAND__CURSOR_CLI__TRANSIENT_PATTERNS` holds a YAML list of text |
@@ -96,13 +99,13 @@ railhand config show
 
 The line `cursorCli.command` of the output ends with `env:RAILHAND__CURSOR_CLI__COMMAND`. A wrong name stops with `No config key matches this variable`.
 
-The module needs no secret and has no key that names a secret variable. It reads no environment variable of its own. The login is the one of the Cursor CLI. Make it once:
+The module needs no secret by default. The login is the one of the Cursor CLI. Make it once:
 
 ```bash
 agent login
 ```
 
-The engine gives the CLI only a short list of variables. These are `PATH`, `HOME` and a few system names. The CLI finds its login through them. Variables with a name that looks like a secret, such as one with `KEY` or `TOKEN` in it, never reach the CLI. Names that start with `RAILHAND_` never reach it either. The module has no setting for an API key, and no test covers one.
+The engine gives the CLI only a short list of variables. These are `PATH`, `HOME` and a few system names. The CLI finds its login through them. Variables with a name that looks like a secret, such as one with `KEY` or `TOKEN` in it, never reach the CLI. Names that start with `RAILHAND_` never reach it either. The one exception is the variable that `cursorCli.authEnv` names. It holds a Cursor API key, for example `export CURSOR_API_KEY=...` with `authEnv: CURSOR_API_KEY`. With it a run does not use your stored login and is isolated more, see [Isolation of a run](how-it-works.md#isolation-of-a-run). A run with a real API key was not tested.
 
 ## Full example
 

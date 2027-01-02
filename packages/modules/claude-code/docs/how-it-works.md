@@ -60,8 +60,8 @@ claude -p --output-format stream-json --verbose --setting-sources project --stri
 | `--max-budget-usd` | `agent.maxCostUsd` |
 | `--permission-mode dontAsk` | Fixed. A tool that is not allowed is denied at once. The program never waits for a person (D-11). |
 | `--allowedTools` | One comma separated list. It depends on the run type, see the table below. |
-| `--setting-sources project` | Fixed. Skills from `--add-dir` load only with the source `project` (D-56). |
-| `--strict-mcp-config` | Fixed. The module never changes it. What it does inside Claude Code is not checked here. |
+| `--setting-sources project` | `user,project` with [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md) (AC-1301.23). Skills from `--add-dir` load only with the source `project` (D-56). |
+| `--strict-mcp-config` | Left out only with [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md). What it does inside Claude Code is not checked here. |
 | `--add-dir <runDir>` | Fixed. The run directory holds the prompt, the skills and `result.json`. |
 | `--settings` | The file `claude-settings.json` of the run directory. It holds `{"disableAllHooks": true}` (D-29). |
 | `--model` | The model of the role. The module leaves it out when it is empty. |

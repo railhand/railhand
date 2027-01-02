@@ -120,7 +120,7 @@ The module writes nothing outside the run directory.
 
 ## Limits and safety
 
-- **Isolation.** `pi` loads no extension, no MCP server, no skill of your user, no context file and no project setting. A file of the checkout cannot change the run. With a local model or with `pi.authEnv`, a setting of your user cannot change it either. In `local` mode without both, `pi` uses your own agent folder, so your user settings apply. See [Configuration](configuration.md#what-pi-reads-with-piauthenv).
+- **Isolation.** By default `pi` loads no extension, no MCP server and no skill of your user. It loads no context file and no project setting. [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md) lets it load your extensions, MCP servers, skills and prompt templates, and nothing of the checkout. A file of the checkout cannot change the run. With a local model or with `pi.authEnv`, a setting of your user cannot change it either. In `local` mode without both, `pi` uses your own agent folder, so your user settings apply. See [Configuration](configuration.md#what-pi-reads-with-piauthenv).
 - **Tools.** A read-only run has no `bash` and no `edit`. The engine also guards read-only runs and reverts a changed checkout. The folder `pi-agent` is allowed in a read-only run.
 - **No web search.** `pi` has no such tool, so a run with the profile `web-research` does not start.
 - **Turn limit.** The module stops the process when a turn would start after `agent.maxTurns` turns. A run that ends in exactly `agent.maxTurns` turns is completed.

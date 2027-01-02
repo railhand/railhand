@@ -104,6 +104,7 @@ The keys of `localModel` are in the [configuration page of the guide](../../../c
 | `agent.maxTurns` | The run stops when a turn would start after this many turns. |
 | `agent.maxCostUsd` | A cloud run stops when its cost is over this value. A local run has no cost limit. |
 | `agent.timeoutMinutes` and `agent.stallMinutes` | The time limit and the stall limit of one run. |
+| `agent.loadUserSettings` | Loads your extensions, MCP servers, skills and prompt templates in a run, see [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md). |
 
 ### localModel is not the DeepSeek cloud path
 

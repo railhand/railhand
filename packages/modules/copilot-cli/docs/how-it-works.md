@@ -80,7 +80,7 @@ The environment of the process is the safe list of the engine, plus `COPILOT_SKI
 
 ### Isolation of a run
 
-The CLI loads many things by itself: your settings in `~/.copilot`, the login shell of your profile, and files of the checkout. The module keeps them out of a run (AC-1304.8 to AC-1304.10, D-127).
+The CLI loads many things by itself: your settings in `~/.copilot`, the login shell of your profile, and files of the checkout. The module keeps them out of a run (AC-1304.8 to AC-1304.10, D-127). With [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md) a run that is no review request uses your own config folder and its normal working folder (AC-1304.23), so the figure below does not apply to it.
 
 Figure: where a run gets its config folder and its working folder.
 

@@ -183,3 +183,18 @@ test('TC-1347 when the work folder cannot be made a git repository, the CLI is n
   assert.match(error.message, /git init/);
   assert.deepEqual(started, ['git']);
 });
+
+test('TC-1365 with loadUserSettings the CLI keeps the config folder of the user, and the rules of the tools stay', async (t) => {
+  const setup = await setupRun(t);
+  const dump = await dumpRun(setup, { loadUserSettings: true });
+  assert.equal(dump.env.COPILOT_HOME, undefined);
+  assert.equal(dump.env.COPILOT_ALLOW_ALL, 'false');
+  assert.equal(dump.env.COPILOT_DISABLE_LOGIN_SHELL_ENV, '1');
+  assert.equal(dump.cwd, await realpath(setup.cwd));
+  assert.ok(dump.args.includes('--disable-builtin-mcps'));
+  assert.ok(dump.args.some((arg) => arg.startsWith('--excluded-tools=lsp,')));
+  assert.ok(dump.args.includes('--sync-session=off'));
+  // A run without a checkout stays in its run folder, so the CLI also finds the skills of the folders above it.
+  const without = await dumpRun(setup, { loadUserSettings: true, cwd: setup.runDir });
+  assert.equal(without.cwd, await realpath(setup.runDir));
+});

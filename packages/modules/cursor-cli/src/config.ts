@@ -22,6 +22,8 @@ const PatternSchema = z.string().min(1).max(200).refine(isRegularExpression, 'Mu
 export const CursorCliBlockSchema = z.strictObject({
   /** The program to start. A name on `PATH` or an absolute path. */
   command: z.string().min(1).default(DEFAULT_COMMAND),
+  /** The name of the environment variable that holds a Cursor API key (FR-203). With it, each run has a private home (AC-1303.23). */
+  authEnv: z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'Must be an environment variable name such as CURSOR_API_KEY').optional(),
   /** Added at the end of every call (AC-1308.1). */
   extraArgs: z.array(z.string()).optional(),
   /** Texts of an error that mean a login problem, added to the built-in texts (AC-1308.2). */

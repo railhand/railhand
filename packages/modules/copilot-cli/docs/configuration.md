@@ -130,7 +130,7 @@ The paths above are only examples. The command `railhand config show` prints eac
 
 The module needs no secret and has no key for a secret. The program `copilot` uses the login that you made with `copilot login`.
 
-Each run has its own config folder, so your settings in `~/.copilot` do not reach the run (see [Isolation of a run](how-it-works.md#isolation-of-a-run)). The module copies only these keys into it:
+By default each run has its own config folder, so your settings in `~/.copilot` do not reach the run (see [Isolation of a run](how-it-works.md#isolation-of-a-run)). To load them, set [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md). Else the module copies only these keys into it:
 
 | File | Keys | Why |
 |---|---|---|

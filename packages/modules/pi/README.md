@@ -134,6 +134,8 @@ The block is strict, an unknown key stops the start. The limits of a run (`agent
 
 With `pi.authEnv`, the run uses the private folder `<runDir>/pi-agent` and does not read `~/.pi/agent/auth.json` or `~/.pi/agent/models.json`. A key saved only with `/login` in `pi`, or only in the global `models.json`, is not used. Set `pi.authEnv` for a reproducible API-key setup. See [Configuration](docs/configuration.md#environment-variables-and-secrets).
 
+With [`agent.loadUserSettings`](../../core-engine/docs/guide/agent-settings.md) the module leaves out `--no-extensions`, `--no-mcp`, `--no-skills` and `--no-prompt-templates` (AC-1311.23), so `pi` loads your extensions, MCP servers, skills and prompt templates. The context files and project files of the checkout stay off, and a review request stays isolated. With `pi.authEnv` or a local model the run keeps its own agent folder, so nothing of `~/.pi/agent` is loaded. Not checked with a real run of `pi`.
+
 ## `doctor`
 
 `check()` runs `pi --version` and:

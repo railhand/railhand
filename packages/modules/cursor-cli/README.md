@@ -12,6 +12,7 @@ Agent module for `railhand` that runs tasks with the Cursor command line program
 - Finds the program: it tries `agent` first and then `cursor-agent`.
 - Reads the event stream and reports an outcome to the engine: completed, failed, crashed, timeout or stalled.
 - Supports a model choice. Each run starts a new session.
+- Keeps your own CLI settings away from a run. With an API key the run has a private home folder. With your stored login, your skills, plugins and MCP servers still load. See [Isolation of a run](docs/how-it-works.md#isolation-of-a-run).
 - Does not start a review request whose checkout has hooks. See [Review requests and hooks](#review-requests-and-hooks).
 - Checks the setup with `railhand doctor`: it starts the program with `--version`. It never warns about a version.
 - Works in `local` mode only. It cannot limit the tools of the agent, because the CLI runs with `--force`. The engine guards read-only runs instead.
@@ -40,9 +41,10 @@ modules:
   agent: cursor-cli
 cursorCli:
   command: agent     # optional. Program name on PATH, or an absolute path
+  # authEnv: CURSOR_API_KEY   # optional. The variable with an API key, each run then has a private home
 ```
 
-The module needs no secret. It uses your login in the Cursor CLI. You can omit the `cursorCli` block. Then the module uses `agent` and falls back to `cursor-agent`.
+The module needs no secret by default. It uses your login in the Cursor CLI. You can omit the `cursorCli` block. Then the module uses `agent` and falls back to `cursor-agent`.
 
 Three more keys are optional and have no value by default: `cursorCli.extraArgs`, `cursorCli.authPatterns` and `cursorCli.transientPatterns`. They let you follow a change of the CLI without a new version of the module. See [Settings that follow the CLI](#settings-that-follow-the-cli). For the details and the limits, see [Configuration reference](#configuration-reference) and [Limits per system](#limits-per-system).
 
@@ -55,6 +57,7 @@ Code is in `src/`. The main files:
 - `command.ts` (finds `agent` or `cursor-agent`), `check.ts` (`doctor`), `flags.ts` (the free flag check of `doctor`)
 - `untrusted.ts` (refuses a review request whose checkout has hooks)
 - `shell.ts` (the variables that keep your shell startup files away from the commands of the agent)
+- `isolation.ts` (the folders and variables that keep your settings away from a run)
 - `test/helpers/` (a fake CLI program), `test/fixtures/<cli version>/` (event streams)
 
 Write the test first. Start the test name with its test case ID, see the root [AGENTS.md](../../../AGENTS.md). Tests never start the real Cursor CLI. The rules for this package are in [AGENTS.md](AGENTS.md).
@@ -115,6 +118,7 @@ cursorCli:
   # extraArgs: []                          # added at the end of every call
   # authPatterns: ["please sign in"]       # error texts that give a permanent error
   # transientPatterns: ["service is busy"] # error texts that give a transient error
+  # authEnv: CURSOR_API_KEY                # the variable with an API key, see "Credentials"
 ```
 
 The block is strict, an unknown key stops the start. The limits of a run (`agent.timeoutMinutes`, `agent.stallMinutes`) are core keys. The keys `agent.maxTurns` and `agent.maxCostUsd` have no effect, because the CLI has no flag for them.
@@ -130,8 +134,9 @@ This module has no tool lists, because `--force` allows all tools. Each key has 
 
 ## Credentials
 
-- `local`: the login of the developer in the Cursor CLI (`agent login`). Nothing is stored by this module and the config has no secret.
-- The module reads no environment variable. It starts the CLI with the environment that the engine gives (`AgentRunInput.env`).
+- `local`: the login of the developer in the Cursor CLI (`agent login`). Nothing is stored by this module and the config has no secret. The module never links, copies or reads the keychain.
+- Optional: `cursorCli.authEnv` names a variable with a Cursor API key. Each run then has a private home folder and does not use the stored login (AC-1303.23). The config holds the name and never the key.
+- The module reads no `process.env`. It starts the CLI with the environment that the engine gives (`AgentRunInput.env`).
 
 ## `doctor`
 
@@ -139,6 +144,7 @@ This module has no tool lists, because `--force` allows all tools. Each key has 
 
 - fails when no program starts or `--version` ends with a non-zero code,
 - reports the version and never warns about it,
+- warns while `cursorCli.authEnv` is not set, because a run with the stored login still loads your skills, plugins and MCP servers, and fails when its variable is empty,
 - warns for each flag of `buildArgs` and `cursorCli.extraArgs` that `agent --help` does not list (AC-1307.6). The module reads the help text and does not start the flag, because `agent --resume` opens a full-screen session. The call costs nothing. The result stays `ok`.
 
 It does not check the login, because that needs a real model call.
@@ -146,7 +152,7 @@ It does not check the login, because that needs a real model call.
 ## Limits per system
 
 - `--force` allows all tools and commands without a question. The tool profile cannot limit the agent. Runs with the profile `read-only` or `web-research` rely on the read-only guard of the engine (AC-606.6, D-31). The guard reverts a changed checkout and fails the run.
-- The commands of the agent do not get your shell startup files (AC-1303.6). The module sets `ZDOTDIR=/dev/null` and `CURSOR_LOGIN_SHELL=0` for each run. A build that needs a variable of such a file gets it from the `env` of the repository profile or from `agent.buildCredentials`. When `zsh` is not installed, the CLI uses `bash`, which still reads `~/.bashrc`. This comes from the code of the CLI 2026.12.14 and was not checked with a real run.
+- The commands of the agent do not get your shell startup files (AC-1303.6). The module sets `ZDOTDIR=/dev/null` (with an API key the private home of the run) and `CURSOR_LOGIN_SHELL=0`. A build that needs a variable of such a file gets it from the `env` of the repository profile or from `agent.buildCredentials`. When `zsh` is not installed, the CLI uses `bash`, which reads `~/.bashrc` (with an API key the one of the private home). This comes from the code of the CLI 2026.12.14 and was not checked with a real run.
 - The CLI has no flag for turns or budget, so `maxTurns` and `maxCostUsd` are not passed. The module passes the time limit `timeoutMs` and the stall limit `stallMs` to `ctx.exec`, which stops the process when one of them is reached.
 - No cost and no turn count are reported. `limits.maxStoryCostUsd` is `NOT_VERIFIED` with this module (D-12).
 - No skills folder. The engine lists the skills in `prompt.md` (D-13), the module sends the file unchanged.
@@ -165,7 +171,7 @@ A repository that only has permissions or other keys in these settings files is 
 
 To review such a pull request, use another agent module: set `modules.agent` to `pi` or `claude-code` and run `railhand resume <key>`. You can also review it by hand.
 
-The list of hook files comes from reading the code of the CLI 2026.12.10 and 2026.12.14. No real run with a hook was made. The module does not check the rules, the MCP servers or the plugin settings of the checkout.
+The list of hook files comes from reading the code of the CLI 2026.12.10 and 2026.12.14. No real run with a hook was made. The module does not check the rules, the MCP servers or the plugin settings of the checkout. An MCP server of the checkout has no approval in the data folder of the run, so it does not start. With your stored login, your own MCP servers, plugins and hooks also run in a review request.
 
 ## Troubleshooting
 

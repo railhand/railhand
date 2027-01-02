@@ -79,8 +79,8 @@ export function buildArgs(input: AgentRunInput, config: ArgsConfig): string[] {
     '-p',
     '--output-format', 'stream-json',
     '--verbose',
-    '--setting-sources', 'project',
-    '--strict-mcp-config',
+    // Without `agent.loadUserSettings` the CLI reads no settings and no MCP servers of the user (AC-1301.23).
+    ...(input.loadUserSettings === true ? ['--setting-sources', 'user,project'] : ['--setting-sources', 'project', '--strict-mcp-config']),
     '--max-turns', String(input.maxTurns),
     ...(input.localModel === undefined ? ['--max-budget-usd', String(input.maxCostUsd)] : []),
     '--permission-mode', 'dontAsk',

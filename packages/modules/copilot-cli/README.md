@@ -119,6 +119,8 @@ The permission rule kinds of the CLI are `shell`, `write`, `read`, `url`, `memor
 
 A run must not load your own settings, skills, plugins and MCP servers (AC-606.5), and a checkout must not start programs that the tool profile does not allow. The CLI loads many things by itself, so each run gets this setup (AC-1304.8 to AC-1304.10, D-127).
 
+With [`agent.loadUserSettings`](../../core-engine/docs/guide/agent-settings.md) the run uses your own config folder and its normal working folder (AC-1304.23). The flags and the other variables of the table stay. The CLI then also uses your trusted folders and saved permissions, and in a trusted folder it runs the hooks and MCP servers of the checkout. A review request stays isolated. Not checked with a real run of the CLI.
+
 | What | How |
 |---|---|
 | Your own MCP servers, hooks, skills, agents, instructions, plugins, trusted folders, saved permissions and past sessions | `COPILOT_HOME` is a new folder of the run below `<workDir>/modules/copilot-cli/runs/`. It is removed after the run |

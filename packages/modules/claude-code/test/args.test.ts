@@ -84,3 +84,11 @@ test('TC-1313 the effort goes to --effort right after the model, and it is left 
   assert.deepEqual(buildArgs(input({ effort: 'max' }), {}).slice(-2), ['--effort', 'max']);
   assert.deepEqual(buildArgs(input({ effort: 'low' }), { extraArgs: ['--foo'] }).slice(-3), ['--effort', 'low', '--foo']);
 });
+
+test('TC-1364 with loadUserSettings the call loads the settings, plugins, skills and MCP servers of the user, and hooks stay off', () => {
+  const args = buildArgs(input({ loadUserSettings: true }), {});
+  assert.deepEqual(args.slice(args.indexOf('--setting-sources'), args.indexOf('--max-turns')), ['--setting-sources', 'user,project']);
+  assert.ok(!args.includes('--strict-mcp-config'));
+  assert.equal(args[args.indexOf('--settings') + 1], '/work/run/claude-settings.json');
+  assert.equal(args[args.indexOf('--permission-mode') + 1], 'dontAsk');
+});

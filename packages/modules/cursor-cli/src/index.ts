@@ -25,6 +25,7 @@ const provider: ModuleProvider<CursorCliConfig> = {
     const runner = createCursorCliRunner({
       ctx,
       command: block.command,
+      ...(block.authEnv === undefined ? {} : { authEnv: block.authEnv }),
       ...(block.extraArgs === undefined ? {} : { extraArgs: block.extraArgs }),
       authPatterns: toPatterns(block.authPatterns ?? []),
       transientPatterns: toPatterns(block.transientPatterns ?? []),

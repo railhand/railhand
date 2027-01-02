@@ -44,6 +44,12 @@ export interface AgentRunInput {
    * A module must not load settings, rules or skills from the checkout.
    */
   untrustedCheckout?: boolean;
+  /**
+   * True when the agent may load the settings of the user: plugins, skills, MCP servers and so on (`agent.loadUserSettings`,
+   * AC-606.15). Not set means that the module keeps them away, as far as its CLI and the login allow. The engine never sets it
+   * together with `untrustedCheckout`.
+   */
+  loadUserSettings?: boolean;
   promptFile: string;
   toolProfile: ToolProfile;
   model?: string;
