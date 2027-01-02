@@ -61,6 +61,14 @@ ERROR: The user has no permission "Link issues" in the project PAY.
 
 A warning does not stop the start. A missing `Needs Refinement` or answered status is a warning, because the labels `ai-needs-refinement` and `ai-refined` replace them.
 
+A status of `jira.workflow.final` or `jira.workflow.transitionFields` that no story issue type and no sub-task of the project has also gives a warning, for example:
+
+```text
+WARNING: The status "Closed" (final) is not in the workflow of the project PAY, so it never shows that a person closed the issue.
+```
+
+Correct the name of the status. The default list of `final` is `[Closed, Done]`. When your project has no `Closed` status, set `final: [Done]` for the project under `jira.projects`.
+
 ## Common problems
 
 Find the text that you see in the first column. The messages come from the module, except the `HTTP` lines that come from the core.

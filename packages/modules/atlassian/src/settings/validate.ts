@@ -5,7 +5,7 @@ import type { ProjectIssueType } from '../jira/session.ts';
 import { findStatus, resolveWorkflow, type JiraStatus, type ResolvedWorkflow } from '../jira/workflow.ts';
 import { blockFromDraft, typedValue, type WorkflowBlock } from './changes.ts';
 import { INHERIT, nameOf } from './choices.ts';
-import { ALL, type TransitionRow, type WorkflowDraft } from './draft.ts';
+import { ALL, blockOf, fieldKey, type TransitionRow, type WorkflowDraft } from './draft.ts';
 
 /** What Jira said about one project (the statuses of each issue type and the rights of the user). */
 export interface ProjectFacts {
@@ -71,14 +71,25 @@ function rowMessages(model: WorkflowDraft, statuses: readonly JiraStatus[]): Set
   return messages;
 }
 
-function layerOf(model: WorkflowDraft, block: WorkflowBlock): WorkflowConfig {
+/**
+ * The statuses of `transitionFields` with a field that a preset, a variable or an argument gives. The field is not written, but
+ * its status still counts in the checks (AC-1811.5).
+ */
+function outsideTransitions(model: WorkflowDraft, config: JiraConfig): WorkflowConfig['transitionFields'] {
+  const outside = new Set(model.outside.fields);
+  const entries = Object.entries(blockOf(config, model.scope)?.transitionFields ?? {});
+  return Object.fromEntries(entries.filter(([status, fields]) => Object.keys(fields).some((field) => outside.has(fieldKey(status, field)))));
+}
+
+/** The block of the scope as the checks see it: what the draft writes, plus the values that the file does not own. */
+function layerOf(model: WorkflowDraft, config: JiraConfig, block: WorkflowBlock): WorkflowConfig {
   const { outside } = model;
   const answered = block.answered ?? outside.answered;
   const final = block.final ?? outside.final;
   return {
     story: { ...outside.story, ...block.story },
     subTask: { ...outside.subTask, ...block.subTask },
-    transitionFields: block.transitionFields ?? {},
+    transitionFields: { ...outsideTransitions(model, config), ...block.transitionFields },
     ...(answered === undefined ? {} : { answered }),
     ...(final === undefined ? {} : { final }),
   };
@@ -86,7 +97,7 @@ function layerOf(model: WorkflowDraft, block: WorkflowBlock): WorkflowConfig {
 
 /** The status map of a project after the draft replaced the block of the scope (D-74). */
 function mergedWorkflow(model: WorkflowDraft, config: JiraConfig, block: WorkflowBlock, project: string): ResolvedWorkflow {
-  const layer = layerOf(model, block);
+  const layer = layerOf(model, config, block);
   const changed: JiraConfig =
     model.scope === ALL
       ? { ...config, workflow: layer }

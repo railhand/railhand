@@ -89,8 +89,8 @@ All keys of this block are optional. A key in `jira.workflow` applies to every p
 | `jira.workflow.story` | map of state to status | `{}` | The Jira status for a story state. A value is a status name (case does not matter) or a status ID. The value `""` means no change. | no |
 | `jira.workflow.subTask` | map of state to status | `{}` | The same for the states of a part, which is a sub-task | no |
 | `jira.workflow.answered` | text | `Refined` in the code | The status that tells the module that you answered the questions. The default is in the code and not in the schema, so `railhand config show` does not print it | no |
-| `jira.workflow.final` | list of text | `[Closed, Done]` in the code | The statuses that tell the module that a person closed the issue. The default is in the code and not in the schema, so `railhand config show` does not print it | no |
-| `jira.workflow.transitionFields` | map of status to a map of field to value | `{}` | The fields that the module sends when it moves an issue into that status. The value for `resolution` and `priority` is sent as `{ name }`. | no |
+| `jira.workflow.final` | list of text | `[Closed, Done]` in the code | The statuses that tell the module that a person closed the issue. The default is in the code and not in the schema, so `railhand config show` does not print it. A status that the project does not have gives a warning, also a status of the default list | no |
+| `jira.workflow.transitionFields` | map of status to a map of field to value | `{}` | The fields that the module sends when it moves an issue into that status. The value for `resolution` and `priority` is sent as `{ name }`. A status that the project does not have gives a warning. | no |
 | `jira.projects` | map of project key to a block | `{}` | One entry for each project, for example `PAY: {}`. The start checks the workflow of each key in this map. | no |
 | `jira.projects.workflow` | map | empty | The status map of one project. It has the same keys as `jira.workflow`, and it wins over `jira.workflow`. | no |
 | `jira.projects.workflow.story` | map of state to status | `{}` | As `jira.workflow.story`, for this project only | no |
