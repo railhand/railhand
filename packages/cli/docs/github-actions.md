@@ -83,7 +83,7 @@ railhand resume "${ISSUE_KEY}" --mode github-actions --issue "${ISSUE_KEY}"
 railhand cancel "${ISSUE_KEY}" --mode github-actions --issue "${ISSUE_KEY}"
 ```
 
-The option `--issue` keeps `resume` and `cancel` on the story of the job, because the job has no folder for the other stories. So the input `issue` must be a story key. A sub-task key stops the command with a message that names the story. A `resume` of the story also resumes its blocked parts. The workflow cannot cancel one part.
+The option `--issue` keeps `resume` and `cancel` on the story of the job, because the job has no folder for the other stories. So the input `issue` must be a story key. A sub-task key stops the command with a message that names the story. A `resume` of the story also resumes its blocked parts. No command can cancel one part.
 
 ### How the state is saved
 

@@ -172,3 +172,15 @@ test('TC-355 resume and cancel refuse DONE and CANCELLED stories and a DONE sub-
   assert.equal(failed.length, 1);
   assert.match(String(failed[0]?.reason), /already CANCELLED and cannot be resumed/);
 });
+
+test('TC-379 a queued cancel request for a sub-task goes to failed/ with the reason and the story does not change', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(buildRecord('IMPLEMENTING', { parts: [buildPartRecord({ number: 1, state: 'BLOCKED', stateBefore: 'CODING', subTaskKey: `${KEY}-01` })] }));
+  await request(h, 'cancel', [`${KEY}-01`]);
+  await h.orch.tick();
+  await h.orch.stop();
+  const record = await h.state.load(KEY);
+  assert.deepEqual([record?.state, record?.parts[0]?.state], ['IMPLEMENTING', 'BLOCKED']);
+  assert.equal((await results(h.paths.requestsDoneDir)).length, 0);
+  assert.match(String((await results(h.paths.requestsFailedDir))[0]?.reason), /Only a whole story can be cancelled/);
+});

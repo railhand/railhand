@@ -26,7 +26,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   { name: 'start', usage: 'start <file | key>', args: 1, summary: 'Start a story', run: queuedHandler('start') },
   { name: 'review', usage: 'review <pr-url>', args: 1, summary: 'Start a review request of a pull request', run: queuedHandler('review') },
   { name: 'resume', usage: 'resume <key> [--issue KEY]', args: 1, summary: 'Resume a blocked story or part', run: queuedHandler('resume') },
-  { name: 'cancel', usage: 'cancel <key> [--issue KEY]', args: 1, summary: 'Cancel a story or part', run: queuedHandler('cancel') },
+  { name: 'cancel', usage: 'cancel <key> [--issue KEY]', args: 1, summary: 'Cancel a story', run: queuedHandler('cancel') },
   { name: 'cleanup', usage: 'cleanup [<key>]', summary: 'Delete the agent logs and compress the files of finished stories', run: cleanupHandler },
   { name: 'cleanup unpack', usage: 'cleanup unpack <key>', args: 1, summary: 'Write the archived files of a story to <workDir>/unpacked/<key>', run: cleanupUnpackHandler },
   { name: 'knowledge refresh', usage: 'knowledge refresh <repo>', args: 1, summary: 'Make the knowledge of a repository again', run: queuedHandler('knowledge refresh') },

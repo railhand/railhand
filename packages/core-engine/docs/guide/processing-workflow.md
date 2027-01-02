@@ -210,7 +210,7 @@ The Team Lead does these jobs:
 | Spec review | Read the spec and set the decision `approved` or `changes-requested`. Write comments under `## Comments`. | `stories/<KEY>/spec-review.md` |
 | Pull request | Review the draft pull request, fix or comment, and merge it. | The code host |
 | `BLOCKED` | Read the block report and choose: resume, cancel or fix the cause. | See [Limits and BLOCKED](#limits-and-blocked) |
-| Cancel | Stop a story or a part. | `railhand cancel <key>` |
+| Cancel | Stop a story. One part cannot be cancelled. | `railhand cancel <story key>` |
 
 `railhand` never merges a pull request.
 

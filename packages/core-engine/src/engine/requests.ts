@@ -121,17 +121,24 @@ export async function reviewCommand(deps: RequestDeps, url: string | undefined):
   return `Review request saved: ${await deps.tracker.startReview(url)}`;
 }
 
+/** The refusal of a `cancel` that names a sub-task. No rule of a part reads `cancel`, so only a whole story can end (AC-318.4). */
+export function partCancelRefusal(subTaskKey: string, storyKey: string): string {
+  return `${subTaskKey} is a sub-task of the story ${storyKey}. Only a whole story can be cancelled, so give the key ${storyKey}`;
+}
+
 interface SignalTarget {
   record: StoryRecord;
   /** Set when the key names a sub-task of the story rather than the story itself. */
   partState?: string;
 }
 
-/** `resume <key>` and `cancel <key>`: the signal goes to the next tick. The key is a story key or a sub-task key. */
+/** `resume <key>` and `cancel <key>`: the signal goes to the next tick. The key of `resume` can also be a sub-task key. */
 export async function signalCommand(deps: RequestDeps, kind: 'resume' | 'cancel', key: string | undefined, onlyStory?: string): Promise<string> {
   if (key === undefined || key === '') throw usageError(`Usage: railhand ${kind} <key>`);
   const target = await findSignalTarget(deps, key);
   if (target === undefined) throw usageError(`"${key}" is not the key of a story or a sub-task that is tracked`);
+  // Before the check of `--issue`: else a person who gives the sub-task key as `--issue` gets no word about the real reason.
+  if (kind === 'cancel' && target.partState !== undefined) throw usageError(partCancelRefusal(key, target.record.key));
   // A pass that is limited to another story never reads this signal, and the signal is only in memory. So refuse it.
   if (onlyStory !== undefined && target.record.key !== onlyStory) {
     throw usageError(`${key} belongs to the story ${target.record.key}, but --issue is ${onlyStory}. Give --issue the key of that story`);

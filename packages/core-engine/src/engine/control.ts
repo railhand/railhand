@@ -23,6 +23,7 @@ import type { FailureFilter, LoggedFailure } from './control-failures.ts';
 import { checkStoryFile, parseIssueInput, plainError } from './control-input.ts';
 import { summaryOf } from './control-stories.ts';
 import type { Orchestrator } from './orchestrator.ts';
+import { partCancelRefusal } from './requests.ts';
 import { processStatus } from './control-status.ts';
 import type { ModuleCheckInfo } from './control-status.ts';
 
@@ -146,6 +147,8 @@ class EngineControl implements ControlApi {
       const story = action === 'check' ? undefined : await this.#storyOf(key);
       if (action !== 'check' && story === undefined) throw plainError(`"${key}" is not the key of a story or a sub-task that is tracked`);
       if (story !== undefined) entry.storyKey = story;
+      // Refused here, so the page shows the reason at once and no request waits that a tick would only move to `failed/`.
+      if (action === 'cancel' && story !== undefined && story !== key) throw plainError(partCancelRefusal(key, story));
       const { core, options } = this.#orch.engine;
       await writeRequest(core.workDir, { schemaVersion: 1, command: action, args: action === 'check' ? [] : [key], user: user.id, time: options.clock.now().toISOString() });
       this.#orch.wake();

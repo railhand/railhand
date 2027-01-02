@@ -42,7 +42,7 @@ A command with a fixed number of words stops with exit code 2 and prints its usa
 | `start` | Starts a story. | when no `serve` runs |
 | `review` | Starts a review request for a pull request. | when no `serve` runs |
 | `resume` | Resumes a blocked story or part. | when no `serve` runs |
-| `cancel` | Cancels a story or part. | when no `serve` runs |
+| `cancel` | Cancels a story. | when no `serve` runs |
 | `cleanup` | Deletes the agent logs and compresses the files of finished stories. | when no `serve` runs |
 | `cleanup unpack` | Writes the archived files of a story to a folder. | no |
 | `knowledge refresh` | Builds the knowledge of a repository again. | when no `serve` runs |
@@ -99,13 +99,15 @@ railhand start PAY-123
 railhand review https://github.com/yourcompany/demo-service/pull/42
 ```
 
-`resume <key>` and `cancel <key>` send a signal to a story or to a part. The key is a story key or a sub-task key that the orchestrator already tracks. The signal is handled at the next tick.
+`resume <key>` sends a signal to a story or to a part, and `cancel <key>` sends a signal to a story. The key of `resume` is a story key or a sub-task key that the orchestrator already tracks. The signal is handled at the next tick.
+
+Only a whole story can be cancelled. `cancel` with a sub-task key changes nothing, says so and stops with exit code 2. When `serve` runs, the command only saves the request and exits with code 0. `serve` then moves the request to `requests/failed/` with the reason.
 
 When no `serve` process runs, the command then runs one pass for all stories that are due. With `--issue <key>` the pass handles only that story. Use it on a runner that has the folder of one story only, for example `railhand resume PAY-123 --issue PAY-123`. The value of `--issue` must be the story of the key, else the command stops with exit code 2. When `serve` runs, the command saves a request and `--issue` has no effect. A pass with `--issue` leaves the `start`, `resume`, `cancel` and `cleanup` requests of other stories in `requests/`. A later tick handles them.
 
 ```bash
 railhand resume PAY-123
-railhand cancel PAY-124
+railhand cancel PAY-123
 ```
 
 ### Clean finished stories
