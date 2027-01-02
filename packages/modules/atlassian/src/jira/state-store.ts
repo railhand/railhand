@@ -129,19 +129,31 @@ export class JiraStateStore implements StateStore {
     const active: string[] = [];
     for (const issue of issues) {
       if (this.finished.has(issue.key) || this.session.tracked.get(issue.key)?.kind === 'part') continue;
-      let property;
-      try {
-        property = await readTracked(this.session, issue.key);
-      } catch (error) {
-        skipBadProperty(this.session, error);
-        continue;
-      }
-      if (property?.kind !== 'story' || property.record === undefined) continue;
-      const assignee = issue.fields.assignee?.accountId;
-      if (isFinished(property.record)) this.finished.add(issue.key);
-      else if (me === undefined || isMine(me, assignee, this.session.tracked.get(issue.key))) active.push(issue.key);
-      else if (assignee === me) this.reportForeign(issue.key);
+      if (await this.isListed(issue.key, issue.fields.assignee?.accountId, me)) active.push(issue.key);
     }
     return active;
+  }
+
+  /**
+   * True when `listActive` gives the issue. An issue with a property that cannot be read is listed too, so the tick reports
+   * it (AC-1802.36). Its state is not known, so then only the assignee says whose story it is.
+   */
+  private async isListed(key: string, assignee: string | undefined, me: string | undefined): Promise<boolean> {
+    const isOwn = (): boolean => me === undefined || isMine(me, assignee, this.session.tracked.get(key));
+    let property;
+    try {
+      property = await readTracked(this.session, key);
+    } catch (error) {
+      skipBadProperty(this.session, error);
+      return isOwn();
+    }
+    if (property?.kind !== 'story' || property.record === undefined) return false;
+    if (isFinished(property.record)) {
+      this.finished.add(key);
+      return false;
+    }
+    if (isOwn()) return true;
+    if (assignee === me) this.reportForeign(key);
+    return false;
   }
 }

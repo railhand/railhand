@@ -5,7 +5,7 @@ export interface StateStore {
   load(key: string): Promise<StoryRecord | undefined>;
   /** Writes atomically and increases `record.revision`. */
   save(record: StoryRecord): Promise<void>;
-  /** The keys of the stories that are not `DONE` or `CANCELLED`. */
+  /** The keys of the stories that are not `DONE` or `CANCELLED`, also of a story whose state cannot be read (`load` fails). */
   listActive(): Promise<string[]>;
 }
 

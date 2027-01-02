@@ -40,6 +40,8 @@ export interface TickReport {
   failedStories: string[];
   /** The stories that `observe` could not read. */
   unreadable: string[];
+  /** The stories in `unreadable` whose saved state cannot be loaded, and not only for now (AC-809.1). */
+  broken: string[];
   /** The start requests that were handled. */
   starts: number;
   /** The message of the error when `findStarts` failed in this tick. The rest of the tick ran anyway (AC-811.4). */
@@ -155,12 +157,17 @@ export class TickRunner {
     return sink.pending().some((failure) => failure.storyKey === (key ?? request.ref) && failure.kind === 'permanent');
   }
 
-  /** Reads and decides one story. A story that cannot be read is skipped and logged. */
-  async prepare(key: string, dry: boolean): Promise<Prepared | undefined> {
+  /**
+   * Reads and decides one story. A story that cannot be read is skipped and logged. When already its saved state cannot be
+   * loaded, its key goes to `broken`, but not after a `transient` error, because a later tick can load the state then.
+   */
+  async prepare(key: string, dry: boolean, broken?: string[]): Promise<Prepared | undefined> {
     const { adapters, paths, options, masker, names, workflow, logger } = this.#engine;
+    let loaded = false;
     try {
       // A record that cannot be loaded, for example of a newer schema version, stops only its own story (AC-702.6).
       const record = await adapters.state.load(key);
+      loaded = true;
       if (record === undefined) return undefined;
       if (!dry) {
         await ensureStoryDir(this.#engine.core.workDir, key, { clock: options.clock, masker, known: true });
@@ -174,6 +181,7 @@ export class TickRunner {
       return { record, obs: observed.observation, outcomes: observed.outcomes, instant, units };
     } catch (error) {
       logger.warn('The story could not be read', { storyKey: key, error: errorMessage(error) });
+      if (!loaded && !(isOrchError(error) && error.kind === 'transient')) broken?.push(key);
       return undefined;
     }
   }

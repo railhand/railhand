@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { errorMessage, OrchError } from '@railhand/core-api';
+import { isDir } from '../platform/files.ts';
 import { stripCredentials } from '../work/checkouts.ts';
 import type { CommitPushAction, PostPrCommentAction, RebaseAction, ReplyThreadAction, RequestBotReviewAction, RequestReviewersAction } from '../workflow/actions.ts';
 import { partUnitId } from '../workflow/ids.ts';
@@ -10,6 +11,7 @@ import { readDelivery, saveDelivery } from './delivery.ts';
 import { commitAll, continueRebase, fetchOrigin, gitContext, headSha, incomingCommits, isStalePush, pushBranch, startRebase } from './git.ts';
 import type { GitContext, PushTarget } from './git.ts';
 import { foreignCommitsError, takeRemoteCommits } from './part-branch.ts';
+import { makeCheckout } from './part-handlers.ts';
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
 import { emailsOfPeople, publicText } from './public-text.ts';
@@ -33,6 +35,16 @@ function needBranch(env: PartEnv): string {
 }
 
 /**
+ * A rebase that ends in `HUMAN_REVIEW` removes the checkout before the new state is saved. After a kill between the two, the
+ * part is still `REBASING` and the push runs again. The rebased branch is on the remote then, so a new clone of it is enough
+ * (AC-316.36). The later steps of the rebase need no checkout.
+ */
+async function restoreCheckout(ctx: ExecContext, action: CommitPushAction, env: PartEnv): Promise<void> {
+  if (env.part.state !== 'REBASING' || env.part.stateBefore !== 'HUMAN_REVIEW' || (await isDir(env.checkoutDir))) return;
+  await makeCheckout(ctx, { kind: 'create-checkout', storyKey: action.storyKey, part: action.part, from: 'branch' });
+}
+
+/**
  * Commits the work of the part with the trailer of the unit, and pushes the branch (AC-312.1). A retry finds the commit by its trailer.
  * `force` pushes with `--force-with-lease` to the branch of the part only (AC-316.3). The lease is the last head of the remote that
  * Railhand knows, so a commit of another person stops the push (AC-316.7).
@@ -40,6 +52,7 @@ function needBranch(env: PartEnv): string {
 export async function commitPush(ctx: ExecContext, action: CommitPushAction): Promise<void> {
   const env = await partEnv(ctx, action.storyKey, action.part);
   const branch = needBranch(env);
+  await restoreCheckout(ctx, action, env);
   const git = gitContext(ctx, env.checkoutDir, await env.host.gitAuthEnv(env.repo));
   const settings = await settingsOf(ctx, env.repository);
   const message = commitMessage(settings.commitFormat, action.commit.type, action.commit.title, env.subTaskKey);

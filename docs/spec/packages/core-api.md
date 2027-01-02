@@ -124,7 +124,7 @@ interface IssueTracker {
 interface StateStore {
   load(key: string): Promise<StoryRecord | undefined>;
   save(record: StoryRecord): Promise<void>;          // atomic, increases record.revision
-  listActive(): Promise<string[]>;
+  listActive(): Promise<string[]>;                    // not DONE or CANCELLED, also a story whose state cannot be read
 }
 interface DocsStore {
   publishSpec(key: string, spec: SpecFiles): Promise<SpecLinks>;    // root, parts, clarifications log

@@ -49,7 +49,7 @@ The exit codes of every command are these:
 | Code | Cause | Fix |
 |---|---|---|
 | `0` | Success. | None. |
-| `1` | A check or the command failed. Also: another process holds the lock, or `SIGTERM` stopped a command other than a running `serve`. | Read the message. For the lock, see [The lock file](#the-lock-file). |
+| `1` | A check or the command failed. Also: another process holds the lock, `run-once` could not read the state of a story, or `SIGTERM` stopped a command other than a running `serve`. | Read the message. For the lock, see [The lock file](#the-lock-file). |
 | `2` | Usage error or config error. | Run `railhand --help`. Fix the key that the message names. |
 | `130` | You stopped the command with `Ctrl+C`. | None. |
 

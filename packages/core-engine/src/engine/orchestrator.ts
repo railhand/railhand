@@ -372,8 +372,9 @@ export class Orchestrator {
     // A finished story with a status that is not in the tracker yet is read too, so the write is sent again.
     const tracked = new Set([...(await engine.adapters.state.listActive()), ...engine.executor.openStatusStories()]);
     const active = [...tracked].filter((key) => only === undefined || key === only);
+    const broken: string[] = [];
     for (const key of active.sort()) {
-      const item = await this.#runner.prepare(key, dry);
+      const item = await this.#runner.prepare(key, dry, broken);
       if (item !== undefined) items.push(item);
     }
     const unreadable = active.filter((key) => !items.some((item) => item.record.key === key));
@@ -394,7 +395,7 @@ export class Orchestrator {
     }
     this.#lastActed = ran.executed + leadRan;
     this.#observed = items.map((item) => item.record.key);
-    return { stories: items.map((item) => item.record.key), executed: ran.executed, started, failedStories: ran.failedStories, unreadable, starts, ...pollErrorOf(startsResult) };
+    return { stories: items.map((item) => item.record.key), executed: ran.executed, started, failedStories: ran.failedStories, unreadable, broken, starts, ...pollErrorOf(startsResult) };
   }
 
   /** Runs the poll of a tick and keeps its time and result for the control API. */

@@ -66,6 +66,7 @@ The first tracker setup. Stories, questions, spec review, sub-tasks and state li
 #### FR-1105 State
 - AC-1105.1 `StateStore.save` SHALL write `state.json` atomically (every file of the module is written with `ctx.fs.writeFileAtomic`, and a file that must not change when it exists is created complete with a hard link, so racing writers never change an existing file), and `load` SHALL validate it with `ctx.records.parseStoryRecord`. `load` of a sub-task key SHALL give no record.
 - AC-1105.2 AFTER each save THE module SHALL write `status.md` with front matter `state`, `waitingFor`, `updated`, a plain-words line "who acts next" (for example "jdoe: answer the questions in questions/round-02.md"), and a table of all state changes with time and reason.
+- AC-1105.36 `StateStore.listActive` SHALL also give the key of a story folder whose `state.json` cannot be read, and write a `warn` log line, so the tick reports the story (AC-809.1, D-156).
 
 #### FR-1106 Sub-tasks and attachments
 - AC-1106.1 `upsertSubTask` SHALL write `subtasks/<KEY>-NN.md` with front matter `key`, `part`, `title`, `state`, `dependsOn`, `branch`, `pr`, and a body with the goal, the requirement IDs and relative links to the spec part, the plan and the tasks. The key SHALL be `<story key>-NN`, so a retry finds the same file. Two calls at the same time for one key SHALL create the file once (one lock per key, the same as `updateSubTask`). The links point to the highest version `-v<n>` of the plan and of the tasks.
@@ -172,6 +173,7 @@ The title, the context and each option are written on one line each.
 | TC-1118 | AC-1101.1 to AC-1101.3 | a `markdown.dir` that does not exist, then one that is a file or lies below a file or in a folder without the write right, or is or lies below a link without a target, and broken inbox and story files | `create()`, `check()`, `findStarts`, `listChanged`, `start`, `review`, `acceptStart` | `create()`, `check()` and `findStarts` write nothing, also with a broken inbox file, whose reason the next `listChanged` writes, the first write of the others makes all first files, a folder that cannot be used fails, and `check()` warns about each broken file |
 | TC-1119 | AC-1107.4 | a question round and a spec review of a story | the person sets `status: answered` and a `decision`, `readSignals` | `answered` with `approved` or `changes-requested`, and no signal for a sub-task |
 | TC-1120 | AC-1108.3 | `attention.json` that is valid, of a newer version, broken or with items of a wrong shape | load | the items, `permanent`, and an empty list |
+| TC-382 | AC-1105.36 | a broken `state.json` and a finished story | `listActive` | only the key of the broken story |
 
 ## 5. Traceability
 
@@ -181,7 +183,7 @@ The title, the context and each option are written on one line each.
 | FR-1102 | TC-1102 to TC-1104, TC-1114 | T-12 |
 | FR-1103 | TC-1105 | T-12 |
 | FR-1104 | TC-1106 | T-12 |
-| FR-1105 | TC-1107, TC-1115 | T-12 |
+| FR-1105 | TC-382, TC-1107, TC-1115 | T-12 |
 | FR-1106 | TC-1108, TC-1115 | T-12 |
 | FR-1107 | TC-1109 to TC-1111, TC-1119 | T-12 |
 | FR-1108 | TC-1112 (T-12), TC-1117 (T-83), TC-1120 (T-12) | T-12, T-83 |
