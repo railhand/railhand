@@ -22,6 +22,8 @@ export interface Tracked {
   number?: number;
   /** For a story: true when its property has a record. `acceptStart` writes the property before the record. */
   recorded?: boolean;
+  /** For a story: true when the owner added it by name. */
+  added?: boolean;
 }
 
 /**
@@ -86,6 +88,11 @@ export class JiraSession {
   /** The account ID of the configured user: `atlassian.userEmail` when set, else the user of the credentials. */
   async configuredAccountId(): Promise<string> {
     return (await this.readConfiguredUser()).id;
+  }
+
+  /** The account that the polls are limited to: the configured one in `local` mode, else `undefined` (no limit). */
+  async localAccountId(): Promise<string | undefined> {
+    return this.ctx.mode === 'local' ? this.configuredAccountId() : undefined;
   }
 
   /** The Jira account of the configured person (AC-1810.3): `atlassian.userEmail` when set, else the user of the credentials. */

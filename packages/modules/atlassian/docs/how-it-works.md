@@ -45,7 +45,7 @@ Legend: purple is a person, green is a step of the module, yellow is stored data
 
 The engine decides each step. The module only does what the engine asks, and it saves the state with `save` after each step. The same story passes these points:
 
-1. The module reads the Jira issue. The label is `jira.label`, and the default is `railhand`. In `local` mode the story must belong to your account.
+1. The module reads the Jira issue. The label is `jira.label`, and the default is `railhand`. In `local` mode the story must be assigned to you, or you must add it by name. See [Which stories are yours](#which-stories-are-yours).
 2. The status of the issue follows the state of the story, as the status map says. For example, `ANALYZING` gives `In Progress`.
 3. A question round is one comment. You answer in one comment with lines such as `Q1: B`, and you set the status `Refined`. The module never sets `Refined` itself.
 4. When the spec is ready, the module writes one root page, one page for each part and a page "Clarifications log". The root page gets the status `Ready for review`.
@@ -56,12 +56,34 @@ The engine decides each step. The module only does what the engine asks, and it 
 
 Each group below is one part of a port. The names in code are the names of the port methods in `core-api`.
 
+## Which stories are yours
+
+Several people can run `railhand` on their own computers with one Jira project and one label. In `local` mode each orchestrator works only on the stories of one Jira account: `atlassian.userEmail`, else the user of the credentials. Give each person an own account, because two processes with the same account work on the same stories. The other modes work on every story with the label.
+
+A story is yours in these cases:
+
+- The issue has the label and **you are its assignee**. The reporter and the person who added the label do not count. The assignee of a sub-task does not count.
+- **You added it by name**, with `railhand start <KEY>` or in the web page. The assignee can be another person or nobody. The module adds the label and keeps this choice in the issue, so it stays after a restart. To stop the story, use `railhand cancel <KEY>`.
+
+A started story stays with the account that started it, because its spec, plans and agent results are in the work folder on that computer.
+
+| What happens to a started story | Your orchestrator | The orchestrator of the new assignee |
+|---|---|---|
+| It is assigned to another person or to nobody (and you did not add it by name) | It takes no further step. An agent run that is active ends normally. The web page and `lead status` do not list the story. | It does not take the story over. It writes one warning to its log. |
+| It is assigned to you again | It goes on from the saved state. | Nothing |
+
+Some Jira workflows change the assignee when the status changes, for example to a tester. Then your orchestrator stops work on the story. Assign the story to yourself again, or run `railhand start <KEY>` to keep it whoever is the assignee.
+
+To give a started story to another person for good, delete the issue property `railhand` of the story with the Jira REST API. Then the orchestrator of the new assignee starts it again from the beginning. The branches, pull requests and sub-tasks of the first run stay, so close or remove them first.
+
+Any person who can comment on the issue can answer the questions.
+
 ### Issues and signals
 
 These methods find stories and read what people change.
 
-- Find new stories. The method `findStarts` searches with the JQL `labels = "railhand" ORDER BY created DESC`. An issue is a start when it has no property `railhand`, or when its property has no record yet. The owner is the person who added the label. When the change log has no such entry, the owner is the reporter, else `unknown`.
-- Accept a story. The method `acceptStart` writes the property with the owner. From then on the issue is a tracked story.
+- Find new stories. The method `findStarts` searches with the JQL `labels = "railhand" ORDER BY created DESC`. An issue is a start when it has no property `railhand`, or when its property has no record yet. The owner is the person who added the label. When the change log has no such entry, the owner is the reporter, else `unknown`. In `local` mode the module gives only your stories, and you are the owner.
+- Accept a story. The method `acceptStart` writes the property with the owner. From then on the issue is a tracked story. A story that a person added by name also gets the flag `added` and the label.
 - Poll for changes. The method `listChanged` runs one query for each poll. It uses the time of the last good poll minus 5 minutes, in the time zone of your Jira user. The first poll has no time filter. A changed sub-task gives the key of its story.
 - Read an issue. The method `readIssue` reads the title, the text, the comments, the links, the attachments, the labels and the priority. It does not list the module's own file `state-history.json`. A type of `jira.bugIssueTypes` gives the kind `bug`. The priority is the position in the Jira priority list from 1 to 5, and a missing priority is 3.
 - Read signals. The method `readSignals` compares the Jira status with the expected one. It reads the status in this order: `Needs Refinement` gives `needs-refinement`, the answered status gives `answered`, `BLOCKED` gives `pause` and a status of `jira.workflow.final` gives `final`. Any other change is only logged.
@@ -88,7 +110,7 @@ The `StateStore` keeps the record of a story in the Jira issue property `railhan
 
 - Save. The method `save` writes the record with the last 20 history entries. It adds 1 to `revision`. With more than 20 entries it first uploads the full history as the attachment `state-history.json`.
 - Load. The method `load` reads the property. When the history is longer than the entries in the property, it reads the attachment with the highest ID. A copy with content that does not fit the record is skipped, and the next older copy is read. A missing attachment gives a warning and the last entries only. A failed download, for example HTTP 503, fails the load, and the engine tries again later.
-- List. The method `listActive` searches for the label and reads the property of each issue. It skips stories in `DONE` or `CANCELLED`.
+- List. The method `listActive` searches for the label and reads the property of each issue. It skips stories in `DONE` or `CANCELLED`. In `local` mode it also skips the stories that are not yours.
 
 ### Question rounds as comments
 

@@ -52,6 +52,8 @@ export interface RequestDeps {
   signals: SignalBox;
   /** Start requests that the next tick accepts (a `start <key>` request). */
   extraStarts: StartRequest[];
+  /** The configured person in local mode, who owns a key that the command line starts (AC-302.5). `undefined` in other modes. */
+  localOwner?(): Promise<string | undefined>;
   /** Runs `knowledge refresh` and `knowledge clear`. */
   knowledge(args: string[], io: CommandIo): Promise<number>;
   /** Runs `cleanup [<key>]` (FR-816). */
@@ -69,9 +71,17 @@ export async function isFile(path: string): Promise<boolean> {
   return stat(path).then((entry) => entry.isFile(), () => false);
 }
 
-/** The owner of a start request that names a key: the person who asked (the web page), else the reporter of the issue. */
+/** The start request of a key that a person names. Without an owner the reporter of the issue is the owner. */
 function startRequestOf(issue: Issue, owner: string | undefined): StartRequest {
-  return { ref: issue.key, key: issue.key, title: issue.title, kind: issue.kind, owner: owner ?? issue.reporter?.id ?? 'unknown', priority: issue.priority };
+  return { ref: issue.key, key: issue.key, title: issue.title, kind: issue.kind, owner: owner ?? issue.reporter?.id ?? 'unknown', priority: issue.priority, explicit: true };
+}
+
+/**
+ * True for an unfinished story of this owner that the tracker does not list, for example after a re-assignment in Jira.
+ * An explicit start takes it back (AC-302.8).
+ */
+export async function isLeftOut(state: StateStore, record: StoryRecord, owner: string): Promise<boolean> {
+  return record.owner === owner && !FINAL_STATES.has(record.state) && !(await state.listActive()).includes(record.key);
 }
 
 async function readStartIssue(deps: RequestDeps, target: string): Promise<Issue> {
@@ -80,23 +90,27 @@ async function readStartIssue(deps: RequestDeps, target: string): Promise<Issue>
   return issue;
 }
 
-/** Checks that the tracker has an issue with this key and that no story with this key is tracked. Returns the text that `startCommand` gives for it. */
-export async function checkStartKey(deps: RequestDeps, key: string): Promise<string> {
+/**
+ * Checks that the tracker has an issue with this key and that no story with this key is tracked, except a story of `owner` that
+ * is left out. Returns the text that `startCommand` gives for it.
+ */
+export async function checkStartKey(deps: RequestDeps, key: string, owner: string): Promise<string> {
   const issue = await readStartIssue(deps, key);
   const tracked = await deps.state.load(issue.key);
-  if (tracked !== undefined) throw usageError(`${issue.key} is already tracked (state ${tracked.state})`);
+  if (tracked !== undefined && !(await isLeftOut(deps.state, tracked, owner))) throw usageError(`${issue.key} is already tracked (state ${tracked.state})`);
   return `Start of ${issue.key} saved for the next tick`;
 }
 
 /**
  * `start <file | key>` (FR-302). A file goes to the inbox of the tracker, a key becomes a start request for the next tick.
- * `owner` is the owner of the story. Without it the owner is the reporter of the issue (the command line). The web page gives the logged-in user (AC-1705.1).
+ * `owner` is the owner of the story, the web page gives the logged-in user (AC-1705.1). Without it (the command line) the owner is
+ * the configured person in local mode, else the reporter of the issue.
  */
 export async function startCommand(deps: RequestDeps, target: string | undefined, owner?: string): Promise<string> {
   if (target === undefined || target === '') throw usageError('Usage: railhand start <file | key>');
   if (deps.tracker.startFromFile !== undefined && (await isFile(target))) return `Story file saved: ${await deps.tracker.startFromFile(target)}`;
   const issue = await readStartIssue(deps, target);
-  deps.extraStarts.push(startRequestOf(issue, owner));
+  deps.extraStarts.push(startRequestOf(issue, owner ?? (await deps.localOwner?.())));
   return `Start of ${issue.key} saved for the next tick`;
 }
 

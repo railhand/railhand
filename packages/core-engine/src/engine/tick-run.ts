@@ -1,5 +1,5 @@
 import { errorMessage, isOrchError } from '@railhand/core-api';
-import type { StartRequest, StoryRecord, TrackerUser } from '@railhand/core-api';
+import type { StartRequest, StoryRecord } from '@railhand/core-api';
 import { isLocalRole } from '../local-model/config.ts';
 import { readRunLog } from '../log/run-log.ts';
 import { decideLead } from '../lead/decide.ts';
@@ -11,12 +11,12 @@ import type { Action } from '../workflow/actions.ts';
 import { decide, decideStart } from '../workflow/decide.ts';
 import type { Observation, Outcome } from '../workflow/types.ts';
 import type { Engine } from './build.ts';
-import { configuredTrackerUser } from './tracker-user.ts';
 import { observeStory } from './observe.ts';
 import type { ObservePorts } from './observe.ts';
 import { readyUnitOf, splitActions, startUnitId } from './tick.ts';
 import type { UnitStart } from './tick.ts';
 import { writeStoryFiles } from './story-files.ts';
+import { isLeftOut } from './requests.ts';
 import type { SignalBox } from './requests.ts';
 
 /** One story after `observe` and `decide`. */
@@ -75,7 +75,6 @@ export class TickRunner {
   readonly #readySince = new Map<string, string>();
   /** The queued start requests that failed. They are tried again only by a tick that polls, so a failure cannot make a loop. */
   readonly #failedStarts = new WeakSet<StartRequest>();
-  #trackerUser: TrackerUser | undefined;
 
   constructor(engine: Engine, shared: TickShared) {
     this.#engine = engine;
@@ -120,7 +119,6 @@ export class TickRunner {
       }
     }
     const requests = [...found, ...queued];
-    if (requests.length > 0) this.#trackerUser ??= await configuredTrackerUser(adapters.tracker);
     for (const request of requests) {
       const done = await this.#start(request);
       if (!queued.includes(request)) continue;
@@ -136,21 +134,23 @@ export class TickRunner {
    * started (AC-302.3).
    */
   async #start(request: StartRequest): Promise<boolean> {
-    const { adapters, workflow, executor, logger, sink } = this.#engine;
+    const { adapters, executor, logger, sink } = this.#engine;
     const { key } = request;
     let actions: Action[];
+    let leftOut: boolean;
     try {
       const existing = key === undefined ? undefined : await adapters.state.load(key);
       const issue = key === undefined ? undefined : await adapters.tracker.readIssue(key);
-      actions = decideStart({ request, ...(existing === undefined ? {} : { existing }), ...(issue === undefined ? {} : { issue }), ...(this.#trackerUser === undefined ? {} : { trackerUser: this.#trackerUser }) }, workflow);
+      leftOut = request.explicit === true && existing !== undefined && (await isLeftOut(adapters.state, existing, request.owner));
+      actions = decideStart({ request, leftOut, ...(existing === undefined ? {} : { existing }), ...(issue === undefined ? {} : { issue }) });
     } catch (error) {
       logger.warn('A start request could not be read', { ref: request.ref, error: errorMessage(error) });
       return isOrchError(error) && error.kind === 'permanent';
     }
     const report = await executor.execute(actions);
     if (report.failedStories.length === 0) return true;
-    // The record is saved, so the story is accepted and goes on from its saved state.
-    if (key !== undefined && (await adapters.state.load(key).catch(() => undefined)) !== undefined) return true;
+    // The record is saved, so the story is accepted and goes on from its saved state. A story to take back had one before.
+    if (!leftOut && key !== undefined && (await adapters.state.load(key).catch(() => undefined)) !== undefined) return true;
     return sink.pending().some((failure) => failure.storyKey === (key ?? request.ref) && failure.kind === 'permanent');
   }
 

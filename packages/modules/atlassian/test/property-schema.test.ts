@@ -65,7 +65,7 @@ test('TC-1831 findStarts skips an issue with a bad property, warns with the issu
 
 test('TC-1831 listChanged skips an issue with a bad property and a part of a story with a bad property, and returns the other stories', async (t) => {
   const fake = fakeWith({ ...story, schemaVersion: 2 });
-  fake.addIssue({ key: 'PAY-2', labels: ['railhand'] }).properties.set(PROPERTY, story);
+  fake.addIssue({ key: 'PAY-2', labels: ['railhand'], assignee: 'jdoe' }).properties.set(PROPERTY, story);
   fake.addIssue({ key: 'PAY-5', labels: ['railhand'], parent: 'PAY-1' }).properties.set(PROPERTY, part);
   const { tracker, ctx } = await makeOnFake(t, fake);
   assert.deepEqual(await tracker.listChanged(undefined), ['PAY-2']);
@@ -86,7 +86,7 @@ test('TC-1831 an error of Jira that is not about the content of a property still
 
 test('TC-1831 listActive skips an issue with a bad property, warns with the issue and property, and returns the other active stories', async (t) => {
   const fake = fakeWith({ ...story, schemaVersion: 2 });
-  fake.addIssue({ key: 'PAY-2', labels: ['railhand'] }).properties.set(PROPERTY, { ...story, record: { state: 'IMPLEMENTING' } });
+  fake.addIssue({ key: 'PAY-2', labels: ['railhand'], assignee: 'jdoe' }).properties.set(PROPERTY, { ...story, record: { state: 'IMPLEMENTING' } });
   const { store, ctx } = await makeOnFake(t, fake);
   assert.deepEqual(await store.listActive(), ['PAY-2']);
   const warning = ctx.logs.find((entry) => entry.level === 'warn' && entry.fields?.key === 'PAY-1');

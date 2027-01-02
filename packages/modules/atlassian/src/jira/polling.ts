@@ -1,6 +1,7 @@
 import type { StartRequest } from '@railhand/core-api';
+import { isMine } from './ownership.ts';
 import { readTracked, skipBadProperty } from './properties.ts';
-import { kindOfType } from './read.ts';
+import { kindOfType, readFields } from './read.ts';
 import { labelJql, pollJql, searchAll } from './search.ts';
 import type { JiraSession } from './session.ts';
 import type { JiraIssue, JiraUser } from './types.ts';
@@ -41,13 +42,13 @@ async function isStarted(session: JiraSession, key: string): Promise<boolean> {
 
 /**
  * Finds the issues with the label and without a started story, with their owner (AC-1801.1). It writes nothing.
+ * In `local` mode only the stories of `isMine` stay, and their owner is the configured account.
  * `acceptStart` writes the property before the engine saves the record. When that save fails, the property
  * has no record, and the issue must be a start again, or the story would be lost.
  */
 export async function findStarts(session: JiraSession): Promise<StartRequest[]> {
-  const issues = await searchAll(session, labelJql(session.jira.label), ['summary', 'issuetype', 'priority', 'reporter']);
-  const local = session.ctx.mode === 'local';
-  const me = local ? await session.configuredAccountId() : undefined;
+  const issues = await searchAll(session, labelJql(session.jira.label), ['summary', 'issuetype', 'priority', 'reporter', 'assignee']);
+  const me = await session.localAccountId();
   const starts: StartRequest[] = [];
   for (const issue of issues) {
     try {
@@ -56,28 +57,30 @@ export async function findStarts(session: JiraSession): Promise<StartRequest[]> 
       skipBadProperty(session, error);
       continue;
     }
-    const owner = await labelAdder(session, issue);
-    if (me !== undefined && owner !== me) continue;
+    // `isStarted` has just read the property, so the session knows it.
+    if (me !== undefined && !isMine(me, issue.fields.assignee?.accountId, session.tracked.get(issue.key))) continue;
     starts.push({
       ref: issue.key,
       key: issue.key,
       title: issue.fields.summary ?? issue.key,
       kind: kindOfType(session, issue.fields.issuetype?.name),
-      owner,
+      owner: me ?? (await labelAdder(session, issue)),
       priority: await session.priorityOf(issue.fields.priority),
     });
   }
   return starts;
 }
 
-async function ownerOfStory(session: JiraSession, key: string): Promise<string | undefined> {
-  const known = session.tracked.get(key) ?? (await readTracked(session, key).then(() => session.tracked.get(key)));
-  return known?.kind === 'story' ? known.owner : undefined;
+/** `isMine` for a story of the poll. `issue` is the search result of the story, and is missing when a sub-task changed. */
+async function isMyStory(session: JiraSession, me: string, storyKey: string, issue: JiraIssue | undefined): Promise<boolean> {
+  if (!session.tracked.has(storyKey)) await readTracked(session, storyKey);
+  const { fields } = issue ?? (await readFields(session, storyKey, 'assignee'));
+  return isMine(me, fields.assignee?.accountId, session.tracked.get(storyKey));
 }
 
 /**
  * One poll (AC-1801.2, AC-1801.3): one query for the changed issues, then only the small property of each.
- * A sub-task gives the key of its story. In `local` mode only stories of the configured user stay.
+ * A sub-task gives the key of its story. In `local` mode only the stories of `isMine` stay.
  * The full issue and its comments are read later by `readIssue`, only for the keys that this returns.
  */
 export async function listChanged(session: JiraSession, sinceIso: string | undefined): Promise<string[]> {
@@ -86,15 +89,16 @@ export async function listChanged(session: JiraSession, sinceIso: string | undef
   }
   const zone = sinceIso === undefined ? undefined : (await session.myself()).timeZone;
   // A cut result would lose changes, because the caller moves the poll time on. So the page limit is an error here.
-  const issues = await searchAll(session, pollJql(session.jira.label, sinceIso, zone), ['updated'], true);
-  const me = session.ctx.mode === 'local' ? await session.configuredAccountId() : undefined;
+  const issues = await searchAll(session, pollJql(session.jira.label, sinceIso, zone), ['updated', 'assignee'], true);
+  const me = await session.localAccountId();
   const keys = new Set<string>();
   for (const issue of issues) {
     try {
       const property = await readTracked(session, issue.key);
       if (property === undefined) continue;
       const storyKey = property.kind === 'part' ? property.storyKey : issue.key;
-      if (me !== undefined && (await ownerOfStory(session, storyKey)) !== me) continue;
+      if (keys.has(storyKey)) continue;
+      if (me !== undefined && !(await isMyStory(session, me, storyKey, property.kind === 'part' ? undefined : issue))) continue;
       keys.add(storyKey);
     } catch (error) {
       skipBadProperty(session, error);

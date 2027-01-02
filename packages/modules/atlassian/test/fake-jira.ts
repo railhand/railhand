@@ -35,6 +35,8 @@ export interface FakeIssue {
   changelogAdder?: string;
   /** The entries of the change log, oldest first. Default: one entry in which `changelogAdder` adds the label. */
   changelog?: { author: string; from: string; to: string }[];
+  /** The account ID of the assignee. */
+  assignee?: string;
 }
 
 export const STATUSES: Record<string, string> = {
@@ -80,9 +82,9 @@ export class FakeJira {
     this.accountId = accountId;
   }
 
-  /** Adds an issue that has the label of the orchestrator and no property: a start request. */
+  /** Adds an issue that has the label of the orchestrator and no property: a start request. `adder` is also the assignee. */
   addStart(key: string, summary = 'Add discount endpoint', adder = this.accountId): FakeIssue {
-    return this.addIssue({ key, summary, labels: ['railhand'], changelogAdder: adder });
+    return this.addIssue({ key, summary, labels: ['railhand'], changelogAdder: adder, assignee: adder });
   }
 
   addIssue(input: Partial<FakeIssue> & { key: string }): FakeIssue {
@@ -124,7 +126,7 @@ export class FakeJira {
         status: issue.status,
         priority: PRIORITIES[3],
         reporter: { accountId: this.accountId, displayName: 'Jane Doe', emailAddress: 'jdoe@yourcompany.example' },
-        assignee: null,
+        assignee: issue.assignee === undefined ? null : { accountId: issue.assignee },
         labels: issue.labels,
         attachment: issue.attachments.map((file) => ({ id: file.id, filename: file.filename, mimeType: 'text/plain', size: file.content.length })),
         issuelinks: links,

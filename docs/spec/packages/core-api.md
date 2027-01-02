@@ -103,8 +103,8 @@ Every method can throw `OrchError`. All times are UTC ISO strings (D-21).
 
 ```ts
 interface IssueTracker {
-  findStarts(): Promise<StartRequest[]>;                       // read only: inbox files, label railhand
-  acceptStart(req: StartRequest): Promise<string>;             // the write that takes a start (markdown: move the file, give a key). Returns the key
+  findStarts(): Promise<StartRequest[]>;                       // read only: inbox files, label railhand. local mode: only the stories of the person, also listChanged and listActive (AC-302.4)
+  acceptStart(req: StartRequest): Promise<string>;             // the write that takes a start (markdown: move the file, give a key). Returns the key. req.explicit: a person added it by name (AC-302.7)
   listChanged(sinceIso: string | undefined): Promise<string[]>; // keys of tracked stories that changed
   readIssue(key: string): Promise<Issue>;                       // text, comments, links, attachments, type, status, priority 1..5, reporter, assignee
   readSignals(key: string, expected: ExpectedStatus): Promise<Signal[]>; // needs-refinement, answered, approved, changes-requested, resume, cancel, final, pause (AC-1804.1)

@@ -1,5 +1,6 @@
 import type { StateStore, StoryRecord } from '@railhand/core-api';
 import { attach } from './attachments.ts';
+import { isMine } from './ownership.ts';
 import { HISTORY_FILE, HISTORY_KEEP, PROPERTY, assertPropertySize, putProperty, readTracked, skipBadProperty, type StoryProperty } from './properties.ts';
 import { readFields } from './read.ts';
 import { labelJql, searchAll } from './search.ts';
@@ -54,6 +55,8 @@ export class JiraStateStore implements StateStore {
   /** The history length that was last written to the attachment, per key, to save an upload. */
   private readonly written = new Map<string, number>();
   private readonly finished = new Set<string>();
+  /** The stories of another account that are assigned to this one and that the log already names. */
+  private readonly foreign = new Set<string>();
 
   constructor(session: JiraSession) {
     this.session = session;
@@ -83,10 +86,13 @@ export class JiraStateStore implements StateStore {
   async save(record: StoryRecord): Promise<void> {
     const revision = record.revision + 1;
     const full = record.history;
+    // The flag is not part of the record. Every write of the property must keep it.
+    const added = this.session.tracked.get(record.key)?.added === true;
     const value: StoryProperty = {
       schemaVersion: 1,
       kind: 'story',
       owner: record.owner,
+      ...(added ? { added } : {}),
       historyTotal: full.length,
       record: { ...record, revision, history: full.slice(-HISTORY_KEEP) },
     };
@@ -97,14 +103,22 @@ export class JiraStateStore implements StateStore {
     await putProperty(this.session, record.key, PROPERTY, value);
     this.written.set(record.key, full.length);
     record.revision = revision;
-    this.session.tracked.set(record.key, { kind: 'story', owner: record.owner, recorded: true });
+    this.session.tracked.set(record.key, { kind: 'story', owner: record.owner, recorded: true, added });
     if (TERMINAL.has(record.state)) this.finished.add(record.key);
     else this.finished.delete(record.key);
   }
 
-  /** The stories that have a record and are not `DONE` or `CANCELLED`. */
+  /** Says once why a story that is assigned to this account is not worked on. */
+  private reportForeign(key: string): void {
+    if (this.foreign.has(key)) return;
+    this.foreign.add(key);
+    this.session.ctx.logger.warn('The story is assigned to you, but another account started it, so this orchestrator does not work on it', { key });
+  }
+
+  /** The stories that have a record and are not `DONE` or `CANCELLED`, in `local` mode only those of `isMine` (AC-1801.31). */
   async listActive(): Promise<string[]> {
-    const issues = await searchAll(this.session, labelJql(this.session.jira.label), ['summary'], true);
+    const issues = await searchAll(this.session, labelJql(this.session.jira.label), ['summary', 'assignee'], true);
+    const me = await this.session.localAccountId();
     const active: string[] = [];
     for (const issue of issues) {
       if (this.finished.has(issue.key) || this.session.tracked.get(issue.key)?.kind === 'part') continue;
@@ -117,8 +131,10 @@ export class JiraStateStore implements StateStore {
       }
       if (property?.kind !== 'story' || property.record === undefined) continue;
       const state = (property.record as { state?: string }).state;
+      const assignee = issue.fields.assignee?.accountId;
       if (state !== undefined && TERMINAL.has(state)) this.finished.add(issue.key);
-      else active.push(issue.key);
+      else if (me === undefined || isMine(me, assignee, this.session.tracked.get(issue.key))) active.push(issue.key);
+      else if (assignee === me) this.reportForeign(issue.key);
     }
     return active;
   }

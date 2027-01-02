@@ -73,6 +73,8 @@ export interface AcceptStartAction {
   request: StartRequest;
   owner: string;
   idempotencyKey: string;
+  /** The story has a record. Only the tracker takes it again (AC-302.8). */
+  takeBack?: boolean;
 }
 
 /** Adopts the pull request of a `pr-fix` story as its only part, in the state `PR_REVIEW` (AC-321.2). */

@@ -91,7 +91,7 @@ These commands change state and can cause real writes to your tracker, your code
 railhand check
 ```
 
-`start <file | key>` starts a story. A file path goes to the inbox of the `markdown` tracker. A key (for example a Jira issue) must exist in the tracker and must not be tracked yet. `review <pr-url>` starts a review request. Only the `markdown` tracker can make it from the command line. With another tracker, create an issue with the pull request URL and the label `railhand`.
+`start <file | key>` starts a story. A file path goes to the inbox of the `markdown` tracker. A key (for example a Jira issue) must exist in the tracker and must not be tracked yet. In `local` mode you are the owner of a story that you start with a key, whoever reported it or is assigned to it. You can start a tracked story again only when it is your own story and it is no longer in your list. This happens when another person becomes the assignee in Jira. `review <pr-url>` starts a review request. Only the `markdown` tracker can make it from the command line. With another tracker, create an issue with the pull request URL and the label `railhand`.
 
 ```bash
 railhand start my-story.md

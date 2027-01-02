@@ -16,6 +16,11 @@ export interface StartRequest {
   priority: number;
   repository?: string;
   pullRequestUrl?: string;
+  /**
+   * True when a person added this story by name (`start <key>` or the web page). A tracker that gives only the stories of one
+   * person keeps such a story, also when it is not assigned to that person.
+   */
+  explicit?: boolean;
 }
 
 /** A comment on an issue. */
@@ -157,7 +162,10 @@ export interface Attachment {
   mimeType?: string;
 }
 
-/** The tracker: stories, questions, sub-tasks and signals of people. */
+/**
+ * The tracker: stories, questions, sub-tasks and signals of people. In local mode `findStarts`, `listChanged` and the
+ * `listActive` of the state store give only the stories of the configured person. The engine does not filter by owner.
+ */
 export interface IssueTracker {
   findStarts(): Promise<StartRequest[]>;
   acceptStart(req: StartRequest): Promise<string>;
