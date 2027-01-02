@@ -16,6 +16,15 @@ export function userAttributes(config: LdapBlock): string[] {
   return [...new Set([config.idAttribute, config.nameAttribute, config.mailAttribute])];
 }
 
+/**
+ * The `{username}` of `groupFilter`: the first value of `idAttribute`, as the directory writes it. A person can log in
+ * with an email or with other letter case, and a group can list its members by the stored name. An entry without the
+ * attribute keeps the typed name.
+ */
+export function usernameOf(config: LdapBlock, entry: LdapEntry, typed: string): string {
+  return valuesOf(entry, config.idAttribute)[0] ?? typed;
+}
+
 /** A group is shown by its name attribute, or by its DN when the entry has no name. */
 export function groupNames(config: LdapBlock, entries: LdapEntry[]): string[] {
   const names = entries.map((entry) => valuesOf(entry, config.groupNameAttribute)[0] ?? entry.dn).filter((name) => name !== '');

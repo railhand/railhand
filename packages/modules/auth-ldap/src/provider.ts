@@ -2,7 +2,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import type { AuthProvider, AuthRequest, AuthStep, AuthUser, CheckResult, ModuleContext, OrchError } from '@railhand/core-api';
 import type { LdapBlock } from './config.ts';
 import { SearchRefusedError, TooManyEntriesError, type LdapConnect, type LdapConnection, type LdapEntry } from './connection.ts';
-import { groupNames, isAllowed, toUser, userAttributes } from './directory.ts';
+import { groupNames, isAllowed, toUser, userAttributes, usernameOf } from './directory.ts';
 import { failureText } from './error-text.ts';
 import { andFilters, fillFilter, hasPlaceholder } from './escape.ts';
 import { BAD_CREDENTIALS, limiterKey, readCredentials, sourceKey, type Credentials } from './input.ts';
@@ -21,12 +21,19 @@ interface Session {
   groups: LdapEntry[];
 }
 
+/**
+ * Why a login was refused after the limits of the typed name. `account-locked` is the limit of the found entry. The
+ * page shows the same text for both, so only the log tells them apart.
+ */
+type Refusal = 'bad-credentials' | 'account-locked';
+
 const SETUP_ERROR = 'The login service is not set up correctly';
 
 /**
  * The login method `ldap` (FR-1902). A login has these steps: bind with the service account, search the user with
- * `userFilter`, bind with the DN of the user and the typed password on a second connection, then search the groups
- * with the service account. The password is only passed to `bind`. It is never stored, logged or put in an error.
+ * `userFilter`, check the limits of the found DN, bind with that DN and the typed password on a second connection,
+ * then search the groups with the service account. The password is only passed to `bind`. It is never stored, logged or
+ * put in an error.
  *
  * Two forms of `groupFilter`. With `{dn}` or `{username}` it is a group search after the login. Without a placeholder
  * it is joined to `userFilter` by AND in the user search, so a user outside the group is not found and is refused
@@ -62,17 +69,19 @@ export class LdapAuthProvider implements AuthProvider {
     const credentials = readCredentials(req.form);
     if (typeof credentials === 'string') throw ctx.error('permanent', credentials);
     const who = this.#who(credentials.username);
-    const started = this.#guard.begin(limiterKey(credentials.username), sourceKey(req.remoteAddress));
+    const source = sourceKey(req.remoteAddress);
+    const started = this.#guard.begin(limiterKey(credentials.username), source);
     if (started.locked) throw this.#refusal(started, who);
-    let session: Session | undefined;
+    let session: Session | Refusal;
     try {
-      session = await this.#authenticate(credentials, started.attempt);
+      session = await this.#authenticate(credentials, source, started.attempt);
     } catch (error) {
       started.attempt.release();
       throw this.#serviceError(error);
     }
-    if (session === undefined) {
-      ctx.logger.warn('ldap login refused', { reason: 'bad-credentials', user: who });
+    if (typeof session === 'string') {
+      // The try stays counted for the typed name and the source, so a known and an unknown name act the same.
+      ctx.logger.warn('ldap login refused', { reason: session, user: who });
       throw ctx.error('permanent', BAD_CREDENTIALS);
     }
     if (!isAllowed(config, session.groups)) {
@@ -134,7 +143,7 @@ export class LdapAuthProvider implements AuthProvider {
     return this.#deps.ctx.error('permanent', SETUP_ERROR);
   }
 
-  async #authenticate(credentials: Credentials, attempt: LoginAttempt): Promise<Session | undefined> {
+  async #authenticate(credentials: Credentials, source: string | undefined, attempt: LoginAttempt): Promise<Session | Refusal> {
     const { config, connect, ctx } = this.#deps;
     const servicePassword = await ctx.secrets.get(config.bindPasswordEnv);
     if (servicePassword === undefined) throw this.#setupError('the bind password variable is not set');
@@ -142,9 +151,11 @@ export class LdapAuthProvider implements AuthProvider {
     try {
       if (!(await service.bind(config.bindDn, servicePassword))) throw this.#setupError('the directory refused the service account');
       const entry = await this.#findUser(service, credentials.username);
-      if (entry === undefined || !(await this.#userBind(entry.dn, credentials.password))) return undefined;
+      if (entry === undefined) return 'bad-credentials';
+      const checked = await this.#checkPassword(entry.dn, credentials.password, source);
+      if (checked !== 'accepted') return checked;
       attempt.succeed();
-      return { entry, groups: await this.#findGroups(service, entry.dn, credentials.username) };
+      return { entry, groups: await this.#findGroups(service, entry, credentials.username) };
     } finally {
       await service.close();
     }
@@ -173,6 +184,23 @@ export class LdapAuthProvider implements AuthProvider {
     return found.length === 1 && entry !== undefined && entry.dn !== '' ? entry : undefined;
   }
 
+  /**
+   * Checks the password of the found entry within the limits of its DN, which all names of the entry share
+   * (AC-1902.19). A locked DN gets no bind. A directory problem is not a failed login, so the try is taken back.
+   */
+  async #checkPassword(dn: string, password: string, source: string | undefined): Promise<'accepted' | Refusal> {
+    const started = this.#guard.beginEntry(dn, source);
+    if (started.locked) return 'account-locked';
+    try {
+      if (!(await this.#userBind(dn, password))) return 'bad-credentials';
+    } catch (error) {
+      started.attempt.release();
+      throw error;
+    }
+    started.attempt.succeed();
+    return 'accepted';
+  }
+
   async #userBind(dn: string, password: string): Promise<boolean> {
     const connection = this.#deps.connect();
     try {
@@ -182,10 +210,11 @@ export class LdapAuthProvider implements AuthProvider {
     }
   }
 
-  async #findGroups(service: LdapConnection, dn: string, username: string): Promise<LdapEntry[]> {
+  /** The group search form. `{username}` is the name of the found entry, not the typed text (AC-1902.22). */
+  async #findGroups(service: LdapConnection, entry: LdapEntry, typed: string): Promise<LdapEntry[]> {
     const { config } = this.#deps;
     if (config.groupFilter === undefined || !hasPlaceholder(config.groupFilter)) return [];
-    const filter = fillFilter(config.groupFilter, { dn, username });
+    const filter = fillFilter(config.groupFilter, { dn: entry.dn, username: usernameOf(config, entry, typed) });
     return service.search(config.baseDn, filter, [config.groupNameAttribute], 1000);
   }
 }

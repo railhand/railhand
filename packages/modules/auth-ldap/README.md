@@ -12,7 +12,7 @@ In service mode the web page can start actions and turn on the kill switch, so o
 - Finds the user with a search filter and checks the password with a bind on its own connection.
 - Returns the user ID, name, e-mail address and groups from the directory.
 - Can limit access to members of a group, with one of two filter forms.
-- Limits failed logins by source address, by user name and source, and by user name (see [Limits of failed logins](#limits-of-failed-logins)).
+- Limits failed logins by source address, by user name and source, by user name, and by the DN of the found entry (see [Limits of failed logins](#limits-of-failed-logins)).
 - Accepts `ldaps://` only. The certificate check cannot be switched off.
 - Works in the mode `service` only.
 
@@ -87,7 +87,7 @@ Code is in `src/`:
 - `src/config.ts`: the strict `ldap` config block.
 - `src/escape.ts`: RFC 4515 escaping and filter helpers. Security code.
 - `src/login-limiter.ts`: `LoginLimiter`, one table of failures. Security code.
-- `src/login-guard.ts`: `LoginGuard`, the three tables together. Security code.
+- `src/login-guard.ts`: `LoginGuard`, the limit tables together. Security code.
 - `src/input.ts`: form checks, the user name key and the source key.
 - `src/directory.ts`: attribute, group and user mapping.
 - `src/connection.ts` and `src/ldapts-client.ts`: the small directory interface and the only file that imports `ldapts`.
@@ -150,10 +150,10 @@ The plugin adds the login method `ldap` to the web page (`web.auth: ldap`). It s
 ## How a login works
 
 1. `GET /login` shows a form with the fields `username` and `password` (`web-ui` serves the form).
-2. `POST /login` calls `complete`. The plugin refuses an empty user name, an empty password or text with control characters. Then it asks the three limit tables whether this try is allowed.
+2. `POST /login` calls `complete`. The plugin refuses an empty user name, an empty password or text with control characters. Then it asks the limit tables of the source and of the typed name whether this try is allowed.
 3. It binds with the service account (`ldap.bindDn` and the password in `ldap.bindPasswordEnv`) and searches the user with `ldap.userFilter`. The user name is escaped by RFC 4515 rules. The search must find exactly one entry. When `ldap.groupFilter` has no placeholder, the search uses `(&<userFilter><groupFilter>)` (see "Two forms of `groupFilter`").
-4. It opens a second connection and binds with the DN of the found entry and the typed password. The DN comes from the directory, never from the form.
-5. When `ldap.groupFilter` has a placeholder, the service account searches the groups with it (the DN is escaped too). If `ldap.allowedGroups` is set, the user must be in one of them.
+4. It asks the limit tables of the DN of the found entry. With a lock it answers like a wrong password. Else it opens a second connection and binds with that DN and the typed password. The DN comes from the directory, never from the form.
+5. When `ldap.groupFilter` has a placeholder, the service account searches the groups with it. `{dn}` is the DN of the entry and `{username}` is the name in the entry (`ldap.idAttribute`). Both are escaped. If `ldap.allowedGroups` is set, the user must be in one of them.
 6. It returns `{ id, name, email?, groups }`.
 
 ## Configuration reference
@@ -244,26 +244,30 @@ Without an `ldap` block the check returns `ok` with the note that the login meth
 
 ## Limits of failed logins
 
-The login has three limits. Each has its own table in memory, so a flood of one kind of key cannot remove the locks of the other tables. The numbers are constants of the plugin, because the `ldap` block has no similar keys. Each window and each lock lasts 15 minutes.
+The login has limits for the source, for the typed user name and for the found entry. Each has its own table in memory, so a flood of one kind of key cannot remove the locks of the other tables. The numbers are constants of the plugin, because the `ldap` block has no similar keys. Each window and each lock lasts 15 minutes.
 
 | Table | Key | Limit | What it stops |
 |---|---|---|---|
 | Source | the address of the client (`remoteAddress`), only when the request has one. An IPv6 address counts by its first 64 bits (one /64 is one source) | 20 failures, for all user names together | Password spraying: one password tried on many user names from one place |
 | Pair | user name and source | 5 failures | Guessing the password of one user |
 | User name | user name | 50 failures from all sources together | Guessing from many sources |
+| DN and source | DN of the found entry and source | 5 failures | Guessing one password under several names of one entry |
+| DN | DN of the found entry | 50 failures from all sources together | Guessing from many sources under several names |
 
 How it works:
 
 - A try counts as a failure from its start. It is taken back when the password was right or when the directory was down.
 - A try is refused when one table has a lock for its key. A refused try is not counted, so it does not make a lock longer.
 - The user is not locked out by a stranger. Failures from address A lock only the pair of the user name and A. The same user can log in from address B. A stranger can lock the user name for everyone only with 50 failures, and each source adds at most 5 in 15 minutes, so the stranger needs about 10 sources.
+- The directory can find one person by several names, for example `uid` and `mail`. The two DN tables count all these names together. The plugin checks them after the search and before the user bind.
+- A refusal by a DN table shows the text "Wrong user name or password", because a lock text would show that two names are one user. No user bind is made. The try still counts for the typed name and the source.
 - A refusal by the source limit shows the text "Wrong user name or password" and no wait time, and no directory call is made. A refusal by the pair or user name limit shows "Too many failed logins for this user" with the wait time. Neither text says whether the user name exists.
-- A good login clears the failures of its pair. It does not clear the source table or the user name table, it only takes back its own try. So a person with one good account cannot reset the counter of a spray.
+- A good login clears the failures of its pairs (user name and source, DN and source). It does not clear the source table or the user name table, it only takes back its own try. So a person with one good account cannot reset the counter of a spray.
 - A request without an address is not counted in the source table. It shares one pair for each user name.
-- Behind a reverse proxy the address is the address of the proxy. Set `web.trustedProxies` (the key of the `web-ui` module, a list of IP addresses of your proxies). Then the web server reads `X-Forwarded-For` from the right and takes the first address that is not a listed proxy, and the three tables use the real address of the client. Without the key the header is ignored. The proxy must set or append the header and must not pass a header of the client unchanged.
+- Behind a reverse proxy the address is the address of the proxy. Set `web.trustedProxies` (the key of the `web-ui` module, a list of IP addresses of your proxies). Then the web server reads `X-Forwarded-For` from the right and takes the first address that is not a listed proxy, and the limit tables use the real address of the client. Without the key the header is ignored. The proxy must set or append the header and must not pass a header of the client unchanged.
 - Each table keeps at most 10000 keys. When a table is full, the oldest key goes first. A key with a lock goes last: it is removed only when every key of the table has a lock.
 
-The logs hold the reason (`locked` or `source-limit`) and a keyed hash of the user name. They hold no password and no address.
+The logs hold the reason (`locked`, `account-locked` or `source-limit`) and a keyed hash of the user name. They hold no password and no address.
 
 Known limits: an attacker with many addresses (for example a whole IPv6 block) can get around the source limit, and the tables are lost at a restart. Put a rate limit in front of the web page when this matters.
 
@@ -276,6 +280,7 @@ Known limits: an attacker with many addresses (for example a whole IPv6 block) c
 | "Wrong user name or password" for a good user | The `userFilter` finds no entry or more than one. The log line `ldap user filter is not unique` shows the second case. |
 | "Too many failed logins for this user" | The pair or user name limit is active. Wait for the time in the message, or log in from another address. A restart of the service also clears it. |
 | "Wrong user name or password" for a good user and a good password | The source limit may be active for the address of the client (20 failures in 15 minutes from it). Wait 15 minutes. The log has the reason `source-limit`. Behind a proxy check which address the web server sees. |
+| "Wrong user name or password" for a good password under one name only | The limit of the DN may be active after failed logins under another name of the same entry. Wait 15 minutes. The log has the reason `account-locked`. |
 | "Access denied" | The password is right but the user is in no group of `allowedGroups`. Check `groupFilter` and the group names. |
 | "Wrong user name or password" for a good user and `groupFilter` without placeholder | The user may not be in the group of `groupFilter`. The AND form gives the same error as a wrong password on purpose. Test the filter `(&<userFilter><groupFilter>)` with `ldapsearch`. |
 | The config check fails with "ldaps" | The URL starts with `ldap://`. Use `ldaps://`. |
@@ -285,7 +290,7 @@ Known limits: an attacker with many addresses (for example a whole IPv6 block) c
 Details that the spec does not fix. Each entry says what was chosen and why.
 
 - **Extra config keys.** The spec lists `url`, `bindDn`, `bindPasswordEnv`, `baseDn`, `userFilter`, `groupFilter` and `caFile`. The module adds `idAttribute`, `nameAttribute`, `mailAttribute`, `groupNameAttribute`, `allowedGroups` and `timeoutSeconds`, all optional with defaults, because real directories differ and the brief asks for a group check. `groupFilter` is optional, because a directory without groups must still work.
-- **Placeholders.** `{username}` is allowed in both filters, `{dn}` only in `groupFilter`. A `groupFilter` without a placeholder is the AND form. A `userFilter` still needs `{username}`. Both values are escaped with RFC 4515 rules in one pass, so a value cannot add a placeholder. Any other `{...}` text stops the config check.
+- **Placeholders.** `{username}` is allowed in both filters, `{dn}` only in `groupFilter`. A `groupFilter` without a placeholder is the AND form. A `userFilter` still needs `{username}`. `{username}` of `userFilter` is the typed name. `{username}` of `groupFilter` is the first value of `idAttribute` of the found entry, or the typed name when the entry has no value. So a login with an email or with other letter case finds a group that lists its members by `memberUid`. Both values are escaped with RFC 4515 rules in one pass, so a value cannot add a placeholder. Any other `{...}` text stops the config check.
 - **No anonymous bind.** An empty password is refused before any call. The connector also refuses an empty DN or password. Many servers treat a simple bind with an empty password as an anonymous bind that succeeds.
 - **One message for two causes.** An unknown user and a wrong password give the same text, and both count as failed logins. A user name that matches more than one entry is a refusal too. The response time still differs a little, because an unknown user needs no second bind. A person who needs to hide this must add a delay.
 - **What counts as a failed login.** A try is counted when it starts and is removed again when the password was right or when the directory was down, the service account was refused or a search was refused. This way tries that run at the same time cannot get around the limit. A good login also forgets the earlier failures of that name. A refused try is not counted, so it does not make the lock longer. The key is the user name after trim, NFKC and lower case, and a run of spaces counts as one space.
