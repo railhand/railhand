@@ -92,6 +92,8 @@ A path in a diff header can be quoted. `diff-paths.ts` is the only reader of the
 5. A changed file that is not in the `touches` list of the plan. A file that belongs to another running part adds a dependency. A build or a test that leaves files that git does not ignore fails this check. The block report then says how to fix it. After the resume of such a block the check also accepts `.gitignore` files and build and lock files.
 6. A secret in the diff. `gitleaks stdin` scans the text, and `gitleaks dir` scans binary files in a temp folder.
 
+The text has no removed lines, so a story that removes a leaked secret passes. It also has no old text after a hunk header. A secret in an added line is found, also when the line only moved. A secret of many lines, such as a private key, is found when all its lines that `gitleaks` needs are added lines. A secret in an unchanged line is not a finding. The secret that you remove stays in the git history, so revoke it at its service.
+
 The rules of `gitleaks` come from the `.gitleaks.toml` of the merge base, never from the checkout, because the agent can write that file. For the same reason a `gitleaks:allow` comment does not hide a secret (`--ignore-gitleaks-allow`). To allow a test value, add it to the allowlist in `.gitleaks.toml` of the base branch. The report never holds the secret.
 
 The matcher for paths is `glob.ts`. It supports `*`, `**`, `?` and `{a,b}`. A pattern that is too long or has too many options matches every path, which is the careful answer. Where a match allows a change (`touches`) or hides a file from the coverage (`generatedPaths`), such a pattern matches nothing.

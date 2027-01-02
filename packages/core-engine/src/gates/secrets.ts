@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { safeGit } from '../platform/safe-git.ts';
-import { locateInDiff } from './diff.ts';
+import { locateInDiff, withoutRemovedLines } from './diff.ts';
 import { scanBinaries } from './secrets-binary.ts';
 import type { BinaryScan } from './secrets-binary.ts';
 import type { CollectedDiff } from './diff.ts';
@@ -80,9 +80,10 @@ async function scanText(ctx: ToolContext, diff: CollectedDiff, program: string, 
   const args = ['stdin', '--exit-code', String(GITLEAKS_LEAK_EXIT), '--report-format', 'json', '--report-path', report, '--no-banner', '--redact', '--ignore-gitleaks-allow'];
   if (configFile !== undefined) args.push('--config', configFile);
   const command = `${program} ${args.slice(0, 1).join(' ')}`;
+  const input = withoutRemovedLines(diff.text);
   try {
-    const result = await ctx.exec(program, args, { cwd: folder, env: ctx.env, input: diff.text, timeoutMs: timeoutMs(ctx.profile, 'gitleaks') });
-    return await interpret(result, report, diff.text, command);
+    const result = await ctx.exec(program, args, { cwd: folder, env: ctx.env, input, timeoutMs: timeoutMs(ctx.profile, 'gitleaks') });
+    return await interpret(result, report, input, command);
   } catch (error) {
     return { check: { id: 'secrets', status: 'ERROR', reason: `cannot start ${program}: ${errorMessage(error)}`, command }, violations: [] };
   }
@@ -106,6 +107,7 @@ function merge(text: SecretScan, binary: BinaryScan): SecretScan {
 
 /**
  * Scans the diff with `gitleaks stdin` (D-14, AC-408.4) and the added or changed binary files with `gitleaks dir` (AC-408.7).
+ * The text has no removed line, so a change that removes a secret passes (AC-408.12).
  * Exit 0 is clean, exit 3 means leaks, any other code or a program that cannot start is `ERROR`.
  * The rules come from the `.gitleaks.toml` of the base commit, never from the checkout. The program runs in a temp folder, so it reads no file of the checkout.
  * A `gitleaks:allow` comment in a file has no effect. The allowlist of that base config still works.

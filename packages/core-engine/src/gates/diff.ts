@@ -107,6 +107,24 @@ export function parseDiff(text: string): FileDiff[] {
   return files;
 }
 
+/**
+ * The diff text without its removed lines, for the secret scan (AC-408.12), so the removal of a secret is not a finding.
+ * A hunk header also loses the text after the second `@@`, because git copies a line of the old file there.
+ * The `\ No newline at end of file` notes go too. All other lines stay as they are, so a secret of many added lines stays whole.
+ */
+export function withoutRemovedLines(text: string): string {
+  let inHunk = false;
+  const kept: string[] = [];
+  for (const line of text.split('\n')) {
+    const hunk = HUNK.exec(line);
+    if (hunk !== null) inHunk = true;
+    else if (line.startsWith(HEADER_START)) inHunk = false;
+    else if (inHunk && (line.startsWith('-') || line.startsWith('\\'))) continue;
+    kept.push(hunk?.[0] ?? line);
+  }
+  return kept.join('\n');
+}
+
 function linesOf(content: string): string[] {
   const lines = content.split('\n');
   if (lines.at(-1) === '') lines.pop();
@@ -239,7 +257,10 @@ export async function collectDiff(checkout: string, baseRef: string): Promise<Co
   return { mergeBase, text: tracked + untracked.text, files: [...parseDiff(tracked), ...added] };
 }
 
-/** Where a line of the diff text (1-based, as a tool reports it for standard input) is in the repository. Gives `undefined` for a header line. */
+/**
+ * Where a line of a diff text without removed lines (`withoutRemovedLines`) is in the repository. `target` is 1-based, as a tool
+ * reports it for standard input. Gives `undefined` for a header line.
+ */
 export function locateInDiff(text: string, target: number): { path: string; line: number } | undefined {
   let path: string | undefined;
   let newLine = 0;
@@ -258,8 +279,8 @@ export function locateInDiff(text: string, target: number): { path: string; line
     } else if (line.startsWith('+++ ') && !inHunk && line !== '+++ /dev/null') {
       path = stripPrefix(line.slice(4));
     } else if (inHunk && index + 1 === target) {
-      return path === undefined ? undefined : { path, line: line.startsWith('-') ? Math.max(1, newLine) : newLine };
-    } else if (inHunk && !line.startsWith('-')) newLine += 1;
+      return path === undefined ? undefined : { path, line: newLine };
+    } else if (inHunk) newLine += 1;
   }
   return undefined;
 }
