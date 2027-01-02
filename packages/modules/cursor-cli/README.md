@@ -153,7 +153,7 @@ It does not check the login, because that needs a real model call.
 
 - `--force` allows all tools and commands without a question. The tool profile cannot limit the agent. Runs with the profile `read-only` or `web-research` rely on the read-only guard of the engine (AC-606.6, D-31). The guard reverts a changed checkout and fails the run.
 - The commands of the agent do not get your shell startup files (AC-1303.6). The module sets `ZDOTDIR=/dev/null` (with an API key the private home of the run) and `CURSOR_LOGIN_SHELL=0`. A build that needs a variable of such a file gets it from the `env` of the repository profile or from `agent.buildCredentials`. When `zsh` is not installed, the CLI uses `bash`, which reads `~/.bashrc` (with an API key the one of the private home). This comes from the code of the CLI 2026.12.14 and was not checked with a real run.
-- The CLI has no flag for turns or budget, so `maxTurns` and `maxCostUsd` are not passed. The module passes the time limit `timeoutMs` and the stall limit `stallMs` to `ctx.exec`, which stops the process when one of them is reached.
+- The CLI has no flag for turns or budget, so `maxTurns` and `maxCostUsd` are not passed. The module passes the time limit `timeoutMs` and the stall limit `stallMs` to `ctx.exec`, which stops the process when one of them is reached. The stall time does not count while a tool runs (between the `started` and `completed` events of a `tool_call`).
 - No cost and no turn count are reported. `limits.maxStoryCostUsd` is `NOT_VERIFIED` with this module (D-12).
 - No skills folder. The engine lists the skills in `prompt.md` (D-13), the module sends the file unchanged.
 - The module never answers a question of the CLI. With `--force` the CLI asks no permission in headless mode.

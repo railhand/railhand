@@ -152,7 +152,7 @@ The module checks these rules in order. The first rule that fits wins.
 |---|---|
 | The agent asked a question | `waiting-for-input` with the question as message |
 | A stall, and a permission request has no answer | `waiting-for-input` with `permission request for <kind>: <text>` |
-| A stall | `stalled`, `no output for too long` |
+| A stall (no output while no tool runs) | `stalled`, `no output for too long` |
 | The time limit | `timeout`, `time limit reached` |
 | The engine stopped the run | `failed`, `the run was stopped` |
 | The credit limit, and `result.json` is missing | an error of kind `permanent` that names the limit and `agent.maxCostUsd` |

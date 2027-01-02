@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expectOrchError } from '@railhand/core-testkit';
 import { createCopilotRunner } from '../src/index.ts';
-import { baseEnv } from './helpers/fake-copilot.ts';
+import { baseEnv, FIXTURES } from './helpers/fake-copilot.ts';
 import { NEVER, setupRun } from './helpers/setup.ts';
 
 interface Dump {
@@ -256,4 +256,35 @@ test('TC-1308 each line is masked before it is written, so agent.log of a killed
   assert.match(log, /token \*\*\*/);
   assert.ok(!log.includes(CUT_SECRET), log);
   assert.ok(!log.includes('"type":"result"') && log.includes('###'), 'the lines of stdout are masked too');
+});
+
+test('TC-1374 silence while a tool of the agent runs is not a stall, and silence after it ended is one', async (t) => {
+  const setup = await setupRun(t);
+  const recorded = (await readFile(join(FIXTURES, '..', '1.1.3', 'edit-run.jsonl'), 'utf8')).split('\n');
+  const end = recorded.findIndex((line) => line.includes('"tool.execution_complete"'));
+  /** The fake prints the first `count` recorded lines and then stays silent. */
+  const replay = async (count: number): Promise<void> => {
+    const fixture = join(setup.root, 'replay.jsonl');
+    await writeFile(fixture, `${recorded.slice(0, count).join('\n')}\n`);
+    await setup.fake.configure({ fixture, hang: true });
+  };
+  const states: boolean[] = [];
+  // The stall time also counts the start of the program, so it is long enough for a slow machine.
+  await replay(end);
+  const running = await setup.runner.run({ ...setup.input, stallMs: 2000, timeoutMs: 5000, onToolState: (state) => states.push(state) }, NEVER);
+  assert.equal(running.status, 'timeout');
+  assert.equal(states.at(-1), true);
+  await replay(end + 1);
+  assert.equal((await setup.runner.run({ ...setup.input, stallMs: 2000, timeoutMs: 20_000 }, NEVER)).status, 'stalled');
+});
+
+test('TC-1378 a permission request without an answer gives waiting-for-input, also when its tool has started', async (t) => {
+  const setup = await setupRun(t);
+  const [turn, message, request] = (await readFile(join(FIXTURES, 'permission-request.jsonl'), 'utf8')).split('\n');
+  const started = JSON.stringify({ type: 'tool.execution_start', data: { toolCallId: 'call_01', toolName: 'bash' } });
+  const fixture = join(setup.root, 'replay.jsonl');
+  await writeFile(fixture, `${[turn, message, started, request].join('\n')}\n`);
+  await setup.fake.configure({ fixture, hang: true });
+  const outcome = await setup.runner.run({ ...setup.input, stallMs: 2000, timeoutMs: 20_000 }, NEVER);
+  assert.equal(outcome.status, 'waiting-for-input');
 });

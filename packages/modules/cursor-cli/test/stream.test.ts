@@ -69,3 +69,29 @@ test('TC-1311 the recorded fixtures of the real CLI 2026.11.22-e9042b2 give the 
   const edit = parseStream(await read('edit-run.jsonl'));
   assert.deepEqual([edit.toolCalls, edit.hasResult, edit.badLines], [1, true, 0]);
 });
+
+/** The values of `toolRunning()` while the lines arrive, without repeats. */
+function toolStates(input: readonly string[]): boolean[] {
+  const parser = new StreamParser();
+  const states = [parser.toolRunning()];
+  for (const line of input) {
+    parser.push(line);
+    if (states.at(-1) !== parser.toolRunning()) states.push(parser.toolRunning());
+  }
+  return states;
+}
+
+const call = (subtype: 'started' | 'completed', id: string): string => JSON.stringify({ type: 'tool_call', subtype, call_id: id, tool_call: { shellToolCall: {} } });
+
+test('TC-1375 a tool of a recorded run counts as running from its started event to its completed event', async () => {
+  assert.deepEqual(toolStates(await lines('../2026.11.22-e9042b2/edit-run.jsonl')), [false, true, false]);
+  assert.deepEqual(toolStates(await lines('../2026.11.22-e9042b2/success.jsonl')), [false, true, false]);
+});
+
+test('TC-1376 parallel calls count until the last one ended', () => {
+  assert.deepEqual(toolStates([call('started', 'a'), call('started', 'b'), call('completed', 'a'), call('completed', 'unknown'), call('completed', 'b')]), [false, true, false]);
+});
+
+test('TC-1377 a call without an end event ends with the result event', () => {
+  assert.deepEqual(toolStates([call('started', 'a'), JSON.stringify({ type: 'result', subtype: 'success' })]), [false, true, false]);
+});

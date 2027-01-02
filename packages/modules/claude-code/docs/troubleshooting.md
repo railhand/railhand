@@ -64,7 +64,7 @@ The log of each run is the file `agent.log` in the run directory `<workDir>/stor
 | Other crash | `claude exited with exit code N: <last error line>` | The program ended with an error and without an error result. | Read the end of `agent.log`. |
 | Error result | `crashed` or `failed` with `<subtype>: <text>` | The program sent an error `result` that is not an API or login error. | Read the subtype and the text in `agent.log`. |
 | No result event | `claude ended without a result event` | The program ended with exit code 0 and sent no `result`. | Read `agent.log`. Run the program by hand. |
-| No output | `no output for too long` or `No output line arrived for the stall time, so the run was stopped` | Nothing was written for `agent.stallMinutes`. | Raise `agent.stallMinutes` only when the task is slow by design. |
+| No output | `no output for too long` or `No output line arrived for the stall time, so the run was stopped` | Nothing was written for `agent.stallMinutes` and no tool ran. | Raise `agent.stallMinutes` only when the task is slow by design. |
 | Too long | `time limit reached` or `The run was longer than the time limit, so it was stopped` | The run took more than `agent.timeoutMinutes`. | Split the work or raise the limit. |
 | Run stopped | `the run was stopped` | The engine ended the run. The engine sets the reason. | Read the log of the process and the story. |
 | Missing result file | The engine reports `missing-result` | The agent ended without a `result.json` in the run directory. | Read `agent.log`. A `read-only` run may only write that one file. |

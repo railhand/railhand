@@ -48,6 +48,8 @@ export class StreamParser {
   private turnStarts = 0;
   private messages = 0;
   private readonly open = new Map<string, OpenPermission>();
+  /** The `toolCallId` of each tool call that runs now. */
+  private readonly running = new Set<string>();
 
   /** Reads one line. A line that is not a JSON object is counted and skipped. */
   push(line: string): void {
@@ -62,6 +64,7 @@ export class StreamParser {
       return;
     }
     const data = asObject(event.data) ?? {};
+    this.trackTool(event.type, data);
     switch (event.type) {
       case 'assistant.turn_start':
         this.turnStarts += 1;
@@ -95,6 +98,14 @@ export class StreamParser {
     }
   }
 
+  /**
+   * True while a tool call started and did not end. The CLI prints nothing for a command that is silent (AC-1307.8).
+   * A run that waits for the answer to a permission request does not run a tool, so the stall time must count (AC-1304.13).
+   */
+  toolRunning(): boolean {
+    return this.running.size > 0 && this.open.size === 0;
+  }
+
   /** The values found so far. */
   summary(): StreamSummary {
     const turns = this.turnStarts > 0 ? this.turnStarts : this.messages;
@@ -105,6 +116,13 @@ export class StreamParser {
       ...(turns > 0 ? { turns } : {}),
       ...(pending === undefined ? {} : { pendingPermission: `${pending.kind}: ${pending.text}` }),
     };
+  }
+
+  private trackTool(type: unknown, data: Json): void {
+    const id = asString(data.toolCallId);
+    if (id === undefined) return;
+    if (type === 'tool.execution_start') this.running.add(id);
+    else if (type === 'tool.execution_complete') this.running.delete(id);
   }
 
   private readError(data: Json): void {
@@ -152,6 +170,8 @@ export class StreamParser {
 
   private readResult(event: Json): void {
     this.state.hasResult = true;
+    // The run is over, also for a call that got no `tool.execution_complete` event (AC-1307.9).
+    this.running.clear();
     const sessionId = asString(event.sessionId);
     if (sessionId !== undefined) this.state.sessionId = sessionId;
     const exitCode = asNumber(event.exitCode);

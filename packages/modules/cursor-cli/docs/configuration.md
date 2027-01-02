@@ -55,7 +55,7 @@ The module also reads some core keys. You set them outside the block `cursorCli`
 | `agent.model` | empty | The default model of every role. The engine passes it to the CLI as `--model`. Empty means the default of the CLI. |
 | `roles.<id>.model` | empty | The model of one role. It wins over `agent.model`. |
 | `agent.timeoutMinutes` | `90` | The time limit of one run. The run ends with the outcome `timeout`. |
-| `agent.stallMinutes` | `10` | The time without any output after which the run ends as `stalled`. |
+| `agent.stallMinutes` | `10` | The time without any output after which the run ends as `stalled`. It does not count while a tool of the agent runs. |
 | `agent.loadUserSettings` | `false` | Loads your own settings in a run, see [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md). |
 | `agent.maxTurns` | `80` | No effect. The CLI has no flag for turns. |
 | `agent.maxCostUsd` | `10` | No effect. The CLI has no flag for a budget. |

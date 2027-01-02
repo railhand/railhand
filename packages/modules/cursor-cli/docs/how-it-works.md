@@ -110,7 +110,7 @@ The function `decideOutcome` checks the facts of the finished process in this or
 
 | Fact | Result |
 |---|---|
-| `exec` stopped the process because it wrote nothing for too long | outcome `stalled`, message `no output for too long` |
+| `exec` stopped the process because it wrote nothing for too long and no tool ran | outcome `stalled`, message `no output for too long` |
 | the time limit was reached | outcome `timeout`, message `time limit reached` |
 | the signal of the engine was aborted | outcome `failed`, message `the run was stopped` |
 | a `result` event with `is_error` and the text `Cannot use this model` | error of kind `permanent`, message `Cursor CLI model problem: ...` |

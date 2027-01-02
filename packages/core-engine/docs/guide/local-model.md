@@ -164,7 +164,7 @@ These rules apply to local runs (every run when `localModel.roles` is omitted, o
 
 ## Slow runs
 
-A local model is often slower than a cloud model, most of all for a big prompt. A run can end as `stalled` when it writes no output for `agent.stallMinutes`. It can end as `timeout` after `agent.timeoutMinutes`. It can also stop when it needs more than `agent.maxTurns` turns. The defaults are 10 minutes, 90 minutes and 80 turns.
+A local model is often slower than a cloud model, most of all for a big prompt. A run can end as `stalled` when it writes no output for `agent.stallMinutes` while no tool runs. It can end as `timeout` after `agent.timeoutMinutes`. It can also stop when it needs more than `agent.maxTurns` turns. The defaults are 10 minutes, 90 minutes and 80 turns.
 
 To raise the limits, set the keys in the config. The values below are only an example. No measured time of a local model is known:
 

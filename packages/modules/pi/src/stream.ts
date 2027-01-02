@@ -139,6 +139,8 @@ export class PiStreamParser {
         break;
       case 'agent_end':
         summary.agentEnd = true;
+        // The run is over, also for a call that got no `tool_execution_end` event (AC-1307.9).
+        this.#running.clear();
         break;
       case 'agent_settled':
         if (typeof event.aborted === 'boolean') summary.settledAborted = event.aborted;

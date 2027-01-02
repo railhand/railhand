@@ -100,7 +100,7 @@ The limits and the model come from the core block `agent`, not from `claudeCode`
 | `agent.maxTurns` | `80` | Becomes `--max-turns`. |
 | `agent.maxCostUsd` | `10` | Becomes `--max-budget-usd`. |
 | `agent.timeoutMinutes` | `90` | The engine stops a longer run. The outcome is `timeout`. |
-| `agent.stallMinutes` | `10` | The engine stops a run with no output line for this time. The outcome is `stalled`. |
+| `agent.stallMinutes` | `10` | The engine stops a run with no output line for this time. The outcome is `stalled`. The time does not count while a tool of the agent runs. |
 | `agent.loadUserSettings` | `false` | Loads your own settings, plugins, skills and MCP servers in a run, see [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md). |
 | `agent.model` | empty | The model of every role that has none. It becomes `--model`. Empty means the default of Claude Code. |
 | `agent.effort` | empty | The effort of every role that has none. It becomes `--effort`. Empty means no effort is passed. |

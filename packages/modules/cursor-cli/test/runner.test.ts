@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expectOrchError } from '@railhand/core-testkit';
 import { createCursorCliRunner } from '../src/index.ts';
-import { baseEnv, installFakeCursor } from './helpers/fake-cursor.ts';
+import { baseEnv, FIXTURES, installFakeCursor } from './helpers/fake-cursor.ts';
 import { NEVER, setupRun } from './helpers/setup.ts';
 
 interface Dump {
@@ -163,4 +163,24 @@ test('TC-1307 each line is masked before it is written, so agent.log of a killed
   assert.match(log, /token \*\*\*/);
   assert.ok(!log.includes(CUT_SECRET), log);
   assert.ok(!log.includes('c-1') && log.includes('###'), 'the lines of stdout are masked too');
+});
+
+test('TC-1374 silence while a tool of the agent runs is not a stall, and silence after it ended is one', async (t) => {
+  const setup = await setupRun(t);
+  const recorded = (await readFile(join(FIXTURES, '..', '2026.11.22-e9042b2', 'edit-run.jsonl'), 'utf8')).split('\n');
+  const end = recorded.findIndex((line) => line.includes('"subtype":"completed"'));
+  /** The fake prints the first `count` recorded lines and then stays silent. */
+  const replay = async (count: number): Promise<void> => {
+    const fixture = join(setup.root, 'replay.jsonl');
+    await writeFile(fixture, `${recorded.slice(0, count).join('\n')}\n`);
+    await setup.fake.configure({ fixture, hang: true });
+  };
+  const states: boolean[] = [];
+  // The stall time also counts the start of the program, so it is long enough for a slow machine.
+  await replay(end);
+  const running = await setup.runner.run({ ...setup.input, stallMs: 2000, timeoutMs: 5000, onToolState: (state) => states.push(state) }, NEVER);
+  assert.equal(running.status, 'timeout');
+  assert.equal(states.at(-1), true);
+  await replay(end + 1);
+  assert.equal((await setup.runner.run({ ...setup.input, stallMs: 2000, timeoutMs: 20_000 }, NEVER)).status, 'stalled');
 });

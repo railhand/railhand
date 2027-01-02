@@ -124,7 +124,7 @@ The module checks these rules in order. The first rule that fits decides.
 |---|---|---|
 | A skill of the run is missing | `failed` | `skills not loaded: <names>` |
 | A permission request or a question | `waiting-for-input` | `permission request for <tool>` or `the agent asked the user a question` |
-| No output for `stallMs` | `stalled` | `no output for too long` |
+| No output for `stallMs` while no tool runs | `stalled` | `no output for too long` |
 | The time limit is over | `timeout` | `time limit reached` |
 | The engine aborted the run | `failed` | `the run was stopped` |
 | An error result, API status 429 or 5xx, a network text (for example `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `fetch failed`, `request timed out`), or a text of `claudeCode.transientPatterns` | thrown error `transient` | `Claude Code API error <status>: <text>` |

@@ -286,7 +286,7 @@ All clones of the orchestrator live in one root. It is `<first root>/railhand-ch
 | `agent.maxTurns` | `80` | The most turns of one run. |
 | `agent.maxCostUsd` | `10` | The most cost of one run in US dollars. |
 | `agent.timeoutMinutes` | `90` | The time limit of one run. |
-| `agent.stallMinutes` | `10` | A run that writes no output for this time is stopped. With `pi`, the time does not count while a tool runs. |
+| `agent.stallMinutes` | `10` | A run that writes no output for this time is stopped. The time does not count while a tool of the agent runs, for example a long build. `agent.timeoutMinutes` still applies then. |
 | `agent.model` | empty | The model of every role that has none. Empty means the default of the agent module. |
 | `agent.effort` | empty | The effort of every role that has none. Empty or `default` passes nothing. |
 | `agent.buildCredentials` | `[]` | Names of variables that agent runs and profile commands may see. |

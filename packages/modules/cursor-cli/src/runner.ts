@@ -121,8 +121,12 @@ async function runOnce(options: CursorCliRunnerOptions, command: string, input: 
   const onLine = (line: string, stream: 'stdout' | 'stderr'): void => {
     log.add(line);
     input.onOutput(line);
-    if (stream === 'stderr') keepRecent(recentErrors, line);
-    else parser.push(line);
+    if (stream === 'stderr') {
+      keepRecent(recentErrors, line);
+      return;
+    }
+    parser.push(line);
+    input.onToolState?.(parser.toolRunning());
   };
   let isolation: Isolation | undefined;
   try {
@@ -133,6 +137,7 @@ async function runOnce(options: CursorCliRunnerOptions, command: string, input: 
       input: prompt,
       timeoutMs: input.timeoutMs,
       stallMs: input.stallMs,
+      stallPaused: () => parser.toolRunning(),
       signal,
       onLine,
     });

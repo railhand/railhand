@@ -73,3 +73,11 @@ test('TC-1329 an auto retry that succeeded is no final error, and a later messag
   assert.equal(summary.errorMessage, undefined);
   assert.equal(summary.lastStopReason, 'stop');
 });
+
+test('TC-1377 a call without an end event ends with agent_end', () => {
+  const parser = new PiStreamParser();
+  parser.push(JSON.stringify({ type: 'tool_execution_start', toolCallId: 'c1', toolName: 'bash' }));
+  assert.equal(parser.toolRunning(), true);
+  parser.push(JSON.stringify({ type: 'agent_end', messages: [] }));
+  assert.equal(parser.toolRunning(), false);
+});

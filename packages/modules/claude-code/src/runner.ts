@@ -141,6 +141,7 @@ async function runOnce(options: ClaudeCodeRunnerOptions, command: string, input:
       return;
     }
     parser.push(line);
+    input.onToolState?.(parser.toolRunning());
     const summary = parser.summary();
     if (summary.waiting !== undefined || (summary.skills !== undefined && missingSkills(expectedSkills, summary.skills).length > 0)) stopEarly.abort();
   };
@@ -151,6 +152,7 @@ async function runOnce(options: ClaudeCodeRunnerOptions, command: string, input:
       input: prompt,
       timeoutMs: input.timeoutMs,
       stallMs: input.stallMs,
+      stallPaused: () => parser.toolRunning(),
       signal: AbortSignal.any([signal, stopEarly.signal]),
       onLine,
     });
