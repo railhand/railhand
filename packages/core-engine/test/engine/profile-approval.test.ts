@@ -8,6 +8,9 @@ import { CoreConfigSchema } from '../../src/config/core-schema.ts';
 import { GateAdapter } from '../../src/engine/gate-adapter.ts';
 import { FileProfileService } from '../../src/engine/profile-service.ts';
 import { writeApprovals } from '../../src/knowledge/approval.ts';
+import { KnowledgeStore } from '../../src/knowledge/files.ts';
+import { renderDocument } from '../../src/knowledge/frontmatter.ts';
+import { readPinnedKnowledge } from '../../src/knowledge/pinned.ts';
 import { approvalHash, readProfile } from '../../src/knowledge/profile.ts';
 import { workPaths } from '../../src/work/layout.ts';
 import { KEY } from '../builders.ts';
@@ -181,4 +184,59 @@ test('a profile that runs nothing but sets env needs an approval before its env 
   assert.deepEqual(await service.env(REPOSITORY), {});
   await approve(dir, RUNS_NOTHING_WITH_ENV);
   assert.deepEqual(await service.env(REPOSITORY), { NODE_OPTIONS: '--require=./from-an-unapproved-profile.js' });
+});
+
+const T1 = '2026-10-01T10:00:00Z';
+const T2 = '2026-10-20T10:00:00Z';
+const T3 = '2026-10-25T10:00:00Z';
+
+/** Saves a new version of `profile.md` as a refresh does: the old file goes to `history/`, then the new one replaces it. */
+async function saveProfile(dir: string, updated: string, data: Record<string, unknown>): Promise<void> {
+  const store = new KnowledgeStore(dir);
+  await store.copyToHistory('profile.md', updated);
+  const meta = { type: 'repo-knowledge', kind: 'profile', repository: 'sample', created: T1, updated, validated: updated, sourceCommit: 'c1', inputsHash: 'h' };
+  await store.write('profile.md', renderDocument({ ...meta, ...data }, `# Profile of ${updated}\n`));
+}
+
+test('TC-550 the gates of a running story take a new profile after its approval, and its knowledge text stays', async (t) => {
+  const calls: { program: string; args: string[] }[] = [];
+  const { adapter, workDir } = await adapterWith(t, calls);
+  const dir = await knowledgeDir(workDir);
+  const checkout = await checkoutOf(workDir);
+  const recorded = { 'profile.md': T1 };
+  const formatRun = async (): Promise<string[] | undefined> => {
+    calls.length = 0;
+    await adapter.run(requestOf(checkout, workDir));
+    return calls.find((call) => call.program === 'mvn')?.args;
+  };
+  await saveProfile(dir, T1, { commands: { format: 'mvn -B verify' } });
+  await approveProfileIn(dir);
+  await saveProfile(dir, T2, { commands: { format: 'mvn -B package' } });
+  assert.deepEqual(await formatRun(), ['-B', 'verify']);
+  await approveProfileIn(dir);
+  assert.deepEqual(await formatRun(), ['-B', 'package']);
+  const knowledge = await readPinnedKnowledge(dir, recorded, 'pinned');
+  assert.match(knowledge.repoKnowledge, /Profile of 2026-10-01/);
+  assert.doesNotMatch(knowledge.repoKnowledge, /Profile of 2026-10-20/);
+});
+
+test('TC-551 a key outside the approval is used at once, and a changed command holds the whole new profile back', async (t) => {
+  const workDir = await tempDir(t);
+  const dir = await knowledgeDir(workDir);
+  const service = new FileProfileService(workDir, folderOf);
+  const read = async (): Promise<unknown[]> => {
+    const facts = await service.approvedFacts(REPOSITORY);
+    return [facts.gate.commands.format, facts.gate.protectedPaths, facts.settings.commitFormat];
+  };
+  await saveProfile(dir, T1, { commands: { format: 'mvn -B verify' }, protectedPaths: ['ci/'], commitFormat: 'one' });
+  await approveProfileIn(dir);
+  await saveProfile(dir, T2, { commands: { format: 'mvn -B verify' }, protectedPaths: ['deploy/'], commitFormat: 'two' });
+  assert.deepEqual(await read(), ['mvn -B verify', ['deploy/'], 'two']);
+  await saveProfile(dir, T3, { commands: { format: 'mvn -B package' }, protectedPaths: [], commitFormat: 'three' });
+  assert.deepEqual(await read(), ['mvn -B verify', ['deploy/'], 'two']);
+  await approveProfileIn(dir);
+  assert.deepEqual(await read(), ['mvn -B package', [], 'three']);
+  // A profile that cannot be read gets no command, also when history/ has the approved copy.
+  await saveProfile(dir, '2026-10-26T10:00:00Z', { commands: 'broken' });
+  await assert.rejects(service.approvedFacts(REPOSITORY), /front matter is not valid/);
 });

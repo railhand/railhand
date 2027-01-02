@@ -85,11 +85,11 @@ The profile has the commands that the gates run. The commands come from an agent
 
 The question ID of the approval holds the first 16 characters of the hash. `answer` accepts "approve" only when the ID names the hash of the profile now. The word `approve` must be the whole line, or be followed by one of `.,!:`. A text such as "approve?" or "approve the lint only" is not an approval. The letter `A` approves only when the end of the text, a line break or one of `:.,)-` follows it, so "A looks good" is not an approval. Markdown marks around the letter (`**A**`, `- A`) are accepted. A note after `A` that starts with a word such as "no", "not" or "wait" is not an approval. The answer "change" with lines like `fullCheck: mvn -B verify` writes the commands into `profile.md`, and asks again.
 
-`readApprovedProfile` in `approved-profile.ts` is the one way to read the commands for a run. It gives the profile whose hash equals the approved hash. When the file changed after the approval, it uses the newest copy in `history/` with the approved hash. So a running story keeps its approved commands.
+`readApprovedProfile` in `approved-profile.ts` is the one way to read the commands for a run. It gives the profile whose hash equals the approved hash. When the file changed after the approval, it uses the newest copy in `history/` with the approved hash. So a running story keeps its approved commands until a person approves the new profile. Then the running story uses the new one. A change of keys that are not part of the approval, such as `protectedPaths`, is used at once.
 
 ## Versions of the knowledge
 
-The knowledge step saves `knowledgeVersions` in the story record once. Later units and gates read the files through `readPinnedKnowledge`, at the recorded versions, from the current file or from `history/`. In the mode `github-actions` a story reads the current files. Each file that changed is logged as `knowledge-changed`.
+The knowledge step saves `knowledgeVersions` in the story record once. Later units and gates read the text of the files through `readPinnedKnowledge`, at the recorded versions, from the current file or from `history/`. The commands, the gate values and the settings do not come from these versions. They come from the newest approved `profile.md` (see above). In the mode `github-actions` a story reads the current files. Each file that changed is logged as `knowledge-changed`.
 
 ## The source clone
 
