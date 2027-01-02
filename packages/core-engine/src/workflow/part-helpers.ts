@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 import { PartStateSchema } from '@railhand/core-api';
 import type { PartRecord, PartState, SpecPart, StoryRecord } from '@railhand/core-api';
+import type { GateReport } from '../engine/services.ts';
 import type { Action, RunUnitAction, SetPartStateAction } from './actions.ts';
 import { isHandled, marker, partMarker, partUnitId, roundKey, subTaskKeyOf } from './ids.ts';
 import type { Delivery, PartObservation } from './part-types.ts';
 import { workflowBlockReport } from './block-report.ts';
+import { blockAction, changedOutsidePlan } from './gate-problems.ts';
 import { effectiveState } from './part-state.ts';
-import { notify } from './step-helpers.ts';
+import { notify, people } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 import type { Outcome } from './types.ts';
 
@@ -132,19 +134,29 @@ export function returnStateOf(record: Pick<StoryRecord, 'handled'>, partNumber: 
   return parsed?.success === true ? parsed.data : undefined;
 }
 
+/** The marker that a block of the part was for files outside its plan. After a `resume`, Gate 5 reads it (AC-408.11). */
+export function outsidePlanMarker(storyKey: string, partNumber: number): string {
+  return partMarker(storyKey, 'outside-plan', partNumber);
+}
+
 /**
  * Stops the part: a notification, then `BLOCKED` with the state before and all pending outcomes of the part marked as used,
  * so `resume` starts the step again (FR-318). The loop that reached its limit is reset by `resume`.
  * A part in `FIXING` or `REBASING` also keeps the state that it came from (for example `HUMAN_REVIEW`), so `resume` can restore it.
+ * With `gates`, the failed gate results that caused the block, the report names them and also goes to the tracker (AC-408.10).
  */
-export function blockPart(pc: PartContext, reason: string): Action[] {
+export function blockPart(pc: PartContext, reason: string, gates: readonly GateReport[] = []): Action[] {
   const { record, part } = pc;
   // The key uses data that does not change when the record is saved: the epoch of the part and the outcomes and counters of the block.
   const facts = `${pendingPartIds(pc).join(',')}|${Object.values(part.counters).join(',')}`;
   const key = partMarker(record.key, 'blocked', part.number, resumeEpoch(record, part.number)) + `-${createHash('sha256').update(facts).digest('hex').slice(0, 8)}`;
-  const text = { title: `${subTaskOf(pc)} is blocked`, action: 'Read the report, then resume or cancel the story', report: workflowBlockReport(pc, reason, part) };
+  const report = workflowBlockReport(pc, reason, part, gates);
+  const text = { title: `${subTaskOf(pc)} is blocked`, action: blockAction(gates), report };
+  const message: Action[] = gates.length === 0 ? [] : [{ kind: 'post-message', storyKey: record.key, message: { marker: `${key}:message`, body: report, mentions: people(pc) }, idempotencyKey: `${key}:message` }];
+  const outside = changedOutsidePlan(gates) ? [outsidePlanMarker(record.key, part.number)] : [];
   const nested = (part.state === 'FIXING' || part.state === 'REBASING') && part.stateBefore !== undefined ? [returnMarkerOf(record, part.number, part.stateBefore)] : [];
-  return [notify(pc, 'blocked', key, text), setPart(pc, 'BLOCKED', reason, { stateBefore: part.state === 'BLOCKED' ? part.stateBefore ?? 'PLANNING' : part.state, handle: [...pendingPartIds(pc), ...nested] })];
+  const stateBefore = part.state === 'BLOCKED' ? part.stateBefore ?? 'PLANNING' : part.state;
+  return [notify(pc, 'blocked', key, text), ...message, setPart(pc, 'BLOCKED', reason, { stateBefore, handle: [...pendingPartIds(pc), ...nested, ...outside] })];
 }
 
 /** True when the first plan of the part has passed (AC-310.1). */

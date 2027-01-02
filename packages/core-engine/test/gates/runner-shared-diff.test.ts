@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { runGates } from '../../src/gates/runner.ts';
 import { at, FakeExec, gateDeps, gateInput, makeRepo } from './helpers.ts';
 
-test('TC-409 the diff of Gate 5 is read before the tests run, so build output of the tests is not a change of the agent', async (t) => {
+test('TC-409 the diff of Gate 3 is read before the tests run, and Gate 5 reads its own, so it sees the build output that git does not ignore', async (t) => {
   const repo = await makeRepo(t);
   const exec = new FakeExec(async (call) => {
     if (call.line !== 'npm test') return undefined;
@@ -18,6 +18,8 @@ test('TC-409 the diff of Gate 5 is read before the tests run, so build output of
   assert.equal(exec.lines().includes('npm test'), true);
   const gate5 = results.find((result) => result.gate === 5);
   assert.ok(gate5);
-  assert.equal(gate5.checks.find((check) => check.id === 'touches')?.status, 'PASSED');
+  const touches = gate5.checks.find((check) => check.id === 'touches');
+  assert.equal(touches?.status, 'FAILED');
+  assert.equal(touches.reason, 'build/out.txt is not in the touches of part 1');
   assert.equal(at(results, 0).gate, 3);
 });

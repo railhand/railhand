@@ -12,6 +12,7 @@ import { readSpec } from './spec-files.ts';
 import { readKnowledge } from './unit-inputs.ts';
 import { subTaskKeyOf } from '../workflow/ids.ts';
 import { previousRunNote } from './previous-run.ts';
+import { resumedUnitFiles } from './resumed-story.ts';
 
 /** The prompts that need the diff of the part. */
 const DIFF_PROMPTS: readonly string[] = ['write-pr-description', 'handle-pr-comment'];
@@ -58,7 +59,7 @@ export async function buildPartUnitInput(ctx: ExecContext, record: StoryRecord, 
   const files = await readPlanFiles(baseDir);
   const knowledge = await readKnowledge(ctx, record);
   const previousRun = await previousRunNote(ctx, record.key, { promptId: action.promptId, partNumber: part.number }, ctx.paths.checkoutDir(subTaskKey));
-  const contextFiles: ContextFile[] = [...(await storyContextFiles(storyDir)), ...(await partContextFiles(ctx, record, part.number, action.promptId, baseDir))];
+  const contextFiles: ContextFile[] = [...(await storyContextFiles(storyDir)), ...(await partContextFiles(ctx, record, part.number, action.promptId, baseDir)), ...(await resumedUnitFiles(ctx, record, part.number, action.promptId))];
   const variables: Record<string, string> = {
     specPart: specPart?.content ?? '',
     plan: files?.plan ?? '',

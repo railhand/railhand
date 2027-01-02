@@ -1,0 +1,8 @@
+diff --git a/.gitignore b/.gitignore
+index 3e2e84b..b3d993d 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,2 +1,3 @@
+ build/
+ node_modules/
++out/

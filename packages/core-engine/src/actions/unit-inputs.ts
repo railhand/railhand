@@ -24,7 +24,7 @@ export async function readKnowledge(ctx: ExecContext, record: StoryRecord): Prom
   return { repoKnowledge: found?.repoKnowledge ?? '', glossary: found?.glossary ?? '' };
 }
 
-function commentsText(issue: Issue): string {
+export function commentsText(issue: Issue): string {
   return issue.comments.map((comment) => `### ${comment.author?.name ?? 'unknown'} (${comment.created})\n${comment.body}`).join('\n\n');
 }
 

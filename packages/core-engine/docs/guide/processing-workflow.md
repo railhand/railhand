@@ -176,7 +176,7 @@ Legend: blue is a check of the orchestrator, pink is an agent run, teal is succe
 | 2 | After each code change | The format and lint commands of the repository profile. |
 | 3 | After each code change | Build and tests, the thresholds of the repository, the coverage of new code (`gates.newCodeCoverage`) and the CRAP score (`gates.maxCrap`). |
 | 4 | After each code change | The architecture command of the repository, if it has one. |
-| 5 | After gates 2 to 4 | Diff size (`gates.maxDiffLines`), blocked paths, deleted or weaker tests, a secret scan, and new dependencies and licenses. |
+| 5 | After gates 2 to 4 | Diff size (`gates.maxDiffLines`), blocked paths, deleted or weaker tests, a secret scan, new dependencies and licenses, and files that the plan does not list. It checks every file that goes into the commit, also a file that your build or tests write. |
 | 6 | After gates 2 to 5 pass | Two read-only AI reviews and the review checks of plugins. An AI review can only reject. |
 
 Each gate gives `PASSED`, `FAILED`, `NOT_VERIFIED` or `ERROR`. A gate is `NOT_VERIFIED` when the repository profile has no command for it. `ERROR` means that the tool itself failed. It goes to the Team Lead as a temporary error and never to a fix agent. The orchestrator never lowers a threshold, turns off a check or adds a tool to your repository.
@@ -260,6 +260,17 @@ railhand cancel PAY-123
 ```
 
 With the `markdown` tracker you can also write `request: resume` or `request: cancel` in the front matter of the story file. `resume` returns the story or the part to the state before `BLOCKED`.
+
+After a `resume` of a part, the agent that writes the code reads the text and the comments of the story again. So you can add a requirement to the story before you resume.
+
+### Files outside the plan
+
+Gate 5 fails when your build or your tests write files that git does not ignore. The block report names the files. To fix it:
+
+1. Add a requirement to the story, in its text or in a comment. For example: "Add the folder `out/` to `.gitignore`", or "The build removes `out/` at its end".
+2. Run `railhand resume PAY-123`.
+
+After that resume the part may also change `.gitignore` files and build or lock files such as `package.json`, even when its plan does not list them. A change in another file needs a change of the spec.
 
 ## Next steps
 

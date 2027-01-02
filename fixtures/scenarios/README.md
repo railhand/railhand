@@ -22,6 +22,7 @@ For contributors who write or change an end-to-end test. A scenario is the scrip
 | `bug-fix` | TC-2202 | `node-mini` |
 | `failures` | TC-2204 | `node-mini` |
 | `limits` | TC-2205 | `node-mini` |
+| `build-output` | TC-455 | `node-mini` |
 | [`jvm-feature`](jvm-feature/README.md) | TC-2206 | `kotlin-maven`, `java-gradle` (one folder for each) |
 
 The patches are made with `git diff` against `fixtures/repos/node-mini`. When that fixture changes, make the patches again.

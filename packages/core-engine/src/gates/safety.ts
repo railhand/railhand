@@ -28,6 +28,13 @@ function check(id: string, violations: readonly Violation[], passed: string): Ch
   return { id, status: 'FAILED', reason: violations.map((entry) => entry.detail).join('. ') };
 }
 
+/** The `touches` check names each file once and cuts a long list, because its reason goes to the people (AC-408.10). */
+function touchesCheck(violations: readonly Violation[], part: number): CheckResult {
+  const paths = violations.flatMap((entry) => entry.path ?? []);
+  if (paths.length === 0) return { id: 'touches', status: 'PASSED', reason: 'all changed files are in touches' };
+  return { id: 'touches', status: 'FAILED', reason: `${namesOf(paths)} ${paths.length === 1 ? 'is' : 'are'} not in the touches of part ${String(part)}` };
+}
+
 /** The plan of the part has no tasks, so the files can not be compared with `touches`. This is a warning, a fix agent can not repair it. */
 function noPlanCheck(part: number): CheckResult {
   return { id: 'touches', status: 'NOT_VERIFIED', reason: `the plan of part ${String(part)} has no tasks, so touches can not be checked` };
@@ -169,20 +176,19 @@ export function checkSafety(diff: readonly FileDiff[], profile: GateProfile, pla
     ['diff-size', diffSize(diff, options.maxDiffLines), 'the diff is small enough'],
     ['protected-paths', protectedPaths(diff, profile, options.overridePaths), 'no protected path changed'],
     ['tests', testRules(diff, options.patterns, options.testSources), 'no test was deleted, lowered or skipped'],
-    ['touches', touches.violations, 'all changed files are in touches'],
   ];
   const unchecked = uncheckedTests(diff, options);
   const checks = rules.map(([id, violations, passed]) => {
-    if (id === 'touches' && plan.noPlan === true) return noPlanCheck(plan.part);
     if (id === 'tests' && violations.length === 0 && unchecked.length > 0) {
       return { id, status: 'NOT_VERIFIED' as const, reason: `test files are too large or not readable to check: ${namesOf(unchecked)}` };
     }
     return check(id, violations, passed);
   });
+  checks.push(plan.noPlan === true ? noPlanCheck(plan.part) : touchesCheck(touches.violations, plan.part));
   const adds = addsDependency(diff, options.patterns);
   if (adds && !options.hasLicensesCommand) checks.push({ id: 'licenses', status: 'NOT_VERIFIED', reason: NO_COMMAND });
   return gateFromChecks(5, checks, 0, [], {
-    violations: rules.flatMap(([, violations]) => violations),
+    violations: [...rules.flatMap(([, violations]) => violations), ...touches.violations],
     conflicts: touches.conflicts,
     addsDependency: adds,
   });

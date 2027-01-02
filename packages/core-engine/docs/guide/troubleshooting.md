@@ -115,9 +115,10 @@ Only one process can use a work folder. The file `<workDir>/.lock` holds the pro
 3. **A limit stopped the run.** A run stops at `agent.maxTurns`, `agent.maxCostUsd` or `agent.timeoutMinutes`. A run that writes no output for `agent.stallMinutes` is stopped as stalled. A story stops at `limits.maxStoryCostUsd`. Raise the limit only after you read the log.
 4. **A credential is missing in the run.** The agent gets only a short list of variables. A build token must be named in `agent.buildCredentials`. A name that starts with `RAILHAND_` never reaches the agent. See [Secrets](configuration.md#secrets).
 5. **The gates fail again and again.** After `limits.maxFixRounds` rounds the part is `BLOCKED`. Read the gate report in the pull request or in the tracker message. A gate with the status `NOT_VERIFIED` means that the repository profile has no command for it.
-6. **A temporary error.** HTTP 429, a 5xx error or a network error. The Team Lead waits and retries, up to `teamLead.maxTransientRetries` times. Then it blocks the story.
-7. **`Author identity unknown`.** In `service` and `github-actions` mode the machine has no git identity. Set `user.name` and `user.email`.
-8. **A local model.** The start problem `No local model server answers at ...`, the line `error: local model: ...` of `doctor` and slow runs have their own section. See [Run railhand with a local model](local-model.md#troubleshooting).
+6. **Gate 5 names files that are not in the touches of the part.** Your build or tests write files that git does not ignore. See [Files outside the plan](processing-workflow.md#files-outside-the-plan).
+7. **A temporary error.** HTTP 429, a 5xx error or a network error. The Team Lead waits and retries, up to `teamLead.maxTransientRetries` times. Then it blocks the story.
+8. **`Author identity unknown`.** In `service` and `github-actions` mode the machine has no git identity. Set `user.name` and `user.email`.
+9. **A local model.** The start problem `No local model server answers at ...`, the line `error: local model: ...` of `doctor` and slow runs have their own section. See [Run railhand with a local model](local-model.md#troubleshooting).
 
 ## Git problems
 

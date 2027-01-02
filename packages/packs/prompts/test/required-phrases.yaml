@@ -162,6 +162,12 @@
 - { prompt: fix-spec, ac: AC-2002.2, phrase: 'Text that describes a behavior goes into the part that adds the behavior' }
 - { prompt: review-spec, ac: AC-2002.4, phrase: 'A part that describes a behavior that only a later part adds is a `HIGH` finding' }
 
+# AC-408.11 the fix prompts follow a requirement that a person added before a resume (listed under AC-2002.5 because the test accepts AC-2002.2 to AC-2002.9)
+- { prompt: implement-part, ac: AC-2002.5, phrase: '`story-after-resume.md`' }
+- { prompt: fix-gate, ac: AC-2002.5, phrase: '`story-after-resume.md`' }
+- { prompt: fix-gate, ac: AC-2002.5, phrase: 'only a person decides about it' }
+- { prompt: fix-findings, ac: AC-2002.5, phrase: '`story-after-resume.md`' }
+
 # AC-321.5 a pr-fix story has no plan, so the fix prompts must not ask for one (listed under AC-2002.5 because the test accepts AC-2002.2 to AC-2002.9)
 - { prompt: fix-gate, ac: AC-2002.5, phrase: 'When the list of tasks is empty, there is no plan and no spec part (a pull request fix)' }
 - { prompt: fix-gate, ac: AC-2002.5, phrase: 'do not return `planProblem` only because the plan is missing' }

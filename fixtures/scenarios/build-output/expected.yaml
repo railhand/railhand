@@ -1,0 +1,7 @@
+# What the harness checks in TC-455.
+schemaVersion: 1
+blockedFile: out/label.txt
+requirement: Add the folder `out/` to `.gitignore`.
+snapshot:
+  state: DONE
+  parts: [DONE]
