@@ -293,9 +293,9 @@ All clones of the orchestrator live in one root. It is `<first root>/railhand-ch
 | `agent.loadUserSettings` | `false` | Agent runs load your own settings, plugins, skills and MCP servers. Read [Your own agent settings](agent-settings.md) first. |
 | `prompts` | block | The prompts. |
 | `prompts.pack` | `@railhand/prompts` | The prompt pack. |
-| `prompts.overrideDir` | not set | A folder with prompt files that replace the pack. |
+| `prompts.overrideDir` | not set | A folder with prompt files that replace the pack. A folder that does not exist stops the start. |
 | `skills` | block | The skills. |
-| `skills.overrideDir` | not set | A folder with skill files that replace the pack. |
+| `skills.overrideDir` | not set | A folder with skill files that replace the pack. A folder that does not exist stops the start. |
 | `roles` | `{}` | Settings for each role ID. `railhand doctor` prints the model and effort that each role gets, `default` for none. |
 | `roles.model` | empty | The model of one role. Empty asks the next level. `default` passes nothing. |
 | `roles.effort` | empty | The effort of one role. |

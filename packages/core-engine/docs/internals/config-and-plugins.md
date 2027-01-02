@@ -97,7 +97,7 @@ The page "Settings" of the web UI shows forms that the modules describe as data.
 
 - `registry.ts` collects the sections of all live modules and checks their IDs and `configPaths`.
 - `host.ts` implements `SettingsControl`. It calls a provider with a time limit of 25 seconds and checks every view it returns.
-- `generate.ts` and `target.ts` apply the changes to the text of the config file in memory, check the result with `recheck` and tell the person where to put the YAML.
+- `generate.ts` and `target.ts` apply the changes to the text of the config file in memory and find the place of each block. `blocks.ts` makes the YAML for that place. It follows each instruction on the text and checks that the result has the same values as the changed document, so it never shows YAML that breaks the file.
 - `save.ts` writes the file only in the mode `local`, only after a hash check, and only with `writeFileAtomic`.
 
 The host never writes a file in `generate`. It uses `PreparedStart.recheck`, which loads the config again with the same input as the start and the new text in place of the file.

@@ -85,9 +85,9 @@ test('TC-240 the check reads the preset of the extends chain and the other keys 
   });
   const result = await h.host.generate('example.limits', {}, USER);
   assert.ok(result.ok, errorText(result.ok ? [] : result.messages));
-  // The key `example` is in the file, so the block goes under it and the YAML starts below it.
-  assert.deepEqual(result.blocks[0]?.placement, { kind: 'add-under', parentPath: 'example', line: 3 });
-  assert.equal(result.blocks[0].yaml, '  limits: 5\n');
+  // The key `example` is a map in braces, so no line can be added below it and the block replaces it.
+  assert.deepEqual(result.blocks[0]?.placement, { kind: 'replace', firstLine: 3, lastLine: 3 });
+  assert.equal(result.blocks[0].yaml, 'example:\n  max: 2\n  limits: 5\n');
   assert.deepEqual(result.target.otherFiles, [h.at('preset.yaml')]);
 });
 
@@ -111,7 +111,8 @@ test('TC-241 the block of an existing path is replaced, with its first and last 
   assert.deepEqual(result.blocks[0], {
     path: 'jira.projects.PAY.workflow',
     action: 'replace',
-    yaml: FULL_YAML,
+    // The YAML starts at the key `workflow` with the indent that the key has in the file.
+    yaml: FULL_YAML.split('\n').slice(3).join('\n'),
     placement: { kind: 'replace', firstLine: 8, lastLine: 11 },
     instruction: `In ${h.file}, replace lines 8 to 11 (the block jira.projects.PAY.workflow) with the YAML below.`,
     warnings: [],
@@ -120,15 +121,15 @@ test('TC-241 the block of an existing path is replaced, with its first and last 
   assert.equal(result.target.exists, true);
 });
 
-test('TC-241 a parent key with an empty map gets the block under it, and the YAML starts below the parent', async (t) => {
+test('TC-241 a parent key with an empty map in braces is replaced with the parent and its block', async (t) => {
   const next = { value: { changes: [change(PAY, NEW_FLOW)], messages: [] } as SettingsChanges };
   const h = await harness(t, { yaml: '# config\nuser: { name: jdoe }\njira: {}\n', sections: [jiraSection(next)] });
   const result = await h.host.generate('example.limits', {}, USER);
   assert.ok(result.ok, errorText(result.ok ? [] : result.messages));
   const block = result.blocks[0];
-  assert.deepEqual(block?.placement, { kind: 'add-under', parentPath: 'jira', line: 3 });
-  assert.equal(block.instruction, `In ${h.file}, add the lines below under jira (line 3). Do not add a second top-level \`jira:\` key.`);
-  assert.equal(block.yaml, FULL_YAML.split('\n').slice(1).join('\n'));
+  assert.deepEqual(block?.placement, { kind: 'replace', firstLine: 3, lastLine: 3 });
+  assert.equal(block.instruction, `In ${h.file}, replace lines 3 to 3 (the block jira) with the YAML below.`);
+  assert.equal(block.yaml, FULL_YAML);
 });
 
 test('TC-241 the deepest parent that exists is used', async (t) => {
@@ -138,6 +139,7 @@ test('TC-241 the deepest parent that exists is used', async (t) => {
   assert.ok(result.ok, errorText(result.ok ? [] : result.messages));
   const block = result.blocks[0];
   assert.deepEqual(block?.placement, { kind: 'add-under', parentPath: 'jira.projects', line: 3 });
+  assert.equal(block.instruction, `In ${h.file}, add the lines below under jira.projects (line 3). Do not add a second top-level \`jira:\` key.`);
   assert.equal(block.yaml, FULL_YAML.split('\n').slice(2).join('\n'));
 });
 

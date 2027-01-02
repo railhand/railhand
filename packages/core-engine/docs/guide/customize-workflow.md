@@ -116,7 +116,7 @@ Keep it short. Do not put secrets or long texts in it. The text goes to every ag
 
 A prompt tells the agent what to do. A role is the setup of one agent run. A skill is a folder with a `SKILL.md` file. The pack `@railhand/prompts` gives 21 prompts, four roles (`team-lead`, `architect`, `developer` and `quality-engineer`) and six skills.
 
-1. **Change a prompt or a skill with a file.** Make a folder and name it in the config:
+1. **Change a prompt or a skill with a file.** Make a folder and name it in the config. `railhand` does not start when a named folder does not exist:
 
    ```yaml
    # example-config

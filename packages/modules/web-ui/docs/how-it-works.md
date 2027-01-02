@@ -100,7 +100,7 @@ Other modules give sections through the control API. For example the module `atl
 
 | Button | What it does |
 |---|---|
-| Generate | Shows the target file, the other files, each block of YAML with its instruction and warnings, the note and a "Copy" button. It writes no file. |
+| Generate | Shows the target file, the other files, each block of YAML with its instruction and warnings, the note and a "Copy" button. Follow the blocks in the shown order. It writes no file. |
 | Open again | Reads the section again. It asks first when the draft has changes. |
 | Save | Appears when the engine says Save is available. It asks `Write these blocks to <file>? Comments inside a replaced block may be lost.` and sends the hash of the file from the last open. |
 

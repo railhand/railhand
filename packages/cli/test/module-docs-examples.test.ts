@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -28,6 +28,8 @@ function completeConfigs(module: string): string[] {
 async function startProblems(yaml: string): Promise<string[]> {
   const file = join(home, 'config.yaml');
   writeFileSync(file, yaml);
+  // The start needs each override folder, so the empty home folder gets the ones that the example names (AC-2308.4).
+  for (const match of yaml.matchAll(/\boverrideDir:\s*~\/(\S+)/g)) mkdirSync(join(home, match[1] ?? ''), { recursive: true });
   const start = await prepareStart({ args: ['--config', file], env: {}, platform: process.platform, home, distributionDir: packageDir });
   if (!start.ok) return start.error;
   const { loaded, registry } = start.value;

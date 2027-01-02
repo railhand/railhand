@@ -171,6 +171,10 @@ railhand plugin add ./yourcompany-custom-notifier-0.1.0.tgz
 railhand plugin list
 ```
 
+For a name and a version, `plugin add` downloads the package with `npm`. It uses the `.npmrc` of your user and the `NPM_CONFIG_*` variables. It does not read the `.npmrc` of the project in the current folder. A relative path, for example `./my-plugin`, starts at the current folder.
+
+The plugin is first made in a folder of `plugins.dir` whose name starts with `.add-`. It gets its real name only when all steps passed. A run that you stop can leave this folder. `railhand` does not load it, and you can delete it.
+
 ### Check the setup
 
 `doctor` checks the plugins, runs the `check()` of each selected module and looks for `git` and `gitleaks`. It exits with code 1 when a check fails, a tool is missing, `gitleaks` is older than 8.19, or `web.auth` names a login method that no module offers.

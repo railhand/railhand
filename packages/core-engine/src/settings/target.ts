@@ -1,6 +1,6 @@
 import type { SettingsPlacement } from '@railhand/core-api';
 import { LineCounter, isMap, isNode, isScalar, parseDocument } from 'yaml';
-import type { Pair } from 'yaml';
+import type { Pair, YAMLMap } from 'yaml';
 import type { Sources } from '../config/merge.ts';
 import { lookupSource } from '../config/merge.ts';
 
@@ -10,20 +10,33 @@ function pairOf(node: unknown, key: string): Pair | undefined {
   return node.items.find((pair) => isScalar(pair.key) && String(pair.key.value) === key);
 }
 
+/** A map with its keys on lines of their own. Only inside such a map can lines be replaced or added. */
+function isBlockMap(node: unknown): node is YAMLMap {
+  return isMap(node) && node.flow !== true;
+}
+
+/** True for `key:` with nothing after it. Lines can be added below such a key. */
+function isBare(value: unknown): boolean {
+  return value === null || (isScalar(value) && value.value === null && value.source === '');
+}
+
 interface Found {
   depth: number;
   pair: Pair;
 }
 
-/** Walks the path in the document and gives the deepest pair that exists, with the number of path segments that it covers. */
-function deepestPair(text: string, path: readonly string[], counter: LineCounter): Found | undefined {
-  const document = parseDocument(text, { lineCounter: counter });
-  let node: unknown = document.contents;
+/**
+ * The deepest pair of the path that an edit of lines can start from. The walk stops at a value that is not a block map, for
+ * example a map in braces or `null`, because no line can be added or replaced inside it.
+ */
+function deepestPair(contents: unknown, path: readonly string[]): Found | undefined {
+  let node = contents;
   let found: Found | undefined;
   for (const [index, key] of path.entries()) {
     const pair = pairOf(node, key);
     if (pair === undefined) break;
     found = { depth: index + 1, pair };
+    if (!isBlockMap(pair.value)) break;
     node = pair.value;
   }
   return found;
@@ -43,17 +56,47 @@ function linesOf(text: string, pair: Pair, counter: LineCounter): { firstLine: n
   return { firstLine: lineOf(counter, start), lastLine: lineOf(counter, Math.max(end - 1, start)) };
 }
 
+/** The column of a key, from 0. */
+function columnOf(counter: LineCounter, key: unknown): number {
+  const offset = isScalar(key) ? key.range?.[0] : undefined;
+  return offset === undefined ? 0 : counter.linePos(offset).col - 1;
+}
+
+/** The place of a block in the target file and what its YAML must hold. */
+export interface Spot {
+  placement: SettingsPlacement;
+  /** The path of the key that the YAML starts with. It can be shorter than the path of the change. */
+  key: string[];
+  /** The column of that key, from 0. The keys next to it in the file have the same column. */
+  column: number;
+}
+
 /**
- * Where the block of `path` goes in the text of the target file (AC-215.6): `replace` with the first and last line when the path exists,
- * else `add-under` with the deepest parent path that exists and its line, else `add-top-level`. Line numbers start at 1.
+ * Where the block of `path` goes in the text of the target file (AC-215.6): `replace` with the first and last line when the path exists
+ * or goes into a value that has no lines of its own, else `add-under` with the deepest parent that exists and its line, else
+ * `add-top-level`. Line numbers start at 1.
  */
-export function placementOf(text: string, path: readonly string[]): SettingsPlacement {
+export function spotOf(text: string, path: readonly string[]): Spot {
   const counter = new LineCounter();
-  const found = deepestPair(text, path, counter);
-  if (found === undefined) return { kind: 'add-top-level' };
-  if (found.depth === path.length) return { kind: 'replace', ...linesOf(text, found.pair, counter) };
-  const keyStart = isScalar(found.pair.key) ? (found.pair.key.range?.[0] ?? 0) : 0;
-  return { kind: 'add-under', parentPath: path.slice(0, found.depth).join('.'), line: lineOf(counter, keyStart) };
+  const { contents } = parseDocument(text, { lineCounter: counter });
+  const found = deepestPair(contents, path);
+  if (found === undefined) {
+    const first = isMap(contents) ? contents.items[0] : undefined;
+    return { placement: { kind: 'add-top-level' }, key: path.slice(0, 1), column: columnOf(counter, first?.key) };
+  }
+  const { depth, pair } = found;
+  if (depth === path.length || !(isBlockMap(pair.value) || isBare(pair.value))) {
+    return { placement: { kind: 'replace', ...linesOf(text, pair, counter) }, key: path.slice(0, depth), column: columnOf(counter, pair.key) };
+  }
+  const keyStart = isScalar(pair.key) ? (pair.key.range?.[0] ?? 0) : 0;
+  const placement = { kind: 'add-under', parentPath: path.slice(0, depth).join('.'), line: lineOf(counter, keyStart) } as const;
+  const column = isMap(pair.value) ? columnOf(counter, pair.value.items[0]?.key) : columnOf(counter, pair.key) + 2;
+  return { placement, key: path.slice(0, depth + 1), column };
+}
+
+/** The placement of `spotOf`. */
+export function placementOf(text: string, path: readonly string[]): SettingsPlacement {
+  return spotOf(text, path).placement;
 }
 
 /** True when the YAML text has the path. A text that is not valid YAML has no path. */

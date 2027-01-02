@@ -17,7 +17,7 @@ bestPracticesLibrary:
 markdown: { dir: ~/railhand }
 ```
 
-The folder `dir` must exist. The check of `railhand doctor` fails when it does not. When `overrideDir` is not a folder, the check gives a warning and no rule is replaced. Write a path with `~` and `/` on every system. `railhand` turns the path into the form of your system, so the same file works on Windows.
+The folder `dir` must exist. The check of `railhand doctor` fails when it does not. The folder `overrideDir` must also exist when you set it. `railhand` does not start without it. Write a path with `~` and `/` on every system. `railhand` turns the path into the form of your system, so the same file works on Windows.
 
 ## All keys
 
@@ -101,7 +101,7 @@ bestPracticesLibrary:
 markdown: { dir: ~/railhand }
 ```
 
-The override folder has the same layout as the library. For the rule `BP-KOTLIN-003` in `kotlin/common.md`, the file `~/work/bp-overrides/kotlin/common.md` holds the block of that rule. See [How it works](how-it-works.md#files-and-data) for the rules of the replacement.
+Create the folder `~/work/bp-overrides` before you start `railhand`. The override folder has the same layout as the library. For the rule `BP-KOTLIN-003` in `kotlin/common.md`, the file `~/work/bp-overrides/kotlin/common.md` holds the block of that rule. See [How it works](how-it-works.md#files-and-data) for the rules of the replacement.
 
 ## Next steps
 

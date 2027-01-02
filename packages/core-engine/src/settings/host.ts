@@ -3,7 +3,6 @@ import type {
   Clock,
   ConfigChange,
   GenerateResult,
-  GeneratedBlock,
   RunMode,
   SaveResult,
   SettingsControl,
@@ -26,11 +25,11 @@ import { KeyedMutex } from '../work/keyed-mutex.ts';
 import type { ConfigOverlay } from '../plugins/start.ts';
 import type { SettingsAuditEvent } from './audit.ts';
 import { callProvider, checkView, draftError } from './call.ts';
-import { applyChanges, blockYaml } from './generate.ts';
+import { blocksOf } from './blocks.ts';
+import { applyChanges } from './generate.ts';
 import { matchConfigPath } from './paths.ts';
 import type { RegisteredSection } from './registry.ts';
 import { fileHashOf, saveAvailability, saveField, savedNote } from './save.ts';
-import { blockWarnings, hasPath, instructionOf, placementOf } from './target.ts';
 import type { OtherFile } from './target.ts';
 
 export { createSettingsAudit } from './audit.ts';
@@ -147,24 +146,11 @@ function refusedChange(section: RegisteredSection, changes: readonly ConfigChang
   return undefined;
 }
 
-/** One block for each change that needs one (AC-215.4). */
-async function blocksOf(deps: SettingsHostDeps, changes: readonly ConfigChange[], text: string | undefined, file: string): Promise<GeneratedBlock[]> {
+/** The files of the `extends` chain without the target file, with their texts. */
+async function otherFilesOf(deps: SettingsHostDeps, file: string): Promise<OtherFile[]> {
   const others: OtherFile[] = [];
   for (const other of deps.loaded.configFiles.filter((name) => name !== file)) others.push({ file: other, text: await deps.files.read(other) });
-  const blocks: GeneratedBlock[] = [];
-  for (const change of changes) {
-    const inTarget = text !== undefined && hasPath(text, change.path);
-    const inOthers = others.some((other) => other.text !== undefined && hasPath(other.text, change.path));
-    const remove = change.value === undefined;
-    if (remove && !inTarget && !inOthers) continue;
-    const path = change.path.join('.');
-    const placement = text === undefined ? ({ kind: 'new-file' } as const) : placementOf(text, change.path);
-    const full = remove ? '' : blockYaml(change.path, change.value);
-    const yaml = placement.kind === 'add-under' ? full.split('\n').slice(placement.parentPath.split('.').length).join('\n') : full;
-    const action = remove ? 'remove' : 'replace';
-    blocks.push({ path, action, yaml, placement, instruction: instructionOf({ file, action, placement, path }), warnings: blockWarnings({ path: change.path, sources: deps.loaded.sources, others }) });
-  }
-  return blocks;
+  return others;
 }
 
 type FailedGenerate = Extract<GenerateResult, { ok: false }>;
@@ -205,7 +191,10 @@ async function generateBlocks(deps: SettingsHostDeps, section: RegisteredSection
   const checked = checkChanges(deps, section, answer, text);
   if (!checked.ok) return checked.result;
   const { changes, messages } = answer;
-  return { ok: true, blocks: await blocksOf(deps, changes, text, file), messages, target: await targetOf(deps, changes.map((change) => change.path)), note: GENERATE_NOTE };
+  const context = { file, sources: deps.loaded.sources, others: await otherFilesOf(deps, file), masker: deps.masker };
+  const built = blocksOf(context, changes, text);
+  if (!built.ok) return configInvalid([...messages, { level: 'error', text: built.message }], built.message);
+  return { ok: true, blocks: built.blocks, messages, target: await targetOf(deps, changes.map((change) => change.path)), note: GENERATE_NOTE };
 }
 
 async function generateOf(deps: SettingsHostDeps, section: RegisteredSection, draft: SettingsDraft): Promise<{ result: GenerateResult; paths: string[] }> {

@@ -60,6 +60,7 @@ A start error stops `serve` and `run-once` with exit code 2 and prints the line 
 | Message | Cause | Fix |
 |---|---|---|
 | `[step 4] limits.maxFixRound: unknown key` | A typo in a key. The text names the file or the variable. | Fix the key. See [Configuration](configuration.md). |
+| `... overrideDir: The folder <path> does not exist or is not a folder` | `prompts.overrideDir`, `skills.overrideDir` or `bestPracticesLibrary.overrideDir` names a folder that is not there, often because of a typing mistake. | Fix the path, create the folder or remove the key. |
 | `[step 9] markdown: unknown key markdown` | The module of the block is not installed or not selected. | Install the module with `railhand plugin add`, or select it in `modules`. |
 | `[step 3] RAILHAND__LIMITS__NOPE: No config key matches this variable` | A variable with the prefix `RAILHAND__` names no key. | Fix the name or delete the variable. A key below a list of objects, a map with free keys or a choice between forms has no variable of its own. Set the whole value, for example `RAILHAND__ATLASSIAN__AUTH` or `RAILHAND__CODE_HOSTS`, as YAML. See [Environment variables](configuration.md#environment-variables). |
 | `... names "x", but no installed module or adapter has this ID` | A module ID in `modules` is unknown. | Fix the ID or install the plugin. |
