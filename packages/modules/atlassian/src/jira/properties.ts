@@ -17,6 +17,8 @@ const StoryPropertySchema = z.object({
   schemaVersion: z.literal(1),
   kind: z.literal('story'),
   owner: z.string(),
+  /** True when the owner added the story by name, so it stays with the owner without being the assignee. */
+  added: z.boolean().optional(),
   /** The length of the full history, so `load` knows when to read the attachment. */
   historyTotal: z.number().int().nonnegative().optional(),
   record: z.unknown().optional(),
@@ -98,7 +100,7 @@ function parseProperty<T>(session: JiraSession, key: string, name: string, schem
 
 function summary(property: TrackedProperty): Tracked {
   return property.kind === 'story'
-    ? { kind: 'story', owner: property.owner, recorded: property.record !== undefined }
+    ? { kind: 'story', owner: property.owner, recorded: property.record !== undefined, added: property.added === true }
     : { kind: 'part', storyKey: property.storyKey, number: property.number };
 }
 

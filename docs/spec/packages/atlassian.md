@@ -23,9 +23,13 @@ The second tracker setup, for Jira Cloud and Confluence Cloud of any site. Site 
 ## 2. Requirements
 
 #### FR-1801 Tracked issues and polling
-- AC-1801.1 `findStarts` (read only) SHALL find new starts with JQL `labels = railhand` (label from `jira.label`) for issues that are not started yet: an issue without the issue property `railhand` is a start, and so is a story whose property has no record yet (`acceptStart` writes the property before the first save, and a failed save must not lose the story). The owner SHALL be the user who added the label (from the change log). WHEN the change log has no such entry (for example the label was set when the issue was created), the owner SHALL be the reporter, and `unknown` when the issue has no reporter. In local mode the owner of a start is also this Jira account, not `user.name` (D-40), and `findStarts` SHALL skip a start whose owner is another account. The configured account is `atlassian.userEmail`, else the user of the credentials.
+- AC-1801.1 `findStarts` (read only) SHALL find new starts with JQL `labels = railhand` (label from `jira.label`) for issues that are not started yet: an issue without the issue property `railhand` is a start, and so is a story whose property has no record yet (`acceptStart` writes the property before the first save, and a failed save must not lose the story). The owner SHALL be the user who added the label (from the change log). WHEN the change log has no such entry (for example the label was set when the issue was created), the owner SHALL be the reporter, and `unknown` when the issue has no reporter. In `local` mode AC-1801.31 applies instead of these owner rules: the owner of a start is the configured account, and the change log is not read. The configured account is `atlassian.userEmail`, else the user of the credentials.
 - AC-1801.2 EACH poll SHALL run one query `labels = railhand AND updated >= "<last successful poll minus 5 minutes>"` with `POST /rest/api/3/search/jql` and `nextPageToken` paging, with the time formatted in the time zone of `GET /rest/api/3/myself`. The first poll after start SHALL have no time filter.
-- AC-1801.3 THE adapter SHALL read the full issue and the comments only for changed issues, and WHILE the mode is `local` it SHALL keep only issues whose owner is the configured user (JQL cannot search properties).
+- AC-1801.3 THE adapter SHALL read the full issue and the comments only for changed issues, and WHILE the mode is `local` it SHALL keep only the stories of AC-1801.31 (JQL cannot search properties).
+- AC-1801.31 WHILE the mode is `local` THE `findStarts`, `listChanged` and `listActive` of the module SHALL give only the stories of the configured account, so several people can run their own orchestrator on one project (D-151). The other modes give every story with the label.
+  1. A new story is a story of the account WHEN the Jira assignee of the story is the account. The reporter, the user who added the label and the assignee of a sub-task do not count.
+  2. A story that a person added by name (an explicit start request, AC-302.7) is a story of that account, whoever is the assignee. `acceptStart` SHALL write `added: true` into the story property, every later write of the property SHALL keep it, and it SHALL add the label `jira.label` to the issue (in every mode, because every poll searches by the label). `acceptStart` SHALL keep the record of a story that has one.
+  3. A story with a record stays with the account in `owner` of the property, because its spec, plans and outcomes are in the work folder of that machine. WHEN a story that was not added by name is assigned to another account or to nobody THE first orchestrator SHALL take no further step for it (a unit that runs ends normally), and the new assignee SHALL NOT take it over. The module of the new assignee writes one `warn` line for it in `listActive`. WHEN the story is assigned to the first account again THE work goes on.
 
 #### FR-1802 State in issue properties
 - AC-1802.1 `StateStore.save` SHALL write the issue property `railhand` with the record and only the last 20 history entries. WHEN the history has more than 20 entries, THE full history SHALL be the attachment `state-history.json` (D-22), written before the property.
@@ -49,6 +53,7 @@ The second tracker setup, for Jira Cloud and Confluence Cloud of any site. Site 
 - AC-1805.3 THE adapter SHALL find the question comment of a round by the marker `railhand:<key>:round-<n>` for a question round and by the marker `railhand:<key>:approval-<n>` for an approval round of a repository profile. Both kinds share one number sequence, and `readAnswers` SHALL read the answers that follow the comment of either kind.
 - AC-1805.4 THE comment of a question round SHALL tell the person to write the number of the question and the letter of the chosen option (for example `Q1: B`), and to write the letter of "other" with an own text (for example `Q2: D, my own answer`). `readAnswers` returns the exact words of the person.
 - AC-1805.5 `readAnswers` SHALL skip a comment whose first or last line is a marker of the orchestrator. An answer starts with a line `Q<n>:` (also `Q<n>.`, `Q<n>)` or `Q<n>-`), where `<n>` is the number of a question of the round, and goes on to the next such line. A later answer to the same question replaces an earlier one.
+- AC-1805.31 EVERY person who can comment on the issue SHALL be able to answer a round (AC-1805.3), in every mode. THE module SHALL NOT filter answers by the author, the assignee, the reporter or the owner.
 
 #### FR-1806 Markdown conversion
 - AC-1806.1 THE module SHALL convert Markdown to ADF (Jira) and to the Confluence storage format with the `marked` lexer and own renderers for headings, paragraphs, lists, tables, code blocks, inline code, links, bold and italic. In ADF one text SHALL NOT have two marks of one type, for example for bold inside bold (`**a __b__ c**`), because Jira refuses it. The outer mark stays.
@@ -163,7 +168,7 @@ The default scopes of `oauth2-3lo` are `read:jira-work`, `write:jira-work`, `rea
 
 `confluence.basePageId` is optional for the config check. Without it `publishSpec`, `readReview` and `startNewReview` fail with kind `permanent`, and the status names are not checked.
 
-Optional key `atlassian.userEmail`: the e-mail of the Jira account of the person. In `local` mode the module tracks only stories whose owner is this account. Without it the user of the credentials (`GET /rest/api/3/myself`) is used. The engine asks the module for this account with `currentUser` (AC-1810.3), so it is the only place for the Jira e-mail. It is not `user.email`: that key is the e-mail of the git author and may be another address (AC-213.1). The value can come from the variable `RAILHAND__ATLASSIAN__USER_EMAIL`, so it can be a secret (AC-213.3).
+Optional key `atlassian.userEmail`: the e-mail of the Jira account of the person. In `local` mode the module takes only the stories that are assigned to this account, or that this account added by name (AC-1801.31). Without it the user of the credentials (`GET /rest/api/3/myself`) is used. The engine asks the module for this account with `currentUser` (AC-1810.3), so it is the only place for the Jira e-mail. It is not `user.email`: that key is the e-mail of the git author and may be another address (AC-213.1). The value can come from the variable `RAILHAND__ATLASSIAN__USER_EMAIL`, so it can be a secret (AC-213.3).
 
 Other keys:
 - `atlassian.auth.cloudId` is for a scoped API token (AC-1809.1) and is optional for `oauth2-client-credentials`. `oauth2-3lo` finds the cloud ID at login and keeps it in the token file, so it has no such key.
@@ -252,16 +257,22 @@ The map `subTask` has no W1, because the orchestrator itself sets `Done` and `Cl
 | TC-1833 | AC-1809.2 | Linux, a fake `xdg-open` that runs the "browser" in the foreground, and one that starts it in the background and ends | `atlassian login` | the login ends with exit 0 and no message, the browser process still runs, and `ctx.exec` is not used |
 | TC-1834 | AC-1808.6 | published pages of a story, then a `schemaVersion` of 2 in the property of the root page or of a part page, with and without the story key | publish, read, new review, and publish of another story | `permanent` with the page ID and no write of the story. The other story is published |
 | TC-1835 | AC-1807.3 | a fake Jira and Confluence that answer 502 to one write that is not idempotent, and 409 to a page update | the write | one request with `retries: 0`, and the error is `transient` |
+| TC-1843 | AC-1801.31 | labelled issues that are assigned to the configured account (label added by another user), to another account and to nobody, in the modes `local`, `service` and `github-actions` | `findStarts` of two accounts | in `local` mode each account gets only its own issue with itself as owner, and no change log is read. The other modes get every issue |
+| TC-1844 | AC-1801.31 | a started story that is assigned to another account and back, and a changed sub-task of such a story | `listActive`, `listChanged` and `findStarts` of both accounts | no account works on it while it is assigned to the other one, with one `warn` line. Back, the first account goes on after a restart. `service` mode lists it |
+| TC-1845 | AC-1801.31 | an issue without the label that is assigned to another account, added by name | `acceptStart`, `save`, a new module instance | the label is added, the story stays with the account after the restart, `added` stays after `save`, and the assignee does not get it |
+| TC-1846 | AC-1801.31 | an added story whose first save did not happen | `findStarts` of both accounts, then `acceptStart` of the found start | a start again only for the account that added it, and `added` stays |
+| TC-1847 | AC-1801.31, AC-302.8 | a story with a record that is assigned to another account | an explicit `acceptStart` of its owner | the record is unchanged and `listActive` gives the story again |
+| TC-1848 | AC-1805.31 | a question round and a comment of a user who is not the assignee or the reporter | `readAnswers` in `local` mode | the answer |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
-| FR-1801 | TC-1801 to TC-1803 | T-25 |
-| FR-1802 | TC-1804, TC-1805, TC-1816, TC-1831 | T-25 |
+| FR-1801 | TC-1801 to TC-1803, TC-1843 to TC-1846 | T-25 |
+| FR-1802 | TC-1804, TC-1805, TC-1816, TC-1831, TC-1847 | T-25 |
 | FR-1803 | TC-1806 to TC-1808 | T-25 |
 | FR-1804 | TC-1809 | T-25 |
-| FR-1805 | TC-1810 (T-25), TC-1816 (T-25), TC-1817 (T-26), TC-1819, TC-1820 | T-25, T-26 |
+| FR-1805 | TC-1810 (T-25), TC-1816 (T-25), TC-1817 (T-26), TC-1819, TC-1820, TC-1848 (T-25) | T-25, T-26 |
 | FR-1806 | TC-1811 (T-25, T-26), TC-1832 (T-25) | T-25 (ADF), T-26 (storage format) |
 | FR-1807 | TC-1812 (T-25), TC-1835 (T-25, T-26) | T-25, T-26 |
 | FR-1808 | TC-1813, TC-1818, TC-1834 | T-26 |

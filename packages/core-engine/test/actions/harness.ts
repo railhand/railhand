@@ -205,7 +205,7 @@ export async function makeHarness(t: TestContext, options: HarnessOptions = {}):
     async start(request) {
       const existing = request.key === undefined ? undefined : await state.load(request.key);
       const issue = request.key === undefined ? undefined : await tracker.readIssue(request.key).catch(() => undefined);
-      const actions = decideStart({ request, ...(existing === undefined ? {} : { existing }), ...(issue === undefined ? {} : { issue }) }, cfg);
+      const actions = decideStart({ request, ...(existing === undefined ? {} : { existing }), ...(issue === undefined ? {} : { issue }) });
       return { actions, report: await executor.execute(actions) };
     },
     async record(key) {

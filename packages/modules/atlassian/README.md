@@ -184,7 +184,7 @@ atlassian:
     # cloudId: "<cloud ID>"      # optional, else it is found by the site URL
 ```
 
-Stories are still found by the label. In `local` mode the module keeps only the stories where the account `atlassian.userEmail` added the label, so a service account on a laptop must also be the account that adds the label. For a shared server use `mode: service` (see the README of `@railhand/cli`). The service account is the author of the comments and of the spec pages.
+Stories are still found by the label. In `local` mode the module keeps only the stories that are assigned to the account `atlassian.userEmail`, or that you added by name. So a service account on a laptop needs `atlassian.userEmail` with your own e-mail. For a shared server use `mode: service` (see the README of `@railhand/cli`). The service account is the author of the comments and of the spec pages.
 
 This method is covered by tests with a fake server. The first real request is a human step and is not checked yet.
 
@@ -318,7 +318,7 @@ If a check prints an `ERROR:` line, fix it before you go on. The text says what 
 ### Step 8. Work with a story
 
 1. Make a Jira issue of the type Story. Write what you want in the description. Add one line `repository: public:yourcompany/your-repo` (the code host ID, the owner and the repository). Without this line the first questions ask for the repository.
-2. Add the label `railhand`. The orchestrator takes the story within the poll time.
+2. Add the label `railhand` and assign the issue to yourself. In `local` mode the orchestrator takes only your stories within the poll time. You can also run `railhand start PAY-123`, then the assignee does not matter. See [Which stories are yours](docs/how-it-works.md#which-stories-are-yours).
 3. When the story status is `Needs Refinement`, open the issue. The orchestrator wrote **one comment** with the questions `Q1`, `Q2` and so on, and mentioned you. Each question has a context text and a list of options with the letters `A`, `B`, `C` and so on. The last letter is always "other". Answer in **one comment**. Start each answer on a new line with the question number, then the letter of your choice. For "other", write its letter and your own text. A short note after the letter is fine:
 
 ```text
@@ -434,7 +434,7 @@ atlassian:
     # clientIdEnv: RAILHAND_ATLASSIAN_CLIENT_ID    # names of variables, never the values
     # clientSecretEnv: RAILHAND_ATLASSIAN_CLIENT_SECRET
     # cloudId: "<cloud ID>"                       # optional, else it is found with accessible-resources
-  # userEmail: jdoe@yourcompany.example           # your Jira account (not the git author). Local mode: the user whose stories are tracked
+  # userEmail: jdoe@yourcompany.example           # your Jira account (not the git author). Local mode: the assignee whose stories are tracked
 jira:
   label: railhand                                  # default
   pollIntervalMinutes: 10                         # default
@@ -465,7 +465,7 @@ Defaults that `railhand config show` does not print:
 
 Environment variables (`RAILHAND__<PATH>`, see the [configuration guide](../../core-engine/docs/guide/configuration.md)) work for the keys of a plain block, for example `RAILHAND__ATLASSIAN__SITE_URL`, `RAILHAND__ATLASSIAN__USER_EMAIL`, `RAILHAND__JIRA__POLL_INTERVAL_MINUTES` and `RAILHAND__CONFLUENCE__STATUS__REVIEW`. They do not work for the keys inside `atlassian.auth` or inside a map with free keys (`jira.projects`, `jira.workflow.story`, `jira.workflow.subTask`, `jira.workflow.transitionFields`). `RAILHAND__ATLASSIAN__AUTH__METHOD` stops the start with `No config key matches this variable`. Only the whole block or the whole map has a variable, and its value is YAML text, for example `RAILHAND__ATLASSIAN__AUTH='{method: api-token, emailEnv: RAILHAND_ATLASSIAN_EMAIL, tokenEnv: RAILHAND_ATLASSIAN_TOKEN}'` or `RAILHAND__JIRA__PROJECTS='{PAY: {}}'`.
 
-`atlassian.userEmail` is an addition to the spec. In `local` mode the module tracks only stories whose owner is this user. Without it the user of the credentials (`GET /rest/api/3/myself`) is used. You set it in the `atlassian` block, or with the variable `RAILHAND__ATLASSIAN__USER_EMAIL` when it must be a secret. The engine asks the module for this account with `currentUser` (AC-1810.3), so this key is the only place for your Jira e-mail. `user.email` is the e-mail of the git author. It is never used to look for a Jira account and it can be another address. See [Who you are](../../../docs/identities.md).
+`atlassian.userEmail` is an addition to the spec. In `local` mode the module tracks only the stories that are assigned to this user, or that this user added by name. Without it the user of the credentials (`GET /rest/api/3/myself`) is used. You set it in the `atlassian` block, or with the variable `RAILHAND__ATLASSIAN__USER_EMAIL` when it must be a secret. The engine asks the module for this account with `currentUser` (AC-1810.3), so this key is the only place for your Jira e-mail. `user.email` is the e-mail of the git author. It is never used to look for a Jira account and it can be another address. See [Who you are](../../../docs/identities.md).
 
 The notifier `jira-mention` is on whenever `modules.tracker` is `atlassian` (AC-1805.2). The engine adds it after the notifiers of `modules.notifiers` when you do not list it, as it does with `markdown-attention` for the tracker `markdown`. You can still list it to set its place in the order, for example `modules.notifiers: [desktop, jira-mention]`. For a question round the person gets two comments: the question comment of the tracker and a short notice of this notifier.
 
@@ -522,8 +522,9 @@ The notifier `jira-mention` is on whenever `modules.tracker` is `atlassian` (AC-
 The spec leaves these details open. Each one was chosen as the simplest solution that changes no contract, test or gate.
 
 - **Slug check.** `ConfluenceDocsStore.publishSpec` refuses a part slug that does not match `^[a-z0-9][a-z0-9-]{0,62}$` before it creates a page. The slug is only a label in a page property and in review comments, but it comes from an agent result. The Jira attachment names (`spec-NN-<slug>.md`) are made from the checked slug in core-engine.
-- **State layout.** The property `railhand` of a story is `{ schemaVersion, kind: "story", owner, historyTotal?, record? }`. `acceptStart` writes it without `record`, so the issue is no longer a start. `save` adds the record with the last 20 history entries. `load` reads `state-history.json` only when `historyTotal` is larger than the entries in the record. The attachment is written before the property, so a reader never sees a cut history without its file. `readIssue` does not list this file, so it is not an input of the agents. The property of a sub-task is `{ schemaVersion, kind: "part", storyKey, number, state, specHash }` and a new sub-task gets it inside the create call, so a retry cannot make a second one. `record.revision` grows by one and the passed object gets the new value.
-- **Owner.** The owner of a start is the Jira account ID of the user who added the label (the last `labels` entry of the change log that added it, else the reporter). In `local` mode `findStarts` and `listChanged` keep only issues of the configured user, so the engine must compare the owner with an account ID and not with `user.name`.
+- **State layout.** The property `railhand` of a story is `{ schemaVersion, kind: "story", owner, added?, historyTotal?, record? }`. `acceptStart` writes it without `record`, so the issue is no longer a start. `added` is true for a story that a person added by name, and `save` keeps it. `save` adds the record with the last 20 history entries. `load` reads `state-history.json` only when `historyTotal` is larger than the entries in the record. The attachment is written before the property, so a reader never sees a cut history without its file. `readIssue` does not list this file, so it is not an input of the agents. The property of a sub-task is `{ schemaVersion, kind: "part", storyKey, number, state, specHash }` and a new sub-task gets it inside the create call, so a retry cannot make a second one. `record.revision` grows by one and the passed object gets the new value.
+- **Owner.** In `local` mode the owner of a start is the configured account. In the other modes it is the Jira account ID of the user who added the label (the last `labels` entry of the change log that added it, else the reporter).
+- **Stories of one account (`local` mode).** `findStarts`, `listChanged` and `listActive` use one rule (`src/jira/ownership.ts`): a story that the account added by name is its own, a story with a record stays with the account that started it, and else the assignee decides. Jira cannot filter by the property, so the module filters after the search.
 - **Finding starts.** The JQL is `labels = "railhand" ORDER BY created DESC`. Jira cannot search the property, so the module reads the property of each issue that it has not seen yet.
 - **Polls.** `listChanged(since)` subtracts 5 minutes from `since` and formats the time in the time zone of `GET /myself`. It returns the story key also for a changed sub-task (sub-tasks carry the label, so one query sees both).
 - **Hidden marker.** ADF cannot hide text. The marker paragraph is the last paragraph of the comment, in a light grey text colour. A question round also has the paragraph `railhand-questions: <id>, <id>` before the marker, so `readAnswers` can map `Q1`, `Q2` to the question IDs.

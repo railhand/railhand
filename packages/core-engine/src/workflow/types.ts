@@ -1,4 +1,4 @@
-import type { Issue, Question, RoundAnswers, RunMode, Signal, Spec, SpecReview, StartRequest, StoryRecord, TrackerUser } from '@railhand/core-api';
+import type { Issue, Question, RoundAnswers, RunMode, Signal, Spec, SpecReview, StartRequest, StoryRecord } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
 import { repositoryNormalizer } from '../engine/repo-resolve.ts';
 import type { GateReport, KnowledgeResult, StepFailure } from '../engine/services.ts';
@@ -10,7 +10,6 @@ export interface WorkflowConfig {
   mode: RunMode;
   /** The module ID of the tracker (`modules.tracker`). */
   tracker: string;
-  user: { name?: string | undefined; email?: string | undefined };
   limits: Pick<CoreConfig['limits'], 'maxFixRounds' | 'maxRefinementRounds' | 'maxParallelParts'>;
   /** Working days until a reminder (`notify.reminderWorkingDays`). */
   reminderWorkingDays: number;
@@ -32,7 +31,6 @@ export function workflowConfig(
   return {
     mode: core.mode,
     tracker: core.modules.tracker,
-    user: { name: core.user.name, email: core.user.email },
     limits: core.limits,
     reminderWorkingDays: core.notify.reminderWorkingDays,
     gates: { spec: core.gates.spec },
@@ -173,6 +171,6 @@ export interface StartObservation {
   existing?: StoryRecord;
   /** The issue of the request, when it has a key and the tracker could read it. */
   issue?: Pick<Issue, 'key' | 'isFinal' | 'status'>;
-  /** The tracker account of `user.email`, to tell the own stories with the `atlassian` tracker (AC-302.4). */
-  trackerUser?: TrackerUser;
+  /** True for an explicit start of an unfinished story of the same owner that the tracker does not list (AC-302.8). */
+  leftOut?: boolean;
 }

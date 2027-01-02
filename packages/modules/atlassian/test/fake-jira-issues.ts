@@ -93,7 +93,7 @@ export function jiraIssueRoutes(fake: FakeJira): FakeHttpRoute[] {
       method: 'PUT',
       path: `${BASE}/issue/:key/properties/:name`,
       reply: (request) => {
-        const issue = fake.issueOf(request) ?? fake.addIssue({ key: request.params.key ?? '', labels: ['railhand'] });
+        const issue = fake.issueOf(request) ?? fake.addIssue({ key: request.params.key ?? '', labels: ['railhand'], assignee: fake.accountId });
         issue.properties.set(request.params.name ?? '', request.json);
         return { status: 200 };
       },

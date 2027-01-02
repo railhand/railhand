@@ -13,7 +13,7 @@ test('TC-1801 findStarts gives the user who added the label as the owner', async
     fixtureRoute('POST', '/rest/api/3/search/jql', 'search-new-start.json'),
     fixtureRoute('GET', '/rest/api/3/issue/PAY-7/changelog', 'changelog-label-added.json'),
     notTracked,
-  ]);
+  ], { mode: 'service' });
   const starts = await tracker.findStarts();
   assert.equal(starts.length, 1);
   assert.deepEqual(starts[0], { ref: 'PAY-7', key: 'PAY-7', title: 'Add discount endpoint', kind: 'feature', owner: 'jdoe', priority: 4 });
@@ -111,8 +111,8 @@ test('TC-1802 the first poll has no time filter', async (t) => {
 
 test('TC-1803 in local mode only the issues of the configured user are returned and read in full', async (t) => {
   const fake = new FakeJira();
-  fake.addIssue({ key: 'PAY-1', labels: ['railhand'] }).properties.set('railhand', { schemaVersion: 1, kind: 'story', owner: 'jdoe' });
-  fake.addIssue({ key: 'PAY-2', labels: ['railhand'] }).properties.set('railhand', { schemaVersion: 1, kind: 'story', owner: 'alex' });
+  fake.addIssue({ key: 'PAY-1', labels: ['railhand'], assignee: 'jdoe' }).properties.set('railhand', { schemaVersion: 1, kind: 'story', owner: 'jdoe' });
+  fake.addIssue({ key: 'PAY-2', labels: ['railhand'], assignee: 'alex' }).properties.set('railhand', { schemaVersion: 1, kind: 'story', owner: 'alex' });
   const { tracker, server } = await makeOnFake(t, fake);
   const keys = await tracker.listChanged('2026-10-28T10:00:00Z');
   assert.deepEqual(keys, ['PAY-1']);
@@ -124,7 +124,7 @@ test('TC-1803 in local mode only the issues of the configured user are returned 
 
 test('TC-1803 a changed sub-task gives the key of its story, and atlassian.userEmail picks the user', async (t) => {
   const fake = new FakeJira();
-  fake.addIssue({ key: 'PAY-1', labels: ['railhand'] }).properties.set('railhand', { schemaVersion: 1, kind: 'story', owner: 'jdoe' });
+  fake.addIssue({ key: 'PAY-1', labels: ['railhand'], assignee: 'jdoe' }).properties.set('railhand', { schemaVersion: 1, kind: 'story', owner: 'jdoe' });
   fake.addIssue({ key: 'PAY-5', labels: ['railhand'], parent: 'PAY-1' }).properties.set('railhand', { schemaVersion: 1, kind: 'part', storyKey: 'PAY-1', number: 1, state: 'CODING', specHash: 'h' });
   const { tracker } = await makeOnFake(t, fake, { config: { userEmail: 'jdoe@yourcompany.example' }, clock: fixedClock('2026-10-28T10:00:00Z') });
   assert.deepEqual(await tracker.listChanged(undefined), ['PAY-1']);

@@ -18,11 +18,12 @@ import { attach } from './attachments.ts';
 import { setBlockedBy } from './links.ts';
 import { postMessage, postQuestions, readAnswers } from './messages.ts';
 import { findStarts, listChanged } from './polling.ts';
-import { PROPERTY, writeProperty, type StoryProperty } from './properties.ts';
+import { PROPERTY, readTracked, writeProperty, type StoryProperty } from './properties.ts';
 import { readIssue } from './read.ts';
 import type { JiraSession } from './session.ts';
 import { readSignals, setStatus } from './status.ts';
 import { closeSubTask, upsertSubTask } from './subtasks.ts';
+import { issuePath } from './types.ts';
 
 /** The `IssueTracker` of Jira Cloud (adapter `jira`). Each method is in its own file and uses the shared session. */
 export class JiraTracker implements IssueTracker {
@@ -36,12 +37,22 @@ export class JiraTracker implements IssueTracker {
     return findStarts(this.session);
   }
 
-  /** Writes the issue property with the owner. From now on the issue is a tracked story and no longer a start. */
+  /**
+   * Writes the issue property with the owner. From now on the issue is a tracked story and no longer a start.
+   * An explicit start sets the flag `added` (AC-1801.31) and adds the label, because every poll searches by the label.
+   * A story that has a record keeps it: only the flag changes.
+   */
   async acceptStart(req: StartRequest): Promise<string> {
     const key = req.key ?? req.ref;
-    const property: StoryProperty = { schemaVersion: 1, kind: 'story', owner: req.owner };
+    const current = await readTracked(this.session, key);
+    const story = current?.kind === 'story' ? current : undefined;
+    const added = req.explicit === true || story?.added === true;
+    const base: StoryProperty = story?.record === undefined ? { schemaVersion: 1, kind: 'story', owner: req.owner } : story;
+    const property: StoryProperty = { ...base, ...(added ? { added } : {}) };
     await writeProperty(this.session, key, PROPERTY, property);
-    this.session.tracked.set(key, { kind: 'story', owner: req.owner, recorded: false });
+    this.session.tracked.set(key, { kind: 'story', owner: property.owner, recorded: property.record !== undefined, added });
+    // The property comes first, so no other orchestrator takes the issue when the label makes it visible.
+    if (req.explicit === true) await this.session.client.json('jira', 'PUT', issuePath(key), { body: { update: { labels: [{ add: this.session.jira.label }] } } });
     return key;
   }
 

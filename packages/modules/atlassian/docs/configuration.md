@@ -59,7 +59,7 @@ The block names the site and the login. The key `atlassian.auth` is a choice of 
 |---|---|---|---|---|
 | `atlassian` | map | none | The site and the login | yes |
 | `atlassian.siteUrl` | URL | none | The address of your site, for example `https://yourcompany.atlassian.net` | yes |
-| `atlassian.userEmail` | text | the user of the credentials | The e-mail of your Jira account. In `local` mode the module tracks only the stories that this account started. It is not `user.email`, which is the git author. | no |
+| `atlassian.userEmail` | text | the user of the credentials | The e-mail of your Jira account. In `local` mode the module takes only the stories that are assigned to this account, or that you added by name ([details](how-it-works.md#which-stories-are-yours)). It is not `user.email`, which is the git author. | no |
 | `atlassian.auth` | map | none | The login method and its keys | yes |
 | `atlassian.auth.method` | `api-token`, `oauth2-3lo` or `oauth2-client-credentials` | none | The login method | yes |
 | `atlassian.auth.emailEnv` | variable name | none | The variable with your Atlassian e-mail. Only for `api-token`. | yes, for `api-token` |

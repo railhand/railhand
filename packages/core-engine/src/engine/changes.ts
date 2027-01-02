@@ -60,7 +60,7 @@ export class ChangePoll {
   }
 
   async #recover(keys: readonly string[]): Promise<{ actions: Action[]; ok: boolean }> {
-    const { adapters, logger, workflow, core, options } = this.#engine;
+    const { adapters, logger, core, options } = this.#engine;
     const actions: Action[] = [];
     let ok = true;
     for (const key of keys) {
@@ -71,7 +71,7 @@ export class ChangePoll {
         // The tracker gives the pull request of a story file as a link, for example a `pr-fix` story of `markdown`.
         const pullRequestUrl = issue.links.find((link) => link.relation === 'pull request')?.url;
         const request: StartRequest = { ref: key, key, title: issue.title, kind: issue.kind, owner: recoveredOwner(issue, trackerUser, options.mode, core.user.name), priority: issue.priority, ...(pullRequestUrl === undefined ? {} : { pullRequestUrl }) };
-        actions.push(...decideStart({ request, issue, ...(trackerUser === undefined ? {} : { trackerUser }) }, workflow));
+        actions.push(...decideStart({ request, issue }));
       } catch (error) {
         ok = false;
         logger.warn('A story from the tracker poll could not be read', { storyKey: key, error: errorMessage(error) });

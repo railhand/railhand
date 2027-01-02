@@ -73,6 +73,11 @@ function startRepository(ctx: ExecContext, request: StartRequest): string | unde
 export async function acceptStart(ctx: ExecContext, action: AcceptStartAction): Promise<void> {
   const { request } = action;
   const known = request.key === undefined ? undefined : await ctx.state.load(request.key);
+  if (known !== undefined && action.takeBack === true) {
+    const write = { storyKey: known.key, user: action.owner, tool: 'tracker', target: request.ref, action: 'take-back', idempotencyKey: action.idempotencyKey };
+    await externalWrite(ctx, write, () => ctx.ports.tracker.acceptStart(request));
+    return;
+  }
   if (known !== undefined) {
     await ctx.runLog(known.key).append({ kind: 'duplicate-start', storyKey: known.key, ref: request.ref });
     return;

@@ -48,12 +48,12 @@ test('a story that has a record is not started again by the poll', async (t) => 
   assert.equal(h.tracker.calls.of('acceptStart').length, before);
 });
 
-test('a story of another person in local mode is not recovered', async (t) => {
+test('in local mode every story that the poll gives is recovered, the tracker does the filtering', async (t) => {
   const h = await makeEngine(t);
-  const key = await h.tracker.acceptStart(buildStartRequest({ title: 'Not mine', owner: 'someone-else' }));
+  const key = await h.tracker.acceptStart(buildStartRequest({ title: 'Of another owner', owner: 'someone-else' }));
   await h.orch.tick();
   await h.orch.stop();
-  assert.equal(await h.state.load(key), undefined);
+  assert.equal((await h.state.load(key))?.owner, 'someone-else');
 });
 
 test('a failing listChanged does not fail the tick and the next poll asks again from the last good time', async (t) => {

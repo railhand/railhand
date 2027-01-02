@@ -104,7 +104,9 @@ Some problems give no message. Use this table for them.
 
 | What you see | Cause | Fix |
 |---|---|---|
-| Nothing happens after you add the label | The label is not `jira.label`. Or in `local` mode you are not the account `atlassian.userEmail`. Or the issue already has a property `railhand` with a record. | Check the label. Add it with your own account. Check that the issue is not a tracked story. |
+| Nothing happens after you add the label | The label is not `jira.label`. Or in `local` mode you are not the assignee of the issue. Or the issue already has a property `railhand` with a record. | Check the label. Assign the issue to yourself, or run `railhand start <KEY>`. Check that the issue is not a tracked story. |
+| A started story stops and is no longer in the list | In `local` mode the story is assigned to another person or to nobody | Assign it to yourself again, or run `railhand start <KEY>`. See [Which stories are yours](how-it-works.md#which-stories-are-yours). |
+| `The story is assigned to you, but another account started it, so this orchestrator does not work on it` | Another person started the story on their own computer, and the work files are there | The other person goes on with it, or delete the issue property `railhand` to start again from the beginning. |
 | The questions do not move after your answer | The status is not the answered status, or the answers do not start with `Q1:` on their own lines, or the answer comment came before the question comment | Write `Q1: B` on a new line for each question in a comment after the questions. Set the status `Refined`. |
 | A status change by a person has no effect | Only four signals count: `Needs Refinement`, the answered status, `BLOCKED` and the statuses of `jira.workflow.final`. Other changes are only logged. | Use one of the four statuses, or check the status map |
 | The spec review stays `pending` | The status name differs from `confluence.status`, or you set it on a child page, or you only wrote comments | Set the status on the root page. Use the names of `confluence.status`. The names ignore case. |

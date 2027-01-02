@@ -25,6 +25,7 @@ import type { RequestDeps } from './requests.ts';
 import { leadStatusData } from './status.ts';
 import { withoutBusyCheckouts } from './tick.ts';
 import { runQueuedKnowledge } from './queued-knowledge.ts';
+import { localStartOwner } from './tracker-user.ts';
 import { pollErrorOf, TickRunner } from './tick-run.ts';
 import { runLaunchedUnit } from './unit-run.ts';
 import type { Prepared, StartsResult, TickReport, TickShared } from './tick-run.ts';
@@ -86,6 +87,7 @@ export class Orchestrator {
       signals: this.#shared.signals,
       extraStarts: this.#shared.extraStarts,
       knowledge: (args, io) => runQueuedKnowledge(engine, args, this.knowledgeDeps(), io, this.#stopping),
+      localOwner: () => localStartOwner(engine.adapters.tracker, engine.core.mode, engine.core.user.name),
       // A request is handled inside a tick, so it calls the service directly and does not wait for the chain.
       cleanup: (key, user) => cleanupReport(this.#cleanup, key, user),
       onCheck: () => {
@@ -172,7 +174,7 @@ export class Orchestrator {
    * gives an error at once. The request file survives a restart, and the next tick starts the story with this owner.
    */
   async queueStart(key: string, owner: string, user: string): Promise<string> {
-    const text = await checkStartKey(this.#requestDeps, key);
+    const text = await checkStartKey(this.#requestDeps, key, owner);
     await writeRequest(this.engine.core.workDir, { schemaVersion: 1, command: 'start', args: [key, '--owner', owner], user, time: this.engine.options.clock.now().toISOString() });
     this.wake();
     return text;

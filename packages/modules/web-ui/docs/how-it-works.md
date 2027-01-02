@@ -83,7 +83,7 @@ The top bar has the logo, the tabs, a health sign and the user name. The sign sa
 | Recent notifications | The items of the notifier, at the end of the Problems view. |
 | Sign out and user | The user name, and "Sign out" when a login method is on. |
 
-The form "Add issue" takes an issue key, an issue URL, a pull request URL or the path of a story file. A path works only in `local` mode and must end with `.md`. The answer is a plain sentence, for example `No permission to edit PROJ-1234`. In `local` mode only the configured tracker user can add a story.
+The form "Add issue" takes an issue key, an issue URL, a pull request URL or the path of a story file. A path works only in `local` mode and must end with `.md`. The answer is a plain sentence, for example `No permission to edit PROJ-1234`. In `local` mode only the configured tracker user can add a story. With Jira a story that you add here is yours, whoever is its assignee.
 
 The browser pop-ups are separate from the notifier. After you click "Allow notifications", the page shows `<KEY> needs your attention` for each new story in "Needs my attention", and the page title shows the count. This works only while the page is open.
 

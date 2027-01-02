@@ -51,14 +51,14 @@ test('TC-304 an issue in a final status is not started and gets one message with
   assert.match(comments[0]?.body ?? '', /final status "DONE"/);
 });
 
-test('TC-305 in local mode only the stories of user.name are tracked', async (t) => {
+test('TC-305 in local mode the engine filters no start by its owner, the tracker already gives only the stories of the user', async (t) => {
   const h = await makeHarness(t);
   const mine = await h.start(featureStart({ ref: 'mine.md', owner: 'jdoe' }));
   const other = await h.start(featureStart({ ref: 'other.md', owner: 'other' }));
   assert.equal(mine.actions.length, 1);
-  assert.deepEqual(other.actions, []);
-  assert.equal(h.state.size, 1);
-  assert.equal(h.tracker.calls.of('acceptStart').length, 1);
+  assert.equal(other.actions.length, 1);
+  assert.equal(h.state.size, 2);
+  assert.equal(h.tracker.calls.of('acceptStart').length, 2);
 });
 
 test('TC-341 in service mode the owner is the user who added the start label', async (t) => {
