@@ -109,7 +109,7 @@ You can add commits to the branch of the pull request. Railhand takes them befor
 
 - A part starts coding only when the first plan of every part has passed and every part that blocks it is `DONE`.
 - A part opens a draft pull request. It never merges it.
-- When the part has a bot reviewer (`codeHosts.botReviewer: copilot`), the orchestrator answers the bot comments. After `limits.maxFixRounds` rounds it goes on to `HUMAN_REVIEW` and lists the open comments in the pull request.
+- When the part has a bot reviewer (`codeHosts.botReviewer: copilot`), the orchestrator answers the bot comments. After `limits.maxFixRounds` rounds it goes on to `HUMAN_REVIEW` and lists the open comments in the pull request. When a comment needs a decision of a person, the part is `BLOCKED` instead. Decide, then `resume` the part.
 - When you change a part of the spec and approve it again, that part goes back to `PLANNING`.
 
 ### What is hidden in a pull request

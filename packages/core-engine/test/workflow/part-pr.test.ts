@@ -120,6 +120,24 @@ test('TC-354 handle-pr-comment with reply and needsHuman true saves needsHumanTh
   assert.equal(must(resumed, 'set-part-state').to, 'PR_REVIEW');
 });
 
+test('TC-378 at the bot limit a thread that needs a person blocks the part, and the reason lists the open threads', () => {
+  const review = { id: 'r1', author: 'copilot', submittedAt: '2026-10-28T09:10:00Z', state: 'COMMENTED', body: '' };
+  const delivery = { pushedAt: PUSHED, headSha: HEAD, botRequestedFor: HEAD, needsHumanThreads: ['thread t-1: I did not make this change.'] };
+  const observed = facts({ botReview: review, delivery, threads: [thread('t-2', 'Bot')] });
+  const blocked = decide(record('PR_REVIEW', counters(cfg.limits.maxFixRounds)), obsWith(observed), cfg, at(20));
+  assert.equal(must(blocked, 'set-part-state').to, 'BLOCKED');
+  assert.match(must(blocked, 'set-part-state').reason, /I did not make this change\./);
+  assert.match(must(blocked, 'set-part-state').reason, /open comments: copilot/);
+  assert.equal(find(blocked, 'run-unit'), undefined);
+  assert.equal(find(blocked, 'open-or-update-pr'), undefined);
+
+  // `resume` gives the bot loop new rounds, so the open thread gets its answer after the decision of the person.
+  const blockedStory = storyWith('IMPLEMENTING', [part(1, 'BLOCKED', { stateBefore: 'PR_REVIEW', pr: { number: 7, url: pullRequest().url }, counters: counters(cfg.limits.maxFixRounds) })]);
+  const resumed = decide(blockedStory, obsWith(facts({ delivery, signals: [{ kind: 'resume', at: PUSHED }] })), cfg, at(25));
+  assert.equal(must(resumed, 'update-delivery').patch.needsHumanThreads, null);
+  assert.deepEqual(must(resumed, 'set-part-state').patch?.counters, { botRounds: 0 });
+});
+
 test('TC-354 a pr-fix reply without needsHuman uses a neutral state reason and saves no needsHumanThreads', () => {
   const fixing = storyWith('IMPLEMENTING', [part(1, 'FIXING', { stateBefore: 'PR_REVIEW', pr: { number: 7, url: pullRequest().url } })], { kind: 'pr-fix' });
   const reply = decide(fixing, obsWith(facts(), { outcomes: [partUnit(1, 'handle-pr-comment', { action: 'reply', reply: 'Explained.', needsHuman: false }, 1, 'h-1')] }), cfg, at(20));

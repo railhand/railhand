@@ -190,17 +190,21 @@ function threadFix(pc: PartContext, pr: PullRequestDetails, thread: ReviewThread
   ];
 }
 
+/** The reason of the block. Threads are still open here only when the bot loop has no round left, so the reason names them too. */
+function needsHumanReason(needsHuman: readonly string[], open: readonly ReviewThread[]): string {
+  const rest = open.length === 0 ? '' : ` (the bot loop has no round left, open comments: ${open.map(openCommentLine).join(' / ')})`;
+  return `A pull request comment needs a human decision: ${needsHuman.join(' / ')}${rest}`;
+}
+
 /** The first open thread starts `handle-pr-comment`. The bot loop stops at `limits.maxFixRounds`. */
 function threadStep(pc: PartContext, pr: PullRequestDetails): BotStep {
   const open = openThreads(pc);
   const first = open[0];
-  if (first === undefined) {
-    const needsHuman = deliveryOf(pc).needsHumanThreads ?? [];
-    if (needsHuman.length > 0) return { actions: blockPart(pc, `A pull request comment needs a human decision: ${needsHuman.join(' / ')}`) };
-    return { done: { openComments: [], warnings: [] } };
-  }
-  if (atBotLimit(pc)) return { done: { openComments: open.map(openCommentLine), warnings: [] } };
-  return { actions: threadFix(pc, pr, first) };
+  if (first !== undefined && !atBotLimit(pc)) return { actions: threadFix(pc, pr, first) };
+  // A thread that a person must decide blocks the part, also when the bot loop has no round left (AC-313.7).
+  const needsHuman = deliveryOf(pc).needsHumanThreads ?? [];
+  if (needsHuman.length > 0) return { actions: blockPart(pc, needsHumanReason(needsHuman, open)) };
+  return { done: { openComments: open.map(openCommentLine), warnings: [] } };
 }
 
 /**
