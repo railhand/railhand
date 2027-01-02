@@ -67,7 +67,7 @@ These need a decision of the owner or a real system. Some review points about se
 - **Config and CLI.** A preset given by ID cannot set `modules.allowed`. `check --list-due` and `check --issue` run a real pass. Retention never deletes `stories/knowledge-<repository>/`. A container in setup mode is unhealthy for Docker.
 - **Gates.** Gate 5 also scans removed lines, so a story that removes a leaked key fails. Gates read the newest approved `profile.md`, not the version of the story. A plugin review check runs with the role of its prompt. Some low gate details stay (for example `GateResult.command` joins all commands).
 - **Best practices.** `best-practices update` can write your override rules into the library. A company pack installed with `plugin add` is not found.
-- **Modules.** Only `pi` pauses the stall timer while a tool runs. Above 2000 labelled Jira issues the poll fails. A misspelled status in `final` or `transitionFields` gives no message. In local mode the page shows almost no recent notifications. The Windows toast notification was not checked by a person.
+- **Modules.** Only `pi` pauses the stall timer while a tool runs. Above 2000 labelled Jira issues the poll fails. A misspelled status in `final` or `transitionFields` gives no message. The Windows toast notification was not checked by a person.
 - **Logs and texts.** `logs.retentionDays` can be set under the 90 days of NFR-06. A comment in Jira (block report or `jira-mention`) can hold a local path of the computer of the orchestrator.
 - **Tests.** The padding of the review queues in the `feature-two-parts` scenario is declared in `expected.yaml` but not measured.
 

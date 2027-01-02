@@ -25,6 +25,8 @@ modules: { notifiers: [web-ui] }
 web: {}
 ```
 
+In `local` mode with the login `none` the list shows every notification, also one for another person, because only you use the page. In `service` mode and with a login method it shows only the notifications for you (same user ID or e-mail address) and the notifications for nobody in particular.
+
 For `service` mode the block needs a login plugin, an `https` address and a secret. This block is not marked as a full config, because a service config also needs the tracker `atlassian`:
 
 ```yaml

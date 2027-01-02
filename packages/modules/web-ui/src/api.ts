@@ -94,9 +94,11 @@ function parseBoolean(value: string | null): boolean | undefined {
 export async function getStatus({ res, session, env }: ApiCall): Promise<void> {
   const status = await env.control.status();
   const local = env.mode === 'local';
+  // The login `none` in `local` mode has one person, but its user has no address to match with the recipients (AC-1703.10).
+  const showAll = local && env.authKind === 'none';
   const notifications = env.notifier
     .list()
-    .filter((item) => isFor(item, session.user))
+    .filter((item) => showAll || isFor(item, session.user))
     .map((item) => ({ ...item, where: local || /^https?:\/\//.test(item.where) ? item.where : '', recipients: undefined }));
   sendJson(res, 200, {
     ...status,
