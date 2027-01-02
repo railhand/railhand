@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { tempDir } from '@railhand/core-testkit';
-import provider from '../src/index.ts';
+import { NULL_DEVICE, tempDir, testModuleContext } from '@railhand/core-testkit';
+import provider, { deriveSite, gitAuthEnv } from '../src/index.ts';
 import { API, fixtureRoute, makeHost, REPO, TOKEN, TOKEN_ENV } from './helpers.ts';
 
 test('TC-1202 the token is sent as a bearer header and check reads the user', async (t) => {
@@ -46,4 +46,22 @@ test('TC-1204 real git reads the extraheader from these variables', async (t) =>
   });
   assert.equal(result.exitCode, 0, result.stderr);
   assert.equal(result.stdout.trim(), env.GIT_CONFIG_VALUE_0);
+});
+
+test('TC-1222 real git does not send the extraheader of an https site to a plain http remote', async (t) => {
+  const site = deriveSite('https://github.yourcompany.example/api/v3');
+  assert.ok(site);
+  const env = gitAuthEnv(site, 't');
+  const ctx = await testModuleContext({ moduleId: 'github' });
+  const home = await tempDir(t);
+  // `--get-urlmatch` answers which header `git` would send to this URL. It opens no connection.
+  const headerFor = (url: string) =>
+    ctx.exec('git', ['config', '--get-urlmatch', 'http.extraheader', url], {
+      env: { ...env, HOME: home, PATH: process.env.PATH ?? '', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: NULL_DEVICE },
+    });
+  const secure = await headerFor('https://github.yourcompany.example/yourcompany-oss/demo-service.git');
+  assert.equal(secure.stdout.trim(), env.GIT_CONFIG_VALUE_0, secure.stderr);
+  const plain = await headerFor('http://github.yourcompany.example/yourcompany-oss/demo-service.git');
+  assert.equal(plain.stdout.trim(), '', plain.stderr);
+  assert.equal(plain.exitCode, 1);
 });

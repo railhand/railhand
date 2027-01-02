@@ -132,6 +132,8 @@ codeHosts:
 | Enterprise Server | `https://<host>/api/v3` | `https://<host>/api/graphql` |
 | Enterprise Cloud with data residency | `https://api.<name>.ghe.com` | `https://api.<name>.ghe.com/graphql` |
 
+Plain `http` is accepted only for a server on your computer (`127.0.0.1`, `localhost` or `[::1]`), for example a fake server in a test. Every other `http` URL stops the start, because the token would go over the network without encryption. A GitHub Enterprise Server on another computer needs `https`.
+
 `auth` is either `tokenEnv`, or `appIdEnv` and `privateKeyEnv` with an optional `installationId` (GitHub App, AC-1202.2).
 
 Environment variables: `codeHosts` is a list, so only the whole list has a variable, `RAILHAND__CODE_HOSTS`, and its value is YAML text. A key inside an entry has none, for example `RAILHAND__CODE_HOSTS__0__API_URL` stops the start with `No config key matches this variable`.
@@ -162,7 +164,7 @@ Environment variables: `codeHosts` is a list, so only the whole list has a varia
 - `The environment variable X is not set or empty`: export the variable that `auth.tokenEnv` names in the shell that starts `railhand`.
 - `check()` fails with HTTP 401: the token is wrong, expired or not authorized for single sign-on.
 - A 403 on `repoInfo` log line `Cannot read the branch protection`: the token has no Administration read right. Add it or accept that required checks come only from rules.
-- `its config is not valid: codeHosts.0.apiUrl: Use https://api.github.com or https://<host>/api/v3`: the `apiUrl` is not one of the three forms of the table above. The text names two forms only, but `https://api.<name>.ghe.com` is also accepted. The check of the config stops the start before the module can write its own text `apiUrl ... is not a GitHub API URL`.
+- `its config is not valid: codeHosts.0.apiUrl: Use https://api.github.com or https://<host>/api/v3. Plain http is accepted only for 127.0.0.1, localhost and [::1]`: the `apiUrl` is not one of the three forms of the table above, or it uses `http` for another computer. The text names two forms only, but `https://api.<name>.ghe.com` is also accepted. The check of the config stops the start before the module can write its own text `apiUrl ... is not a GitHub API URL`.
 - The Copilot review does not start: set `botReviewer: copilot`, check that Copilot code review is on for the repository, and look for a log line about the GraphQL fallback.
 - A review has no inline comments: GitHub answered 422 (a line is not in the diff), so the module sent the comments in the review body and logged the reason.
 - `The page link points to another host`: an Enterprise Server answered with a link to another host. Check `apiUrl` and the proxy settings.

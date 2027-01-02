@@ -109,6 +109,7 @@ The engine writes the log lines of the module into its own log files. The engine
 
 - Pull requests are always drafts. The module has no merge method. Reviews use the event `COMMENT` only.
 - The token goes only into the `Authorization` header to the host of `apiUrl`. For `git`, it goes only into the variables of `gitAuthEnv`.
+- The token is not sent over plain `http` to another computer. `apiUrl` accepts `http` only for `127.0.0.1`, `localhost` and `[::1]`.
 - The module never writes a token, a private key or a login token of an App into a log line or an error message.
 - The clone URL has no user name and no password.
 - A missing variable gives a permanent error that names the variable. It never shows a value.
