@@ -92,7 +92,7 @@ Legend: blue is a protection of the core, pink is the agent, yellow is a folder 
 2. **Wrappers.** `writeWrappers` (`runs/wrappers.ts`) makes `git` and `gh` scripts in `<workDir>/sandbox-bin/`. They are first on the `PATH`. They block `git commit`, `git push`, unknown global options, and every `gh` call. Only the orchestrator commits and pushes.
 3. **Tool profile.** `toolProfileOf` (`runs/profiles.ts`) gives `read-only`, `edit-build` or `web-research` from the prompt ID, never from the role file. A prompt that the core does not know is `read-only`.
 4. **Read-only guard.** `snapshotRun` and `checkReadOnly` (`runs/guard.ts`) compare the checkout and the run directory before and after the run. A change is reverted with `git reset --hard` and `git clean -ffd`, and the run fails. The guard never follows a link in the run directory, and a folder that it cannot read fails the run. A read-only run starts only on a clean checkout.
-5. **Git state.** `snapshotGitState` and `checkGitState` (`runs/git-state.ts`) save `.git/config`, `.git/config.worktree`, `.git/commondir`, `.git/hooks`, `.git/info`, `.git/modules`, `.git/worktrees` and the state of a rebase. A change is put back, and the run fails. `.git` must be a real folder. When the guard cannot read or restore the state, the failure has the kind `permanent`. It also restores the remote refs, but not in the shared knowledge source clone. It removes new refs that would take the name `origin/<branch>` and new `skip-worktree` or `assume-unchanged` marks. All of these could hide work from the gates. See the next section for why.
+5. **Git state.** `GitGuard` (`runs/git-guard.ts`) and `runs/git-state.ts` save `.git/config`, `.git/config.worktree`, `.git/commondir`, `.git/hooks`, `.git/info`, `.git/modules`, `.git/worktrees` and the state of a rebase. A change is put back, and the run fails. `.git` must be a real folder. When the guard cannot read or restore the state, the failure has the kind `permanent`. It also restores the remote refs, but not in the shared knowledge source clone. It removes new refs that would take the name `origin/<branch>` and new `skip-worktree` or `assume-unchanged` marks. All of these could hide work from the gates. The next sections say why, and when this check also runs.
 6. **Masking.** The log `agent.log` is masked with the shared `Masker` after the run. `log/mask-file.ts` reads the file in parts, so a log of any size is masked. A secret at the border of two parts is masked too.
 
 ## Git in a checkout that an agent wrote
@@ -101,7 +101,30 @@ An agent with a shell can write `.git/hooks` and `.git/config`. A plain `git` ca
 
 `safeGit` turns off hooks (the hooks folder and the hooks that a config sets), `core.fsmonitor`, `core.sshCommand`, credential helpers, filters, diff drivers, merge drivers and the auto maintenance of git. It also fixes the upload and receive pack programs, keeps the TLS check on and does not use a proxy or a CA file of the repository config. The caller cannot weaken these settings. A file of a repository is opened only after an `lstat` check (`platform/regular-file.ts`), because a link can leave the clone and a FIFO can hang a read.
 
-Some risk stays. An agent keeps the real `HOME`, so it can write the global git config, which `safeGit` reads (also a proxy and a CA file). It can call the real `git` by its absolute path. It has no push credentials, so a push fails.
+## The git state around commands and after a crash
+
+Tests and build tools of the repository are code that an agent wrote. So the guard is also around each command of a profile in a part checkout, around `commands.install` and around the profile check. A change there is put back and logged, and the command result stays. Tools such as a hook installer write git settings during an install, so a failure would stop many repositories.
+
+While code runs, the saved state is a file in `<workDir>/git-state/` (`runs/git-state-file.ts`). A killed engine leaves the file. The first tick of the next process applies it, and so does the next run in that checkout. A changed setting is therefore never the new base. When a change cannot be undone, the file stays and the error names it.
+
+## Push and the token
+
+The push does not run in the checkout. `platform/push-repository.ts` makes a new bare repository in `<workDir>/push/`. It reads the objects of the checkout through `objects/info/alternates`, pushes one commit ID to the URL of the code host and is removed. No config, hook or ref of the checkout reaches it. `git fetch` still runs in the checkout with `safeGit`.
+
+At its start the engine copies the proxy and CA settings of the global git config (`platform/git-config.ts`). `engine/token-hosts.ts` adds the copy to the variables of `CodeHost.gitAuthEnv`. A call with these variables does not read the live global config. A local call has no token and reads it as before.
+
+The copy has the keys `http.*`, `url.*`, `protocol.*`, `filter.*`, `safe.directory` and `remote.<n>.proxy`, and the two TLS keys of the system config. It has no settings of an `includeIf`.
+
+## Risk that stays
+
+`railhand` does not isolate processes. An agent and the commands of a repository run as your user and with your `HOME`.
+
+- A process that they start can go on after the run.
+- They can write the global git config. The running engine does not use the change for calls with the token, but the next start copies it. Each `run-once` is a new start.
+- They can change the saved git state.
+- They can call the real `git` by its absolute path. They have no push credentials, so a push fails.
+
+Strict process isolation needs a container.
 
 ## Limits and sessions
 

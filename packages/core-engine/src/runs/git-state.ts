@@ -21,6 +21,12 @@ import type { RemoteRefs } from './remote-refs.ts';
 // A file `.git/origin/<branch>` would take the place of the remote ref `origin/<branch>`.
 const WATCHED = ['config', 'config.worktree', 'commondir', 'hooks', 'info', 'modules', 'worktrees', 'rebase-merge', 'rebase-apply', 'sequencer', 'origin'];
 
+/** True for a path below the watched parts of a git folder. A saved state must not name any other file. */
+export function isWatchedPath(path: string): boolean {
+  const names = path.split(/[\\/]/);
+  return WATCHED.includes(names[0] ?? '') && !names.some((name) => name === '' || name === '.' || name === '..');
+}
+
 /** Under `modules/` and `worktrees/` only these files can make git run a program. The index changes in normal work. */
 const NESTED_SETTING = /\/(?:config|config\.worktree|commondir)$|\/(?:hooks|info)\//;
 
@@ -36,7 +42,7 @@ const MAX_SAVED_BYTES = 256 * 1024;
 /** A file that is not bigger is hashed. A bigger one is compared by its size (object and pack files do not change). */
 const MAX_HASHED_BYTES = 4 * 1024 * 1024;
 
-interface Entry {
+export interface Entry {
   /** The mode, and the hash of the content or the target of a link. */
   signature: string;
   kind: 'file' | 'link';

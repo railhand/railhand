@@ -119,6 +119,17 @@ Only one process can use a work folder. The file `<workDir>/.lock` holds the pro
 7. **`Author identity unknown`.** In `service` and `github-actions` mode the machine has no git identity. Set `user.name` and `user.email`.
 8. **A local model.** The start problem `No local model server answers at ...`, the line `error: local model: ...` of `doctor` and slow runs have their own section. See [Run railhand with a local model](local-model.md#troubleshooting).
 
+## Git problems
+
+`railhand` reads the proxy and certificate settings of your global git config once, when it starts. Each `git` call with the token uses this copy. A change of `~/.gitconfig` by an agent has no effect on these calls until the next start. Each `run-once` is a new start. Proxy variables such as `HTTPS_PROXY` do not reach `git`. Use the git keys `http.proxy` and `http.sslCAInfo`. The copy needs git 2.32 or newer.
+
+| Problem | Cause | What to do |
+|---|---|---|
+| A push or a fetch cannot reach the server after you changed the proxy | `railhand` uses the settings of its start | Restart `serve` |
+| The same, and your proxy is in an `includeIf` file | The copy has no settings of an `includeIf` | Move `http.proxy` and `http.sslCAInfo` to the global config |
+| A hook or a git setting that a build tool wrote is gone from a checkout | `railhand` puts the git settings back after each command and agent run | Nothing. The log has a warning with the changed files |
+| An error names a file in `<workDir>/git-state/` | A git setting was changed and cannot be put back | Look at the folder in the message. Fix or remove it, delete the file, and then resume |
+
 ## Where are the logs
 
 Story files that people read are in `markdown.dir`. The logs are private and are in the work folder `workDir`. The default is `~/.railhand/work`.

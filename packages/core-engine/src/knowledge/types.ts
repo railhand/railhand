@@ -1,6 +1,7 @@
 import type { BestPracticesProvider, BestPracticesUpdate, Clock, KnowledgeRefresh, ModuleLogger, Notifier, OrchError, QuestionRound, RepoKnowledge, TrackerUser } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
 import type { KeyedMutex } from '../work/keyed-mutex.ts';
+import type { GitGuard } from '../runs/git-guard.ts';
 import type { EnvAllow } from '../runs/sandbox.ts';
 import type { SkillScan } from '../prompts/skills.ts';
 import type { KnownFiles } from './known-files.ts';
@@ -154,6 +155,8 @@ export interface KnowledgeOptions {
   /** The lock per repository (AC-802.6). Default: a new one. */
   mutex?: KeyedMutex;
   runCommand?: CommandRunner;
+  /** The guard around the profile commands (AC-606.11). Default: one with its records in `<workDir>/git-state/`. */
+  gitGuard?: GitGuard;
   /** Hides secrets in log excerpts that go to the agent. */
   mask?: (text: string) => string;
 }

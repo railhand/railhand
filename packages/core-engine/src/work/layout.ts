@@ -67,6 +67,10 @@ export interface WorkPaths {
   unpackedDir: string;
   checkoutsDir: string;
   clonesDir: string;
+  /** The saved git settings of the checkouts in which an agent or a command runs (AC-606.10). */
+  gitStateDir: string;
+  /** The bare repositories from which the engine pushes (AC-606.9). */
+  pushDir: string;
   moduleDir(moduleId: string): string;
   repoDir(repository: string): string;
   storyDir(key: string): string;
@@ -101,6 +105,8 @@ export function workPaths(workDir: string, checkoutsDir: string = join(workDir, 
     unpackedDir: at('unpacked'),
     checkoutsDir,
     clonesDir,
+    gitStateDir: at('git-state'),
+    pushDir: at('push'),
     moduleDir: (moduleId) => at('modules', safeSegment(moduleId)),
     repoDir: (repository) => at('repos', safeSegment(repository)),
     storyDir: (key) => at('stories', safeSegment(key)),

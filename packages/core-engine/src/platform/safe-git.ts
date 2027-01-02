@@ -1,6 +1,8 @@
 import { OrchError } from '@railhand/core-api';
 import { runGit } from './git.ts';
 import type { RunGitOptions } from './git.ts';
+import { configEntries, frozenEntriesOf, localGitEnv, NULL_DEVICE, SYSTEM_KEYS } from './git-config.ts';
+import type { ConfigEntry } from './git-config.ts';
 import { assertSafeNestedRepositories } from './nested-repositories.ts';
 
 /**
@@ -12,7 +14,7 @@ import { assertSafeNestedRepositories } from './nested-repositories.ts';
  * It does not run a command that looks into a nested repository which could run a program itself.
  */
 
-const NULL_DEVICE = process.platform === 'win32' ? 'NUL' : '/dev/null';
+export { localGitEnv } from './git-config.ts';
 
 /** Fixed values that never run repository code. Command line `-c` values win over `.git/config`. */
 const STATIC_CONFIG: [string, string][] = [
@@ -116,7 +118,7 @@ const NESTED_KEYS: readonly RegExp[] = [...RULES.map(([pattern]) => pattern), /^
  * repositories, so a command that is missing here is checked (fail closed).
  */
 const NEVER_ENTERS: ReadonlySet<string> = new Set([
-  'branch', 'cat-file', 'clone', 'config', 'fetch', 'for-each-ref', 'log', 'ls-files', 'ls-remote', 'ls-tree',
+  'branch', 'cat-file', 'clone', 'config', 'fetch', 'for-each-ref', 'init', 'log', 'ls-files', 'ls-remote', 'ls-tree',
   'merge-base', 'push', 'remote', 'rev-list', 'rev-parse', 'show', 'symbolic-ref', 'update-ref',
 ]);
 
@@ -151,44 +153,6 @@ export function neutralizeKeys(keys: string[], rules: Rules = RULES): string[] {
     }
   }
   return [...out].flatMap(([name, value]) => ['-c', `${name}=${value}`]);
-}
-
-/**
- * The keys of the system config that `safeGit` keeps, although it sets `GIT_CONFIG_NOSYSTEM` (AC-606.8). The installer of
- * Git for Windows writes the TLS backend there, and a company network can need it. The file is outside the checkout of an
- * agent, and `safeGit` already trusts the global config in the same way.
- */
-const SYSTEM_KEYS: ReadonlySet<string> = new Set(['http.sslbackend', 'http.sslcainfo']);
-
-interface ConfigEntry {
-  scope: string;
-  key: string;
-  value: string;
-}
-
-/** All config entries that `git` sees in `cwd`, or `undefined` when `git` cannot list them. Listing runs no program of the config. */
-async function listConfig(cwd: string | undefined, env: Record<string, string>): Promise<ConfigEntry[] | undefined> {
-  try {
-    const out = await runGit(['config', '--list', '-z', '--show-scope'], { ...(cwd === undefined ? {} : { cwd }), env });
-    const parts = out.split('\0');
-    const entries: ConfigEntry[] = [];
-    for (let index = 0; index + 1 < parts.length; index += 2) {
-      const text = parts[index + 1] ?? '';
-      const end = text.indexOf('\n');
-      entries.push({ scope: parts[index] ?? '', key: end < 0 ? text : text.slice(0, end), value: end < 0 ? '' : text.slice(end + 1) });
-    }
-    return entries;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The config entries with the system config. A broken system config must not hide the keys of the repository, because
- * then no dangerous key is turned off. So the second try leaves the system config out. Empty when `cwd` has no config.
- */
-async function configEntries(cwd: string | undefined, env: Record<string, string>): Promise<ConfigEntry[]> {
-  return (await listConfig(cwd, env)) ?? (await listConfig(cwd, { ...env, GIT_CONFIG_NOSYSTEM: '1' })) ?? [];
 }
 
 /** The names of the keys in the local and worktree config of the repository. */
@@ -239,28 +203,38 @@ function withFlags(args: string[]): string[] {
   return flags === undefined ? args : [...args.slice(0, index + 1), ...flags, ...args.slice(index + 1)];
 }
 
-/** The variables with which git takes settings from the environment. `CodeHost.gitAuthEnv` puts the push token into them (D-24). */
-const AUTH_VARIABLE = /^GIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+)$/;
-
-/**
- * The environment of a git call that does not use the network: without the variables that hold the token (AC-606.7).
- * Only `clone`, `fetch` and `push` need the token. A program that git starts in a local call then finds no token.
- */
-export function localGitEnv(env: Record<string, string> | undefined): Record<string, string> {
-  if (env === undefined) return {};
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !AUTH_VARIABLE.test(name)));
-}
-
 /** Checks the nested repositories of the folder of a call. These `git` calls only read, and they never get the token. */
 function checkNested(statics: string[], options: RunGitOptions): Promise<void> {
   const env = { ...localGitEnv(options.env), ...SAFE_ENV };
   return assertSafeNestedRepositories(options.cwd ?? '.', NESTED_KEYS, (args, cwd) => runGit([...statics, ...args], { ...options, cwd, env }));
 }
 
+/** What git sees in one call: the config entries, the `-c` values of the system config and the environment. */
+interface CallConfig {
+  entries: ConfigEntry[];
+  kept: string[];
+  env: Record<string, string>;
+}
+
+/**
+ * A call with the copy of the global config (a call with a token, AC-606.12) reads neither the live global config nor the system
+ * config. The copy has the kept keys of both. Every other call reads the live files.
+ */
+async function callConfig({ cwd, env }: RunGitOptions): Promise<CallConfig> {
+  const frozen = frozenEntriesOf(env);
+  if (frozen === undefined) {
+    const entries = await configEntries(cwd, localGitEnv(env));
+    return { entries, kept: keptSystemConfig(entries), env: { ...env, ...SAFE_ENV } };
+  }
+  const noGlobal = { GIT_CONFIG_GLOBAL: NULL_DEVICE };
+  const live = await configEntries(cwd, { ...localGitEnv(env), ...noGlobal });
+  return { entries: [...live.filter((entry) => entry.scope !== 'system'), ...frozen], kept: [], env: { ...env, ...SAFE_ENV, ...noGlobal } };
+}
+
 /** Like `runGit`, but safe for a checkout that an agent could write. Same options and errors as `runGit`. */
 export async function safeGit(args: string[], options: RunGitOptions = {}): Promise<string> {
   const statics = STATIC_CONFIG.flatMap(([key, value]) => ['-c', `${key}=${value}`]);
-  const entries = await configEntries(options.cwd, localGitEnv(options.env));
+  const { entries, kept, env } = await callConfig(options);
   assertNoLazyUploadPack(entries);
   const dynamic = [
     ...neutralizeKeys(localKeys(entries), [...RULES, ...networkRules(entries)]),
@@ -268,7 +242,7 @@ export async function safeGit(args: string[], options: RunGitOptions = {}): Prom
   ];
   try {
     if (!NEVER_ENTERS.has(args[subcommandIndex(args)] ?? '')) await checkNested(statics, options);
-    return await runGit([...keptSystemConfig(entries), ...statics, ...dynamic, ...withFlags(args)], { ...options, env: { ...options.env, ...SAFE_ENV } });
+    return await runGit([...kept, ...statics, ...dynamic, ...withFlags(args)], { ...options, env });
   } catch (error) {
     // `runGit` names the first argument, which is `-c` here, so name the real subcommand again.
     if (!(error instanceof OrchError)) throw error;

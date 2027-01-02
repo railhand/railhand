@@ -1,5 +1,6 @@
 import type { Clock, CoverageReader, ErrorKind, ExecOptions, ExecResult, Finding, GateId, GateStatus, ModuleLogger, ReviewCheck } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
+import type { GitGuard } from '../runs/git-guard.ts';
 import type { ContextFile, UnitInput, UnitResult } from '../runs/types.ts';
 
 /** The `exec` helper of the platform (FR-805) or a test double of it. */
@@ -215,6 +216,8 @@ export interface GateDeps {
   /** Hides secrets in the output of a command, before it is cut to a log excerpt (AC-804.5). */
   mask(text: string): string;
   logger?: ModuleLogger;
+  /** The git guard of the profile commands (AC-606.11). */
+  gitGuard?: Pick<GitGuard, 'around'>;
 }
 
 /** The order of the results, by how bad they are. */

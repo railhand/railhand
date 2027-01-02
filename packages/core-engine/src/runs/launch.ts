@@ -5,8 +5,7 @@ import { errorMessage, isOrchError } from '@railhand/core-api';
 import { maskFile } from '../log/mask-file.ts';
 import type { Masker } from '../log/mask.ts';
 import { isRegularFileInside } from '../platform/regular-file.ts';
-import { checkGitState, snapshotGitState } from './git-state.ts';
-import type { GitState } from './git-state.ts';
+import type { GitCheck } from './git-guard.ts';
 import { checkReadOnly, snapshotRun } from './guard.ts';
 import type { RunSnapshot } from './guard.ts';
 import { isLocalRun } from './prepare.ts';
@@ -208,10 +207,10 @@ export interface Executed {
 }
 
 /** What the git guard found. With `gitError` the checkout is not safe, so no `git` command must run in it. */
-async function checkGit(state: GitState | undefined): Promise<{ gitChanges: string[]; gitError?: OrchError }> {
-  if (state === undefined) return { gitChanges: [] };
+async function checkGit(open: GitCheck | undefined): Promise<{ gitChanges: string[]; gitError?: OrchError }> {
+  if (open === undefined) return { gitChanges: [] };
   try {
-    return { gitChanges: await checkGitState(state) };
+    return { gitChanges: await open.check() };
   } catch (error) {
     if (!isOrchError(error)) throw error;
     const changes = error.details?.changes;
@@ -225,8 +224,14 @@ async function checkGit(state: GitState | undefined): Promise<{ gitChanges: stri
  */
 export async function launchRun(services: RunServices, spec: RunSpec, prepared: PreparedRun): Promise<Executed> {
   const env = await sandboxEnv(services, spec);
-  const gitState = spec.checkout === undefined ? undefined : await snapshotGitState(spec.checkout);
-  const snapshot: RunSnapshot | undefined = isGuarded(spec.profile) ? await snapshotRun(spec.runDir, spec.checkout) : undefined;
+  const gitCheck = spec.checkout === undefined ? undefined : await services.gitGuard.open(spec.checkout);
+  // A run that cannot start, for example on a checkout with changes, closes the git check, so no record of it stays.
+  const snapshot: RunSnapshot | undefined = isGuarded(spec.profile)
+    ? await snapshotRun(spec.runDir, spec.checkout).catch(async (cause: unknown) => {
+        await checkGit(gitCheck);
+        throw cause;
+      })
+    : undefined;
   const { outcome: started, error } = await runWithWatchdog(services, spec, prepared, env);
   // A failed log save must not skip the checks below, so its error is thrown after them.
   let saveError: Error | undefined;
@@ -235,7 +240,7 @@ export async function launchRun(services: RunServices, spec: RunSpec, prepared: 
     return started;
   });
   // The git settings are checked and restored first, so no later `git` call of the orchestrator can run code of the agent.
-  const git = await checkGit(gitState);
+  const git = await checkGit(gitCheck);
   const checkout = git.gitError === undefined ? spec.checkout : undefined;
   const report = snapshot === undefined ? undefined : await checkReadOnly(snapshot, spec.runDir, checkout);
   if (saveError !== undefined) throw saveError;

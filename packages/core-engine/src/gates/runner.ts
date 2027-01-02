@@ -26,6 +26,11 @@ function lazyDiff(input: GateInput): () => Promise<GateDiff> {
   };
 }
 
+/** What the profile commands of this call run with. */
+function toolContext(input: GateInput, deps: GateDeps): ToolContext {
+  return { exec: deps.exec, clock: deps.clock, checkout: input.checkout, env: input.env, profile: input.profile, mask: (text) => deps.mask(text), ...(deps.gitGuard === undefined ? {} : { gitGuard: deps.gitGuard }) };
+}
+
 /**
  * Runs Gates 2 to 6 for one part and returns one `GateResult` per gate that ran, in gate order (FR-401).
  * Gates 2 to 5 always run (when asked for), so one call gives the whole picture. Gate 6 runs only when no gate of 2 to 5 is `FAILED` or `ERROR`.
@@ -35,7 +40,7 @@ function lazyDiff(input: GateInput): () => Promise<GateDiff> {
  */
 export async function runGates(input: GateInput, deps: GateDeps): Promise<GateResult[]> {
   const wanted = new Set(input.gates ?? DEFAULT_GATES);
-  const ctx: ToolContext = { exec: deps.exec, clock: deps.clock, checkout: input.checkout, env: input.env, profile: input.profile, mask: (text) => deps.mask(text) };
+  const ctx = toolContext(input, deps);
   const diff = lazyDiff(input);
   const results: GateResult[] = [];
   const needDependencies = ([2, 3, 4] as const).filter((gate) => wanted.has(gate));
