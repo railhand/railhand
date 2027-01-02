@@ -12,6 +12,7 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 - `--force` allows all tools. Read-only runs rely on the read-only guard of the engine (D-31). Do not remove `--force` without a decision of Kiryl.
 - Never run the real `agent` or `cursor-agent`. Tests use the fake binary of `test/helpers/`. The folders `2026.11.22-e9042b2` and `2026.12.10-878bda3` are real recordings (the second one of 2026-12-12). `2025.10.02-handwritten` is hand written and stays for error cases that were not recorded (D-26).
 - Local mode only. The module reads no `process.env`.
+- Never link, copy or read the keychain, its folder or a login file of the user, and never call `security` (`src/isolation.ts`). Security software can stop the process for this. Tests use a temp folder as the home of the user.
 - A review request (`untrustedCheckout`) of a checkout with hooks is refused before any process starts (`src/untrusted.ts`), because the CLI runs hooks as shell commands. Do not remove this check.
 - The keys `cursorCli.extraArgs`, `cursorCli.authPatterns` and `cursorCli.transientPatterns` only add arguments or error texts (D-86). The built-in rules stay in the code.
 - A new fact about the CLI needs a recorded run or a `--help` check first. Say in the docs what is checked and what is not. Not checked: a real 429 or 5xx, and an edit run with real tools in 2026.12.10.
@@ -21,7 +22,7 @@ Milestone: M4. Spec: `../../../docs/spec/packages/agent-modules.md`. Read the sp
 
 ## Layout
 
-- `src/index.ts` (provider and exports), `src/runner.ts` (process and outcome), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/command.ts` (`agent` or `cursor-agent`), `src/check.ts` (`doctor`), `src/flags.ts` (free flag check of `doctor`), `src/untrusted.ts` (hook check of a review request), `src/shell.ts` (variables against the shell startup files of the user, AC-1303.6), `src/config.ts`
+- `src/index.ts` (provider and exports), `src/runner.ts` (process and outcome), `src/args.ts` (pure argument builder), `src/stream.ts` (pure line parser), `src/outcome.ts` (pure outcome rules), `src/command.ts` (`agent` or `cursor-agent`), `src/check.ts` (`doctor`), `src/flags.ts` (free flag check of `doctor`), `src/untrusted.ts` (hook check of a review request), `src/shell.ts` (variables against the shell startup files of the user, AC-1303.6), `src/isolation.ts` (folders and variables of a run, AC-1303.23), `src/config.ts`
 - `test/fixtures/<cli version>/` (real recordings and one hand-written folder, D-26), `test/helpers/` (fake CLI binary, real `exec`), `test/real-runs.test.ts` (the real stderr texts of 2026-12-12)
 
 ## Check commands

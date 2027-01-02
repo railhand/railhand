@@ -199,14 +199,12 @@ The packs that come with `railhand` have no preset file today. A company can shi
 
 The config never holds a secret. A key that ends with `Env` holds the name of an environment variable, for example `tokenEnv: RAILHAND_GITHUB_TOKEN`. The name must be upper case letters, digits and `_`. A key that ends with `Keychain` names an entry of the system keychain. The keychain is not supported on Windows.
 
-If you paste a real token in an `Env` key, the start stops. The message names the key and never prints the value.
-
-`config show` prints only the names of variables, so its output is safe to share.
+If you paste a real token in an `Env` key, the start stops. The message names the key and never prints the value. `config show` prints only the names of variables, so its output is safe to share.
 
 The sandbox builds the environment of an agent process from a list. The agent gets only these values:
 
 - the basic names such as `PATH`, `HOME`, `TEMP` and `LANG`
-- the variable that `claudeCode.authEnv` or `pi.authEnv` names
+- the variable that `claudeCode.authEnv`, `cursorCli.authEnv` or `pi.authEnv` names
 - the variables that `agent.buildCredentials` names, for example a token of a package registry
 - the `env` of the repository profile, without names that look like a secret
 
@@ -292,6 +290,7 @@ All clones of the orchestrator live in one root. It is `<first root>/railhand-ch
 | `agent.model` | empty | The model of every role that has none. Empty means the default of the agent module. |
 | `agent.effort` | empty | The effort of every role that has none. Empty or `default` passes nothing. |
 | `agent.buildCredentials` | `[]` | Names of variables that agent runs and profile commands may see. |
+| `agent.loadUserSettings` | `false` | Agent runs load your own settings, plugins, skills and MCP servers. Read [Your own agent settings](agent-settings.md) first. |
 | `prompts` | block | The prompts. |
 | `prompts.pack` | `@railhand/prompts` | The prompt pack. |
 | `prompts.overrideDir` | not set | A folder with prompt files that replace the pack. |

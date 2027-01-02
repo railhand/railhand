@@ -90,6 +90,15 @@ function printNotifiers(options: DoctorOptions, io: CommandIo): void {
   if (ids.length === 0) io.out('warning: No notifier except console is on. Nobody is told about a question, a spec to review or a blocked story. Name one in modules.notifiers.');
 }
 
+/** Says if agent runs load the settings of the user, and names the risk when they do (AC-606.18). */
+function printUserSettings(options: DoctorOptions, io: CommandIo): void {
+  if (!options.prepared.loaded.config.agent.loadUserSettings) {
+    io.out('User settings of agent runs: agent.loadUserSettings is false. A warning of the agent module above names what it cannot keep away');
+    return;
+  }
+  io.out('warning: agent.loadUserSettings is true. Agent runs load your own settings, plugins, skills and MCP servers, so a run can use your tools and read your data. A review request stays isolated.');
+}
+
 /** Prints the result of each module check with its warnings. */
 function printModuleChecks(options: DoctorOptions, io: CommandIo): void {
   io.out('Module checks:');
@@ -153,8 +162,8 @@ function printWebLogin(options: DoctorOptions, io: CommandIo): boolean {
 
 /**
  * `railhand doctor` (AC-212.2): the same as `plugin list`, the `zod` version of each plugin, the
- * result of each module check, the model and the effort of each role, the notifiers that are on, the source of the git
- * author, start errors, and the versions of `git` and `gitleaks`.
+ * result of each module check, the model and the effort of each role, the use of the user settings (AC-606.18), the
+ * notifiers that are on, the source of the git author, start errors, and the versions of `git` and `gitleaks`.
  * Exit code 1 when `gitleaks` or `git` is missing, `gitleaks` is older than 8.19, a check or start rule fails, or the login
  * method of the web page is missing.
  */
@@ -171,6 +180,7 @@ export async function doctorCommand(options: DoctorOptions, io: CommandIo): Prom
   const localFailed = printLocalModel(options, io);
   const adapters = options.modules.live.flatMap((module) => module.instance.adapters);
   await printRoles({ config: options.prepared.loaded.config, registry, adapters, localModel: options.localModel }, io);
+  printUserSettings(options, io);
   printNotifiers(options, io);
   await printGitAuthor(options, io);
   const problems = [...options.startErrors, ...(options.localModel?.errors ?? []), ...options.modules.errors.filter((error) => !options.modules.checks.some((check) => check.packageName === error.package))];

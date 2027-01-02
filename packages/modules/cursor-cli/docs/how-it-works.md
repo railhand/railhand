@@ -61,7 +61,36 @@ The method `run(input, signal)` calls the program with this argument list. The p
 | `cursorCli.extraArgs` | at the end, when the config sets it |
 
 The CLI accepts all these flags (checked with `agent` 2026.12.10). An unknown option gives exit code 1.
-The module starts the process with the checkout as the working folder. It sends the content of `prompt.md` on standard input. It gives the process only the environment that the engine built, with two variables of [Limits and safety](#limits-and-safety) added. It passes `timeoutMs` and `stallMs` to the `exec` helper of the engine, and that helper stops the process when a limit is reached. The module has no timer of its own.
+The module starts the process with the checkout as the working folder. It sends the content of `prompt.md` on standard input. It gives the process the environment that the engine built, with the variables of [Isolation of a run](#isolation-of-a-run). It passes `timeoutMs` and `stallMs` to the `exec` helper of the engine, and that helper stops the process when a limit is reached. The module has no timer of its own.
+
+### Isolation of a run
+
+The Cursor CLI has no flag that turns your own settings off. It finds them below your home folder. Your login is part of that folder too, and on macOS part of the keychain. The module never links, copies or reads the keychain or a login file, and it never calls `security`. So how far a run is isolated depends on the login (AC-1303.23, D-143). The folder of a run is below `<workDir>/modules/cursor-cli/runs/`, and the module removes it after the run.
+
+| What | With `cursorCli.authEnv` (API key) | With your stored login (default) |
+|---|---|---|
+| Your settings and permission rules of the CLI, your approvals of MCP servers | not loaded | not loaded |
+| MCP servers of the checkout | no approval, so none starts | no approval, so none starts |
+| Your rules, skills, agents, hooks and MCP servers (`~/.cursor`, `~/.claude`, `~/.agents` and others) | not loaded | **loaded**. Your MCP servers start without a question |
+| Your installed plugins, and a plugin that `.claude` of the checkout turns on with `enabledPlugins` | not loaded | **loaded** |
+| The marketplace plugins of your Cursor account | blocked, `.cursor/plugins` of the run is an empty file | **loaded** |
+
+With `cursorCli.authEnv` the home folder of the CLI is a new folder (on Windows also `USERPROFILE`). The module passes the key as `CURSOR_API_KEY` and sets `AGENT_CLI_CREDENTIAL_STORE=file`, so the CLI keeps the login of the run in that folder and not in the keychain. The files `.zshenv` and `.bashrc` of the folder give a command of the agent your `HOME` again, so a build finds its own settings.
+
+With your stored login the home folder stays. The module sets `CURSOR_CONFIG_DIR` and `CURSOR_DATA_DIR` to new empty folders. `railhand doctor` warns about what still loads.
+
+What reaches a run in both cases:
+
+- **Rule files of folders above the checkout.** The CLI reads `.cursor/rules`, `AGENTS.md` and `CLAUDE.md` of every folder above its working folder, and no setting stops this. With a checkout below your home folder, this includes `~/.cursor/rules` and the rule files of your home folder. To avoid it, set `workDir` and `repositories.roots` to folders outside your home folder.
+- **Settings on the server.** Rules and hooks that your Cursor account or your team keeps on the server still apply.
+
+Other effects:
+
+- Your default model of the CLI does not apply. Set `agent.model`.
+- With an API key, the CLI can start a tool with `npx` (seen: a TypeScript language server). It then does not read your `~/.npmrc` and is downloaded again in each run.
+- With an API key on Windows, a PowerShell command of the agent sees the private profile folder. A build that reads a file of your profile, for example `.npmrc`, then needs `agent.buildCredentials` or the `env` of the repository profile.
+
+With [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md) the run keeps your home folder and your CLI settings, and only the variables against your shell startup files are set. A review request is always isolated as far as this table says.
 
 ### Read the stream
 
@@ -110,13 +139,14 @@ The check of `railhand doctor` runs `--version` with the same rules as above. It
 
 ## Files and data
 
-The module writes one file. It reads the prompt and, for a review request, the settings files of the checkout. It keeps no data of its own and writes nothing to `dataDir`.
+The module writes `agent.log` and the folder of the run. It reads the prompt and, for a review request, the settings files of the checkout. It keeps no data between runs.
 
 | Path | Written by | What it is |
 |---|---|---|
 | `<run directory>/prompt.md` | Engine | The prompt, with the list of skills. The module reads it and sends it unchanged. |
 | `<run directory>/agent.log` | Module | Each line that the CLI wrote to standard output and standard error. |
 | `<run directory>/result.json` | The agent | The answer of the agent. The engine reads and checks it. The module does not touch it. |
+| `<workDir>/modules/cursor-cli/runs/<id>/` | Module | The settings and data folder, or the private home, of one run. It is removed after the run. When the orchestrator is killed, it stays until the same unit runs again. |
 | `<checkout>/.claude/settings.json`, `settings.local.json` | The repository | Read only for a review request, to find hooks. |
 
 The run directory of a story is below `<workDir>/stories/<KEY>/logs/agents/`. The default `workDir` is `~/.railhand/work`. See the [troubleshooting page of the guide](../../../core-engine/docs/guide/troubleshooting.md#where-are-the-logs).
@@ -131,8 +161,8 @@ The module creates `agent.log` empty at the start of a run. It appends each line
 - **No questions.** With `--force` the CLI asks nothing in headless mode. The module never answers a question and has no outcome `waiting-for-input`. A hanging CLI ends as `stalled`.
 - **No retry in the module.** An error of kind `transient` is retried by the engine and the Team Lead, by their rules. An error of kind `permanent` needs your action. See [Troubleshooting](troubleshooting.md#common-problems).
 - **A config can add arguments.** `cursorCli.extraArgs` is added without a check. A wrong argument can weaken these rules. The patterns of the config only add error texts.
-- **No secret.** The module reads no `process.env` and stores no login. The CLI gets only the environment of the engine, without names that look like secrets.
-- **No shell startup files.** Before its first command, the CLI starts your shell once as an interactive login shell and gives its variables, functions and aliases to each command of the agent. So the module sets `ZDOTDIR=/dev/null`, and `zsh` reads no startup file of your user. It also sets `CURSOR_LOGIN_SHELL=0`, because a login shell of macOS or Debian changes `PATH`, and the real `git` then comes before the wrapper of railhand (AC-1303.6). When `zsh` is not installed, the CLI uses `bash`, which still reads `~/.bashrc`. These facts come from the code of the CLI 2026.12.14 and from runs of `zsh`. The CLI was not run.
+- **Secrets.** The module reads no `process.env` and stores no login of yours. The CLI gets only the environment of the engine, without names that look like secrets.
+- **No shell startup files.** Before its first command, the CLI starts your shell once as an interactive login shell and gives its variables, functions and aliases to each command of the agent. So the module sets `ZDOTDIR=/dev/null` (with an API key the private home of the run), and `zsh` reads no startup file of your user. It also sets `CURSOR_LOGIN_SHELL=0`, because a login shell of macOS or Debian changes `PATH`, and the real `git` then comes before the wrapper of railhand (AC-1303.6). When `zsh` is not installed, the CLI uses `bash`, which reads your `~/.bashrc` (with an API key the `.bashrc` of the private home). These facts come from the code of the CLI 2026.12.14 and from runs of `zsh` and `bash`.
 - **No shell.** The module starts the program with an argument list and never builds a command text.
 - **Skills.** The CLI has no skills folder. The engine lists the skills in `prompt.md`.
 - **Review requests.** For a review request, the engine sets `untrustedCheckout`. The CLI runs the hooks of the checkout as shell commands, so the module refuses a checkout with hooks before any process starts. The [README](../README.md#review-requests-and-hooks) has the exact rule and the way out. No option of the Cursor CLI is known that ignores the rules of the workspace, so the CLI can still load rules from the checkout of the pull request. This is a residual risk (D-56). The module `claude-code` does better here. See the [README of claude-code](../../claude-code/README.md).
@@ -140,7 +170,7 @@ The module creates `agent.log` empty at the start of a run. It appends each line
 
 ### What was checked
 
-The Cursor CLI changes often, so this list is honest about the sources of each fact. The newest recording was made on 2026-12-12.
+The Cursor CLI changes often, so this list is honest about the sources of each fact. The newest recording was made on 2026-12-12. A part of the isolation was checked on 2027-01-02.
 
 | Source | Facts |
 |---|---|
@@ -148,7 +178,8 @@ The Cursor CLI changes often, so this list is honest about the sources of each f
 | Recorded output of the real CLI 2026.12.10-878bda3 (one small run with the cheapest model, in `test/fixtures/2026.12.10-878bda3/`) | A good run with exit code 0 and a final `result` event with `is_error` false. The version text. |
 | The real stderr of the same CLI (in `test/real-runs.test.ts`) | A wrong `--api-key` and a wrong `--model` give exit code 1 and the texts above. An unknown option gives exit code 1. The program starts with an empty environment. |
 | Fixtures written by hand from the public docs (`test/fixtures/2025.10.02-handwritten/`) | The error texts for a status 503 and a stream without a `result` event. The CLI was never seen to print them. |
-| Not checked with a real CLI | a rate limit text, a network error text, a real 429 or 5xx answer, an edit run with real tools in 2026.12.10, a `.cmd` file on Windows, newer CLI versions and the loading of rules during a review request. |
+| Runs of the real CLI 2026.12.29 on macOS with a small model and marker settings in a test home (2027-01-02) | With new `CURSOR_CONFIG_DIR` and `CURSOR_DATA_DIR` only, the CLI loads skills of `~/.cursor`, `~/.claude` and `~/.agents`, a plugin of the user, a plugin that the checkout turns on, a user hook, and it starts a user MCP server without a question. With another home folder none of these load, a shell command gets the home of the user from `.zshenv`, and an MCP server of the checkout does not start. Rule files above the working folder still load. |
+| Not checked with a real CLI | a rate limit text, a network error text, a real 429 or 5xx answer, an edit run with real tools in 2026.12.10, a `.cmd` file on Windows, a run with `cursorCli.authEnv` and an API key, the file store of `AGENT_CLI_CREDENTIAL_STORE`, the isolation on Linux and Windows and the loading of rules during a review request. |
 
 A test never starts the real CLI. The tests use a fake program that prints the fixture lines.
 

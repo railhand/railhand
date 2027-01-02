@@ -17,7 +17,13 @@ export interface PiArgsConfig {
   hasSkills?: boolean;
 }
 
-const ISOLATION = ['--mode', 'json', '-p', '--no-session', '--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-themes', '--no-context-files', '--no-approve'];
+/** The flags that keep the resources of the user away. A run with `agent.loadUserSettings` has none of them (AC-1311.23). */
+const NO_USER_RESOURCES = ['--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates'];
+
+/** The flags of every call. `--no-context-files` and `--no-approve` keep the files of the checkout away (D-91). */
+function baseArgs(input: AgentRunInput): string[] {
+  return ['--mode', 'json', '-p', '--no-session', ...(input.loadUserSettings === true ? [] : NO_USER_RESOURCES), '--no-themes', '--no-context-files', '--no-approve'];
+}
 
 /** The folder where the module keeps the `models.json` and the settings of a run. */
 export function agentDirOf(runDir: string): string {
@@ -68,7 +74,7 @@ function agentFolderArgs(input: AgentRunInput, config: PiArgsConfig): string[] {
  */
 export function buildArgs(input: AgentRunInput, config: PiArgsConfig, platform: NodeJS.Platform): string[] {
   return [
-    ...ISOLATION,
+    ...baseArgs(input),
     '--tools', toolsFor(input.toolProfile, config, platform).join(','),
     ...(config.hasSkills === true ? ['--skill', `${stripSlash(input.runDir)}/skills`] : []),
     ...agentFolderArgs(input, config),

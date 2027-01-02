@@ -12,9 +12,13 @@ async function unknownFlags(ctx: Pick<ModuleContext, 'exec'>, command: string, b
   }
 }
 
-/** The checks of `doctor` (AC-1307.6 and A-04). It writes nothing and starts no model run. */
-export async function checkCursorCli(ctx: Pick<ModuleContext, 'exec'>, block: CursorCliBlock): Promise<CheckResult> {
+/** What `doctor` says while the runs use the stored login, which keeps the home folder of the user (AC-1303.23). */
+const STORED_LOGIN = 'The runs use your stored login of Cursor, so they also load your own rules, skills, hooks, plugins and MCP servers. Set cursorCli.authEnv to a variable with a Cursor API key, then each run has a private home folder';
+
+/** The checks of `doctor` (AC-1303.23, AC-1307.6 and A-04). It writes nothing and starts no model run. */
+export async function checkCursorCli(ctx: Pick<ModuleContext, 'exec' | 'secrets'>, block: CursorCliBlock): Promise<CheckResult> {
   const problems: string[] = [];
+  if (block.authEnv !== undefined && (await ctx.secrets.get(block.authEnv)) === undefined) problems.push(`the environment variable ${block.authEnv} is empty or not set`);
   let version = 'unknown';
   let used = block.command;
   try {
@@ -28,6 +32,8 @@ export async function checkCursorCli(ctx: Pick<ModuleContext, 'exec'>, block: Cu
   }
   const ok = problems.length === 0;
   const message = ok ? `Cursor CLI ${version} is ready (program ${used}). Log in with "${used} login" if a run reports a login problem` : problems.join('. ');
+  const warnings = ok && block.authEnv === undefined ? [STORED_LOGIN] : [];
   const unknown = ok ? await unknownFlags(ctx, used, block) : [];
-  return { ok, message, ...(unknown.length === 0 ? {} : { warnings: [`This Cursor CLI does not list the flag ${unknown.join(', ')} in its help. A run may fail. Update railhand, or remove the flag from cursorCli.extraArgs`] }) };
+  if (unknown.length > 0) warnings.push(`This Cursor CLI does not list the flag ${unknown.join(', ')} in its help. A run may fail. Update railhand, or remove the flag from cursorCli.extraArgs`);
+  return { ok, message, ...(warnings.length === 0 ? {} : { warnings }) };
 }

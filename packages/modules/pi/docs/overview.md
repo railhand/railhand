@@ -4,7 +4,7 @@ The module `pi` lets `railhand` run its coding tasks with the open source agent 
 
 ## What it does
 
-The module `pi` is an agent module. It starts the program `pi` as a subprocess for each task and reads its JSON events. It tells the engine if the run completed, failed, crashed, stalled or ran out of time. It isolates each run: `pi` loads no extension, no MCP server, no skill of your user, no file of the checkout and no project setting.
+The module `pi` is an agent module. It starts the program `pi` as a subprocess for each task and reads its JSON events. It tells the engine if the run completed, failed, crashed, stalled or ran out of time. It isolates each run: `pi` loads no extension, no MCP server and no skill of your user. It loads no file of the checkout and no project setting. [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md) lets it load the ones of your user.
 
 With the core block `localModel`, the module points `pi` at a local inference server, for example a Splash server on your computer. Then a run sends no code to the cloud and has no cost. See [Run railhand with a local model](../../../core-engine/docs/guide/local-model.md).
 

@@ -151,6 +151,7 @@ The guide has one page for each task. Start with the [guide index](docs/guide/RE
 | [docs/guide/concepts.md](docs/guide/concepts.md) | Story, part, port and module |
 | [docs/guide/getting-started-local.md](docs/guide/getting-started-local.md) | From a clean computer to a first story |
 | [docs/guide/configuration.md](docs/guide/configuration.md) | Config sources, keys and tokens |
+| [docs/guide/agent-settings.md](docs/guide/agent-settings.md) | What agent runs load of your own settings, and the risk of `agent.loadUserSettings` |
 | [docs/guide/run-modes.md](docs/guide/run-modes.md) | Local, GitHub Actions and service mode |
 | [docs/guide/processing-workflow.md](docs/guide/processing-workflow.md) | The states of a story, the gates and where a person acts |
 | [docs/guide/customize-workflow.md](docs/guide/customize-workflow.md) | Change the workflow, from a setting to the code |
@@ -237,6 +238,7 @@ The core keys are in `src/config/core-schema.ts` (one `zod` schema, the type `Co
 | `repositories.roots`, `pullDefaultBranch`, `catalog`, `cacheMaxMb` | `[]` (the first entry holds `railhand-checkouts/`, the root of all orchestrator clones), `true`, `{}`, 5000 |
 | `agent.maxTurns`, `maxCostUsd`, `timeoutMinutes`, `stallMinutes` | 80, 10, 90, 10 |
 | `agent.buildCredentials` | `[]` (names of environment variables, or Gradle property names `ORG_GRADLE_PROJECT_<name>` in any case, see "Approved profile and recorded knowledge") |
+| `agent.loadUserSettings` | `false` (agent runs do not load the settings of the user, D-143, see [Your own agent settings](docs/guide/agent-settings.md)) |
 | `prompts.pack` | `@railhand/prompts` |
 | `review.minSeverity`, `review.maxComments` | `MEDIUM`, 20 |
 | `workDir` | `~/.railhand/work` |

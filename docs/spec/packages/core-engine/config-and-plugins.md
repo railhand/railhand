@@ -226,6 +226,7 @@ The core side of the page "Settings" (D-64 to D-80). The contract is in [core-ap
 | `agent.maxTurns`, `agent.maxCostUsd`, `agent.timeoutMinutes`, `agent.stallMinutes` | 80, 10, 90, 10 |
 | `agent.model`, `agent.effort` | `""`, `""`. The model and the effort of every role that has none of its own (AC-604.4, AC-604.5). The word `default` or an empty text passes nothing |
 | `agent.buildCredentials` | list of environment variable names (or Gradle property names `ORG_GRADLE_PROJECT_<name>` in any case, AC-203.1), `[]`. The agent runs, the gates and the profile commands of the knowledge step get these variables (D-38) |
+| `agent.loadUserSettings` | `false`. Agent runs load the settings, plugins, skills and MCP servers of the user (AC-606.15, D-143). A review request stays isolated (AC-606.16) |
 | `prompts.pack`, `prompts.overrideDir`, `skills.overrideDir` | `@railhand/prompts`, optional, optional |
 | `roles.<role id>.model`, `roles.<role id>.effort`, `roles.<role id>.skills` | `""`, `""`, `[]`. Role IDs come from the registry. An empty `model` or `effort` asks the next level, the word `default` passes nothing and stops the search (AC-604.4, AC-604.5) |
 | `review.minSeverity`, `review.maxComments` | `MEDIUM`, 20 |
@@ -472,6 +473,8 @@ localModel:
 | TC-286 | AC-212.3 | `web.auth: oidc` with a login module that makes no adapter without its block: without the block, with the block, with a block that `create` refuses. And `web.auth: none`, `web: {}` and no `web` block | `doctor` | exit 1 and the `Web page problem:` line that names the block. No line and exit 0 with the block and without a login method. Only the failed module check for the refused block |
 | TC-287 | AC-212.4 | a pack with three roles, `agent.model` and `agent.effort`, `roles.<id>` with a level and with `default`, an agent module with and without the `model` capability and effort levels, and `localModel.roles` with a server that answers and one that does not | `doctor` | the values in the order of D-63, `default` where nothing is passed, the served model or `unknown` for a local role |
 | TC-288 | AC-205.1, AC-205.3, AC-205.4 | `extends` with `base.yml`, `./base.yml` and a path with `..`, a child with the empty map `catalog: {}`, and two content packs with the preset ID `team` | load | the path starts at the folder of the file, the empty map replaces the map of the parent, and the preset of the first pack by package name wins |
+| TC-289 | AC-606.15, D-143 | no key, `agent.loadUserSettings: true` in the file, `RAILHAND__AGENT__LOAD_USER_SETTINGS=true` and a value that is no boolean | load | `false`, `true`, `true`, and an error that names `agent.loadUserSettings` |
+| TC-290 | AC-606.18, D-143 | a config without `agent.loadUserSettings` and one with `true` | `doctor` | the line that says that the key is `false`, or the warning line with the risk |
 
 ## 5. Traceability
 

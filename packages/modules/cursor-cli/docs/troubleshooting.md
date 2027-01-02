@@ -66,6 +66,8 @@ A message of a failed run is in the log `agent.log` of the run directory. See [F
 | A bad pattern | `cursorCli.authPatterns[0]: Must be a regular expression` | A pattern is not a valid regular expression, or it has more than 200 characters. | Fix the text. Escape a special mark such as `(` with a backslash. |
 | A variable has no effect | `No config key matches this variable` | The name has a wrong spelling. | Use `RAILHAND__CURSOR_CLI__COMMAND`. See [Configuration](configuration.md#environment-variables-and-secrets). |
 | A variable or alias of your shell is missing | A command of the agent does not find a tool or a value that works in your terminal | The commands of the agent do not get your shell startup files, on purpose (AC-1303.6). | Add the variable to the `env` of the repository profile, or its name to `agent.buildCredentials` when it is a secret. |
+| The doctor warns about the stored login | `warning: The runs use your stored login of Cursor, so they also load ...` | The home folder of the CLI stays with a stored login, so your rules, skills, hooks, plugins and MCP servers load (AC-1303.23). | Set `cursorCli.authEnv` to a variable with a Cursor API key. Or remove what a run must not use from your Cursor settings. |
+| The API key is missing | `cursorCli.authEnv names <name>, but this variable is empty or not set` | The variable is not exported in the shell that runs `railhand`. | Export the variable, or remove `cursorCli.authEnv`. |
 
 The texts of the wrong key and the wrong model are the real stderr of the CLI 2026.12.10, recorded on 2026-12-12. A real 429 or 5xx answer was not seen, so a rate limit text comes from a hand-written file. The CLI updates itself often, so a text can change. Use the pattern keys then.
 

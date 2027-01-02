@@ -71,6 +71,11 @@ export async function sandboxEnv(services: RunServices, spec: RunSpec): Promise<
   return wrapperEnv(env, await services.wrapperDir(), platform);
 }
 
+/** `loadUserSettings` of the config. A run on the code of another person is always isolated (AC-606.16). */
+function userSettings(services: RunServices, spec: RunSpec): Pick<AgentRunInput, 'loadUserSettings'> {
+  return services.deps.config.agent.loadUserSettings && spec.untrustedCheckout !== true ? { loadUserSettings: true } : {};
+}
+
 function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun, env: Record<string, string>, alive: Required<Pick<AgentRunInput, 'onOutput' | 'onToolState'>>): AgentRunInput {
   const model = modelOf(services, spec);
   const effort = effortOf(services, spec);
@@ -80,6 +85,7 @@ function agentInput(services: RunServices, spec: RunSpec, prepared: PreparedRun,
     runDir: spec.runDir,
     cwd: spec.checkout ?? spec.runDir,
     ...(spec.untrustedCheckout === true ? { untrustedCheckout: true } : {}),
+    ...userSettings(services, spec),
     promptFile: prepared.promptFile,
     toolProfile: spec.profile,
     ...(model === undefined ? {} : { model }),

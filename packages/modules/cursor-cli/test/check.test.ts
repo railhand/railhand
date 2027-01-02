@@ -5,23 +5,28 @@ import provider from '../src/index.ts';
 import { FIXTURES } from './helpers/fake-cursor.ts';
 import { makeContext, setupRun } from './helpers/setup.ts';
 
+/** The warning of a config without `cursorCli.authEnv` (AC-1303.23). */
+const STORED_LOGIN = /^The runs use your stored login of Cursor/;
+
 async function check(t: Parameters<typeof setupRun>[0], config: Record<string, unknown>, setup: Parameters<typeof setupRun>[1] = {}): ReturnType<typeof provider.check> {
   const prepared = await setupRun(t, setup);
   const parsed = provider.configSchema.parse({ cursorCli: { command: prepared.fake.command, ...config } });
   return provider.check(await provider.create(parsed, prepared.ctx));
 }
 
-test('TC-1311 a version passes without warnings', async (t) => {
+test('TC-1311 a version passes with the warning of the stored login only', async (t) => {
   const result = await check(t, {});
   assert.equal(result.ok, true);
-  assert.equal(result.warnings, undefined);
+  assert.equal(result.warnings?.length, 1);
+  assert.match(result.warnings[0] ?? '', STORED_LOGIN);
   assert.match(result.message, /2025\.10\.02-handwritten/);
 });
 
-test('TC-1311 a new version gives no warning (owner decision of 2026-11-24)', async (t) => {
+test('TC-1311 a new version gives no version warning (owner decision of 2026-11-24)', async (t) => {
   const result = await check(t, {}, { fake: { version: '2030.01.01-abc' } });
   assert.equal(result.ok, true);
-  assert.equal(result.warnings, undefined);
+  assert.equal(result.warnings?.length, 1);
+  assert.match(result.warnings[0] ?? '', STORED_LOGIN);
   assert.match(result.message, /2030\.01\.01-abc/);
 });
 
@@ -63,13 +68,14 @@ test('TC-1311 an instance of another module has no check', async () => {
 test('TC-1316 a flag that the help of the CLI does not list is a warning', async (t) => {
   const result = await check(t, { extraArgs: ['--brand-new'] }, { fake: { helpWithout: ['--model'], version: '2030.01.01-abc' } });
   assert.equal(result.ok, true);
-  assert.equal(result.warnings?.length, 1);
-  assert.match(result.warnings[0] ?? '', /--model, --brand-new/);
+  assert.equal(result.warnings?.length, 2);
+  assert.match(result.warnings[1] ?? '', /--model, --brand-new/);
 });
 
-test('TC-1316 a CLI that lists every flag gives no warning', async (t) => {
+test('TC-1316 a CLI that lists every flag gives no flag warning', async (t) => {
   const result = await check(t, {});
-  assert.equal(result.warnings, undefined);
+  assert.equal(result.warnings?.length, 1);
+  assert.match(result.warnings[0] ?? '', STORED_LOGIN);
 });
 
 test('TC-1316 a missing program gives the problem and no flag warning', async () => {
