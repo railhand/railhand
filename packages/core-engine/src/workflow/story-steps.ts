@@ -10,21 +10,23 @@ import { block } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 
 /**
- * The block of a story whose `spec.json` cannot be read. The rules of the states read the spec and would act as if the story has
- * none. The reason has no path, because it goes to the tracker and the notifiers.
+ * The block of a story with a state file that cannot be read. The rules of the states read these files and would act as if the
+ * story has none of them. The reason has no path, because it goes to the tracker and the notifiers.
  */
-function brokenSpecBlock(ctx: StepContext): Action[] | undefined {
+function brokenFilesBlock(ctx: StepContext): Action[] | undefined {
   const idle = ['BLOCKED', 'CANCELLED', 'DONE'].includes(ctx.record.state);
-  if (ctx.obs.brokenSpec === undefined || idle) return undefined;
-  return block(ctx, 'The file spec/spec.json of the story cannot be read. Repair the file, then resume.');
+  const names = ctx.obs.brokenFiles?.map((file) => file.name) ?? [];
+  if (names.length === 0 || idle) return undefined;
+  const files = names.length === 1 ? 'file' : 'files';
+  return block(ctx, `The ${files} ${names.join(', ')} of the story cannot be read. Repair the ${files}, then resume.`);
 }
 
 /**
  * The rule of the story state (workflow section 2). One function for each group of states.
- * `cancel`, `resume` and `needs-refinement` come first (FR-317, FR-318), then a broken `spec.json`. `BLOCKED`, `CANCELLED` and `DONE` give no other action here.
+ * `cancel`, `resume` and `needs-refinement` come first (FR-317, FR-318), then a broken state file. `BLOCKED`, `CANCELLED` and `DONE` give no other action here.
  */
 export function decideStory(ctx: StepContext): Action[] {
-  const first = decideControl(ctx) ?? brokenSpecBlock(ctx);
+  const first = decideControl(ctx) ?? brokenFilesBlock(ctx);
   if (first !== undefined) return first;
   const { state } = ctx.record;
   switch (state) {

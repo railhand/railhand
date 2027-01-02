@@ -102,6 +102,15 @@ A waiting story is not always a problem. Check the cause in this order:
 
 Follow [Getting started in local mode](getting-started-local.md#run-your-first-story) for the full local story flow and [Monitor the story](getting-started-local.md#monitor-the-story) for the locations of `BOARD.md` and `ATTENTION.md`. See [Answer questions](getting-started-local.md#answer-questions) and [Approve the specification](getting-started-local.md#approve-the-specification) for those steps.
 
+### A broken file of a story
+
+The story is `BLOCKED` and the report says that a file of the story cannot be read. The file is damaged, for example after a full disk or an edit by hand. The report names the file inside `<workDir>/stories/<key>/`.
+
+1. Repair the file, for example from a backup.
+2. Run `railhand resume <key>`.
+
+To stop the story, run `railhand cancel <key>`. It works without a repair.
+
 ### The lock file
 
 Only one process can use a work folder. The file `<workDir>/.lock` holds the process ID. A second `serve` or `run-once` stops with exit code 1 and the message that names the process. Stop that process, or use another `workDir`. When the process is gone, the next start removes the lock by itself and records a process crash.

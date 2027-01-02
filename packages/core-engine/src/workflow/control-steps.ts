@@ -55,7 +55,8 @@ function cancel(ctx: StepContext): Action[] {
 function resume(ctx: StepContext): Action[] {
   const { record, cfg } = ctx;
   const allowed = (issueKey: string): boolean => mayResume(record, issueKey, ctx.obs.signals);
-  const blocked = record.parts.filter((part) => part.state === 'BLOCKED' && allowed(subTaskKeyOf(record.key, part)));
+  // A part with a broken `delivery.json` stays blocked, because its `update-delivery` would fail. A resume after the repair takes it.
+  const blocked = record.parts.filter((part) => part.state === 'BLOCKED' && ctx.obs.parts?.[part.number]?.brokenDelivery !== true && allowed(subTaskKeyOf(record.key, part)));
   const actions: Action[] = blocked.flatMap((part) => forPart(part.number, resumePart(partContext(ctx, part))));
   if (record.state === 'BLOCKED' && allowed(record.key)) {
     const counters = {

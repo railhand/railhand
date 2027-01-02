@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { OrchError } from '@railhand/core-api';
 import { buildStartRequest } from '@railhand/core-testkit';
 import { runOnce } from '../../src/serve/run-once.ts';
@@ -157,4 +159,19 @@ test('TC-855 run-once runs the cleanup once after the units, not in a dry run an
   };
   assert.equal(await runOnce(options), 130);
   assert.equal(cleanups, 1);
+});
+
+test('TC-2017 run-once blocks a story with a broken state file, runs the other story and ends with code 0', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(readyRecord('ANALYZING', { key: 'TASK-0001' }));
+  await h.addStory(readyRecord('ANALYZING', { key: 'TASK-0002' }));
+  const dir = join(h.paths.storyDir('TASK-0001'), 'outcomes');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, '000001-broken.json'), '{"id":');
+  prepareUnits(h, 1);
+  const options = deps(h, { failOnBroken: true });
+  assert.equal(await runOnce(options), 0);
+  assert.equal((await h.state.load('TASK-0001'))?.state, 'BLOCKED');
+  assert.equal((await h.state.load('TASK-0002'))?.state, 'NEEDS_REFINEMENT');
+  assert.deepEqual(options.io.errors, []);
 });

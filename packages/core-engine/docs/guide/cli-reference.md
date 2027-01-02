@@ -81,6 +81,8 @@ railhand run-once --fresh-work-dir --mode github-actions
 
 `run-once` exits with code 1 when it cannot read the saved state of a story, for example because `state.json` is broken. It still handles the other stories. The error output names each such story. A failed action and an error that can pass later do not change the exit code. `--list-due` does not check this. It leaves such a story out of the list and exits with code 0.
 
+Other broken files of a story are different. `run-once` [blocks such a story](troubleshooting.md#a-broken-file-of-a-story) and does not change the exit code for it.
+
 When another process already holds the lock, `serve` and `run-once` print the process ID and exit with code 1.
 
 ### Start and control a story
