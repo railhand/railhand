@@ -108,7 +108,7 @@ The engine can stop at any line, so each step must be safe to run again.
 
 ## Parts and delivery
 
-A part has its own sub-task folder with `plan.md`, `tasks.json` and `delivery.json`. The part rules start coding only when the first plan of every part has passed, every blocking part is `DONE` and a slot of `limits.maxParallelParts` is free.
+A part has its own sub-task folder with `plan.md`, `tasks.json` and `delivery.json`. The part rules start coding only when the first plan of every part has passed, every blocking part is `DONE` and a slot of `limits.maxParallelParts` is free. A `BLOCKED` part holds no slot. A `resume` takes the slot back even when none is free, and then the Team Lead limits the parts whose units run.
 
 The checkout of a part is always a new full clone from the clone URL of the code host. The branch is `ai/<sub-task key>-<slug>`. `PartPolicy` in `part-helpers.ts` says what a part may do for its kind of story, for example whether it owns the pull request and whether it runs Gate 6.
 

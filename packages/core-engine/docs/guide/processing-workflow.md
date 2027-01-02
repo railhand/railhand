@@ -108,6 +108,7 @@ The state `REBASING` is not in the figure. The part goes there when the default 
 You can add commits to the branch of the pull request. Railhand takes them before it works on the part again, and it never removes a commit that it did not create. When your commits and its own commits cannot be joined by a fast forward, the part becomes `BLOCKED` and the message says what to do.
 
 - A part starts coding only when the first plan of every part has passed and every part that blocks it is `DONE`.
+- At most `limits.maxParallelParts` parts of a story work at the same time. A `BLOCKED` part does not count, so a part that does not depend on it can go on while it waits for you. When you `resume` it and all places are in use, agents still work on at most that number of parts at a time, so one part waits. No new part starts until a place is free. A story can have more open branches and pull requests than the limit.
 - A part opens a draft pull request. It never merges it.
 - When the part has a bot reviewer (`codeHosts.botReviewer: copilot`), the orchestrator answers the bot comments. After `limits.maxFixRounds` rounds it goes on to `HUMAN_REVIEW` and lists the open comments in the pull request. When a comment needs a decision of a person, the part is `BLOCKED` instead. Decide, then `resume` the part.
 - When you change a part of the spec and approve it again, that part goes back to `PLANNING`.

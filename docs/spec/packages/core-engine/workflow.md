@@ -156,9 +156,11 @@ General rules: a story that is not `DONE` or `CANCELLED` can go to `CANCELLED` w
 - AC-309.5 WHEN the code check or the plan review fails THE orchestrator SHALL run `fix-plan`, at most `limits.maxFixRounds` times, and then THE part SHALL become `BLOCKED`.
 
 #### FR-310 Implement
-- AC-310.1 THE orchestrator SHALL start coding a part only WHEN the first plan of every part has passed and every blocking part is `DONE`, and at most `limits.maxParallelParts` parts of the story are past `PLANNED` and before `HUMAN_REVIEW`.
+- AC-310.1 THE orchestrator SHALL start coding a part only WHEN the first plan of every part has passed and every blocking part is `DONE`, and at most `limits.maxParallelParts` parts of the story are then past `PLANNED` and before `HUMAN_REVIEW`, without the `BLOCKED` parts (AC-310.4).
 - AC-310.2 WHEN a part starts coding THE orchestrator SHALL create its checkout (FR-803) on a new branch `ai/<sub-task key>-<slug>` in lower case from the current default branch, or from the pushed branch WHEN the part has a pull request already, and run `implement-part`.
 - AC-310.3 WHEN the result of `implement-part`, `fix-gate` or `fix-findings` has `planProblem` THE orchestrator SHALL report a failure of kind `agent` to the Team Lead and keep the part in its state until the Team Lead decides (AC-704.3).
+- AC-310.4 A `BLOCKED` part SHALL NOT count for `limits.maxParallelParts`, so a part that does not depend on it can start while it waits for a person (D-157). It starts no unit, so it takes no slot of `limits.maxParallelRuns`. A unit of the part that still runs holds its slots until it ends.
+- AC-310.5 WHEN a `resume` puts a part back to work and other parts use all slots THE part SHALL return to its state before (AC-318.2), and the other parts SHALL go on. More than `limits.maxParallelParts` parts can then be past `PLANNED` and before `HUMAN_REVIEW`. THE Team Lead SHALL still run units of at most `limits.maxParallelParts` parts of the story at a time, and no new part SHALL start coding until fewer parts than the limit count. A resumed part SHALL take its slot before a new part starts in the same tick.
 
 #### FR-311 Gates and fix loop
 - AC-311.1 WHEN coding ends THE orchestrator SHALL run Gates 2 to 5 with `fastTest`, then Gates 2 to 5 again with `fullCheck` (FR-401), commit without a push, and run Gate 6 (not for a `pr-fix` story, AC-321.5). WHEN a gate is `FAILED` or a finding is `CRITICAL` or `HIGH` it SHALL run `fix-gate` or `fix-findings`, then the gates again.
@@ -332,6 +334,8 @@ Tests of `decide` use a record and an observation from the helpers in `test/buil
 | TC-319 | AC-309.2, AC-309.5 | tasks with a cycle, and a part with `REQ-003` not in any task. A plan that fails the check, also at the fix round limit | `checkPlan`, `decide` | two findings `HIGH`. A `fix-plan` round, and at the limit `BLOCKED` |
 | TC-320 | AC-309.1, AC-309.3, AC-309.4 | plan passes the code check, `review-plan` has one `HIGH` finding, then none | decide | `fix-plan`, then `attach` of three files with `-v2` and `PLANNED` |
 | TC-321 | AC-310.1 | parts 1 and 2 `PLANNED`, part 2 blocked by 1, `maxParallelParts: 1` | decide | only part 1 gets `create-checkout` |
+| TC-384 | AC-310.1, AC-310.4 | `maxParallelParts: 1`, part 1 `BLOCKED` in `CODING` or `PR_REVIEW`, part 2 blocked by 1, parts 3 and 4 `PLANNED`. A unit of the blocked part that still runs, then ended | `decide`, `decideLead` | only part 3 starts. The unit of another part waits while the unit of the blocked part runs, then it starts |
+| TC-385 | AC-310.5 | `maxParallelParts: 1`, a `resume` of a blocked part while a slot is free and a part is `PLANNED`, and while another part is in `CODING` | `decide`, `decideLead` | the resumed part returns to its state before and no new part starts. A part blocked in `PLANNING` takes no slot. The Team Lead runs the units of one part at a time, also with free run slots, and the lower part number goes first |
 | TC-322 | AC-310.2, AC-310.3 | `implement-part` returns `planProblem` | decide | `report-failure` kind `agent`, part stays `CODING` |
 | TC-323 | AC-311.1, AC-311.2 | Gate 3 fails in 3 rounds | decide | `fix-gate` 3 times, then `BLOCKED` |
 | TC-324 | AC-312.1, AC-312.2 | gates passed, an open PR exists for the branch | executor | `commit-push`, `updatePullRequest` called, `openDraftPullRequest` not called |
@@ -400,6 +404,7 @@ Tests of `decide` use a record and an observation from the helpers in `test/buil
 | FR-302 to FR-306 | TC-303 to TC-313, TC-341, TC-342, TC-345, TC-351, TC-352, TC-353, TC-368, TC-371, TC-372, TC-2010 | T-06 |
 | FR-303, FR-814 | TC-2316 to TC-2319 | T-79 |
 | FR-307 to FR-315 | TC-314 to TC-332, TC-343, TC-354 (T-69), TC-356 (T-73), TC-361 (T-78), TC-362 (T-81), TC-367 (T-07), TC-884 (T-07), TC-2012 (T-07) | T-07, T-69, T-73, T-78, T-81 |
+| FR-310 | TC-384, TC-385 (D-157) | T-07 |
 | FR-313 | TC-378 (D-154) | T-07 |
 | FR-316 to FR-319 | TC-315, TC-333 to TC-336, TC-350, TC-355 (T-71), TC-359 (T-78), TC-363 (T-82), TC-364, TC-365, TC-369, TC-370 (T-07), TC-885, TC-886 (T-07) | T-07, T-71, T-78, T-82 |
 | FR-318 | TC-379, TC-380 (D-155) | T-07 |

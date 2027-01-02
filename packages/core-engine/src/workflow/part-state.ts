@@ -10,5 +10,5 @@ export function isActivePart(part: PartRecord): boolean {
   return part.removed !== true && part.state !== 'CANCELLED';
 }
 
-/** Part states that are past `PLANNED` and before `HUMAN_REVIEW`: they hold a slot of `limits.maxParallelParts` (AC-310.1). */
+/** Part states that are past `PLANNED` and before `HUMAN_REVIEW`: they hold a slot of `limits.maxParallelParts` (AC-310.1). `BLOCKED` is not one of them (AC-310.4). */
 export const RUNNING_PART_STATES: readonly PartState[] = ['CODING', 'GATES', 'AI_REVIEW', 'FIXING', 'PR_REVIEW', 'REBASING'];

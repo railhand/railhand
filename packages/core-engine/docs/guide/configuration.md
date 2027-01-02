@@ -328,7 +328,7 @@ All clones of the orchestrator live in one root. It is `<first root>/railhand-ch
 | `limits` | block | The limits of a story. |
 | `limits.maxFixRounds` | `3` | Fix rounds of a part before it is blocked. |
 | `limits.maxRefinementRounds` | `5` | Rounds of questions about a story. |
-| `limits.maxParallelParts` | `1` | Parts of one story that work at the same time. |
+| `limits.maxParallelParts` | `1` | Parts of one story that work at the same time. A `BLOCKED` part does not count. |
 | `limits.maxParallelRuns` | `1` | Agent runs at the same time. |
 | `limits.maxRestarts` | `3` | How often a unit may be cut off by a restart before it is blocked. |
 | `limits.maxStoryCostUsd` | `50` | The most cost of a story. The story is blocked before it goes over. |
