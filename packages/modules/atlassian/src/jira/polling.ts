@@ -1,8 +1,9 @@
 import type { StartRequest } from '@railhand/core-api';
+import { markFinished } from './labels.ts';
 import { isMine } from './ownership.ts';
-import { readTracked, skipBadProperty } from './properties.ts';
+import { isFinished, readTracked, skipBadProperty, type TrackedProperty } from './properties.ts';
 import { kindOfType, readFields } from './read.ts';
-import { labelJql, pollJql, searchAll } from './search.ts';
+import { labelJql, pageLimitError, pollJql, searchAll, searchPages } from './search.ts';
 import type { JiraSession } from './session.ts';
 import type { JiraIssue, JiraUser } from './types.ts';
 
@@ -79,6 +80,15 @@ async function isMyStory(session: JiraSession, me: string, storyKey: string, iss
 }
 
 /**
+ * Changes the label of a finished story that still has it (AC-1802.7): an earlier version finished it, the edit at its end did not
+ * work, or a person added the label again. In `local` mode only the account of the record writes to the issue.
+ */
+async function markLeftover(session: JiraSession, me: string | undefined, key: string, property: TrackedProperty): Promise<void> {
+  if (property.kind !== 'story' || !isFinished(property.record)) return;
+  if (me === undefined || property.owner === me) await markFinished(session, key);
+}
+
+/**
  * One poll (AC-1801.2, AC-1801.3): one query for the changed issues, then only the small property of each.
  * A sub-task gives the key of its story. In `local` mode only the stories of `isMine` stay.
  * The full issue and its comments are read later by `readIssue`, only for the keys that this returns.
@@ -88,14 +98,15 @@ export async function listChanged(session: JiraSession, sinceIso: string | undef
     throw session.ctx.error('permanent', `The time of the last poll is not a valid date: ${sinceIso}`, { sinceIso });
   }
   const zone = sinceIso === undefined ? undefined : (await session.myself()).timeZone;
-  // A cut result would lose changes, because the caller moves the poll time on. So the page limit is an error here.
-  const issues = await searchAll(session, pollJql(session.jira.label, sinceIso, zone), ['updated', 'assignee'], true);
+  const jql = pollJql(session.jira.label, sinceIso, zone);
+  const { issues, cut } = await searchPages(session, jql, ['updated', 'assignee']);
   const me = await session.localAccountId();
   const keys = new Set<string>();
   for (const issue of issues) {
     try {
       const property = await readTracked(session, issue.key);
       if (property === undefined) continue;
+      await markLeftover(session, me, issue.key, property);
       const storyKey = property.kind === 'part' ? property.storyKey : issue.key;
       if (keys.has(storyKey)) continue;
       if (me !== undefined && !(await isMyStory(session, me, storyKey, property.kind === 'part' ? undefined : issue))) continue;
@@ -104,5 +115,8 @@ export async function listChanged(session: JiraSession, sinceIso: string | undef
       skipBadProperty(session, error);
     }
   }
+  // A cut result would lose changes, because the caller moves the poll time on. So the page limit is an error here. It comes
+  // after the loop, so the finished stories of the read pages have left the search and the next poll reads less (AC-1802.9).
+  if (cut) throw pageLimitError(session, jql);
   return [...keys];
 }

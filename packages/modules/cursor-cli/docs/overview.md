@@ -4,11 +4,11 @@ The module `cursor-cli` lets `railhand` run its coding tasks with the Cursor com
 
 ## What it does
 
-The module `cursor-cli` is an agent module. It starts the Cursor CLI (the program `agent`, or the older name `cursor-agent`) as a subprocess for each task and reads its output. It tells the engine if the run completed, failed, crashed, stalled or ran out of time. It works in `local` mode only and uses your own Cursor login. It cannot limit the tools of the agent, because it starts the CLI with `--force`, so the engine guards read-only runs. It does not start a review request whose checkout has hooks, because the CLI would run them. See [Review requests and hooks](../README.md#review-requests-and-hooks).
+The module `cursor-cli` is an agent module. It starts the Cursor CLI (the program `agent`, or the older name `cursor-agent`) as a subprocess for each task and reads its output. It tells the engine if the run completed, failed, crashed, stalled or ran out of time. It works in `local` mode only and uses your own Cursor login, or an API key of `cursorCli.authEnv`. With your stored login a run still loads your own rules, skills, plugins, hooks and MCP servers, see [Isolation of a run](how-it-works.md#isolation-of-a-run). It cannot limit the tools of the agent, because it starts the CLI with `--force`, so the engine guards read-only runs. It does not start a review request whose checkout has hooks, because the CLI would run them. See [Review requests and hooks](../README.md#review-requests-and-hooks).
 
 ## Ports and modes
 
-The module has one small config block, `cursorCli`, with four optional keys. It needs no secret. It gives the engine one adapter for the port `AgentRunner`.
+The module has one small config block, `cursorCli`, with five optional keys. It needs no secret by default. It gives the engine one adapter for the port `AgentRunner`.
 
 | Item | Value |
 |---|---|
@@ -67,7 +67,7 @@ Before you start, you need these things:
 
 - Node.js 24.12 or newer for the `railhand` command.
 - The Cursor CLI on your `PATH`, as the program `agent` or `cursor-agent`. It is not part of this repository. Install it as Cursor describes.
-- A Cursor account and one login with `agent login`. The module stores no login and reads no secret.
+- A Cursor account and one login with `agent login`, or a Cursor API key in the variable of `cursorCli.authEnv`. The module stores no login.
 - The mode `local`.
 - A test repository for your first run.
 

@@ -29,9 +29,9 @@ export function isTrackedAction(action: Action): boolean {
   return !isUnitStart(action) && action.kind !== 'lead' && action.kind !== 'report-failure' && action.kind !== 'accept-start';
 }
 
-/** The part of an action, when it belongs to one. */
+/** The part that an action writes to, else the part whose rule gave it (`partKey`, for example a notification or a dependency). */
 export function partOf(action: Action): number | undefined {
-  return 'part' in action && typeof action.part === 'number' ? action.part : undefined;
+  return 'part' in action && typeof action.part === 'number' ? action.part : action.partKey;
 }
 
 /** The unit ID without the try number, for example `TASK-0001-01:commit-push`. */

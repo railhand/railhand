@@ -69,7 +69,7 @@ The module also uses these keys of the core. They are not keys of the module, an
 |---|---|---|
 | `modules.agent` | yes | Write `copilot-cli` to select the module. |
 | `agent.timeoutMinutes` | yes | The most minutes of one run. The default is 90. The module gives it to `ctx.exec`, which stops the process. |
-| `agent.stallMinutes` | yes | The minutes without output after which a run is stopped. The default is 10. |
+| `agent.stallMinutes` | yes | The minutes without output after which a run is stopped. The default is 10. The time does not count while a tool of the agent runs. |
 | `agent.model` | yes | The default model. It becomes the flag `--model`. Empty means that no flag is passed. |
 | `agent.effort` | yes | The default effort. It becomes the flag `--reasoning-effort`. Empty or `default` means that no flag is passed. |
 | `roles.<role id>.model` | yes | The model of one role. It wins over `agent.model`. |
@@ -130,7 +130,7 @@ The paths above are only examples. The command `railhand config show` prints eac
 
 The module needs no secret and has no key for a secret. The program `copilot` uses the login that you made with `copilot login`.
 
-Each run has its own config folder, so your settings in `~/.copilot` do not reach the run (see [Isolation of a run](how-it-works.md#isolation-of-a-run)). The module copies only these keys into it:
+By default each run has its own config folder, so your settings in `~/.copilot` do not reach the run (see [Isolation of a run](how-it-works.md#isolation-of-a-run)). To load them, set [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md). Else the module copies only these keys into it:
 
 | File | Keys | Why |
 |---|---|---|

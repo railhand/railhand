@@ -82,3 +82,39 @@ test('TC-1308 the recorded streams of CLI 1.0.115 give session, turns, premium r
   assert.equal(empty.resultExitCode, 1);
   assert.equal(empty.error, undefined);
 });
+
+/** The values of `toolRunning()` while the lines arrive, without repeats. */
+function toolStates(input: readonly string[]): boolean[] {
+  const parser = new StreamParser();
+  const states = [parser.toolRunning()];
+  for (const line of input) {
+    parser.push(line);
+    if (states.at(-1) !== parser.toolRunning()) states.push(parser.toolRunning());
+  }
+  return states;
+}
+
+const event = (type: string, data: Record<string, unknown>): string => JSON.stringify({ type, data });
+const began = (id: string): string => event('tool.execution_start', { toolCallId: id, toolName: 'bash' });
+const ended = (id: string): string => event('tool.execution_complete', { toolCallId: id, success: true });
+
+test('TC-1375 a tool of a recorded run counts as running from tool.execution_start to tool.execution_complete', () => {
+  assert.deepEqual(toolStates(lines('edit-run.jsonl')), [false, true, false]);
+  assert.deepEqual(toolStates(lines('success.jsonl')), [false, true, false, true, false]);
+  // Two parallel calls of a recorded run: both start before the first one ends.
+  assert.deepEqual(toolStates(lines('../1.0.115/edit-run.jsonl')), [false, true, false, true, false]);
+});
+
+test('TC-1376 parallel calls and calls of a subagent count until the last one ended', () => {
+  assert.deepEqual(toolStates([began('task'), began('inner'), ended('inner'), ended('unknown'), ended('task')]), [false, true, false]);
+});
+
+test('TC-1377 a call without an end event ends with the result event', () => {
+  assert.deepEqual(toolStates([began('a'), JSON.stringify({ type: 'result', exitCode: 0 })]), [false, true, false]);
+});
+
+test('TC-1378 no tool counts as running while a permission request has no answer', () => {
+  const ask = event('permission.requested', { requestId: 'p1', permissionRequest: { kind: 'shell' } });
+  const answer = event('permission.completed', { requestId: 'p1', result: { kind: 'approved' } });
+  assert.deepEqual(toolStates([began('a'), ask, answer, ended('a')]), [false, true, false, true, false]);
+});

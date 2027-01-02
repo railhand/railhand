@@ -209,3 +209,12 @@ test('testModuleContext fs.writeFileAtomic takes writes to one file at the same 
   assert.match(await readFile(file, 'utf8'), /^write \d+$/);
   assert.deepEqual(await readdir(join(ctx.dataDir, 'cache')), ['token.json']);
 });
+
+test('TC-1229 the test context gives the text of a 403 answer in the error, as the core does', async (t) => {
+  const server = await startFakeHttp([{ method: 'GET', path: '/forbidden', status: 403, body: `secondary rate limit for abc ${'x'.repeat(600)}` }], t);
+  const ctx = await testModuleContext({ secrets: { TOKEN: 'abc' } });
+  await assert.rejects(ctx.http.text(`${server.url}/forbidden`), (error: unknown) => {
+    const text = isOrchError(error) ? error.details?.responseText : undefined;
+    return typeof text === 'string' && text.startsWith('secondary rate limit for *** x') && text.length === 500;
+  });
+});

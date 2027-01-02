@@ -123,7 +123,7 @@ A module imports only the types of `core-api`. It never imports another module o
 | `repositories.roots` | A list of local clone folders | The story folder or `workDir` |
 | `markdown.dir` | The human-readable story files, boards and question rounds | `workDir` or `repositories.roots` |
 | `repositories.catalog` | An optional map from a short name to `<code-host-id>:<owner>/<repo>` | A required field or a folder list |
-| `codeHosts[].orgs` | An optional list with default `[]` that limits code search with token authentication | A repository allowlist or a permission grant |
+| `codeHosts[].orgs` | An optional list with default `[]` of owners. It limits code search and the URLs that the code host reads | A permission grant |
 | story `repository` field | The target repository in the YAML front matter | Body text or a folder or file URL |
 
 `workDir` is private orchestrator state. It holds the lock file `.lock`, stories, logs, run history, knowledge and module data. `repositories.roots` is a list of local clone folders. The first root holds short-lived agent checkouts at `<first-root>/railhand-checkouts/<sub-task-key>/`. With no roots, these checkouts are under `<workDir>/checkouts/`.
@@ -144,7 +144,7 @@ repositories:
 markdown: { dir: ~/railhand }
 ```
 
-The story `repository` front matter field accepts a catalog short name such as `demo`. It also accepts `<code-host-id>:<owner>/<repo>` such as `public:railhand/railhand`. A repository-root URL such as `https://github.com/railhand/railhand` works without a catalog entry.
+The story `repository` front matter field accepts a catalog short name such as `demo`. It also accepts `<code-host-id>:<owner>/<repo>` such as `public:railhand/railhand`. A repository-root URL such as `https://github.com/railhand/railhand` works without a catalog entry, when the code host reads this owner.
 
 ```markdown
 ---
@@ -157,7 +157,36 @@ repository: https://github.com/railhand/railhand
 
 The URL must be the URL of the repository root, not a folder or file inside the repository. A URL written only in the body text is not the `repository` field.
 
-`codeHosts[].orgs` is optional and defaults to `[]`. With token authentication it limits code search to those organizations. It is not a repository allowlist and does not grant or remove token permissions. An explicit target repository URL still works with empty `orgs`. With empty `orgs`, `railhand` skips code search and logs the warning `searchCode needs codeHosts[].orgs. No search was made.`. For GitHub App authentication, `orgs` finds the installation.
+`codeHosts[].orgs` is optional and defaults to `[]`. With names, the code host reads repository and pull request URLs of these owners only, and code search is limited to these organizations. It does not grant or remove token permissions. The form `<code-host-id>:<owner>/<repo>` can name any owner. With empty `orgs`, the code host reads the URL of every owner, and `railhand` skips code search and logs the warning `searchCode needs codeHosts[].orgs. No search was made.`. For GitHub App authentication, the first name in `orgs` finds the installation. See [Owners and URLs](../../../modules/github/docs/configuration.md#owners-and-urls).
+
+## Related repositories
+
+A related repository is a repository that a story needs to read, for example a library that the target repository uses. The agents that write the spec and the plan, and the agents that implement the parts, get its folder. They also get its README and its list of files. The review agents do not get these. A related repository is context only. The agents are told not to change it.
+
+There are three ways to name related repositories.
+
+- **In the config.** Put the folders with your clones into `repositories.roots`. `railhand` finds a repository there by its folder name or by the URL of `origin`, when the requirements of a story name it. It does not search the parent folder of the target repository.
+- **A link in the story.** Write the web address of the repository into the description of the story, for example `https://github.yourcompany.example/yourcompany/lib`. The host must be one of `codeHosts`. When its `orgs` has names, the owner must be one of them. `railhand` makes a shallow clone for this story in `<clone root>/.related/<story key>/` and deletes it when the story is done or cancelled. A link to an issue, a pull request or a file is not a repository link.
+- **A local folder in the story.** Write a line `Related repositories:` with folders, or a list under a heading `Related repositories`. This works only in the `local` mode. A folder can be one repository or a folder that holds repositories.
+
+```text
+Add the field `color` to the order. The change needs the new version of our client library.
+
+Related repositories: ~/projects/client-library, ~/projects/shared
+```
+
+A local repository that is not on the default branch (`main` or `master`) is used as it is. `railhand` does not fetch, pull or switch it. So you can change a library on a branch, publish a local `SNAPSHOT` version and then run a story of a service that uses it. A repository that the story names by its folder is always used as it is.
+
+Only the description of a story counts. Comments and attachments name no repository. A story can name at most 5 folders and 5 links.
+
+### Safety
+
+- A folder of a story must be an absolute path that holds a git repository. A network path is not opened.
+- The file system root, the home folder, a folder above the home folder and a folder inside `workDir` are not opened.
+- The agent can read every file of a related repository, also the files that git ignores, such as `.env` files. Name only folders whose content may go into a spec.
+- With the `atlassian` tracker, other people can write the description of a story, also in the `local` mode. Read the description before you start such a story.
+- A repository link is read with the token of the code host. In `service` and `github-actions` mode, everybody who can write a story can make `railhand` read each repository that this token can read. Give the token only the access that you need.
+- An agent that implements a part has full file access on your computer. `railhand` cannot stop it from writing into your related folder. It blocks `git commit` and `git push`, and it writes a warning and the event `related-repository-changed` to the run log when the folder is different after a run.
 
 ## Words used in these docs
 

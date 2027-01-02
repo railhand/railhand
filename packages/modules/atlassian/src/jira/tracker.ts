@@ -19,11 +19,18 @@ import { setBlockedBy } from './links.ts';
 import { postMessage, postQuestions, readAnswers } from './messages.ts';
 import { findStarts, listChanged } from './polling.ts';
 import { PROPERTY, readTracked, writeProperty, type StoryProperty } from './properties.ts';
-import { readIssue } from './read.ts';
+import { readFields, readIssue } from './read.ts';
 import type { JiraSession } from './session.ts';
 import { readSignals, setStatus } from './status.ts';
 import { closeSubTask, upsertSubTask } from './subtasks.ts';
 import { issuePath } from './types.ts';
+
+/** The searches leave out sub-tasks (AC-1802.8), so a sub-task that starts as a story would never be worked on. */
+async function refuseSubTask(session: JiraSession, key: string): Promise<void> {
+  const issue = await readFields(session, key, 'issuetype');
+  if (issue.fields.issuetype?.subtask !== true) return;
+  throw session.ctx.error('permanent', `${key} is a sub-task, so it cannot be started as a story. Start its parent story.`, { key });
+}
 
 /** The `IssueTracker` of Jira Cloud (adapter `jira`). Each method is in its own file and uses the shared session. */
 export class JiraTracker implements IssueTracker {
@@ -40,10 +47,11 @@ export class JiraTracker implements IssueTracker {
   /**
    * Writes the issue property with the owner. From now on the issue is a tracked story and no longer a start.
    * An explicit start sets the flag `added` (AC-1801.31) and adds the label, because every poll searches by the label.
-   * A story that has a record keeps it: only the flag changes.
+   * A story that has a record keeps it: only the flag changes. An explicit start of a sub-task is refused.
    */
   async acceptStart(req: StartRequest): Promise<string> {
     const key = req.key ?? req.ref;
+    if (req.explicit === true) await refuseSubTask(this.session, key);
     const current = await readTracked(this.session, key);
     const story = current?.kind === 'story' ? current : undefined;
     const added = req.explicit === true || story?.added === true;

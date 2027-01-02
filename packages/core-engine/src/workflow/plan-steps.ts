@@ -4,7 +4,7 @@ import type { Action } from './actions.ts';
 import { buildDependencies } from './dependencies.ts';
 import type { PlanTasks } from './dependencies.ts';
 import { partMarker, planPassedMarker } from './ids.ts';
-import { blockPart, lastOf, partUnit, pendingPartIds, setPart } from './part-helpers.ts';
+import { blockPartAtRoundLimit, lastOf, partUnit, pendingPartIds, setPart } from './part-helpers.ts';
 import type { PartContext } from './part-helpers.ts';
 import { isActivePart } from './part-state.ts';
 import { checkPlan } from './plan-check.ts';
@@ -33,7 +33,7 @@ function planTasksOf(pc: PartContext): PlanTasks[] {
 
 /** Another plan fix round, or `BLOCKED` at the limit of `limits.maxFixRounds`. The counter of the gate loop counts the plan fixes while the part plans. */
 function fixPlan(pc: PartContext, plan: Plan, findings: readonly Finding[], why: string): Action[] {
-  if (pc.part.counters.gateRounds >= pc.cfg.limits.maxFixRounds) return blockPart(pc, `The plan of part ${String(pc.part.number)} still has problems after ${String(pc.part.counters.gateRounds)} fix rounds: ${why}`);
+  if (pc.part.counters.gateRounds >= pc.cfg.limits.maxFixRounds) return blockPartAtRoundLimit(pc, pc.part.counters.gateRounds, `The plan of part ${String(pc.part.number)} still has problems after ${String(pc.part.counters.gateRounds)} fix rounds: ${why}`);
   const variables = { plan: plan.plan, tasks: JSON.stringify(plan.tasks, null, 2), findings: findingsText(findings) };
   const start = pc.part.state === 'PLANNING' ? [] : [setPart(pc, 'PLANNING', 'the plan needs a fix')];
   return [...start, partUnit(pc, FIX, { variables, partCounter: 'gateRounds' })];
@@ -67,8 +67,10 @@ function passed(pc: PartContext, plan: Plan): Action[] {
   const version = planVersionOf(pc);
   const key = partMarker(record.key, 'plan', part.number, version);
   const mine = graph.edges.filter((edge) => edge.to === part.number).map((edge) => edge.from);
+  // A planned part that gets a new link could start to code too early, so it stops when the link is not saved (AC-702.10).
+  const waiting = graph.edges.map((edge) => edge.to).filter((to) => to !== part.number && record.parts.some((other) => other.number === to && other.state === 'PLANNED'));
   return [
-    { kind: 'set-dependencies', storyKey: record.key, edges: graph.edges, idempotencyKey: `${key}:deps` },
+    { kind: 'set-dependencies', storyKey: record.key, edges: graph.edges, alsoStops: [...new Set(waiting)], idempotencyKey: `${key}:deps` },
     { kind: 'attach-plan', storyKey: record.key, part: part.number, version, idempotencyKey: `${key}:attach` },
     setPart(pc, 'PLANNED', 'plan passed', { handle: [...pendingPartIds(pc), planPassedMarker(record.key, part.number)], patch: { counters: { gateRounds: 0 }, planVersion: version, dependsOn: [...new Set([...part.dependsOn, ...mine])].sort((a, b) => a - b) } }),
   ];

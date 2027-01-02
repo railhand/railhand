@@ -3,7 +3,8 @@ import { PlanTaskSchema, parseRepoRef } from '@railhand/core-api';
 import type { CodeHost, IssueTracker, PartRecord, Signal, StoryRecord } from '@railhand/core-api';
 import { z } from 'zod';
 import { readDelivery } from '../actions/delivery.ts';
-import { readJsonFile } from '../actions/json-file.ts';
+import { readJsonFile, readOrBroken } from '../actions/json-file.ts';
+import type { BrokenFileError } from '../actions/json-file.ts';
 import { readOptional } from '../platform/files.ts';
 import type { WorkPaths } from '../work/layout.ts';
 import type { HostFacts, PartObservation } from '../workflow/part-types.ts';
@@ -45,25 +46,28 @@ async function prFacts(deps: PartObserveDeps, record: StoryRecord, part: PartRec
   return { pr, requiredChecks: info.requiredChecks, requireUpToDate: info.requireUpToDate, checks, checkLogs, threads, ...(botReview === undefined ? {} : { botReview }) };
 }
 
-/** The facts of every part of a story: plan files, delivery, signals of the sub-task and the pull request (workflow section 4.1). */
-export async function observeParts(deps: PartObserveDeps, record: StoryRecord): Promise<Record<number, PartObservation>> {
+/**
+ * The facts of every part of a story: plan files, delivery, signals of the sub-task and the pull request (workflow section 4.1).
+ * `broken` collects the broken `delivery.json` and `tasks.json` files (see `readOrBroken`).
+ */
+export async function observeParts(deps: PartObserveDeps, record: StoryRecord, broken?: BrokenFileError[]): Promise<Record<number, PartObservation>> {
   const result: Record<number, PartObservation> = {};
   const repo = record.repository === undefined ? undefined : parseRepoRef(record.repository);
   for (const part of record.parts) {
     const subTaskKey = subTaskKeyOf(record.key, part);
     const dir = deps.paths.subTaskDir(record.key, subTaskKey);
-    const delivery = await readDelivery(dir);
-    // A missing file gives no plan. A broken one is an error, so it is never taken for a part without a plan (D-49).
-    const tasks = await readJsonFile(join(dir, 'tasks.json'), z.array(PlanTaskSchema));
+    const delivery = await readOrBroken(readDelivery(dir), undefined, broken);
+    // A missing file gives no plan. A broken one is an error or goes into `broken`, so no rule takes it for a part without a plan (D-49).
+    const tasks = await readOrBroken(readJsonFile(join(dir, 'tasks.json'), z.array(PlanTaskSchema)), undefined, broken);
     const plan = await readOptional(join(dir, 'plan.md'));
     const tracked = part.subTaskKey === undefined ? [] : await deps.tracker.readSignals(subTaskKey, part.expected ?? { status: '', labels: [] }).catch(() => [] as Signal[]);
     result[part.number] = {
       number: part.number,
-      delivery,
+      ...(delivery === undefined ? { brokenDelivery: true } : { delivery }),
       signals: [...tracked, ...(deps.requestSignals?.(subTaskKey) ?? [])],
       host: repo === undefined ? NO_FACTS : deps.hostFacts(repo.hostId),
       ...(plan !== undefined && tasks !== undefined ? { plan: { plan, tasks } } : {}),
-      ...(await prFacts(deps, record, part, delivery.pushedAt)),
+      ...(await prFacts(deps, record, part, delivery?.pushedAt)),
     };
   }
   return result;

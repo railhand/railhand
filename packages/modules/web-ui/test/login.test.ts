@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { NoneAuthProvider } from '../src/auth-none.ts';
 import { BrokenFormAuth, BrokenRedirectAuth, FormAuth, LEAK_TEXT, RedirectAuth } from './fake-auth.ts';
 import { cookieOf, send, startHarness, type Answer, type Harness } from './helpers.ts';
 
@@ -121,9 +122,44 @@ test('TC-1732 the log path of a failure and the paths of notifications are sent 
     const failure = (await h.api('GET', '/api/failures/f-1')).json();
     assert.equal('logPath' in failure, mode === 'local');
     const notes = (await h.api('GET', '/api/status')).json().notifications as { where: string; title: string }[];
-    assert.deepEqual(notes.map((note) => note.title), ['T'], 'a notification for another person is not shown');
-    assert.equal(notes[0]?.where, mode === 'local' ? '/home/me/story.md' : '');
+    assert.deepEqual(notes.map((note) => note.title), mode === 'local' ? ['U', 'T'] : ['T'], 'in service mode a notification for another person is not shown');
+    assert.equal(notes.find((note) => note.title === 'T')?.where, mode === 'local' ? '/home/me/story.md' : '');
   }
+});
+
+/** One notification for each kind of recipient list: the local user, other people and nobody. */
+async function notifyEveryone(h: Harness): Promise<void> {
+  const url = 'https://github.yourcompany.example/o/r/pull/1';
+  const lists = {
+    own: [{ id: 'local', name: 'Local user' }],
+    anna: [{ id: 'jira-7', name: 'Anna Example', email: 'anna@yourcompany.example' }],
+    other: [{ id: 'jdoe', name: 'Local user', email: 'jdoe@yourcompany.example' }],
+    nobody: [],
+  };
+  for (const [title, recipients] of Object.entries(lists)) {
+    await h.notifier.notify({ kind: 'pr-ready', title, action: 'A', where: url, recipients });
+  }
+}
+
+async function shownNotifications(h: Harness): Promise<Record<string, unknown>[]> {
+  return (await h.api('GET', '/api/status')).json().notifications as Record<string, unknown>[];
+}
+
+test('TC-1735 AC-1703.10 local mode with the login none shows the notifications of everybody', async (t) => {
+  const h = await startHarness(t, { auth: new NoneAuthProvider() });
+  await notifyEveryone(h);
+  await h.login();
+  const notes = await shownNotifications(h);
+  assert.deepEqual(notes.map((note) => note.title), ['nobody', 'other', 'anna', 'own']);
+  assert.equal(notes.some((note) => 'recipients' in note), false, 'the page gets no addresses of other people');
+});
+
+test('TC-1736 AC-1703.10 local mode with a login method shows only the notifications for the user or for nobody', async (t) => {
+  const h = await startHarness(t, { auth: new FormAuth(), web: { auth: 'ldap' } });
+  await notifyEveryone(h);
+  const form = await send(h.port, { path: '/login', headers: { Host: h.host } });
+  h.cookie = cookieOf(await formLogin(h, cookieValue(form, 'aio_login'), 'username=anna&password=secret-pw'));
+  assert.deepEqual((await shownNotifications(h)).map((note) => note.title), ['nobody', 'anna']);
 });
 
 test('a login error that is not an OrchError is not shown to the user, but it is logged', async (t) => {

@@ -186,6 +186,8 @@ flowchart LR
 - **Untrusted input.** Text from trackers, attachments, PRs, logs and web pages is data (FR-2001).
 - **Profile commands** are approved by the owner before the first run (D-27, FR-512).
 - **Residual risk** (D-29): an agent with `Bash` can bypass the `git` wrapper by an absolute path. It has no credentials, so a push fails.
+- **No process isolation** (D-141): agents and repository commands run as the same user as `railhand`. Strict process isolation needs a container.
+- **Push and git state** (D-141): the push goes from a repository of the engine, and the git settings of a checkout are restored after each agent run and command.
 - **Plugins** run in the same process with the same rights. `railhand doctor` lists each plugin with the hash of its package.
 - **Web UI** rules are in [web-ui](packages/web-ui.md) and [auth-plugins](packages/auth-plugins.md).
 - **Module settings** need the role `admin`. A section is data with a strict schema and no code. A module changes only the blocks of its own `configKeys` that its section names. Only the core writes the config file, only in local mode, and only after a full config check (FR-214 to FR-216).

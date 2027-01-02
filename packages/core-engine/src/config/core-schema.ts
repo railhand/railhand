@@ -120,6 +120,11 @@ export const CoreConfigSchema = z.strictObject({
       effort: z.string().default(''),
       /** Names of environment variables with build credentials, for example a registry token. Agent runs and profile commands may see them (AC-606.1). */
       buildCredentials: z.array(BuildCredentialName).default([]),
+      /**
+       * Agent runs load the settings of the user: plugins, skills, MCP servers and so on (AC-606.15). Off by default, because
+       * a run can then use the tools of the user and read their data. It has no effect on a review request (AC-606.16).
+       */
+      loadUserSettings: z.boolean().default(false),
     })
     .prefault({}),
   prompts: z

@@ -108,9 +108,18 @@ The state `REBASING` is not in the figure. The part goes there when the default 
 You can add commits to the branch of the pull request. Railhand takes them before it works on the part again, and it never removes a commit that it did not create. When your commits and its own commits cannot be joined by a fast forward, the part becomes `BLOCKED` and the message says what to do.
 
 - A part starts coding only when the first plan of every part has passed and every part that blocks it is `DONE`.
+- At most `limits.maxParallelParts` parts of a story work at the same time. A `BLOCKED` part does not count, so a part that does not depend on it can go on while it waits for you. When you `resume` it and all places are in use, agents still work on at most that number of parts at a time, so one part waits. No new part starts until a place is free. A story can have more open branches and pull requests than the limit.
 - A part opens a draft pull request. It never merges it.
-- When the part has a bot reviewer (`codeHosts.botReviewer: copilot`), the orchestrator answers the bot comments. After `limits.maxFixRounds` rounds it goes on to `HUMAN_REVIEW` and lists the open comments in the pull request.
+- When the part has a bot reviewer (`codeHosts.botReviewer: copilot`), the orchestrator answers the bot comments. After `limits.maxFixRounds` rounds it goes on to `HUMAN_REVIEW` and lists the open comments in the pull request. When a comment needs a decision of a person, the part is `BLOCKED` instead. Decide, then `resume` the part.
 - When you change a part of the spec and approve it again, that part goes back to `PLANNING`.
+
+### What is hidden in a pull request
+
+An agent writes the title, the description, the replies and the review findings, and it can copy a secret from a log. So the orchestrator masks each of these texts before it sends it to the code host.
+
+- A secret and a token become `***`. The value after the word `Bearer` or `Basic` is hidden too, so "Basic authentication" becomes "Basic ***".
+- An email address becomes `j***@yourcompany.example`.
+- A reply to a review thread keeps an address that a person wrote in the same thread, for example `test@yourcompany.example`. A secret and a token stay hidden there too.
 
 ## Review requests
 
@@ -176,7 +185,7 @@ Legend: blue is a check of the orchestrator, pink is an agent run, teal is succe
 | 2 | After each code change | The format and lint commands of the repository profile. |
 | 3 | After each code change | Build and tests, the thresholds of the repository, the coverage of new code (`gates.newCodeCoverage`) and the CRAP score (`gates.maxCrap`). |
 | 4 | After each code change | The architecture command of the repository, if it has one. |
-| 5 | After gates 2 to 4 | Diff size (`gates.maxDiffLines`), blocked paths, deleted or weaker tests, a secret scan, and new dependencies and licenses. |
+| 5 | After gates 2 to 4 | Diff size (`gates.maxDiffLines`), blocked paths, deleted or weaker tests, a secret scan, new dependencies and licenses, and files that the plan does not list. It checks every file that goes into the commit, also a file that your build or tests write. |
 | 6 | After gates 2 to 5 pass | Two read-only AI reviews and the review checks of plugins. An AI review can only reject. |
 
 Each gate gives `PASSED`, `FAILED`, `NOT_VERIFIED` or `ERROR`. A gate is `NOT_VERIFIED` when the repository profile has no command for it. `ERROR` means that the tool itself failed. It goes to the Team Lead as a temporary error and never to a fix agent. The orchestrator never lowers a threshold, turns off a check or adds a tool to your repository.
@@ -202,7 +211,7 @@ The Team Lead does these jobs:
 | Spec review | Read the spec and set the decision `approved` or `changes-requested`. Write comments under `## Comments`. | `stories/<KEY>/spec-review.md` |
 | Pull request | Review the draft pull request, fix or comment, and merge it. | The code host |
 | `BLOCKED` | Read the block report and choose: resume, cancel or fix the cause. | See [Limits and BLOCKED](#limits-and-blocked) |
-| Cancel | Stop a story or a part. | `railhand cancel <key>` |
+| Cancel | Stop a story. One part cannot be cancelled. | `railhand cancel <story key>` |
 
 `railhand` never merges a pull request.
 
@@ -238,6 +247,8 @@ Every limit has a number in the config. When a limit is reached, the story or th
 | Cost of one agent run | `agent.maxCostUsd` | 10 |
 | Time of one agent run | `agent.timeoutMinutes` | 90 |
 
+When a loop used all its fix rounds or question rounds, the problem list also has a record of the type `limit`. The list is on the web page and in `railhand lead status`.
+
 The block report in the tracker and in the notification has five parts:
 
 1. The goal and the step.
@@ -260,6 +271,17 @@ railhand cancel PAY-123
 ```
 
 With the `markdown` tracker you can also write `request: resume` or `request: cancel` in the front matter of the story file. `resume` returns the story or the part to the state before `BLOCKED`.
+
+After a `resume` of a part, the agent that writes the code reads the text and the comments of the story again. So you can add a requirement to the story before you resume.
+
+### Files outside the plan
+
+Gate 5 fails when your build or your tests write files that git does not ignore. The block report names the files. To fix it:
+
+1. Add a requirement to the story, in its text or in a comment. For example: "Add the folder `out/` to `.gitignore`", or "The build removes `out/` at its end".
+2. Run `railhand resume PAY-123`.
+
+After that resume the part may also change `.gitignore` files and build or lock files such as `package.json`, even when its plan does not list them. A change in another file needs a change of the spec.
 
 ## Next steps
 

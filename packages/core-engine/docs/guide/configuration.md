@@ -199,18 +199,16 @@ The packs that come with `railhand` have no preset file today. A company can shi
 
 The config never holds a secret. A key that ends with `Env` holds the name of an environment variable, for example `tokenEnv: RAILHAND_GITHUB_TOKEN`. The name must be upper case letters, digits and `_`. A key that ends with `Keychain` names an entry of the system keychain. The keychain is not supported on Windows.
 
-If you paste a real token in an `Env` key, the start stops. The message names the key and never prints the value.
-
-`config show` prints only the names of variables, so its output is safe to share.
+If you paste a real token in an `Env` key, the start stops. The message names the key and never prints the value. `config show` prints only the names of variables, so its output is safe to share.
 
 The sandbox builds the environment of an agent process from a list. The agent gets only these values:
 
 - the basic names such as `PATH`, `HOME`, `TEMP` and `LANG`
-- the variable that `claudeCode.authEnv` or `pi.authEnv` names
+- the variable that `claudeCode.authEnv`, `cursorCli.authEnv` or `pi.authEnv` names
 - the variables that `agent.buildCredentials` names, for example a token of a package registry
 - the `env` of the repository profile, without names that look like a secret
 
-Every variable that starts with `RAILHAND_` stays out, so `RAILHAND_GITHUB_TOKEN` never reaches an agent. Every log line, notification and CLI output is masked before it is written.
+Every variable that starts with `RAILHAND_` stays out, so `RAILHAND_GITHUB_TOKEN` never reaches an agent. Every log line, notification and CLI output is masked before it is written. The mask also hides the values of the variables in `agent.buildCredentials`. The texts of pull requests are masked too, see [What is hidden in a pull request](processing-workflow.md#what-is-hidden-in-a-pull-request). Calls of `git` with the token use the proxy and certificate settings that your global git config had when `railhand` started. See [Git problems](troubleshooting.md#git-problems).
 
 ## Core keys
 
@@ -259,7 +257,7 @@ Durations are text such as `30m`, `12h` or `7d`.
 | `codeHosts.id` | required | A short name, used in repository references. |
 | `codeHosts.type` | required | The module ID of the code host, for example `github`. |
 | `codeHosts.apiUrl` | required | The API URL. It holds no user name and no password. |
-| `codeHosts.orgs` | `[]` | Optional list with default `[]`. With token authentication it limits code search to these organizations. It is not a repository allowlist and does not change token permissions. With an App login, the first organization finds the installation. |
+| `codeHosts.orgs` | `[]` | Optional list with default `[]` of owners. With names, the code host reads URLs of these owners only, and code search is limited to these organizations. It does not change token permissions. With an App login, the first name finds the installation. |
 | `codeHosts.botReviewer` | `none` | `copilot` asks the Copilot review bot, `none` does not. |
 | `codeHosts.reviewers` | `[]` | Reviewers to request. When empty, GitHub uses CODEOWNERS. |
 | `codeHosts.reviewerTeams` | `[]` | Teams to request. When empty, GitHub uses CODEOWNERS. |
@@ -274,12 +272,12 @@ Durations are text such as `30m`, `12h` or `7d`.
 | Key | Default | Meaning |
 |---|---|---|
 | `repositories` | block | Where the repositories are. |
-| `repositories.roots` | `[]` | Local clone folders. The first root holds short-lived checkouts at `<first-root>/railhand-checkouts/<sub-task-key>/`. With no roots, checkouts are under `<workDir>/checkouts/`. It is not the story folder or `workDir`. |
-| `repositories.pullDefaultBranch` | `true` | Run `git pull --ff-only` on a clean default branch of a local clone. |
+| `repositories.roots` | `[]` | Local clone folders. Related repositories are searched here, see [Related repositories](concepts.md#related-repositories). The first root holds short-lived checkouts at `<first-root>/railhand-checkouts/<sub-task-key>/`. With no roots, checkouts are under `<workDir>/checkouts/`. It is not the story folder or `workDir`. |
+| `repositories.pullDefaultBranch` | `true` | Run `git pull --ff-only` on a clean default branch of a local clone. A clone on another branch is never changed. |
 | `repositories.catalog` | `{}` | Optional map from a short name to `<code-host-id>:<owner>/<repo>`. It is not a required field or a folder list. |
 | `repositories.cacheMaxMb` | `5000` | The most MB that the folder `<clone root>/.clones/` keeps. |
 
-All clones of the orchestrator live in one root. It is `<first root>/railhand-checkouts/` when `repositories.roots` is not empty, else `<workDir>/checkouts/`. The root holds the part checkouts, the related clone cache in `.clones/` and the knowledge source clone in `.knowledge/<host>--<owner>--<name>/`. Use one root for one orchestrator process only. Two processes with the same `repositories.roots` are not supported. Older versions used `<workDir>/clones/` and `<workDir>/repos/<repository>/source/`. It also used `.knowledge/<repository name>/`. The new version does not read those folders. After you stop the old process, remove them by hand. A story in work needs no action: the knowledge source clone is made again when a later step needs it.
+All clones of the orchestrator live in one root. It is `<first root>/railhand-checkouts/` when `repositories.roots` is not empty, else `<workDir>/checkouts/`. The root holds the part checkouts, the related clone cache in `.clones/`, the clones of the repository links of each story in `.related/<story key>/` and the knowledge source clone in `.knowledge/<host>--<owner>--<name>/`. Use one root for one orchestrator process only. Two processes with the same `repositories.roots` are not supported. Older versions used `<workDir>/clones/` and `<workDir>/repos/<repository>/source/`. It also used `.knowledge/<repository name>/`. The new version does not read those folders. After you stop the old process, remove them by hand. A story in work needs no action: the knowledge source clone is made again when a later step needs it.
 ### Agent, prompts and roles
 
 | Key | Default | Meaning |
@@ -288,15 +286,16 @@ All clones of the orchestrator live in one root. It is `<first root>/railhand-ch
 | `agent.maxTurns` | `80` | The most turns of one run. |
 | `agent.maxCostUsd` | `10` | The most cost of one run in US dollars. |
 | `agent.timeoutMinutes` | `90` | The time limit of one run. |
-| `agent.stallMinutes` | `10` | A run that writes no output for this time is stopped. With `pi`, the time does not count while a tool runs. |
+| `agent.stallMinutes` | `10` | A run that writes no output for this time is stopped. The time does not count while a tool of the agent runs, for example a long build. `agent.timeoutMinutes` still applies then. |
 | `agent.model` | empty | The model of every role that has none. Empty means the default of the agent module. |
 | `agent.effort` | empty | The effort of every role that has none. Empty or `default` passes nothing. |
 | `agent.buildCredentials` | `[]` | Names of variables that agent runs and profile commands may see. |
+| `agent.loadUserSettings` | `false` | Agent runs load your own settings, plugins, skills and MCP servers. Read [Your own agent settings](agent-settings.md) first. |
 | `prompts` | block | The prompts. |
 | `prompts.pack` | `@railhand/prompts` | The prompt pack. |
-| `prompts.overrideDir` | not set | A folder with prompt files that replace the pack. |
+| `prompts.overrideDir` | not set | A folder with prompt files that replace the pack. A folder that does not exist stops the start. |
 | `skills` | block | The skills. |
-| `skills.overrideDir` | not set | A folder with skill files that replace the pack. |
+| `skills.overrideDir` | not set | A folder with skill files that replace the pack. A folder that does not exist stops the start. |
 | `roles` | `{}` | Settings for each role ID. `railhand doctor` prints the model and effort that each role gets, `default` for none. |
 | `roles.model` | empty | The model of one role. Empty asks the next level. `default` passes nothing. |
 | `roles.effort` | empty | The effort of one role. |
@@ -329,7 +328,7 @@ All clones of the orchestrator live in one root. It is `<first root>/railhand-ch
 | `limits` | block | The limits of a story. |
 | `limits.maxFixRounds` | `3` | Fix rounds of a part before it is blocked. |
 | `limits.maxRefinementRounds` | `5` | Rounds of questions about a story. |
-| `limits.maxParallelParts` | `1` | Parts of one story that work at the same time. |
+| `limits.maxParallelParts` | `1` | Parts of one story that work at the same time. A `BLOCKED` part does not count. |
 | `limits.maxParallelRuns` | `1` | Agent runs at the same time. |
 | `limits.maxRestarts` | `3` | How often a unit may be cut off by a restart before it is blocked. |
 | `limits.maxStoryCostUsd` | `50` | The most cost of a story. The story is blocked before it goes over. |

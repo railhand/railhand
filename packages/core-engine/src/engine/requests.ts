@@ -71,9 +71,22 @@ export async function isFile(path: string): Promise<boolean> {
   return stat(path).then((entry) => entry.isFile(), () => false);
 }
 
+/**
+ * The repository and the pull request that an issue names, for a start request that is made from the issue. Without them
+ * the first record of the story would lose what its story file says (AC-1102.49).
+ */
+export function storyTargets(issue: Issue): Pick<StartRequest, 'repository' | 'pullRequestUrl'> {
+  // The tracker gives the pull request of a story file as a link, for example a `pr-fix` story of `markdown`.
+  const pullRequestUrl = issue.links.find((link) => link.relation === 'pull request')?.url;
+  return {
+    ...(issue.repository === undefined ? {} : { repository: issue.repository }),
+    ...(pullRequestUrl === undefined ? {} : { pullRequestUrl }),
+  };
+}
+
 /** The start request of a key that a person names. Without an owner the reporter of the issue is the owner. */
 function startRequestOf(issue: Issue, owner: string | undefined): StartRequest {
-  return { ref: issue.key, key: issue.key, title: issue.title, kind: issue.kind, owner: owner ?? issue.reporter?.id ?? 'unknown', priority: issue.priority, explicit: true };
+  return { ref: issue.key, key: issue.key, title: issue.title, kind: issue.kind, owner: owner ?? issue.reporter?.id ?? 'unknown', priority: issue.priority, explicit: true, ...storyTargets(issue) };
 }
 
 /**
@@ -121,17 +134,24 @@ export async function reviewCommand(deps: RequestDeps, url: string | undefined):
   return `Review request saved: ${await deps.tracker.startReview(url)}`;
 }
 
+/** The refusal of a `cancel` that names a sub-task. No rule of a part reads `cancel`, so only a whole story can end (AC-318.4). */
+export function partCancelRefusal(subTaskKey: string, storyKey: string): string {
+  return `${subTaskKey} is a sub-task of the story ${storyKey}. Only a whole story can be cancelled, so give the key ${storyKey}`;
+}
+
 interface SignalTarget {
   record: StoryRecord;
   /** Set when the key names a sub-task of the story rather than the story itself. */
   partState?: string;
 }
 
-/** `resume <key>` and `cancel <key>`: the signal goes to the next tick. The key is a story key or a sub-task key. */
+/** `resume <key>` and `cancel <key>`: the signal goes to the next tick. The key of `resume` can also be a sub-task key. */
 export async function signalCommand(deps: RequestDeps, kind: 'resume' | 'cancel', key: string | undefined, onlyStory?: string): Promise<string> {
   if (key === undefined || key === '') throw usageError(`Usage: railhand ${kind} <key>`);
   const target = await findSignalTarget(deps, key);
   if (target === undefined) throw usageError(`"${key}" is not the key of a story or a sub-task that is tracked`);
+  // Before the check of `--issue`: else a person who gives the sub-task key as `--issue` gets no word about the real reason.
+  if (kind === 'cancel' && target.partState !== undefined) throw usageError(partCancelRefusal(key, target.record.key));
   // A pass that is limited to another story never reads this signal, and the signal is only in memory. So refuse it.
   if (onlyStory !== undefined && target.record.key !== onlyStory) {
     throw usageError(`${key} belongs to the story ${target.record.key}, but --issue is ${onlyStory}. Give --issue the key of that story`);

@@ -44,6 +44,8 @@ export interface PartObservation {
   /** The files `plan.md` and `tasks.json` of the sub-task folder. */
   plan?: { plan: string; tasks: PlanTask[] };
   delivery?: Delivery;
+  /** True when `delivery.json` cannot be read. There is no `delivery` then, and `resume` leaves the part blocked (D-159). */
+  brokenDelivery?: boolean;
   /** Signals of the sub-task, for example `resume` of a blocked part. */
   signals?: Signal[];
   /** The pull request, read when the part has one. */

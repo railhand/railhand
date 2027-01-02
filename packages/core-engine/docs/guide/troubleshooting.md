@@ -49,7 +49,7 @@ The exit codes of every command are these:
 | Code | Cause | Fix |
 |---|---|---|
 | `0` | Success. | None. |
-| `1` | A check or the command failed. Also: another process holds the lock, or `SIGTERM` stopped a command other than a running `serve`. | Read the message. For the lock, see [The lock file](#the-lock-file). |
+| `1` | A check or the command failed. Also: another process holds the lock, `run-once` could not read the state of a story, or `SIGTERM` stopped a command other than a running `serve`. | Read the message. For the lock, see [The lock file](#the-lock-file). |
 | `2` | Usage error or config error. | Run `railhand --help`. Fix the key that the message names. |
 | `130` | You stopped the command with `Ctrl+C`. | None. |
 
@@ -60,6 +60,8 @@ A start error stops `serve` and `run-once` with exit code 2 and prints the line 
 | Message | Cause | Fix |
 |---|---|---|
 | `[step 4] limits.maxFixRound: unknown key` | A typo in a key. The text names the file or the variable. | Fix the key. See [Configuration](configuration.md). |
+| `... overrideDir: The folder <path> does not exist or is not a folder` | `prompts.overrideDir`, `skills.overrideDir` or `bestPracticesLibrary.overrideDir` names a folder that is not there, often because of a typing mistake. | Fix the path, create the folder or remove the key. |
+| `The review check x of the plugin y has the role a in its manifest, but its prompt z (<file>) has the role b` | The two roles differ. The file can be a replacement of the prompt, for example from `prompts.overrideDir`. | Set the same `role` in the prompt file, or ask the owner of the plugin to change the manifest. |
 | `[step 9] markdown: unknown key markdown` | The module of the block is not installed or not selected. | Install the module with `railhand plugin add`, or select it in `modules`. |
 | `[step 3] RAILHAND__LIMITS__NOPE: No config key matches this variable` | A variable with the prefix `RAILHAND__` names no key. | Fix the name or delete the variable. A key below a list of objects, a map with free keys or a choice between forms has no variable of its own. Set the whole value, for example `RAILHAND__ATLASSIAN__AUTH` or `RAILHAND__CODE_HOSTS`, as YAML. See [Environment variables](configuration.md#environment-variables). |
 | `... names "x", but no installed module or adapter has this ID` | A module ID in `modules` is unknown. | Fix the ID or install the plugin. |
@@ -100,6 +102,15 @@ A waiting story is not always a problem. Check the cause in this order:
 
 Follow [Getting started in local mode](getting-started-local.md#run-your-first-story) for the full local story flow and [Monitor the story](getting-started-local.md#monitor-the-story) for the locations of `BOARD.md` and `ATTENTION.md`. See [Answer questions](getting-started-local.md#answer-questions) and [Approve the specification](getting-started-local.md#approve-the-specification) for those steps.
 
+### A broken file of a story
+
+The story is `BLOCKED` and the report says that a file of the story cannot be read. The file is damaged, for example after a full disk or an edit by hand. The report names the file inside `<workDir>/stories/<key>/`.
+
+1. Repair the file, for example from a backup.
+2. Run `railhand resume <key>`.
+
+To stop the story, run `railhand cancel <key>`. It works without a repair.
+
 ### The lock file
 
 Only one process can use a work folder. The file `<workDir>/.lock` holds the process ID. A second `serve` or `run-once` stops with exit code 1 and the message that names the process. Stop that process, or use another `workDir`. When the process is gone, the next start removes the lock by itself and records a process crash.
@@ -112,12 +123,24 @@ Only one process can use a work folder. The file `<workDir>/.lock` holds the pro
 
 1. **The login is missing.** The error says to run `claude` (or `pi`) once and log in, or to set `claudeCode.authEnv` (or `pi.authEnv`). In `github-actions` and `service` mode, `authEnv` is required for cloud runs and its variable must not be empty. See [Configuration](configuration.md).
 2. **The program is not found.** `Cannot start <program>: not found on PATH`. Install the agent CLI, or set `claudeCode.command` (or `pi.command`). The Docker image has no agent CLI. Build your own image.
-3. **A limit stopped the run.** A run stops at `agent.maxTurns`, `agent.maxCostUsd` or `agent.timeoutMinutes`. A run that writes no output for `agent.stallMinutes` is stopped as stalled. A story stops at `limits.maxStoryCostUsd`. Raise the limit only after you read the log.
+3. **A limit stopped the run.** A run stops at `agent.maxTurns`, `agent.maxCostUsd` or `agent.timeoutMinutes`. A run that writes no output for `agent.stallMinutes` while no tool runs is stopped as stalled. A story stops at `limits.maxStoryCostUsd`. Raise the limit only after you read the log.
 4. **A credential is missing in the run.** The agent gets only a short list of variables. A build token must be named in `agent.buildCredentials`. A name that starts with `RAILHAND_` never reaches the agent. See [Secrets](configuration.md#secrets).
 5. **The gates fail again and again.** After `limits.maxFixRounds` rounds the part is `BLOCKED`. Read the gate report in the pull request or in the tracker message. A gate with the status `NOT_VERIFIED` means that the repository profile has no command for it.
-6. **A temporary error.** HTTP 429, a 5xx error or a network error. The Team Lead waits and retries, up to `teamLead.maxTransientRetries` times. Then it blocks the story.
-7. **`Author identity unknown`.** In `service` and `github-actions` mode the machine has no git identity. Set `user.name` and `user.email`.
-8. **A local model.** The start problem `No local model server answers at ...`, the line `error: local model: ...` of `doctor` and slow runs have their own section. See [Run railhand with a local model](local-model.md#troubleshooting).
+6. **Gate 5 names files that are not in the touches of the part.** Your build or tests write files that git does not ignore. See [Files outside the plan](processing-workflow.md#files-outside-the-plan).
+7. **A temporary error.** HTTP 429, a 5xx error or a network error. The Team Lead waits and retries, up to `teamLead.maxTransientRetries` times. Then it blocks the story.
+8. **`Author identity unknown`.** In `service` and `github-actions` mode the machine has no git identity. Set `user.name` and `user.email`.
+9. **A local model.** The start problem `No local model server answers at ...`, the line `error: local model: ...` of `doctor` and slow runs have their own section. See [Run railhand with a local model](local-model.md#troubleshooting).
+
+## Git problems
+
+`railhand` reads the proxy and certificate settings of your global git config once, when it starts. Each `git` call with the token uses this copy. A change of `~/.gitconfig` by an agent has no effect on these calls until the next start. Each `run-once` is a new start. Proxy variables such as `HTTPS_PROXY` do not reach `git`. Use the git keys `http.proxy` and `http.sslCAInfo`. The copy needs git 2.32 or newer.
+
+| Problem | Cause | What to do |
+|---|---|---|
+| A push or a fetch cannot reach the server after you changed the proxy | `railhand` uses the settings of its start | Restart `serve` |
+| The same, and your proxy is in an `includeIf` file | The copy has no settings of an `includeIf` | Move `http.proxy` and `http.sslCAInfo` to the global config |
+| A hook or a git setting that a build tool wrote is gone from a checkout | `railhand` puts the git settings back after each command and agent run | Nothing. The log has a warning with the changed files |
+| An error names a file in `<workDir>/git-state/` | A git setting was changed and cannot be put back | Look at the folder in the message. Fix or remove it, delete the file, and then resume |
 
 ## Where are the logs
 

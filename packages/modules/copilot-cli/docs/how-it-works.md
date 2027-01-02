@@ -80,7 +80,7 @@ The environment of the process is the safe list of the engine, plus `COPILOT_SKI
 
 ### Isolation of a run
 
-The CLI loads many things by itself: your settings in `~/.copilot`, the login shell of your profile, and files of the checkout. The module keeps them out of a run (AC-1304.8 to AC-1304.10, D-127).
+The CLI loads many things by itself: your settings in `~/.copilot`, the login shell of your profile, and files of the checkout. The module keeps them out of a run (AC-1304.8 to AC-1304.10, D-127). With [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md) a run that is no review request uses your own config folder and its normal working folder (AC-1304.23), so the figure below does not apply to it.
 
 Figure: where a run gets its config folder and its working folder.
 
@@ -152,7 +152,7 @@ The module checks these rules in order. The first rule that fits wins.
 |---|---|
 | The agent asked a question | `waiting-for-input` with the question as message |
 | A stall, and a permission request has no answer | `waiting-for-input` with `permission request for <kind>: <text>` |
-| A stall | `stalled`, `no output for too long` |
+| A stall (no output while no tool runs) | `stalled`, `no output for too long` |
 | The time limit | `timeout`, `time limit reached` |
 | The engine stopped the run | `failed`, `the run was stopped` |
 | The credit limit, and `result.json` is missing | an error of kind `permanent` that names the limit and `agent.maxCostUsd` |

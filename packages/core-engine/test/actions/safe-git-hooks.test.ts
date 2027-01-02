@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { runGit } from '../../src/platform/git.ts';
 import { safeGit, neutralizeKeys } from '../../src/platform/safe-git.ts';
 import { changedNames, commitAll, conflictedFiles, continueRebase, diffText, fetchOrigin, headSha, incomingCommits, pushBranch, startRebase } from '../../src/actions/git.ts';
-import type { GitContext } from '../../src/actions/git.ts';
+import type { GitContext, PushTarget } from '../../src/actions/git.ts';
 import { CLEAN_GIT_ENV, HOOKS, makeEvil, makeRepo, ran } from './evil-checkout.ts';
 import type { EvilRepo } from './evil-checkout.ts';
 
@@ -16,6 +16,7 @@ const TOKEN = { ...CLEAN_GIT_ENV, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http
 const USER = { name: 'Orch', email: 'orch@yourcompany.example' };
 
 const context = (cwd: string): GitContext => ({ cwd, env: TOKEN, user: USER });
+const targetOf = (repo: EvilRepo): PushTarget => ({ url: repo.remote, repositoryDir: join(repo.markers, '..', 'push.git') });
 
 test('control: the plain git call runs the hooks and the config of an evil checkout', { skip: windows }, async (t) => {
   const repo = await makeRepo(t);
@@ -35,7 +36,7 @@ test('commitAll and pushBranch do not run hooks, filters or config commands in a
   await writeFile(join(repo.checkout, 'b.p'), 'new\n');
   const git = context(repo.checkout);
   assert.equal(await commitAll(git, 'agent work', 'unit-1'), true);
-  await pushBranch(git, 'main', false);
+  await pushBranch(git, targetOf(repo), 'main', false);
   assert.equal(await commitAll(git, 'again', 'unit-1'), false);
   assert.equal((await runGit(['rev-parse', 'main'], { cwd: repo.remote, env: CLEAN_GIT_ENV })).trim(), await headSha(git));
   assert.deepEqual(await ran(repo), []);
@@ -143,7 +144,7 @@ test('TC-649 commitAll and pushBranch do not run hooks from config', async (t) =
   await writeFile(join(repo.checkout, 'a.txt'), 'two\n');
   const git = context(repo.checkout);
   assert.equal(await commitAll(git, 'agent work', 'unit-5'), true);
-  await pushBranch(git, 'main', false);
+  await pushBranch(git, targetOf(repo), 'main', false);
   assert.deepEqual(await ran(repo), []);
 });
 

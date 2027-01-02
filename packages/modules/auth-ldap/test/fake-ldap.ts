@@ -14,6 +14,8 @@ export interface FakeGroup {
   cn: string;
   dn: string;
   members: string[];
+  /** User names for `memberUid` filters. They are compared with letter case, like on a case-sensitive server. */
+  memberUids?: string[];
 }
 
 export const SERVICE_DN = 'cn=svc-orch,ou=services,dc=yourcompany,dc=example';
@@ -81,9 +83,24 @@ export class FakeDirectory {
         .filter((user) => user.uid.toLowerCase() === wanted)
         .map((user) => this.userEntry(user));
     }
+    // `(|(uid=<name>)(mail=<name>))`: one entry that the user can name in two ways.
+    const either = /^\(\|\(uid=([^)]*)\)\(mail=[^)]*\)\)$/.exec(filter);
+    if (either?.[1] !== undefined) {
+      const wanted = unescapeFilter(either[1]).toLowerCase();
+      return this.users.filter((user) => user.uid.toLowerCase() === wanted || user.mail?.toLowerCase() === wanted).map((user) => this.userEntry(user));
+    }
+    const memberUid = /^\(memberUid=(.*)\)$/.exec(filter);
+    if (memberUid?.[1] !== undefined) {
+      const wanted = unescapeFilter(memberUid[1]);
+      return this.groups.filter((group) => group.memberUids?.includes(wanted)).map((group) => this.groupEntry(group));
+    }
     const member = /member=(.*)\)\)$/.exec(filter);
     const dn = member?.[1] === undefined ? '' : unescapeFilter(member[1]);
-    return this.groups.filter((group) => group.members.includes(dn)).map((group) => ({ dn: group.dn, attributes: { cn: [group.cn] } }));
+    return this.groups.filter((group) => group.members.includes(dn)).map((group) => this.groupEntry(group));
+  }
+
+  private groupEntry(group: FakeGroup): LdapEntry {
+    return { dn: group.dn, attributes: { cn: [group.cn] } };
   }
 }
 

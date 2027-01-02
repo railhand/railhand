@@ -47,17 +47,34 @@ function maskJwtRun(run: string): string {
   return kept.join('.');
 }
 
-/** Keeps the first character of the part before `@` and the domain of each email address (`j***@example.com`). */
-function maskEmails(text: string): string {
-  let result = '';
+/** Where each email address of a text starts, has its `@` and ends. */
+function emailSpans(text: string): { start: number; at: number; end: number }[] {
+  const spans: { start: number; at: number; end: number }[] = [];
   let done = 0;
   for (const match of text.matchAll(EMAIL_DOMAIN)) {
     const limit = Math.max(done, match.index - MAX_LOCAL_LENGTH);
     let start = match.index;
     while (start > limit && EMAIL_LOCAL_CHAR.test(text.charAt(start - 1))) start -= 1;
     if (start === match.index) continue;
-    result += `${text.slice(done, start + 1)}${MASK}${match[0]}`;
     done = match.index + match[0].length;
+    spans.push({ start, at: match.index, end: done });
+  }
+  return spans;
+}
+
+/** The email addresses of a text, in lower case. */
+export function emailsIn(text: string): string[] {
+  return emailSpans(text).map(({ start, end }) => text.slice(start, end).toLowerCase());
+}
+
+/** Keeps the first character of the part before `@` and the domain of each email address (`j***@example.com`). */
+function maskEmails(text: string, keep: ReadonlySet<string> | undefined): string {
+  let result = '';
+  let done = 0;
+  for (const { start, at, end } of emailSpans(text)) {
+    if (keep?.has(text.slice(start, end).toLowerCase()) === true) continue;
+    result += `${text.slice(done, start + 1)}${MASK}${text.slice(at, end)}`;
+    done = end;
   }
   return result + text.slice(done);
 }
@@ -65,15 +82,16 @@ function maskEmails(text: string): string {
 /**
  * Replaces secret values, known token formats, `Bearer` and `Basic` values and email addresses (AC-804.2).
  * Secrets shorter than 4 characters are ignored, because they would damage normal text.
- * The longest secret is replaced first.
+ * The longest secret is replaced first. An email address of `keepEmails` (in lower case) stays readable (AC-313.6).
+ * A secret or a token is hidden also when it is in that list.
  */
-export function mask(text: string, secrets: readonly string[]): string {
+export function mask(text: string, secrets: readonly string[], keepEmails?: ReadonlySet<string>): string {
   let result = text;
   const usable = secrets.filter((secret) => secret.length >= MIN_SECRET_LENGTH).sort((a, b) => b.length - a.length);
   for (const secret of usable) result = result.split(secret).join(MASK);
   for (const pattern of TOKEN_PATTERNS) result = result.replace(pattern, MASK);
   if (result.includes('eyJ')) result = result.replace(DOTTED_RUN, (run) => (run.includes('eyJ') ? maskJwtRun(run) : run));
-  return maskEmails(result.replace(AUTH_HEADER, `$1 ${MASK}`));
+  return maskEmails(result.replace(AUTH_HEADER, `$1 ${MASK}`), keepEmails);
 }
 
 /** Keeps the secret values that were read in this process, so every log line can hide them. */
@@ -91,8 +109,8 @@ export class Masker {
   }
 
   /** Masks a text with the registered secrets and the known formats. */
-  mask(text: string): string {
-    return mask(text, this.values);
+  mask(text: string, keepEmails?: ReadonlySet<string>): string {
+    return mask(text, this.values, keepEmails);
   }
 }
 

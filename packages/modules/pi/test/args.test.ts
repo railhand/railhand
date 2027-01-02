@@ -75,3 +75,7 @@ test('TC-1327 with neither, there is no --agent-dir, and --provider only when th
 test('TC-1324 a web-research profile has no list of tools', () => {
   assert.throws(() => args(input({ toolProfile: 'web-research' })), /no web search tool/);
 });
+
+test('TC-1366 with loadUserSettings pi loads the extensions, MCP servers, skills and prompt templates of the user, and no file of the checkout', () => {
+  assert.deepEqual(args(input({ loadUserSettings: true })), ['--mode', 'json', '-p', '--no-session', '--no-themes', '--no-context-files', '--no-approve', '--tools', 'read,grep,find,ls,write']);
+});

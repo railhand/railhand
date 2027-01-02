@@ -9,8 +9,11 @@ import { RunLog } from '../log/run-log.ts';
 import { createConsoleNotifier } from '../notify/console.ts';
 import { createNotifyDispatcher } from '../notify/dispatch.ts';
 import { envValue } from '../platform/exec-resolve.ts';
+import { readFrozenGitConfig } from '../platform/git-config.ts';
 import { RepoNames } from '../repos/names.ts';
 import { RepositoryLocator } from '../repos/locator.ts';
+import { GitGuard } from '../runs/git-guard.ts';
+import { StoryRepositories } from '../repos/story-repositories.ts';
 import { snapshotEnv } from '../runs/sandbox.ts';
 import { checkoutsOption, cloneRootOf, workPaths } from '../work/layout.ts';
 import type { WorkPaths } from '../work/layout.ts';
@@ -32,6 +35,7 @@ import { bootPrompts } from './boot.ts';
 import { gitUserOf } from './git-user.ts';
 import type { OrchestratorOptions } from './options.ts';
 import { createServices } from './services-build.ts';
+import { withFrozenAuth } from './token-hosts.ts';
 import { pickAdapters } from './ports.ts';
 import type { AdapterSet } from './ports.ts';
 import { repositoryNormalizer } from './repo-resolve.ts';
@@ -62,6 +66,8 @@ export interface Engine {
   processLog: RunLog;
   runLog: (key: string) => RunLog;
   mutex: KeyedMutex;
+  /** The guard of the git settings of the checkouts, shared by agent runs, gates and the knowledge step (D-141). */
+  gitGuard: GitGuard;
   baseEnv: Record<string, string>;
   hosts: CodeHost[];
   /** The knowledge service. Missing when a test gave its own `KnowledgeStep`. */
@@ -123,9 +129,18 @@ function knowledgeModeOf(mode: OrchestratorOptions['mode']): 'pinned' | 'current
   return mode === 'github-actions' ? 'current' : 'pinned';
 }
 
-function registerLocalKey(masker: Masker, core: CoreConfig, baseEnv: Record<string, string>, platform: NodeJS.Platform): void {
-  const key = core.localModel?.apiKeyEnv;
-  if (key !== undefined) masker.register(envValue(baseEnv, key, platform));
+/** Registers the secret values of the env, so no log or output shows them: the local server key and the build credentials (AC-804.6). */
+function registerSecrets(masker: Masker, core: CoreConfig, baseEnv: Record<string, string>, platform: NodeJS.Platform): void {
+  for (const name of [...core.agent.buildCredentials, core.localModel?.apiKeyEnv]) {
+    if (name !== undefined) masker.register(envValue(baseEnv, name, platform));
+  }
+}
+
+/** The code hosts with the global git settings of now. Nothing of a story has run yet in this process (AC-606.12). */
+async function tokenHosts(hosts: readonly CodeHost[], logger: Logger): Promise<CodeHost[]> {
+  const frozen = await readFrozenGitConfig();
+  if (frozen.conditionalIncludes) logger.info('The global git config has an includeIf. Its settings are not used for git calls with a token, so put proxy and CA settings in the global config itself');
+  return hosts.map((host) => withFrozenAuth(host, frozen));
 }
 
 /** Builds every service from the config and the adapters with constructor injection (FR-811.1, architecture section 6). */
@@ -138,29 +153,31 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
   const logger = makeLogger(options, masker, paths);
   const adapters = pickAdapters(options.adapters, core);
   const baseEnv = snapshotEnv(options.env ?? process.env);
-  registerLocalKey(masker, core, baseEnv, options.platform ?? process.platform);
+  registerSecrets(masker, core, baseEnv, options.platform ?? process.platform);
   const runLog = (key: string): RunLog => new RunLog(paths.runLog(key), { clock: options.clock, masker });
   const processLog = new RunLog(paths.processLog, { clock: options.clock, masker });
   const names = new RepoNames(core.workDir, cloneRoot);
   await names.load();
-  const hosts = adapters.codeHosts;
+  const hosts = await tokenHosts(adapters.codeHosts, logger);
+  const gitGuard = new GitGuard(paths.gitStateDir, logger);
   const locator = options.locator ?? adapters.locator ?? new RepositoryLocator({ cloneRoot, mode: options.mode, clock: options.clock, logger, hosts, config: core.repositories });
+  const storyRepositories = new StoryRepositories({ cloneRoot, workDir: core.workDir, mode: options.mode, hosts, catalog: core.repositories.catalog, clock: options.clock, logger });
   const sources = new RepoSources({ codeHost: (id) => hosts.find((host) => host.hostId === id), names });
   const running = new RunningUnits();
   const mutex = new KeyedMutex();
   const notifier = makeNotifier(options, core, logger, masker, adapters.notifiers);
-  const built = await createServices({ options, core, adapters, paths, logger, masker, baseEnv, names, sources, running, mutex, notifier, runLog, hosts, boot: bootPrompts });
+  const built = await createServices({ options, core, adapters, paths, logger, masker, baseEnv, names, sources, running, mutex, notifier, runLog, hosts, gitGuard, boot: bootPrompts });
   const sink = new LeadFailureSink(onFailure);
   const leadCfg = makeLeadConfig(options, core, adapters, built.roleOfPrompt);
   const breakers = new BreakerBook();
   const lead: LeadRuntime = { cfg: leadCfg, advisor: makeAdvisor(options, core, adapters, built.tracked, paths, masker), processLog, mask: (text) => masker.mask(text), stopRun: (id) => void running.stop(id), beginAdvice: (key) => beginAdvice(running, key, core.modules.agent, options.clock.now().toISOString()), breakers, saveBreakers: () => writeBreakers(core.workDir, breakers.states()), recipients: recipients(core), place: { mode: core.mode, tracker: core.modules.tracker } };
   const services: ExecutorServices = { units: built.units, gates: built.gates, knowledge: built.knowledge, failures: sink, profiles: built.profiles };
-  const ports: ExecutorPorts = { tracker: adapters.tracker, docs: adapters.docs, notifier, locator, codeHost: (id) => hosts.find((host) => host.hostId === id), codeHostOfUrl: (url) => hostOfUrl(hosts, url) };
+  const ports: ExecutorPorts = { tracker: adapters.tracker, docs: adapters.docs, notifier, locator, storyRepositories, codeHost: (id) => hosts.find((host) => host.hostId === id), codeHostOfUrl: (url) => hostOfUrl(hosts, url) };
   const git = gitUserOf(core, options.gitUser);
   const normalizeRepository = repositoryNormalizer(core.repositories.catalog, hosts);
   const executor = new ActionExecutor(ports, services, adapters.state, runLog, options.clock, {
     workDir: core.workDir,
-    mask: (text) => masker.mask(text),
+    mask: (text, keepEmails) => masker.mask(text, keepEmails),
     logger,
     lead,
     codeHostModules: core.codeHosts.map((host) => host.type),
@@ -182,5 +199,5 @@ export async function buildEngine(options: OrchestratorOptions, onFailure: () =>
     ...(options.maxAttachmentBytes === undefined ? {} : { maxAttachmentBytes: options.maxAttachmentBytes }),
   });
   const workflow = workflowConfig(core, (url) => hosts.some((host) => host.parsePullRequestUrl(url) !== undefined), normalizeRepository);
-  return { core, options, adapters, logger, masker, paths, names, sources, running, sink, breakers: lead.breakers, leadCfg, lead, workflow, executor, services, notifier, processLog, runLog, mutex, baseEnv, hosts, ...(built.knowledgeService === undefined ? {} : { knowledgeService: built.knowledgeService }), ...(built.roleOfPrompt === undefined ? {} : { roleOfPrompt: built.roleOfPrompt }) };
+  return { core, options, adapters, logger, masker, paths, names, sources, running, sink, breakers: lead.breakers, leadCfg, lead, workflow, executor, services, notifier, processLog, runLog, mutex, gitGuard, baseEnv, hosts, ...(built.knowledgeService === undefined ? {} : { knowledgeService: built.knowledgeService }), ...(built.roleOfPrompt === undefined ? {} : { roleOfPrompt: built.roleOfPrompt }) };
 }

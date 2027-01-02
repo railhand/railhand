@@ -1,5 +1,6 @@
 import type { Finding, RequirementsReview, SpecFiles, StoryKind } from '@railhand/core-api';
 import type { CoreConfig } from '../config/core-schema.ts';
+import { repeated } from './repeated.ts';
 import { simpleGate } from './result.ts';
 import type { GateResult } from './types.ts';
 
@@ -115,6 +116,18 @@ function contentFindings(doc: Doc, vagueWords: readonly string[], out: FindingLi
   }
 }
 
+/**
+ * The number of a part names its sub-task, its plan and its link, so two parts with one number would overwrite each
+ * other (AC-402.42). The quote has the titles, so that `fix-spec` finds the parts.
+ */
+function numberFindings(parts: SpecFiles['parts'], out: FindingList): void {
+  for (const number of repeated(parts.map((part) => part.number))) {
+    const titles = parts.filter((part) => part.number === number).map((part) => part.title);
+    const fix = 'Give each part its own number: keep one part and give each other part a free number. Then check every dependsOn that names this number.';
+    out.add('spec/duplicate-part', titles.join(', '), `More than one part has the number ${String(number)}`, fix);
+  }
+}
+
 const LINE_START = /^\s*(?:[-*+]\s+|\d+[.)]\s+|\|\s*|#{1,6}\s+|>\s*)*(?:\*\*|`)?(AC-\d{3,}\.\d+|TC-\d{3,})\b/;
 const AC_ID = /AC-\d{3,}\.\d+/g;
 const TEST_CASE_ROW = /^\s*(?:[-*+]\s+|\d+[.)]\s+|\|)/;
@@ -149,14 +162,16 @@ function idFindings(docs: readonly Doc[], decisions: string, out: FindingList): 
 }
 
 /**
- * The script checks of Gate 1 (AC-402.2 to AC-402.4). Each part must have the mandatory sections of the story kind
- * (the root document when the spec has no parts). Content and ID checks run on the whole spec. Every finding is `HIGH`.
+ * The script checks of Gate 1 (AC-402.2 to AC-402.4 and AC-402.42). Each part has its own number. Each part must have the
+ * mandatory sections of the story kind (the root document when the spec has no parts). Content and ID checks run on the
+ * whole spec. Every finding is `HIGH`.
  */
 export function checkSpec(files: SpecFiles, kind: StoryKind, decisions: string, cfg: SpecSettings): Finding[] {
   const docs: Doc[] = [{ label: 'The root document', text: files.index }, ...files.parts.map((part) => ({ label: `Part ${String(part.number)}`, text: part.content }))];
   const sectionDocs = files.parts.length === 0 ? docs : docs.slice(1);
   const names = kind === 'feature' ? cfg.sections.feature : kind === 'bug' ? cfg.sections.bug : [];
   const out = new FindingList();
+  numberFindings(files.parts, out);
   for (const doc of sectionDocs) sectionFindings(doc, names, out);
   for (const doc of docs) contentFindings(doc, cfg.vagueWords, out);
   idFindings(docs, decisions, out);

@@ -1,6 +1,7 @@
 import { errorMessage } from '@railhand/core-api';
 import type { CommandIo, StartRequest } from '@railhand/core-api';
 import { keepKnowledgeAnswers } from '../actions/knowledge-answers.ts';
+import type { StoppedWork } from '../actions/stopped-work.ts';
 import type { KnowledgeCommandDeps } from '../commands/knowledge.ts';
 import { knowledgeCommand } from '../commands/knowledge.ts';
 import type { LeadStatusData } from '../commands/lead-status.ts';
@@ -71,6 +72,8 @@ export class Orchestrator {
   #lastActed = 0;
   #killFile: Promise<unknown> = Promise.resolve();
   #killChanges = 0;
+  /** The one recovery of the git settings that a killed process left (AC-606.10). */
+  #gitRecovery: Promise<void> | undefined;
   /** True when the last `saveKillSwitch(true)` could not write the file. A tick must not undo the stop that is already on. */
   #unsavedOn = false;
 
@@ -355,6 +358,8 @@ export class Orchestrator {
     const { engine } = this;
     const dry = engine.options.dryRun === true;
     if (!dry) await this.loadKillSwitch();
+    // Only the process with the lock of the work folder ticks, so no record of another run is open now.
+    if (!dry) await (this.#gitRecovery ??= engine.gitGuard.recover());
     if (!dry) await drainRequests(engine.core.workDir, (request) => handleRequest(this.#requestDeps, request, only), engine.options.clock, engine.masker);
     const polled = poll || this.#pollRequested;
     const startsResult = await this.#polled(polled, () => this.#runner.handleStarts(polled, only));
@@ -367,16 +372,16 @@ export class Orchestrator {
     // A finished story with a status that is not in the tracker yet is read too, so the write is sent again.
     const tracked = new Set([...(await engine.adapters.state.listActive()), ...engine.executor.openStatusStories()]);
     const active = [...tracked].filter((key) => only === undefined || key === only);
+    const broken: string[] = [];
     for (const key of active.sort()) {
-      const item = await this.#runner.prepare(key, dry);
+      const item = await this.#runner.prepare(key, dry, broken);
       if (item !== undefined) items.push(item);
     }
     const unreadable = active.filter((key) => !items.some((item) => item.record.key === key));
     if (!dry) for (const item of items) await keepKnowledgeAnswers(engine.paths.storyDir(item.record.key), item.units);
     const ran = await engine.executor.execute(withoutBusyCheckouts(items.flatMap((item) => item.instant), engine.running.list()));
-    const failed = new Set(ran.failedStories);
-    this.#clearSignals(items, failed, tracked);
-    const snapshot = await this.#runner.snapshot(items, this.#successes.splice(0), failed);
+    this.#clearSignals(items, new Set(ran.failedStories), tracked);
+    const snapshot = await this.#runner.snapshot(items, this.#successes.splice(0), ran.stopped);
     const decision = this.#runner.decideLead(snapshot);
     let started: string[] = [];
     let leadRan = 0;
@@ -385,12 +390,12 @@ export class Orchestrator {
     } else {
       const lead = await engine.executor.execute(decision.now);
       leadRan = lead.executed;
-      started = await this.#startUnits(decision.starts, lead.failedStories);
+      started = await this.#startUnits(decision.starts, lead.stopped);
       this.#waiting = snapshot.ready.filter((unit) => !started.includes(unit.id));
     }
     this.#lastActed = ran.executed + leadRan;
     this.#observed = items.map((item) => item.record.key);
-    return { stories: items.map((item) => item.record.key), executed: ran.executed, started, failedStories: ran.failedStories, unreadable, starts, ...pollErrorOf(startsResult) };
+    return { stories: items.map((item) => item.record.key), executed: ran.executed, started, failedStories: ran.failedStories, unreadable, broken, starts, ...pollErrorOf(startsResult) };
   }
 
   /** Runs the poll of a tick and keeps its time and result for the control API. */
@@ -420,12 +425,12 @@ export class Orchestrator {
   }
 
   /** Starts the units of the Team Lead and logs each start as a decision (AC-701.3). Returns the IDs of the started units. */
-  async #startUnits(starts: readonly StartLeadAction[], failedStories: readonly string[]): Promise<string[]> {
+  async #startUnits(starts: readonly StartLeadAction[], stopped: StoppedWork): Promise<string[]> {
     const launched: StartLeadAction[] = [];
     for (const start of starts) {
       const { unit } = start;
       // The kill switch can change while the actions above run (AC-703.7).
-      if (failedStories.includes(unit.storyKey) || this.#stopping || this.engine.leadCfg.killSwitch) continue;
+      if (stopped.stopsPart(unit.storyKey, unit.partNumber) || this.#stopping || this.engine.leadCfg.killSwitch) continue;
       this.#launch(unit);
       launched.push(start);
     }

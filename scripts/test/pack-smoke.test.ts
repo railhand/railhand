@@ -87,6 +87,9 @@ test('TC-1001 checkDoctor names a missing module, a login plugin that is listed 
   assert.match(checkDoctor(LISTING.replace('distribution', 'plugins-dir'), ['@s/mod'], []).join('\n'), /@s\/mod is not from the distribution/);
 });
 
+/** The line of `doctor` when `best-practices-library` reads the company pack from `plugins.dir`. */
+const COMPANY_CHECK = '  best-practices-library: ok (Best practices are read from /home/plugins/yourcompany-best-practices)';
+
 interface Call {
   command: string;
   args: string[];
@@ -117,8 +120,15 @@ function answerVersion(version: string, runner: Runner): Runner {
   return (command, args, run) => (args[0] === '--version' ? Promise.resolve({ code: 0, stdout: `${version}\n`, stderr: '' }) : runner(command, args, run));
 }
 
+/** The answer of the installed `railhand` to `doctor` and to every call that has no own answer. */
+function answerDoctor(args: string[], options: { doctor?: string; doctorCode?: number; companyDoctor?: string }): RunnerResult {
+  // The run with the config that names the company pack. Its `plugin add` is answered before.
+  if (args.at(-1)?.endsWith('company-config.yaml') === true) return { code: 1, stdout: options.companyDoctor ?? COMPANY_CHECK, stderr: '' };
+  return { code: options.doctorCode ?? 0, stdout: options.doctor ?? LISTING, stderr: '' };
+}
+
 /** A runner that fakes npm and the installed `railhand`. `failOffline` makes the offline install fail. */
-function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: string; doctorCode?: number; installCode?: number; byName?: boolean; addCode?: number; loadCode?: number; version?: string } = {}): Runner {
+function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: string; doctorCode?: number; installCode?: number; byName?: boolean; addCode?: number; loadCode?: number; version?: string; companyDoctor?: string } = {}): Runner {
   return answerVersion(options.version ?? TREE_VERSION, async (command, args, run): Promise<RunnerResult> => {
     calls.push({ command, args, cwd: run.cwd, env: run.env, ...(args[0] === 'install' ? { json: await readFile(join(run.cwd, 'package.json'), 'utf8') } : {}) });
     if (command === process.execPath) return { code: options.loadCode ?? 0, stdout: '', stderr: 'ERR_MODULE_NOT_FOUND' };
@@ -138,7 +148,7 @@ function fakeRunner(calls: Call[], options: { failOffline?: boolean; doctor?: st
       await writeFile(join(cliDir, 'examples', 'config', 'local-markdown.yaml'), 'mode: local\n');
       return { code: 0, stdout: 'added', stderr: '' };
     }
-    return { code: options.doctorCode ?? 0, stdout: options.doctor ?? LISTING, stderr: '' };
+    return answerDoctor(args, options);
   });
 }
 
@@ -287,4 +297,26 @@ test('TC-1011 packSmoke fails when a bundled dependency is not installed', async
   const { code, log } = await run(t, fakeRunner([], BUNDLED_LISTING), { root: await makeTree(t, files) });
   assert.equal(code, 1);
   assert.match(log.join('\n'), /the bundled dependency left is not installed/);
+});
+
+test('TC-1417 packSmoke adds a company best-practices pack with plugin add and runs doctor with it', async (t) => {
+  const calls: Call[] = [];
+  const { code, log } = await run(t, fakeRunner(calls, { doctor: '@s/mod 0.1.0 (module x, distribution)' }));
+  assert.equal(code, 0, log.join('\n'));
+  const added = calls.filter((call) => call.args[0] === 'plugin').at(-1);
+  const source = added?.args[2] ?? '';
+  const manifest = JSON.parse(await readFile(join(source, 'package.json'), 'utf8')) as { name: string; railhand: { kind: string } };
+  assert.deepEqual([manifest.name, manifest.railhand.kind], ['@yourcompany/best-practices', 'best-practices-pack']);
+  const doctor = calls.find((call) => call.args.at(-1)?.endsWith('company-config.yaml') === true && call.args[0] === 'doctor');
+  assert.equal(doctor?.env?.RAILHAND__PLUGINS__DIR, added?.env?.RAILHAND__PLUGINS__DIR);
+  assert.match(await readFile(doctor?.args.at(-1) ?? '', 'utf8'), /"pack": "@yourcompany\/best-practices"/);
+});
+
+test('TC-1417 packSmoke fails when the company pack is refused or is not read', async (t) => {
+  const refused = await run(t, fakeRunner([], { doctor: '@s/mod 0.1.0 (module x, distribution)', addCode: 2 }));
+  assert.equal(refused.code, 1);
+  assert.match(refused.log.join('\n'), /FAIL: plugin add of @yourcompany\/best-practices ended with exit code 2: refused/);
+  const notRead = await run(t, fakeRunner([], { doctor: '@s/mod 0.1.0 (module x, distribution)', companyDoctor: '  best-practices-library: failed (Cannot resolve the best-practices pack)' }));
+  assert.equal(notRead.code, 1);
+  assert.match(notRead.log.join('\n'), /FAIL: the installed railhand does not read the company best-practices pack from plugins\.dir/);
 });

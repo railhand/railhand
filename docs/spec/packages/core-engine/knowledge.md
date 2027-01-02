@@ -19,7 +19,7 @@ The orchestrator does not know the technologies of a target repository in advanc
 
 | File | Content | Used in |
 |---|---|---|
-| `profile.md` | Languages and versions, build tool, modules, frameworks and libraries with versions, test frameworks, code generation, commands, tools, commit format, protected and generated paths, autonomy | All steps. Gates read its front matter |
+| `profile.md` | Languages and versions, build tool, modules, frameworks and libraries with versions, test frameworks, code generation, commands, tools, commit format, protected and generated paths, autonomy | All steps. Gates read its front matter, from the newest approved profile (AC-508.3) |
 | `standards.md` | Rules of formatters, linters, coverage and architecture checks, and conventions seen in the code, each rule in full | Spec, plan, coding, Gate 6 |
 | `limitations.md` | What the agent must not do: newer features and libraries, version pins, protected and generated files, tests that need an external environment, the "must" and "must not" rules of the AI instruction files | All steps, Gates 5 and 6 |
 | `glossary.md` | Domain terms with definitions and the names used in code | Requirements, spec, plan, coding |
@@ -36,7 +36,7 @@ Rule priority when rules disagree: `overrides.md`, then `limitations.md`, then `
 
 #### FR-501 Knowledge at story start
 - AC-501.1 WHEN a story reaches the knowledge step THE orchestrator SHALL take the repository lock (FR-802), then create each of `profile.md`, `standards.md`, `limitations.md` and `glossary.md` that is missing, refresh each expired file, merge best practices and check the profile (FR-504).
-- AC-501.2 THE story record SHALL save the `updated` time of each knowledge file it uses (`knowledgeVersions`), and later steps of the story SHALL use these versions.
+- AC-501.2 THE story record SHALL save the `updated` time of each knowledge file it uses (`knowledgeVersions`), and later steps of the story SHALL use these versions for the knowledge text that agents and AI reviews read. The values that the engine takes from `profile.md` follow AC-508.3.
 - AC-501.3 THE knowledge step SHALL work in `<clone root>/.knowledge/<cloneKey>/`, where `<cloneKey>` names the host, the owner and the repository (AC-808.3, D-115). It is a full clone (not shallow) of the default branch, made at the first use (from the clone URL of the code host, AC-803.2) and updated with `git fetch` and `git reset --hard origin/<default>` before each knowledge step. Each update also removes untracked files that are not ignored. WHEN a left `git` lock file blocks an update, THE orchestrator SHALL make the clone again. AFTER the profile commands, and before each agent run of the knowledge step, THE orchestrator SHALL reset the clone and remove its untracked files that are not ignored. `<clone root>` is the managed root of AC-803.7. The `tools[]` checks and the first `fullCheck` run there. The orchestrator never changes the user's own checkout. A clone there whose `origin` is not the URL of the repository SHALL be deleted and cloned again.
 
 #### FR-502 Inventory
@@ -83,8 +83,9 @@ Additional rules (D-42):
 - AC-507.4 THE `refresh-knowledge` unit SHALL receive the prompt variable `maxFileKb` as in AC-503.5. THE prompt SHALL require updated content to stay within that value. THE unit SHALL get the checks of AC-505.2 for its changed content, without the secret scan and on the same text that a save writes, as the extra check of its result (AC-601.3), so a problem gives one `repair-result` run. The version check of AC-503.4 is not part of it.
 
 #### FR-508 Knowledge version per mode
-- AC-508.1 WHILE the mode is `local` or `service` A refresh SHALL NOT change the rules used by a running story (the story keeps its `knowledgeVersions`).
+- AC-508.1 WHILE the mode is `local` or `service` A refresh SHALL NOT change the knowledge text that agents and AI reviews of a running story read (the story keeps its `knowledgeVersions`). The values that the engine takes from `profile.md` follow AC-508.3.
 - AC-508.2 WHILE the mode is `github-actions` THE story SHALL use the current files, and WHEN a file `updated` differs from the story record THE orchestrator SHALL log `knowledge-changed`, save the new time and list the file in the PR report.
+- AC-508.3 THE orchestrator SHALL take the commands, the `env`, the values for the gates and the repository settings of `profile.md` from the newest approved profile, also for a running story and in every mode, and not from the version in `knowledgeVersions` (D-164). This is the current `profile.md` WHILE its hash of AC-512.3 is approved (or nothing was approved yet and it runs nothing), ELSE the newest copy in `history/` with the approved hash. So a change of `commands`, `env`, `tools`, `autonomy` or `humanReviewAreas` reaches a running story after a person approves it. A change of other keys only, for example `protectedPaths`, `generatedPaths`, `skipTests`, `timeouts`, `coverageReport` or `commitFormat`, needs no approval and reaches it at once. WHEN there is no such copy, or the front matter of the current `profile.md` is not valid, THE orchestrator SHALL give no command and no `env`, SHALL use `autonomy: unverified`, and the code gates that run commands SHALL fail with a `permanent` error. A front matter that is not valid is never replaced by a copy from `history/`.
 
 #### FR-509 Best-practices merge
 - AC-509.1 FOR each of the first `bestPractices.maxTechnologies` (default 6) entries of `technologies[]` in the profile THE orchestrator SHALL read `index.md`, `common.md` and the file of the version line through the `BestPracticesProvider` and write `best-practices/<technology>.md` with one `## Rules` section (common rules, then version rules) and `libraryFiles` (`<technology>/<file>@<updated>`). No agent run. A technology whose name is not a plain name (a letter or a digit, then letters, digits, `.`, `_` and `-`) is skipped with a warning. A technology without `index.md` in the library is skipped.
@@ -115,7 +116,7 @@ Additional rules (D-42):
 
 Additional rules (D-38):
 - The approval binds to what the owner saw. The question ID is `profile-approval-<hash>`. The hash covers `commands`, `env`, `tools`, `autonomy` (when it is not `full`) and `humanReviewAreas`, and the question shows them. An answer "approve" counts only when its question ID names the hash of the current profile. Otherwise nothing is approved and the owner gets a new round.
-- Gates and the knowledge step run profile commands only through one accessor that checks the approved hash. When `profile.md` changed after the approval, a running story keeps the approved copy from `history/`.
+- Gates and the knowledge step run profile commands only through one accessor that checks the approved hash. When `profile.md` changed after the approval, a running story uses the approved copy from `history/` until a person approves the new profile (AC-508.3).
 - Build credentials that the profile commands need are named in the core config key `agent.buildCredentials` (a list of environment variable names, with Gradle property names allowed, see [config-and-plugins](../../packages/core-engine/config-and-plugins.md) section 3.1).
 
 ## 3. Design
@@ -230,6 +231,8 @@ verified: true
 | TC-544 | AC-509.3, AC-412.1 | a profile with the version `4.3.0` and a library without `4.3.md` | the knowledge step, twice | the second step has the warning with the command too, and only one notification was sent |
 | TC-545 | AC-510.4 | an agent module with web search and the real prompt pack | `best-practices update java` | the agent runs, and the work folder has no skill copy, wrapper, story folder or lock |
 | TC-546 | AC-510.3 | an index with the lines `2.2`, `2.10`, `2.9`, then `--all --version 2.2` | `best-practices update` | the first update takes the line `2.10`. The second exits with code 2 and the usage line, and runs no agent |
+| TC-550 | AC-508.1, AC-508.3 | a story recorded `profile.md` at T1, a refresh writes T2 with another command | the code gates before and after the approval of T2 | before: the command of T1. After: the command of T2. The knowledge text of the story stays at T1 |
+| TC-551 | AC-508.3 | an approved profile, then a change of `protectedPaths` and `commitFormat` only, then a changed command that is not approved, then the approval, then a front matter that is not valid | the profile service | the first change is used at once. The second is held back as a whole until the approval. The last gives no command |
 | TC-866 | AC-501.3, AC-803.7 | two repositories with the same name, and a clone folder with the `origin` of another repository | knowledge step and a plan unit | each repository has its own folder named by host, owner and name. The wrong clone is cloned again and its files are not read |
 
 ## 5. Traceability
@@ -243,7 +246,7 @@ verified: true
 | FR-505 | TC-538 (T-80), TC-508 to TC-510 | T-09, T-80 |
 | FR-506 | TC-511, TC-512 | T-09 |
 | FR-507 | TC-539 (T-80), TC-513, TC-514, TC-537 (T-77) | T-09, T-77, T-80 |
-| FR-508 | TC-502, TC-515 | T-09 |
+| FR-508 | TC-502, TC-515, TC-550, TC-551 | T-09 |
 | FR-509 | TC-516 to TC-519, TC-530, TC-531, TC-544 | T-09, T-61, T-70 |
 | FR-510 | TC-520 to TC-522, TC-528, TC-545, TC-546 | T-09, T-60 |
 | FR-511 | TC-509, TC-532 (T-72) | T-09, T-72 |

@@ -106,7 +106,7 @@ test('TC-1802 a failed read of the own user is not kept, the next poll asks Jira
 test('TC-1802 the first poll has no time filter', async (t) => {
   const { tracker, server } = await makeModule(t, [fixtureRoute('GET', '/rest/api/3/myself', 'myself.json'), fixtureRoute('POST', '/rest/api/3/search/jql', 'search-page2.json'), notTracked]);
   await tracker.listChanged(undefined);
-  assert.equal((server.requestsTo('POST', '/rest/api/3/search/jql')[0]?.json as { jql: string }).jql, 'labels = "railhand"');
+  assert.equal((server.requestsTo('POST', '/rest/api/3/search/jql')[0]?.json as { jql: string }).jql, 'labels = "railhand" AND issuetype not in subTaskIssueTypes() ORDER BY created ASC');
 });
 
 test('TC-1803 in local mode only the issues of the configured user are returned and read in full', async (t) => {

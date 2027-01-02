@@ -23,6 +23,7 @@ export class AttentionNotifier implements Notifier {
       where: n.where,
       created: nowIso(this.env),
       ...(n.storyKey === undefined ? {} : { storyKey: n.storyKey }),
+      ...(n.part === undefined ? {} : { part: n.part }),
       ...(n.report === undefined ? {} : { report: n.report }),
     });
     await this.env.overview.refresh();

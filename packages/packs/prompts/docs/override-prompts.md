@@ -81,6 +81,8 @@ This example changes the text of the prompt `write-pr-description` for your own 
      overrideDir: ~/team-prompts
    ```
 
+   The folder must exist. `railhand` does not start when the path names no folder, so create the folder first.
+
 3. Copy the file of the original prompt into the folder. The original is the file `prompts/pr/write-pr-description.md` in the pack. In this repository, the pack is in the folder `packages/packs/prompts`. The new name must be the prompt ID. The file may be directly in the folder or in a group folder.
 
    ```bash
@@ -109,7 +111,7 @@ Your file runs for every story that uses this config. Other people get it only w
 
 ## Override a skill
 
-A skill override is a folder. The folder name is the skill name, and it has a `SKILL.md` file.
+A skill override is a folder. The folder name is the skill name, and it has a `SKILL.md` file. Make the folder `~/team-skills` before you name it in the config, because `railhand` does not start without it.
 
 ```yaml
 # example-config

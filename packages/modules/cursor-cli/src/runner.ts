@@ -5,19 +5,21 @@ import type { AgentCapabilities, AgentRunInput, AgentRunOutcome, AgentRunner, Mo
 import { buildArgs } from './args.ts';
 import { parseVersion, resolveCommand } from './command.ts';
 import { DEFAULT_COMMAND } from './config.ts';
+import { isolateRun, type Isolation } from './isolation.ts';
 import { decideOutcome, maskFinished } from './outcome.ts';
-import { SHELL_ENV } from './shell.ts';
 import { StreamParser } from './stream.ts';
 import { refuseHooks } from './untrusted.ts';
 
 /** What the runner uses of the module context. */
-export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask'>;
+export type RunnerContext = Pick<ModuleContext, 'exec' | 'error' | 'logger' | 'mask' | 'dataDir' | 'paths'>;
 
 /** Options of `createCursorCliRunner`. */
 export interface CursorCliRunnerOptions {
   ctx: RunnerContext;
   /** The program to start. Default `agent`, with `cursor-agent` as fallback. */
   command?: string;
+  /** `cursorCli.authEnv`: the variable with a Cursor API key. A run then gets a private home folder (AC-1303.23). */
+  authEnv?: string;
   /** Added to the environment of the run. It wins over `AgentRunInput.env`. */
   extraEnv?: Record<string, string>;
   /** Added at the end of the argument list. */
@@ -119,16 +121,23 @@ async function runOnce(options: CursorCliRunnerOptions, command: string, input: 
   const onLine = (line: string, stream: 'stdout' | 'stderr'): void => {
     log.add(line);
     input.onOutput(line);
-    if (stream === 'stderr') keepRecent(recentErrors, line);
-    else parser.push(line);
+    if (stream === 'stderr') {
+      keepRecent(recentErrors, line);
+      return;
+    }
+    parser.push(line);
+    input.onToolState?.(parser.toolRunning());
   };
+  let isolation: Isolation | undefined;
   try {
+    isolation = await isolateRun(ctx, input, options.authEnv);
     const result = await ctx.exec(command, args, {
       cwd: input.cwd,
-      env: { ...input.env, ...SHELL_ENV, ...options.extraEnv },
+      env: { ...input.env, ...isolation.env, ...options.extraEnv },
       input: prompt,
       timeoutMs: input.timeoutMs,
       stallMs: input.stallMs,
+      stallPaused: () => parser.toolRunning(),
       signal,
       onLine,
     });
@@ -144,5 +153,9 @@ async function runOnce(options: CursorCliRunnerOptions, command: string, input: 
     return { ...decision.outcome, logFile };
   } finally {
     await log.close();
+    // A failed removal keeps the result of the run. The next try of the unit removes the folder first.
+    await isolation?.remove().catch((error: unknown) => {
+      ctx.logger.warn('the folder of the run cannot be removed', { error: error instanceof Error ? error.message : String(error) });
+    });
   }
 }

@@ -10,6 +10,7 @@ import type { ExecContext } from './context.ts';
 import { gateReportFile, readGateReport, readPlanFiles, readPlanTasks } from './delivery.ts';
 import { findPart, partEnv } from './part-env.ts';
 import { knowledgeContextFiles, planContextFiles, storyContextFiles } from './part-context.ts';
+import { extraTouches, resumedStoryFiles } from './resumed-story.ts';
 import type { PartEnv } from './part-env.ts';
 import { saveGateOutcome } from './outcomes.ts';
 import { renderReport } from './pr-body.ts';
@@ -33,11 +34,13 @@ async function touchesOf(subTaskDir: string): Promise<string[]> {
 /**
  * The `touches` of the part for Gate 5. A `pr-fix` story has no plan, so every path counts as planned (AC-321.5).
  * A part with no plan tasks (the plan files are gone) has `noPlan`, so Gate 5 does not fail on every file (AC-408.6).
+ * After the resume of a block for files outside the plan, a few more files count as planned (AC-408.11).
  */
 async function planTouchesOf(env: PartEnv): Promise<Pick<CodeGateRequest['plan'], 'touches' | 'noPlan'>> {
   if (env.record.kind === 'pr-fix') return { touches: ['**'] };
   const tasks = await readPlanTasks(env.subTaskDir);
-  return tasks.length === 0 ? { touches: [], noPlan: true } : { touches: tasks.flatMap((task) => task.touches) };
+  if (tasks.length === 0) return { touches: [], noPlan: true };
+  return { touches: [...tasks.flatMap((task) => task.touches), ...(await extraTouches(env.record, env.part.number))] };
 }
 
 /** The touches of the other parts that run now (AC-408.6). */
@@ -91,7 +94,12 @@ async function buildRequest(ctx: ExecContext, env: PartEnv, action: RunCodeGates
 
 /** What Gate 6 gets besides the code: the results of the other gates, and the files that the review prompts name (AC-409.3, AC-2002.6). */
 async function reviewInputs(ctx: ExecContext, env: PartEnv): Promise<Pick<CodeGateRequest, 'gateResults' | 'contextFiles'>> {
-  const contextFiles = [...(await storyContextFiles(ctx.paths.storyDir(env.record.key))), ...(await planContextFiles(env.subTaskDir)), ...(await knowledgeContextFiles(ctx, env.record))];
+  const contextFiles = [
+    ...(await storyContextFiles(ctx.paths.storyDir(env.record.key))),
+    ...(await resumedStoryFiles(ctx, env.record, env.part.number)),
+    ...(await planContextFiles(env.subTaskDir)),
+    ...(await knowledgeContextFiles(ctx, env.record)),
+  ];
   return { gateResults: await readGateReport(env.subTaskDir), contextFiles };
 }
 

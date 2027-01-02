@@ -80,7 +80,7 @@ The top bar has the logo, the tabs, a health sign and the user name. The sign sa
 | Stories view | Filters "My issues" and "Needs my attention", the button "Allow notifications" and the kill switch button. The form "Add issue". A table with key, summary, owner, state, who acts now, last update, links to the spec and pull requests, queue place, block reason and the count of open failures. |
 | A story row | "Details" shows the parts and the Team Lead report of a blocked story. The buttons "Check now", "Cancel" and "Resume" work for the row. The keyboard focus stays on the same button or link when the table is drawn again. |
 | Problems view | A card with start time, uptime, last crash, kill switch, breakers, module checks and last polls. Filters "Open only", story, what happened and time. The failure list, newest first. A row shows the full message, the decision, the masked log excerpt and the history. An open row loads them again at each refresh. In `local` mode it also shows the log path with "Copy path". |
-| Recent notifications | The items of the notifier, at the end of the Problems view. |
+| Recent notifications | The items of the notifier, at the end of the Problems view. In `local` mode with the login `none` you see all of them. Else you see those for your user ID or e-mail address and those for nobody in particular. |
 | Sign out and user | The user name, and "Sign out" when a login method is on. |
 
 The form "Add issue" takes an issue key, an issue URL, a pull request URL or the path of a story file. A path works only in `local` mode and must end with `.md`. The answer is a plain sentence, for example `No permission to edit PROJ-1234`. In `local` mode only the configured tracker user can add a story. With Jira a story that you add here is yours, whoever is its assignee.
@@ -100,7 +100,7 @@ Other modules give sections through the control API. For example the module `atl
 
 | Button | What it does |
 |---|---|
-| Generate | Shows the target file, the other files, each block of YAML with its instruction and warnings, the note and a "Copy" button. It writes no file. |
+| Generate | Shows the target file, the other files, each block of YAML with its instruction and warnings, the note and a "Copy" button. Follow the blocks in the shown order. It writes no file. |
 | Open again | Reads the section again. It asks first when the draft has changes. |
 | Save | Appears when the engine says Save is available. It asks `Write these blocks to <file>? Comments inside a replaced block may be lost.` and sends the hash of the file from the last open. |
 

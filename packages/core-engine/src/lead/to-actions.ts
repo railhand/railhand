@@ -11,6 +11,13 @@ export function leadStoryKey(action: ExecutableLeadAction): string {
   return action.type === 'breaker' ? PROCESS_KEY : action.storyKey;
 }
 
+/** The part of a Team Lead action, so a failed one stops only this part (AC-702.9). */
+function partKeyOf(action: ExecutableLeadAction): { partKey?: number } {
+  const failed = 'failure' in action ? action.failure : undefined;
+  const partKey = 'partNumber' in action ? action.partNumber : failed?.partNumber;
+  return partKey === undefined ? {} : { partKey };
+}
+
 /**
  * Turns the result of `decideLead` into actions for the executor. A `start` becomes the actions of its unit,
  * every other Team Lead action is wrapped in one `lead` action.
@@ -19,7 +26,7 @@ export function leadToActions(actions: readonly LeadAction[]): Action[] {
   const out: Action[] = [];
   for (const action of actions) {
     if (action.type === 'start') out.push(...action.unit.actions);
-    else out.push({ kind: 'lead', storyKey: leadStoryKey(action), action });
+    else out.push({ kind: 'lead', storyKey: leadStoryKey(action), ...partKeyOf(action), action });
   }
   return out;
 }

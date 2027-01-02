@@ -74,7 +74,7 @@ export interface BestPracticesContractOptions {
 const REF = { technology: 'contract-tech', file: 'common.md' };
 
 /** The checks of the `BestPracticesProvider` contract (FR-901). */
-function bestPracticesContractCases(options: BestPracticesContractOptions = {}): ContractCase<BestPracticesProvider>[] {
+export function bestPracticesContractCases(options: BestPracticesContractOptions = {}): ContractCase<BestPracticesProvider>[] {
   const cases: ContractCase<BestPracticesProvider>[] = [
     {
       name: 'the provider has an ID and list gives references',
@@ -86,7 +86,10 @@ function bestPracticesContractCases(options: BestPracticesContractOptions = {}):
     {
       name: 'read of an unknown file gives undefined',
       async run(provider) {
-        assert.equal(await provider.read({ technology: 'no-such-technology', file: 'none.md' }), undefined);
+        const unknown = { technology: 'no-such-technology', file: 'none.md' };
+        assert.equal(await provider.read(unknown), undefined);
+        // The member is optional. A provider that has it must follow the same rule.
+        if (provider.readWithoutOverrides !== undefined) assert.equal(await provider.readWithoutOverrides(unknown), undefined);
       },
     },
   ];
@@ -104,6 +107,8 @@ function bestPracticesContractCases(options: BestPracticesContractOptions = {}):
         await provider.write(REF, 'first content');
         await provider.write(REF, 'second content');
         assert.equal(await provider.read(REF), 'second content');
+        // No override rule exists for the file of this test, so both reads give the written text.
+        if (provider.readWithoutOverrides !== undefined) assert.equal(await provider.readWithoutOverrides(REF), 'second content');
         const listed = await provider.list();
         assert.ok(listed.some((ref) => ref.technology === REF.technology && ref.file === REF.file));
       },

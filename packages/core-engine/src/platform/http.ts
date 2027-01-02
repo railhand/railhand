@@ -8,6 +8,8 @@ export const HTTP_TIMEOUT_MS = 30_000;
 export const HTTP_MAX_RETRIES = 3;
 /** The longest wait that `Retry-After` can cause inside one call. A longer wait is left to the Team Lead. */
 export const HTTP_MAX_WAIT_MS = 60_000;
+/** How much of the text of a 403 answer the error keeps. */
+const ERROR_TEXT_CHARS = 500;
 
 /** What `createHttp` needs. */
 export interface HttpDeps {
@@ -52,10 +54,14 @@ async function attemptOnce(url: string, init: HttpInit, deps: HttpDeps): Promise
     return networkError(error, url, deps);
   }
   if (response.ok) return response;
+  // A 403 can mean missing rights or a rate limit that only the text names, so the module gets the start of the text.
+  // The text is masked before it is cut, so no part of a secret stays at the end.
+  const details = response.status === 403 ? { responseText: deps.masker.mask(await response.text().catch(() => '')).slice(0, ERROR_TEXT_CHARS) } : undefined;
   await response.body?.cancel().catch(() => undefined);
   return errorFromHttp(response.status, response.headers, deps.clock.now(), {
     system: deps.moduleId,
     message: `HTTP ${String(response.status)} from ${safeUrl(url, deps.masker)}`,
+    ...(details === undefined ? {} : { details }),
   });
 }
 

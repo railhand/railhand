@@ -101,8 +101,12 @@ async function grantCheckout(home: string, work: string, checkout: string): Prom
   await writePrivate(join(home, 'permissions-config.json'), { locations: { [work]: { allowed_directories: [await realpath(checkout)] } } });
 }
 
-/** Prepares the folders and the environment that keep one run away from the settings of the user and of a foreign checkout. */
+/**
+ * Prepares the folders and the environment that keep one run away from the settings of the user and of a foreign checkout.
+ * With `loadUserSettings` of the input, the run keeps the config folder of the user and its own working folder (AC-1304.23).
+ */
 export async function isolateRun(ctx: IsolationContext, input: AgentRunInput): Promise<Isolation> {
+  if (input.loadUserSettings === true) return { cwd: input.cwd, env: FIXED_ENV, remove: () => Promise.resolve() };
   // The name comes from the run folder, so a new try of a unit also removes what a killed run left.
   const root = join(ctx.dataDir, 'runs', createHash('sha256').update(input.runDir).digest('hex').slice(0, 16));
   const remove = (): Promise<void> => rm(root, { recursive: true, force: true, maxRetries: 3 });

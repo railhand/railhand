@@ -127,7 +127,9 @@ test('executor: a failed action goes to the Team Lead, stops the story and lets 
   h.tracker.postMessage = () => Promise.reject(new OrchError('transient', 'Tracker is down', { system: 'tracker', httpStatus: 503, retryAfterMs: 5000 }));
   const message = (key: string): Action => ({ kind: 'post-message', storyKey: key, message: { marker: `railhand:${key}:m`, body: 'x' }, idempotencyKey: `k-${key}` });
   const report = await h.executor.execute([message(KEY), { kind: 'schedule', storyKey: KEY, unit: 'u', time: '2026-10-30T10:00:00.000Z' }, { kind: 'schedule', storyKey: 'TASK-0002', unit: 'u', time: '2026-10-30T10:00:00.000Z' }]);
-  assert.deepEqual(report, { executed: 1, skipped: 1, failedStories: [KEY] });
+  const { stopped, ...counts } = report;
+  assert.deepEqual(counts, { executed: 1, skipped: 1, failedStories: [KEY] });
+  assert.equal(stopped.stopsPart(KEY), true);
   assert.equal(h.failures.failures.length, 1);
   assert.deepEqual([h.failures.failures[0]?.kind, h.failures.failures[0]?.system, h.failures.failures[0]?.httpStatus, h.failures.failures[0]?.retryAfterMs], ['transient', 'tracker', 503, 5000]);
   assert.equal((await h.record(KEY)).due.length, 0);

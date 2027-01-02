@@ -4,7 +4,7 @@ import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { buildStartRequest } from '@railhand/core-testkit';
-import { makeFixture, openStory, put, read, storyText } from './helpers.ts';
+import { at, makeFixture, openStory, put, read, storyText } from './helpers.ts';
 
 test('a story without state.json (a crash after acceptStart) is returned by listChanged', async (t) => {
   const fixture = await makeFixture(t);
@@ -50,4 +50,15 @@ test('a failed move of the inbox file leaves no story folder', async (t) => {
   removal.path = path;
   await assert.rejects(fixture.runtime.tracker.acceptStart(buildStartRequest({ ref: path })), { code: 'ENOENT' });
   assert.deepEqual(await readdir(join(fixture.dir, 'stories')), []);
+});
+
+test('TC-2010 readIssue gives the repository and the pull request of a story that was taken but not saved', async (t) => {
+  const repository = 'https://github.yourcompany.example/yourcompany/demo-service';
+  const fixture = await makeFixture(t);
+  await put(fixture.dir, 'inbox/story.md', storyText({ repository, pullRequest: `${repository}/pull/7` }));
+  // The process stops after `acceptStart`, before the engine saves the first record. The engine then reads the issue.
+  const key = await fixture.runtime.tracker.acceptStart(at(await fixture.runtime.tracker.findStarts()));
+  const issue = await fixture.runtime.tracker.readIssue(key);
+  assert.equal(issue.repository, repository);
+  assert.deepEqual(issue.links, [{ url: `${repository}/pull/7`, relation: 'pull request' }]);
 });

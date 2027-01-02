@@ -50,8 +50,16 @@ export class ConfluenceDocsStore implements DocsStore {
     this.session = session;
   }
 
+  /**
+   * A title or a body without the home folder (AC-1805.30). The client hides it too. It is done here first, so the
+   * content hash and the search for a page by its title see the same text as Confluence.
+   */
+  private hidden(text: string): string {
+    return this.session.ctx.paths.hideHome(text);
+  }
+
   private storage(markdown: string): string {
-    return markdownToStorage(markdown, { mermaidMacro: this.session.config.confluence.mermaidMacro });
+    return this.hidden(markdownToStorage(markdown, { mermaidMacro: this.session.config.confluence.mermaidMacro }));
   }
 
   /** The root page of a story, or `undefined` when it was never published. */
@@ -78,7 +86,7 @@ export class ConfluenceDocsStore implements DocsStore {
     const root = await upsertPage(session, {
       parentId: baseId,
       spaceKey: space.key,
-      title: titleOf(rootTitle(key, headingOf(spec.index))),
+      title: titleOf(this.hidden(rootTitle(key, headingOf(spec.index)))),
       body: this.storage(spec.index),
       mark: { key, role: 'root' },
       siblings: await listChildren(session, baseId),
@@ -89,7 +97,7 @@ export class ConfluenceDocsStore implements DocsStore {
       const id = await upsertPage(session, {
         parentId: root,
         spaceKey: space.key,
-        title: titleOf(`${key} part ${twoDigits(part.number)}: ${part.title}`),
+        title: titleOf(this.hidden(`${key} part ${twoDigits(part.number)}: ${part.title}`)),
         body: this.storage(part.content),
         mark: { key, role: 'part', number: part.number, slug: part.slug },
         siblings,

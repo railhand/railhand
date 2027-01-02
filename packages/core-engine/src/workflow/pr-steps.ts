@@ -3,7 +3,7 @@ import { excerpt } from '../gates/excerpt.ts';
 import { loopDecision } from '../gates/rounds.ts';
 import type { Action } from './actions.ts';
 import { HIDDEN_MARKER_START, isHandled, partMarker } from './ids.ts';
-import { blockPart, deliveryOf, pendingPartIds, partUnit, setPart, subTaskOf } from './part-helpers.ts';
+import { blockPart, blockPartAtRoundLimit, deliveryOf, pendingPartIds, partUnit, setPart, subTaskOf } from './part-helpers.ts';
 import type { PartContext } from './part-helpers.ts';
 import { notify } from './step-helpers.ts';
 
@@ -84,7 +84,7 @@ function enterFixing(pc: PartContext, reason: string): Action[] {
 function ciFix(pc: PartContext, failed: readonly CheckRun[]): Action[] {
   const { part, record } = pc;
   const decision = loopDecision('ci', part.counters.ciRounds, pc.cfg.limits.maxFixRounds);
-  if (decision.state !== 'FIXING') return blockPart(pc, `The required checks still fail after ${String(part.counters.ciRounds)} fix rounds (limit ${String(pc.cfg.limits.maxFixRounds)}): ${failed.map((run) => run.name).join(', ')}.`);
+  if (decision.state !== 'FIXING') return blockPartAtRoundLimit(pc, part.counters.ciRounds, `The required checks still fail after ${String(part.counters.ciRounds)} fix rounds (limit ${String(pc.cfg.limits.maxFixRounds)}): ${failed.map((run) => run.name).join(', ')}.`);
   const findings = failedChecksText(pc, failed);
   return [
     { kind: 'create-checkout', storyKey: record.key, part: part.number, from: 'branch' },
@@ -137,7 +137,7 @@ function humanReview(pc: PartContext, pr: PullRequestDetails, openComments: stri
   const host = pc.po.host;
   const sha = pr.headSha.slice(0, 8);
   const message: Action[] = openComments.length === 0 ? [] : [{ kind: 'post-message', storyKey: record.key, issueKey: subTaskOf(pc), message: { marker: `${partMarker(record.key, 'open-comments', part.number)}:${sha}`, body: `Open comments of the bot on ${pr.url}:\n${openComments.map((line) => `- ${line}`).join('\n')}` }, idempotencyKey: `${partMarker(record.key, 'open-comments', part.number)}:${sha}` }];
-  const text = { title: `${subTaskOf(pc)} is ready for review`, action: 'Review the pull request', where: pr.url, ownerOnly: true };
+  const text = { part: part.number, title: `${subTaskOf(pc)} is ready for review`, action: 'Review the pull request', where: pr.url, ownerOnly: true };
   const delivery: Action[] = pc.policy.ownsPullRequest
     ? [
         { kind: 'open-or-update-pr', storyKey: record.key, part: part.number, openComments, warnings, idempotencyKey: `${partMarker(record.key, 'pr-final', part.number)}:${sha}` },
@@ -190,17 +190,21 @@ function threadFix(pc: PartContext, pr: PullRequestDetails, thread: ReviewThread
   ];
 }
 
+/** The reason of the block. Threads are still open here only when the bot loop has no round left, so the reason names them too. */
+function needsHumanReason(needsHuman: readonly string[], open: readonly ReviewThread[]): string {
+  const rest = open.length === 0 ? '' : ` (the bot loop has no round left, open comments: ${open.map(openCommentLine).join(' / ')})`;
+  return `A pull request comment needs a human decision: ${needsHuman.join(' / ')}${rest}`;
+}
+
 /** The first open thread starts `handle-pr-comment`. The bot loop stops at `limits.maxFixRounds`. */
 function threadStep(pc: PartContext, pr: PullRequestDetails): BotStep {
   const open = openThreads(pc);
   const first = open[0];
-  if (first === undefined) {
-    const needsHuman = deliveryOf(pc).needsHumanThreads ?? [];
-    if (needsHuman.length > 0) return { actions: blockPart(pc, `A pull request comment needs a human decision: ${needsHuman.join(' / ')}`) };
-    return { done: { openComments: [], warnings: [] } };
-  }
-  if (atBotLimit(pc)) return { done: { openComments: open.map(openCommentLine), warnings: [] } };
-  return { actions: threadFix(pc, pr, first) };
+  if (first !== undefined && !atBotLimit(pc)) return { actions: threadFix(pc, pr, first) };
+  // A thread that a person must decide blocks the part, also when the bot loop has no round left (AC-313.7).
+  const needsHuman = deliveryOf(pc).needsHumanThreads ?? [];
+  if (needsHuman.length > 0) return { actions: blockPart(pc, needsHumanReason(needsHuman, open)) };
+  return { done: { openComments: open.map(openCommentLine), warnings: [] } };
 }
 
 /**

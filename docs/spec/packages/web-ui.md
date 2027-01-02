@@ -44,7 +44,7 @@ An optional internal web server on `node:http` and one plain HTML page. The orch
 - AC-1703.7 THE top bar SHALL show "OK" in green, or "N problems" in red. N SHALL be the number of open failures (AC-813.3) plus the number of failed module checks. An open breaker SHALL count only as its failure record, and a process crash SHALL NOT count. After a process crash a banner SHALL show for 24 hours from the time when the crash was found, with the text "The orchestrator stopped without a clean exit. Last heartbeat: <heartbeat>. Found: <time>.", and "Dismiss" SHALL hide it only in this browser (`localStorage`).
 - AC-1703.8 WHEN a call of a page refresh fails THE page SHALL keep the data of that call and mark the view as old. Each answer SHALL be used on its own, so a failed call does not stop the others, and a slow call does not delay the status and the kill switch. WHEN a failed call has no answer or a status outside 400 to 499, THE banner SHALL show "The orchestrator does not answer since <time>". WHEN every failed call has a 4xx answer, THE banner SHALL show the message of the server of the first of them. WHEN a call answers 401, THE page SHALL reload once, and WHEN 401 comes again it SHALL show "Your login does not work. Check that cookies are allowed and reload the page."
 - AC-1703.9 WHEN the user allows it THE page SHALL show a browser notification for each new item of "Needs my attention" while the page is open, and the count SHALL be in the page title.
-- AC-1703.10 THE notifier of the module SHALL show a notification to a user only WHEN one of its `recipients` has the same `id` or the same e-mail address (without case) as the user, or WHEN it has no recipient. The display name SHALL never match.
+- AC-1703.10 WHILE the mode is `local` and the login method is `none` THE page SHALL show every notification of the notifier `web-ui`. In every other case THE notifier of the module SHALL show a notification to a user only WHEN one of its `recipients` has the same `id` or the same e-mail address (without case) as the user, or WHEN it has no recipient. The display name SHALL never match.
 
 #### FR-1704 Design and resources
 - AC-1704.1 THE page SHALL use a top bar with the logo, the product name, the tabs and the user, which is white with a thin bottom border (light theme) and has the color of the cards (dark theme), a soft teal background for the active tab, a warm light background with white cards with a thin border (light theme), a dark teal background with dark cards (dark theme, used when the system or the browser asks for it), a data table with a sticky header, one teal primary color, state chips with color and text, and an 8 px spacing grid.
@@ -131,7 +131,9 @@ Settings (M5.1): `src/settings-api.ts` (new) has the handlers of AC-1706.1. `src
 | TC-1729 | AC-1701.4 | a `web` block with `auth: oidc` and with `auth: ldap` | `check()` | `ok` with the listen address and no warning |
 | TC-1730 | AC-1706.8, AC-1706.14 | the page scripts with a fake server, a select with `refresh` whose action has `discardsDraft`, with and without another change, and an action that fails | the person picks a value, answers the question, and chooses "Open again" | no question without another change. After "Cancel" or a failed action the select and the draft have the old value, and after a failed restore the values of the file |
 | TC-1731 | AC-1703.8 | the page scripts with a fake server whose calls fail, are slow, give 400 or give 401 | refresh | the banner of each case, the old data is marked, the kill switch still works, and one reload for 401 |
-| TC-1732 | AC-1703.6, AC-1703.10 | notifications for a user by ID, by e-mail, for another person with the same display name and for nobody, in local and service mode | `GET /api/status` | only the notifications for the user or for nobody, and the place only in local mode or when it is a URL |
+| TC-1732 | AC-1703.6, AC-1703.10 | notifications for another person and for nobody, in local mode with the login `none` and in service mode, and recipient lists that match by ID, by e-mail or only by display name | `GET /api/status` and the match of a recipient | local mode shows all, service mode only the notifications for the user or for nobody, the display name never matches, and the place is sent only in local mode or when it is a URL |
+| TC-1735 | AC-1703.10 | local mode with the login `none`, notifications for the local user, for other people and for nobody | `GET /api/status` | all of them, without the recipient lists |
+| TC-1736 | AC-1703.10 | local mode with a login method, notifications for the logged-in user, for other people and for nobody | `GET /api/status` | only the notifications for the user or for nobody |
 
 ## 5. Traceability
 
@@ -139,7 +141,7 @@ Settings (M5.1): `src/settings-api.ts` (new) has the handlers of AC-1706.1. `src
 |---|---|---|
 | FR-1701 | TC-1701, TC-1702 (T-22), TC-1729 (T-34, T-35) | T-22, T-34, T-35 |
 | FR-1702 | TC-1703 to TC-1706 | T-22 |
-| FR-1703 | TC-1707 to TC-1709 (T-22), TC-1727 (T-83), TC-1731 (T-22), TC-1732 (T-22) | T-22, T-83 |
+| FR-1703 | TC-1707 to TC-1709 (T-22), TC-1727 (T-83), TC-1731 (T-22), TC-1732, TC-1735, TC-1736 (T-22) | T-22, T-83 |
 | FR-1704 | TC-1710 | T-22 |
 | FR-1705 | TC-1711, TC-1712, TC-1718 to TC-1720 | T-22 |
 | FR-1706 | TC-1721 to TC-1726, TC-1728, TC-1730 | T-49 |

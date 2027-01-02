@@ -53,3 +53,29 @@ test('TC-645 prompt.md of a run that works in the checkout has no Checkout line'
   await kit.runner.run(kit.input({ checkout }));
   assert.doesNotMatch(await readFile(kit.agent.inputs[0]?.promptFile ?? '', 'utf8'), /^Checkout:/m);
 });
+
+test('TC-676 with agent.loadUserSettings each run of a unit asks the agent module for the settings of the user', async (t) => {
+  const kit = await makeRunner(t, { config: { agent: { loadUserSettings: true } }, behaviors: [writes('{"summary":1}'), writes(VALID_AGENT_RESULT)] });
+  const checkout = await makeCheckout(t);
+  await kit.runner.run(kit.input({ checkout }));
+  assert.deepEqual(kit.agent.inputs.map((input) => input.loadUserSettings), [true, true]);
+});
+
+test('TC-676 without agent.loadUserSettings the input of the agent module has no such key', async (t) => {
+  const kit = await makeRunner(t);
+  const checkout = await makeCheckout(t);
+  await kit.runner.run(kit.input({ checkout }));
+  assert.equal(kit.agent.inputs.length, 1);
+  assert.ok(!Object.hasOwn(kit.agent.inputs[0] ?? {}, 'loadUserSettings'));
+});
+
+test('TC-677 a run in an untrusted checkout never asks for the settings of the user, also with agent.loadUserSettings', async (t) => {
+  const kit = await makeRunner(t, { config: { agent: { loadUserSettings: true } }, behaviors: [writes('{"summary":1}'), writes(VALID_AGENT_RESULT)] });
+  const checkout = await makeCheckout(t);
+  await kit.runner.run(kit.input({ checkout, untrustedCheckout: true }));
+  assert.equal(kit.agent.inputs.length, 2);
+  for (const input of kit.agent.inputs) {
+    assert.equal(input.untrustedCheckout, true);
+    assert.ok(!Object.hasOwn(input, 'loadUserSettings'));
+  }
+});

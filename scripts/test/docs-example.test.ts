@@ -103,3 +103,11 @@ test('TC-2308 the real check: a wrong key fails with its key path and a correct 
   assert.ok(wrong.length > 0);
   assert.match(wrong.join('\n'), /wrongKey/);
 });
+
+test('TC-2308 the real check makes the override folders below ~ that an example names, and still fails for another missing folder', async () => {
+  const facts = loadDocsFacts(REPO_ROOT);
+  const head = '# example-config\nmode: local\nmodules:\n  tracker: markdown\n  agent: claude-code\nuser:\n  name: jdoe\n';
+  assert.deepEqual(await facts.checkConfig(`${head}prompts:\n  overrideDir: ~/team/prompts # a comment\nskills: { overrideDir: "~/team/skills" }\n`, []), []);
+  const missing = await facts.checkConfig(`${head}prompts:\n  overrideDir: /yourcompany/no-such-folder\n`, []);
+  assert.match(missing.join('\n'), /prompts\.overrideDir: The folder .* does not exist/);
+});

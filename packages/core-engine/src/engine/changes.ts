@@ -3,6 +3,7 @@ import type { Issue, StartRequest, TrackerUser } from '@railhand/core-api';
 import type { Action } from '../workflow/actions.ts';
 import { decideStart } from '../workflow/decide.ts';
 import type { Engine } from './build.ts';
+import { storyTargets } from './requests.ts';
 import { configuredTrackerUser } from './tracker-user.ts';
 
 /**
@@ -68,9 +69,7 @@ export class ChangePoll {
         if ((await adapters.state.load(key)) !== undefined) continue;
         const issue = await adapters.tracker.readIssue(key);
         const trackerUser = await this.#user();
-        // The tracker gives the pull request of a story file as a link, for example a `pr-fix` story of `markdown`.
-        const pullRequestUrl = issue.links.find((link) => link.relation === 'pull request')?.url;
-        const request: StartRequest = { ref: key, key, title: issue.title, kind: issue.kind, owner: recoveredOwner(issue, trackerUser, options.mode, core.user.name), priority: issue.priority, ...(pullRequestUrl === undefined ? {} : { pullRequestUrl }) };
+        const request: StartRequest = { ref: key, key, title: issue.title, kind: issue.kind, owner: recoveredOwner(issue, trackerUser, options.mode, core.user.name), priority: issue.priority, ...storyTargets(issue) };
         actions.push(...decideStart({ request, issue }));
       } catch (error) {
         ok = false;

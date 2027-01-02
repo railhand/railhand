@@ -9,6 +9,7 @@ import { shapeOf } from '../config/schema-walk.ts';
 import type { ConfigError, FileReader, LoadConfigInput, LoadedConfig, ModuleSchemas, Result } from '../config/types.ts';
 import { fail, formatConfigErrors, ok } from '../config/types.ts';
 import { loadPlugins } from './load.ts';
+import { overrideDirErrors } from './override-dirs.ts';
 import { buildRegistry, sortPlugins } from './registry.ts';
 import type { Registry } from './registry.ts';
 import type { LoadedPlugin, StartError } from './types.ts';
@@ -107,6 +108,9 @@ export async function prepareStart(options: PrepareStartOptions): Promise<Result
   const presetErrors = mergePreset(stage.value, base, presets);
   if (presetErrors.length > 0) return fail(formatConfigErrors(presetErrors).split('\n'));
   const { core } = stage.value;
+  // Before the registry, which reads these two folders.
+  const noFolder = overrideDirErrors({ prompts: core.prompts, skills: core.skills }, { step: 7, sources: stage.value.sources, expand });
+  if (noFolder.length > 0) return fail(formatConfigErrors(noFolder).split('\n'));
   const overrideDir = core.prompts.overrideDir === undefined ? undefined : expand(core.prompts.overrideDir);
   const skillsDir = core.skills.overrideDir === undefined ? undefined : expand(core.skills.overrideDir);
   const built = buildRegistry(found.plugins, { prompts: { pack: core.prompts.pack, overrideDir }, skills: { overrideDir: skillsDir } });
@@ -116,5 +120,8 @@ export async function prepareStart(options: PrepareStartOptions): Promise<Result
   const modules: ModuleSchemas = { blocks, presets, roleIds: built.value.ids('role') };
   const config = finishConfig(stage.value, { ...base, modules });
   if (!config.ok) return fail(formatConfigErrors(config.error).split('\n'));
+  // The same check for the folders of the module blocks, which are known only now.
+  const noModuleFolder = overrideDirErrors(config.value.config, { step: 9, sources: config.value.sources, expand });
+  if (noModuleFolder.length > 0) return fail(formatConfigErrors(noModuleFolder).split('\n'));
   return ok({ loaded: config.value, registry: built.value, plugins: built.value.plugins, recheck: recheckOf(base, modules) });
 }

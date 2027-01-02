@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { parseStream } from '../src/index.ts';
+import { parseStream, StreamParser } from '../src/index.ts';
 import { FIXTURES } from './helpers/fake-claude.ts';
 
 async function lines(name: string): Promise<string[]> {
@@ -74,4 +74,36 @@ test('TC-1305 API errors are read from the result event', async () => {
 test('TC-1302 denied tools of the result are listed', async () => {
   const summary = parseStream(await lines('permission-denied.jsonl'));
   assert.deepEqual(summary.permissionDenials, ['Bash']);
+});
+
+/** The values of `toolRunning()` while the lines arrive, without repeats. */
+function toolStates(input: readonly string[]): boolean[] {
+  const parser = new StreamParser();
+  const states = [parser.toolRunning()];
+  for (const line of input) {
+    parser.push(line);
+    if (states.at(-1) !== parser.toolRunning()) states.push(parser.toolRunning());
+  }
+  return states;
+}
+
+const use = (id: string, parent: string | null = null): string =>
+  JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Bash', input: {} }] }, parent_tool_use_id: parent });
+const done = (id: string, parent: string | null = null): string =>
+  JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] }, parent_tool_use_id: parent });
+
+test('TC-1375 a tool of a recorded run counts as running from its tool_use block to its tool_result block', async () => {
+  assert.deepEqual(toolStates(await lines('../2.1.322/edit-run.jsonl')), [false, true, false]);
+  assert.deepEqual(toolStates(await lines('../2.1.358/max-turns.jsonl')), [false, true, false]);
+});
+
+test('TC-1376 parallel calls and calls of a subagent count until the last one ended', () => {
+  assert.deepEqual(toolStates([use('a'), use('b'), done('b'), done('unknown'), done('a')]), [false, true, false]);
+  assert.deepEqual(toolStates([use('task'), use('inner', 'task'), done('inner', 'task'), done('task')]), [false, true, false]);
+});
+
+test('TC-1377 a call without an end event ends with the subagent call that made it, or with the result event', async () => {
+  assert.deepEqual(toolStates([use('task'), use('inner', 'task'), done('task')]), [false, true, false]);
+  // The recorded run reached the budget: the CLI sent the `tool_use` block and then the result, with no `tool_result`.
+  assert.deepEqual(toolStates(await lines('../2.1.358/max-budget.jsonl')), [false, true, false]);
 });

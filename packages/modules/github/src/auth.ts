@@ -49,7 +49,8 @@ function bearer(jwt: string): { headers: Record<string, string> } {
 
 /**
  * GitHub App auth (AC-1202.2). A JWT signed with the App key finds the installation of the first org
- * (or uses `installationId`) and asks for an installation token. The token is cached until 5 minutes before `expires_at`.
+ * (or uses `installationId`) and asks for an installation token. One `codeHosts[]` entry uses this one installation for all
+ * its calls (AC-1202.5). The token is cached until 5 minutes before `expires_at`.
  * The key and the tokens are never logged and never put into an error message.
  */
 function appTokenSource(auth: AppAuth, ctx: ModuleContext, where: TokenSourceSite): TokenSource {

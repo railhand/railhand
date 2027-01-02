@@ -20,7 +20,7 @@ Milestone: M5. Spec: `../../../docs/spec/packages/auth-plugins.md`. Read the spe
 - `src/config.ts`: the strict `ldap` config block, `isLdapsUrl`.
 - `src/escape.ts`: RFC 4515 escaping, `fillFilter`, `andFilters`, `hasPlaceholder`, `isSingleFilter`. Security code.
 - `src/login-limiter.ts`: `LoginLimiter`, one bounded table of failures. Security code.
-- `src/login-guard.ts`: `LoginGuard`, three separate tables (source 20, pair 5, user name 50 failures in 15 minutes). Security code.
+- `src/login-guard.ts`: `LoginGuard`, five separate tables (source 20, pair 5, user name 50, DN and source 5, DN 50 failures in 15 minutes). Security code.
 - `src/input.ts`: form checks, the empty password refusal, the user name key and the source key.
 - `src/directory.ts`: attribute, group and `AuthUser` mapping.
 - `src/connection.ts`: the small interface to a directory (`LdapConnection`). Tests use a fake of it.
@@ -34,7 +34,8 @@ Milestone: M5. Spec: `../../../docs/spec/packages/auth-plugins.md`. Read the spe
 - Never log, store or return the password. Never put a password, DN or filter in an error message.
 - Every value in a filter goes through `escapeFilterValue` (use `fillFilter`).
 - `groupFilter` has two forms (spec `auth-plugins` section 3). With `{dn}` or `{username}` it is a group search after the login. Without a placeholder it is joined to `userFilter` as `(&<userFilter><groupFilter>)` in the user search, and a user outside the group gets the error of a wrong password. Keep both forms and their tests (TC-1910 to TC-1912).
-- A good login must not clear the source table or the user name table. A refusal by the source limit has the text of a wrong password. Never log an address. Keep the three tables apart (TC-1913 to TC-1918).
+- A good login must not clear the source table or the user name table. A refusal by the source limit has the text of a wrong password. Never log an address. Keep the tables apart (TC-1913 to TC-1918, TC-1934).
+- A lock of a DN table has the text of a wrong password, makes no user bind and keeps the try counted for the typed name and the source (TC-1930 to TC-1933).
 - Never send an empty password or an empty DN to a bind.
 - Bind the user with the DN that the search returned, on its own connection.
 - A person must review changes to the files marked as security code.

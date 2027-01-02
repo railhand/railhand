@@ -1,10 +1,14 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
-import { copyFile, cp, lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
-import { basename, dirname, join, sep } from 'node:path';
+import { copyFile, cp, lstat, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import type { CommandIo, ModuleContext } from '@railhand/core-api';
 import { errorMessage, ManifestSchema } from '@railhand/core-api';
+import { renameWithRetry } from '../platform/files.ts';
+import type { FileOps } from '../platform/files.ts';
 import { snapshotEnv } from '../runs/sandbox.ts';
 import { missingDependency } from './bundled.ts';
+import { absoluteSpec } from './npm-spec.ts';
 import { formatManifestIssues, readPackageJson } from './package-info.ts';
 import { linkPeers } from './peers.ts';
 
@@ -27,6 +31,8 @@ export interface AddPluginOptions {
   signal?: AbortSignal;
   /** Time limits in ms of the tools. Defaults: `npm pack` 5 minutes, `tar` 2 minutes, `npm ci` 10 minutes (NFR-05). */
   timeoutsMs?: Partial<Record<'pack' | 'tar' | 'install', number>>;
+  /** The last rename. A test can replace it. */
+  files?: FileOps;
 }
 
 const DEFAULT_TIMEOUTS = { pack: 300_000, tar: 120_000, install: 600_000 };
@@ -41,11 +47,11 @@ function toolOptions(options: AddPluginOptions, tool: keyof typeof DEFAULT_TIMEO
   };
 }
 
-/** The reason text of a failed tool call. */
-function failure(result: { stderr: string; timedOut: boolean }, options: AddPluginOptions, tool: keyof typeof DEFAULT_TIMEOUTS): string {
+/** The reason text of a failed tool call. It is never empty. */
+function failure(result: Awaited<ReturnType<ExecFn>>, options: AddPluginOptions, tool: keyof typeof DEFAULT_TIMEOUTS): string {
   if (result.timedOut) return `it hit the time limit of ${String((options.timeoutsMs?.[tool] ?? DEFAULT_TIMEOUTS[tool]) / 1000)} seconds`;
   if (options.signal?.aborted === true) return 'it was stopped';
-  return result.stderr.trim();
+  return result.stderr.trim() || result.stdout.trim() || `it ended with exit code ${String(result.exitCode)}`;
 }
 
 const PACKAGE_NAME = /^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
@@ -56,8 +62,14 @@ export function pluginFolderName(packageName: string): string {
 }
 
 async function fetchTarball(options: AddPluginOptions, staging: string): Promise<string | undefined> {
-  if (existsSync(options.source) && statSync(options.source).isFile()) return options.source;
-  const packed = await options.exec('npm', ['pack', options.source, '--pack-destination', staging, '--silent', '--ignore-scripts'], toolOptions(options, 'pack'));
+  const local = resolve(options.source);
+  if (existsSync(local) && statSync(local).isFile()) return local;
+  // npm reads the `.npmrc` of the project around its current folder, which can name another registry or refuse a new version.
+  // So it runs in the temporary folder, and this `package.json` makes that folder the project, so npm looks no higher.
+  await writeFile(join(staging, 'package.json'), '{}');
+  // `--silent` would also hide the reason of a failure.
+  const args = ['pack', absoluteSpec(options.source, process.cwd()), '--pack-destination', staging, '--loglevel=error', '--ignore-scripts'];
+  const packed = await options.exec('npm', args, toolOptions(options, 'pack', staging));
   const name = packed.stdout.trim().split('\n').pop()?.trim();
   if (packed.exitCode !== 0 || name === undefined || name === '') {
     options.io.err(`npm pack failed for ${options.source}: ${failure(packed, options, 'pack')}`);
@@ -129,6 +141,63 @@ async function findUnsafe(path: string): Promise<string | undefined> {
   return undefined;
 }
 
+/** The start of the name of the folder where a plugin is made. The start skips names that begin with `.` (AC-207.4). */
+const WORK_PREFIX = '.add-';
+
+function alreadyExists(options: AddPluginOptions, target: string): number {
+  options.io.err(`${target} already exists. Remove the folder first, then run plugin add again`);
+  return 2;
+}
+
+/** Gives the complete folder its name in one step. On Windows it tries again while a virus scanner holds a file. */
+async function moveIntoPlace(options: AddPluginOptions, work: string, target: string): Promise<number> {
+  try {
+    // A second `plugin add` can have made the folder after the first check.
+    if (existsSync(target)) return alreadyExists(options, target);
+    await renameWithRetry(work, target, options.files);
+    return 0;
+  } catch (error) {
+    if (existsSync(target)) return alreadyExists(options, target);
+    options.io.err(`Cannot move the new plugin into ${target}: ${errorMessage(error)}. Close the programs that use ${options.pluginsDir}, then run plugin add again`);
+    return 1;
+  }
+}
+
+/** A folder that cannot be removed does not stop a later start, so it only gives a warning. */
+async function removeWork(options: AddPluginOptions, work: string): Promise<void> {
+  try {
+    await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch (error) {
+    options.io.err(`Warning: Cannot remove ${work}. Delete the folder by hand. ${errorMessage(error)}`);
+  }
+}
+
+/**
+ * Makes the plugin in a hidden folder next to the target, so that a stopped process leaves nothing that the start loads
+ * (AC-211.10). The folder gets the name of the target only when all steps passed.
+ */
+async function install(options: AddPluginOptions, source: string, found: Checked, target: string): Promise<number> {
+  await mkdir(options.pluginsDir, { recursive: true });
+  // `cp` makes the folder, so it gets the file mode of the package. `mkdtemp` would close it for other users.
+  const work = join(options.pluginsDir, `${WORK_PREFIX}${randomBytes(6).toString('hex')}`);
+  try {
+    await cp(source, work, { recursive: true });
+    if (found.needsInstall) {
+      // npm 12 does not read `npm-shrinkwrap.json`. The same content is a valid `package-lock.json`.
+      await copyFile(join(work, SHRINKWRAP), join(work, 'package-lock.json'));
+      const installed = await options.exec('npm', ['ci', '--omit=dev', '--ignore-scripts'], toolOptions(options, 'install', work));
+      if (installed.exitCode !== 0) {
+        options.io.err(`npm ci failed for ${found.name}: ${failure(installed, options, 'install')}`);
+        return 1;
+      }
+    }
+    await linkPeers(work);
+    return await moveIntoPlace(options, work, target);
+  } finally {
+    await removeWork(options, work);
+  }
+}
+
 /**
  * `railhand plugin add <tarball | name@version>` (FR-211). Returns the exit code: 0 done, 1 a tool
  * failed, 2 the package cannot be installed (no folder is written in `plugins.dir`).
@@ -148,30 +217,10 @@ export async function addPlugin(options: AddPluginOptions): Promise<number> {
     const found = check(source, options.io);
     if (found === undefined) return 2;
     const target = join(options.pluginsDir, pluginFolderName(found.name));
-    if (existsSync(target)) {
-      options.io.err(`${target} already exists. Remove the folder first, then run plugin add again`);
-      return 2;
-    }
-    await mkdir(options.pluginsDir, { recursive: true });
-    let complete = false;
-    try {
-      await cp(source, target, { recursive: true });
-      if (found.needsInstall) {
-        // npm 12 does not read `npm-shrinkwrap.json`. The same content is a valid `package-lock.json`.
-        await copyFile(join(target, SHRINKWRAP), join(target, 'package-lock.json'));
-        const installed = await options.exec('npm', ['ci', '--omit=dev', '--ignore-scripts'], toolOptions(options, 'install', target));
-        if (installed.exitCode !== 0) {
-          options.io.err(`npm ci failed for ${found.name}: ${failure(installed, options, 'install')}`);
-          return 1;
-        }
-      }
-      await linkPeers(target);
-      complete = true;
-    } finally {
-      if (!complete) await rm(target, { recursive: true, force: true });
-    }
-    options.io.out(`Installed ${found.name}@${found.version} into ${target}`);
-    return 0;
+    if (existsSync(target)) return alreadyExists(options, target);
+    const code = await install(options, source, found, target);
+    if (code === 0) options.io.out(`Installed ${found.name}@${found.version} into ${target}`);
+    return code;
   } finally {
     await rm(staging, { recursive: true, force: true });
   }

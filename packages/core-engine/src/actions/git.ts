@@ -1,9 +1,12 @@
 import { lstat, readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { OrchError } from '@railhand/core-api';
+import { pushFromOwnRepository } from '../platform/push-repository.ts';
+import type { PushTarget } from '../platform/push-repository.ts';
 import { localGitEnv, safeGit } from '../platform/safe-git.ts';
 import type { ExecContext } from './context.ts';
 
+export type { PushTarget } from '../platform/push-repository.ts';
 export { localGitEnv } from '../platform/safe-git.ts';
 
 /** The `git` calls of the executor: commit, push, fetch and rebase in the checkout of a part. They use an argument list and no shell. */
@@ -62,13 +65,17 @@ export async function headSha(git: GitContext): Promise<string> {
 }
 
 /**
- * Pushes the branch. `force` uses `--force-with-lease=<branch>:<expected>` and never plain `--force` (AC-316.3). `expected` is the commit
+ * Pushes the branch from a repository of the engine (AC-606.9), and then notes the push in the checkout: the ref
+ * `origin/<branch>` and the upstream of the branch. `force` uses `--force-with-lease=<branch>:<expected>` and never plain `--force` (AC-316.3). `expected` is the commit
  * that the remote branch must have, without it the branch must not exist. A lease without a value would take the last fetch as the
  * expected commit, so it would protect nothing after a fetch.
  */
-export async function pushBranch(git: GitContext, branch: string, force: boolean, expected?: string): Promise<void> {
+export async function pushBranch(git: GitContext, target: PushTarget, branch: string, force: boolean, expected?: string): Promise<void> {
   const lease = force ? [`--force-with-lease=${branch}:${expected ?? ''}`] : [];
-  await run(git, ['push', ...lease, '--set-upstream', 'origin', `${branch}:${branch}`], 300_000, {}, true);
+  const commit = await pushFromOwnRepository({ checkout: git.cwd, target, branch, lease, env: git.env, timeoutMs: 300_000 });
+  await run(git, ['update-ref', `refs/remotes/origin/${branch}`, commit]);
+  await run(git, ['config', `branch.${branch}.remote`, 'origin']);
+  await run(git, ['config', `branch.${branch}.merge`, `refs/heads/${branch}`]);
 }
 
 /** True for a push that the remote refused because its branch is not the one that the push expects. A rule of the server is not meant. */

@@ -116,7 +116,7 @@ Keep it short. Do not put secrets or long texts in it. The text goes to every ag
 
 A prompt tells the agent what to do. A role is the setup of one agent run. A skill is a folder with a `SKILL.md` file. The pack `@railhand/prompts` gives 21 prompts, four roles (`team-lead`, `architect`, `developer` and `quality-engineer`) and six skills.
 
-1. **Change a prompt or a skill with a file.** Make a folder and name it in the config:
+1. **Change a prompt or a skill with a file.** Make a folder and name it in the config. `railhand` does not start when a named folder does not exist:
 
    ```yaml
    # example-config
@@ -169,7 +169,7 @@ A review check is an extra AI review in Gate 6. It can only add findings. It can
 }
 ```
 
-The check runs when at least one changed file matches `appliesTo`. Its role must not be `developer`. The package also holds the prompt file with the ID `review-security-rules`. The prompt must have the output schema `findings` and may use only the variables `specPart`, `diff`, `gateResults`, `reviewTarget`, `repoKnowledge`, `leadHint` and `extraContext`. The start stops when the prompt is missing or breaks one of these rules. Install the package with `railhand plugin add`, or put it in a sub-folder of `plugins.dir`.
+The check runs when at least one changed file matches `appliesTo`. Its role must not be `developer`. The package also holds the prompt file with the ID `review-security-rules`. The `role` in the manifest and the `role` of the prompt must be the same. This also holds when a file in `prompts.overrideDir` or a plugin with `replaces` replaces the prompt. The prompt must have the output schema `findings` and may use only the variables `specPart`, `diff`, `gateResults`, `reviewTarget`, `repoKnowledge`, `leadHint` and `extraContext`. The start stops when the prompt is missing or breaks one of these rules. Install the package with `railhand plugin add`, or put it in a sub-folder of `plugins.dir`.
 
 A plugin can also replace a prompt, a role or a skill of the pack with the key `replaces` in its manifest, for example `prompt:write-spec`. The replacing prompt must keep the `outputSchema` of the original. A change by a plugin applies to all who install it. A change in an override folder applies to you only.
 

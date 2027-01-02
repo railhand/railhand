@@ -1,11 +1,14 @@
 import { errorMessage } from '@railhand/core-api';
 import type { StoryRecord, TrackerUser } from '@railhand/core-api';
 import type { ExecContext } from '../actions/context.ts';
+import { readOutcomes } from '../actions/outcomes.ts';
 import { setPartState } from '../actions/part-handlers.ts';
 import { notifyPeople, postMessage } from '../actions/tracker-actions.ts';
 import { setState } from '../actions/record-actions.ts';
+import type { GateReport } from '../engine/services.ts';
+import { blockAction, changedOutsidePlan } from '../workflow/gate-problems.ts';
 import { marker, partMarker } from '../workflow/ids.ts';
-import { resumeEpoch, returnMarkerOf } from '../workflow/part-helpers.ts';
+import { outsidePlanMarker, resumeEpoch, returnMarkerOf } from '../workflow/part-helpers.ts';
 import { advisorBudgetReason } from './advisor-budget.ts';
 import { buildIncident, reviewAdvice } from './advisor.ts';
 import { markApplied, pendingIdsOf, saveDecision } from './apply-decision.ts';
@@ -64,6 +67,13 @@ async function advisorReport(ctx: ExecContext, record: StoryRecord, failure: Fai
   }
 }
 
+/** The results of the last gate run of the part. The report names the gates that did not pass (AC-408.10). */
+async function lastGatesOf(ctx: ExecContext, storyKey: string, partNumber: number | undefined): Promise<GateReport[]> {
+  if (partNumber === undefined) return [];
+  const runs = (await readOutcomes(ctx.paths.storyDir(storyKey))).flatMap((outcome) => (outcome.step === 'gates' && outcome.ok && outcome.partNumber === partNumber ? [outcome.results] : []));
+  return runs.at(-1) ?? [];
+}
+
 async function blockPart(ctx: ExecContext, record: StoryRecord, partNumber: number, ids: string[], reason: string): Promise<void> {
   const part = record.parts.find((candidate) => candidate.number === partNumber);
   if (part === undefined || part.state === 'BLOCKED') return;
@@ -77,9 +87,9 @@ async function blockPart(ctx: ExecContext, record: StoryRecord, partNumber: numb
  * The text of the report (AC-705.1). The five parts are always built by the template in code. The text of the advisor is
  * only the proposed next step, so a report of the advisor can never miss a part. Secrets are masked.
  */
-function reportOf(ctx: ExecContext, record: StoryRecord, action: BlockLeadAction, failure: Failure, advised: string | undefined): string {
+function reportOf(ctx: ExecContext, record: StoryRecord, action: BlockLeadAction, failure: Failure, advised: string | undefined, gates: readonly GateReport[]): string {
   const { mask, place } = leadOf(ctx);
-  const facts: ReportFacts = { storyKey: record.key, step: failure.step, state: failure.state, rule: action.rule, reason: mask(action.reason), parts: record.parts, mode: place.mode, tracker: place.tracker };
+  const facts: ReportFacts = { storyKey: record.key, step: failure.step, state: failure.state, rule: action.rule, reason: mask(action.reason), gates, parts: record.parts, mode: place.mode, tracker: place.tracker };
   if (advised !== undefined && advised.trim() !== '') facts.proposal = mask(advised.trim());
   if (action.partNumber !== undefined) facts.partNumber = action.partNumber;
   // A failure without a log (for example a refused pull request) still tells the person why: its message is the excerpt.
@@ -89,11 +99,12 @@ function reportOf(ctx: ExecContext, record: StoryRecord, action: BlockLeadAction
 }
 
 /** Tells the people and the tracker (AC-705.1). */
-async function announce(ctx: ExecContext, record: StoryRecord, failure: Failure, report: string): Promise<void> {
+async function announce(ctx: ExecContext, record: StoryRecord, failure: Failure, report: string, block: { action: string; partNumber: number | undefined }): Promise<void> {
   // The key comes from the unit of the saved decision, so a repeat after a kill finds the key that it saved.
   const key = `${marker(record.key, 'blocked')}-${failureId(failure.unitId)}`;
   const owner = ownerOf(record);
-  const text = { title: `${record.key} is blocked`, action: 'Read the report, then resume or cancel the story', report };
+  const part = block.partNumber === undefined ? {} : { part: block.partNumber };
+  const text = { ...part, title: `${record.key} is blocked`, action: block.action, report };
   await notifyPeople(ctx, { kind: 'notify', storyKey: record.key, idempotencyKey: key, notification: { kind: 'blocked', storyKey: record.key, ...text, whereRef: 'story', recipients: [owner] } });
   await postMessage(ctx, { kind: 'post-message', storyKey: record.key, idempotencyKey: `${key}:message`, message: { marker: key, body: report, mentions: [owner] } });
 }
@@ -111,10 +122,11 @@ export async function applyBlock(ctx: ExecContext, action: BlockLeadAction): Pro
   const record = await ctx.load(action.storyKey);
   const advised = action.report ?? (action.reportBy === 'advisor' ? await advisorReport(ctx, record, failure) : undefined);
   const ids = await pendingIdsOf(ctx, record, action.partNumber, action.failure?.unitId);
-  const report = reportOf(ctx, record, action, failure, advised);
-  await announce(ctx, record, failure, report);
+  const gates = await lastGatesOf(ctx, record.key, action.partNumber);
+  const report = reportOf(ctx, record, action, failure, advised, gates);
+  await announce(ctx, record, failure, report, { action: blockAction(gates), partNumber: action.partNumber });
   if (action.partNumber === undefined) await blockStory(ctx, record, action, ids);
-  else await blockPart(ctx, record, action.partNumber, ids, action.reason);
+  else await blockPart(ctx, record, action.partNumber, [...ids, ...(changedOutsidePlan(gates) ? [outsidePlanMarker(record.key, action.partNumber)] : [])], action.reason);
   await updateFailureRecord(ctx.runLog(record.key), failureId(failure.unitId), 'blocked', { decision: 'block', reason: action.reason, report });
   await ctx.runLog(record.key).append({ kind: 'blocked', storyKey: record.key, rule: action.rule, reason: action.reason, ...(action.partNumber === undefined ? {} : { part: action.partNumber }) });
   if (action.rule === 'LEAD-RESTART-LIMIT') await forgetRestarts(ctx, record.key, action.inputs.unit);

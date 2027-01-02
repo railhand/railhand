@@ -1,20 +1,28 @@
 import type { RepoRef, Review } from '@railhand/core-api';
 import { repoPath, type GithubClient } from './client.ts';
 import { getPull } from './pulls.ts';
-import { listReviews } from './reviews.ts';
-import type { ApiRequestedReviewers } from './types.ts';
+import { submittedReviews, toReview } from './reviews.ts';
+import type { ApiRequestedReviewers, ApiUser } from './types.ts';
 
 /** The login of the Copilot review bot (AC-1207.1). */
 export const COPILOT_BOT_LOGIN = 'copilot-pull-request-reviewer[bot]';
-const COPILOT_REVIEW_PREFIX = 'copilot-pull-request-reviewer';
+/**
+ * The logins that GitHub shows for this bot: `Copilot` in the list of requested reviewers, and the login above in
+ * the reviews. A login that only starts with the same text can belong to another account.
+ */
+const COPILOT_LOGINS = new Set(['Copilot', COPILOT_BOT_LOGIN]);
 
 const REQUEST_BY_LOGIN = `mutation($id: ID!, $bots: [String!]) {
   requestReviewsByLogin(input: { pullRequestId: $id, botLogins: $bots, union: true }) { pullRequest { id } }
 }`;
 
-/** In the list of requested reviewers the Copilot bot has the login `Copilot`. */
+/** True only for a known login of the Copilot bot on an account of the type `Bot` (AC-1207.1, AC-1207.2). */
+function isCopilot(user: ApiUser | null | undefined): boolean {
+  return user?.type === 'Bot' && COPILOT_LOGINS.has(user.login);
+}
+
 function hasBot(reviewers: ApiRequestedReviewers): boolean {
-  return (reviewers.users ?? []).some((user) => user.login.toLowerCase().startsWith('copilot'));
+  return (reviewers.users ?? []).some(isCopilot);
 }
 
 async function requestWithRest(client: GithubClient, repo: RepoRef, n: number): Promise<boolean> {
@@ -44,8 +52,10 @@ export async function requestBotReview(client: GithubClient, repo: RepoRef, n: n
 /** The newest submitted review of the Copilot bot after the given UTC time (AC-1207.2). */
 export async function latestBotReview(client: GithubClient, repo: RepoRef, n: number, afterIso: string): Promise<Review | undefined> {
   const after = Date.parse(afterIso);
-  const bot = (await listReviews(client, repo, n)).filter(
-    (review) => review.author.toLowerCase().startsWith(COPILOT_REVIEW_PREFIX) && Date.parse(review.submittedAt) > after,
-  );
+  // The type of the account is not part of a `Review`, so the filter reads the answer of GitHub.
+  const bot = (await submittedReviews(client, repo, n))
+    .filter((review) => isCopilot(review.user))
+    .map(toReview)
+    .filter((review) => Date.parse(review.submittedAt) > after);
   return bot.sort((a, b) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt)).at(-1);
 }

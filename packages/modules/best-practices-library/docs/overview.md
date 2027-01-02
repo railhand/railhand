@@ -4,7 +4,7 @@ Read this page to learn what the module `best-practices-library` does and what y
 
 ## What it does
 
-The module is the library of best-practice rules of `railhand`. It lists, reads and writes Markdown files, with one folder for each technology, for example `kotlin/common.md`. It reads the installed pack `@railhand/best-practices` or a folder that you choose, and only your own folder can change. Rules from an override folder replace single rules of the library by rule ID. The module never merges files, never starts an agent and needs no secret.
+The module is the library of best-practice rules of `railhand`. It lists, reads and writes Markdown files, with one folder for each technology, for example `kotlin/common.md`. It reads the installed pack `@railhand/best-practices`, a company pack that you added with `railhand plugin add`, or a folder that you choose. Only your own folder can change. Rules from an override folder replace single rules of the library by rule ID. The module never merges files, never starts an agent and needs no secret.
 
 ## Ports and modes
 
@@ -27,7 +27,7 @@ The module adds no command, no notifier and no prompt. The commands `railhand be
 | `github-actions` | yes | Always reads the pack. The key `dir` is ignored and nothing can be written. |
 | `service` | yes | The same as `github-actions`. |
 
-The module needs no other module. The pack is a separate package, and it comes with the `railhand` command.
+The module needs no other module. The pack is a separate package, and it comes with the `railhand` command. A company can [make its own pack](../../../core-engine/docs/guide/write-a-custom-module.md#make-a-best-practices-pack).
 
 ## Where it fits
 

@@ -53,6 +53,7 @@ These facts matter when you read `failures.ts` and `decide-failures.ts`:
 
 - `teamLead.onError` can map a kind to `retry`, `ask` or `block`. The mapping replaces the default.
 - A round limit gives `block`. The advisor then only writes the report.
+- A loop of the workflow that used all its rounds blocks without the Team Lead. The report goes to the notification and to the tracker, and a failure record with `limit` is written. The advisor does not run.
 - A failed run of an agent unit counts as a round of its loop, unless its kind is `transient`. So three failed runs in a row reach `limits.maxFixRounds`.
 - A wait saves a due time in the story record, not a timer, so a restart keeps it.
 - HTTP 429 from a system (agent module, tracker or code host) makes every unit that needs it wait, also a unit that becomes ready during the wait.

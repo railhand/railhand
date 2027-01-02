@@ -32,7 +32,9 @@ export async function postQuestions(ctx: ExecContext, action: PostQuestionsActio
 /** Posts a message to the story. */
 export async function postMessage(ctx: ExecContext, action: PostMessageAction): Promise<void> {
   const event = { storyKey: action.storyKey, user: 'orchestrator', tool: 'tracker', target: action.storyKey, action: 'post-message', idempotencyKey: action.idempotencyKey };
-  await externalWrite(ctx, event, () => ctx.ports.tracker.postMessage(action.issueKey ?? action.storyKey, action.message));
+  // A message can quote a gate result, for example a line of a changed file, so secrets are hidden as in a notification (AC-804.3).
+  const message = { ...action.message, body: ctx.options.mask?.(action.message.body) ?? action.message.body };
+  await externalWrite(ctx, event, () => ctx.ports.tracker.postMessage(action.issueKey ?? action.storyKey, message));
 }
 
 /** True when the write with this key ended before: the key is in `handled.commentIds` (principle 4, AC-N04.1). */

@@ -57,7 +57,7 @@ export class SlackWebhookNotifier implements Notifier {
     const url = await this.ctx.secrets.get(variable);
     if (url === undefined) throw this.ctx.error('permanent', `The environment variable ${variable} for the Slack webhook is empty or not set`);
     if (!isWebhookUrl(url)) throw this.ctx.error('permanent', `The value of ${variable} is not an https URL (http is allowed only for a loopback host)`);
-    await this.post(url, slackText(n, this.ctx.paths.home));
+    await this.post(url, slackText(n, this.ctx.paths));
   }
 
   /** Checks every named variable and warns when there is no `default` entry. It sends no message (AC-1603.3). */

@@ -55,7 +55,7 @@ The keys of `provides` are:
 |---|---|
 | `adapters` | A list of objects `{ port, id }`. The `port` is one of the names in `PORT_NAMES`. |
 | `prompts`, `roles`, `skills` | Lists of names. A name becomes a file or folder name, so it has only letters, digits, `.`, `_` and `-`, and starts with a letter or a digit. |
-| `reviewChecks` | A list of objects with `id`, `description`, `prompt`, `role` and `appliesTo`. The key `appliesTo` is a list of globs and the default is `["**/*"]`. A review check can only add findings. |
+| `reviewChecks` | A list of objects with `id`, `description`, `prompt`, `role` and `appliesTo`. The key `appliesTo` is a list of globs and the default is `["**/*"]`. A review check can only add findings. The `role` must be the role of the prompt, else `core-engine` does not start. |
 | `commands` | A list of command names. |
 
 An entry of `replaces` looks like `prompt:<id>`, `role:<id>` or `skill:<name>`. For example, `prompt:write-spec` replaces the prompt `write-spec` of the pack.

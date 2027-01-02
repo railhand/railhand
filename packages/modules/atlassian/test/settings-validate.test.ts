@@ -70,6 +70,15 @@ test('TC-1826 E3: a state that maps to the answered status is an error, for a st
   assert.equal(only(messages, 'error', 'The part state PLANNED maps to the answered status "Refined"').length, 1);
 });
 
+test('TC-1850 rule W4: a missing right to edit issues is only a warning that names the project', async (t) => {
+  const jira = twoProjects();
+  jira.denied.set('OPS', new Set(['EDIT_ISSUES']));
+  const rig = await makeSection(t, jira, JIRA);
+  const messages = await messagesOf(rig);
+  assert.equal(only(messages, 'warning', 'OPS: The user has no permission "Edit issues" in the project OPS').length, 1, JSON.stringify(messages));
+  assert.equal(only(messages, 'error', 'Edit issues').length, 0);
+});
+
 test('TC-1826 E4: a missing permission is an error that names the project and the permission', async (t) => {
   const jira = twoProjects();
   jira.denied.set('OPS', new Set(['LINK_ISSUES']));
@@ -159,4 +168,38 @@ test('TC-1827 when Jira does not answer the check gives one warning, E2 still ru
   const fine = await rig.section.changes(rig.input({ ...draft, final: ['@text:Closed'] }), rig.signal);
   assert.equal(fine.messages.filter((message) => message.level === 'error').length, 0);
   assert.equal(fine.messages.filter((message) => message.level === 'warning').length, 1);
+});
+
+const TYPO = { final: ['Done', 'Closd'], transitionFields: { Don: { resolution: 'Done' } } };
+
+test('TC-1856 W5: a status of final or transitionFields that a project does not have is a warning for each project, and Generate goes on', async (t) => {
+  const jira = { workflow: TYPO, projects: { PAY: {}, OPS: {} } };
+  const rig = await makeSection(t, twoProjects(), jira);
+  const messages = await messagesOf(rig);
+  const found = messages.filter((message) => message.text.includes('is not in the workflow'));
+  assert.deepEqual(
+    found.map((message) => [message.level, message.text.split(' is not in')[0]]),
+    [
+      ['warning', 'PAY: The status "Closd" (final)'],
+      ['warning', 'PAY: The status "Don" (transitionFields)'],
+      ['warning', 'OPS: The status "Closd" (final)'],
+      ['warning', 'OPS: The status "Don" (transitionFields)'],
+    ],
+    JSON.stringify(messages),
+  );
+  assert.equal(messages.filter((message) => message.level === 'error').length, 0);
+
+  const opened = draftOfView(await rig.section.open(rig.input(), rig.signal));
+  const result = await rig.section.changes(rig.input({ ...opened, referenceProject: 'PAY' }), rig.signal);
+  assert.equal(result.messages.filter((message) => message.text.includes('is not in the workflow')).length, 4);
+  assert.deepEqual(result.changes, [{ path: ['jira', 'workflow'], value: TYPO }]);
+});
+
+test('TC-1857 W5 also counts the statuses of transitionFields that a preset gives, which are not written', async (t) => {
+  const rig = await makeSection(t, twoProjects(), { workflow: { transitionFields: { Don: { resolution: 'Done' } } }, projects: { PAY: {} } });
+  const sources = { 'jira.workflow.transitionFields.Don.resolution': { kind: 'preset', name: 'team.yaml' } } as const;
+  const opened = draftOfView(await rig.section.open(rig.input(undefined, sources), rig.signal));
+  const result = await rig.section.changes(rig.input(opened, sources), rig.signal);
+  assert.equal(result.messages.filter((message) => message.level === 'warning' && message.text.startsWith('The status "Don" (transitionFields)')).length, 1, JSON.stringify(result.messages));
+  assert.deepEqual(result.changes, [{ path: ['jira', 'workflow'] }]);
 });

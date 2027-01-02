@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 import { PartStateSchema } from '@railhand/core-api';
 import type { PartRecord, PartState, SpecPart, StoryRecord } from '@railhand/core-api';
+import type { GateReport } from '../engine/services.ts';
 import type { Action, RunUnitAction, SetPartStateAction } from './actions.ts';
 import { isHandled, marker, partMarker, partUnitId, roundKey, subTaskKeyOf } from './ids.ts';
 import type { Delivery, PartObservation } from './part-types.ts';
 import { workflowBlockReport } from './block-report.ts';
+import { blockAction, changedOutsidePlan } from './gate-problems.ts';
 import { effectiveState } from './part-state.ts';
-import { notify } from './step-helpers.ts';
+import { limitWrites, notify } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 import type { Outcome } from './types.ts';
 
@@ -86,6 +88,11 @@ export function setPart(pc: PartContext, to: PartState, reason: string, extra: P
   return { kind: 'set-part-state', storyKey: pc.record.key, part: pc.part.number, to, reason, idempotencyKey: key, ...extra };
 }
 
+/** Marks the actions as the work of one part, so a failure of one of them stops only this part (AC-702.9). */
+export function forPart(partKey: number, actions: readonly Action[]): Action[] {
+  return actions.map((action) => ({ ...action, partKey }));
+}
+
 /** A unit of the part. `variables` are the values that the rule already knows. */
 export function partUnit(pc: PartContext, promptId: string, extra: Partial<Pick<RunUnitAction, 'variables' | 'partCounter' | 'ref'>> = {}): RunUnitAction {
   return { kind: 'run-unit', storyKey: pc.record.key, promptId, round: nextRound(pc, promptId), partNumber: pc.part.number, ...extra };
@@ -132,19 +139,41 @@ export function returnStateOf(record: Pick<StoryRecord, 'handled'>, partNumber: 
   return parsed?.success === true ? parsed.data : undefined;
 }
 
+/** The marker that a block of the part was for files outside its plan. After a `resume`, Gate 5 reads it (AC-408.11). */
+export function outsidePlanMarker(storyKey: string, partNumber: number): string {
+  return partMarker(storyKey, 'outside-plan', partNumber);
+}
+
 /**
- * Stops the part: a notification, then `BLOCKED` with the state before and all pending outcomes of the part marked as used,
- * so `resume` starts the step again (FR-318). The loop that reached its limit is reset by `resume`.
+ * The notification and the state change of a block of a part: `BLOCKED` with the state before and all pending outcomes of the
+ * part marked as used, so `resume` starts the step again (FR-318). The loop that reached its limit is reset by `resume`.
  * A part in `FIXING` or `REBASING` also keeps the state that it came from (for example `HUMAN_REVIEW`), so `resume` can restore it.
+ * With `gates`, the failed gate results that caused the block, the report names them (AC-408.10).
  */
-export function blockPart(pc: PartContext, reason: string): Action[] {
+function blockOfPart(pc: PartContext, reason: string, gates: readonly GateReport[] = []): { key: string; report: string; notice: Action; state: Action } {
   const { record, part } = pc;
   // The key uses data that does not change when the record is saved: the epoch of the part and the outcomes and counters of the block.
   const facts = `${pendingPartIds(pc).join(',')}|${Object.values(part.counters).join(',')}`;
   const key = partMarker(record.key, 'blocked', part.number, resumeEpoch(record, part.number)) + `-${createHash('sha256').update(facts).digest('hex').slice(0, 8)}`;
-  const text = { title: `${subTaskOf(pc)} is blocked`, action: 'Read the report, then resume or cancel the story', report: workflowBlockReport(pc, reason, part) };
+  const report = workflowBlockReport(pc, reason, part, gates);
+  const text = { part: part.number, title: `${subTaskOf(pc)} is blocked`, action: blockAction(gates), report };
+  const outside = changedOutsidePlan(gates) ? [outsidePlanMarker(record.key, part.number)] : [];
   const nested = (part.state === 'FIXING' || part.state === 'REBASING') && part.stateBefore !== undefined ? [returnMarkerOf(record, part.number, part.stateBefore)] : [];
-  return [notify(pc, 'blocked', key, text), setPart(pc, 'BLOCKED', reason, { stateBefore: part.state === 'BLOCKED' ? part.stateBefore ?? 'PLANNING' : part.state, handle: [...pendingPartIds(pc), ...nested] })];
+  const stateBefore = part.state === 'BLOCKED' ? part.stateBefore ?? 'PLANNING' : part.state;
+  return { key, report, notice: notify(pc, 'blocked', key, text), state: setPart(pc, 'BLOCKED', reason, { stateBefore, handle: [...pendingPartIds(pc), ...nested, ...outside] }) };
+}
+
+/** Stops the part: a notification, then `BLOCKED`. A loop at its limit uses `blockPartAtRoundLimit`. */
+export function blockPart(pc: PartContext, reason: string): Action[] {
+  const { notice, state } = blockOfPart(pc, reason);
+  return [notice, state];
+}
+
+/** Like `blockPart`, for a loop of the part that used all its rounds: with a `limit` record and a tracker message (AC-702.12). */
+export function blockPartAtRoundLimit(pc: PartContext, rounds: number, reason: string, gates: readonly GateReport[] = []): Action[] {
+  const { key, report, notice, state } = blockOfPart(pc, reason, gates);
+  const writes = limitWrites(pc, key, report, { partNumber: pc.part.number, step: pc.part.state, rounds, limit: pc.cfg.limits.maxFixRounds, reason });
+  return [writes.record, notice, writes.message, state];
 }
 
 /** True when the first plan of the part has passed (AC-310.1). */

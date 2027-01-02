@@ -43,6 +43,14 @@ const LinksPropertySchema = z.object({
   blockedBy: z.array(z.string()),
 });
 
+/** The story states that end a story. A set of `unknown`, because the record of a property is not parsed here. */
+const FINAL_STATES = new Set<unknown>(['DONE', 'CANCELLED']);
+
+/** True for the record of a story that is `DONE` or `CANCELLED`. */
+export function isFinished(record: unknown): boolean {
+  return typeof record === 'object' && record !== null && 'state' in record && FINAL_STATES.has(record.state);
+}
+
 export type StoryProperty = z.infer<typeof StoryPropertySchema>;
 export type PartProperty = z.infer<typeof PartPropertySchema>;
 export type TrackedProperty = z.infer<typeof TrackedPropertySchema>;

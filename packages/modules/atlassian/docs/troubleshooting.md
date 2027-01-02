@@ -61,6 +61,14 @@ ERROR: The user has no permission "Link issues" in the project PAY.
 
 A warning does not stop the start. A missing `Needs Refinement` or answered status is a warning, because the labels `ai-needs-refinement` and `ai-refined` replace them.
 
+A status of `jira.workflow.final` or `jira.workflow.transitionFields` that no story issue type and no sub-task of the project has also gives a warning, for example:
+
+```text
+WARNING: The status "Closed" (final) is not in the workflow of the project PAY, so it never shows that a person closed the issue.
+```
+
+Correct the name of the status. The default list of `final` is `[Closed, Done]`. When your project has no `Closed` status, set `final: [Done]` for the project under `jira.projects`.
+
 ## Common problems
 
 Find the text that you see in the first column. The messages come from the module, except the `HTTP` lines that come from the core.
@@ -76,6 +84,7 @@ Find the text that you see in the first column. The messages come from the modul
 | `The status "X" (state S) does not exist for the issue type T.` | The status map names a status that the workflow of the project does not have for this issue type | Add the status in Jira, or map the state to another status in `jira.workflow`, or use `""` for no change |
 | `warning: jira.workflow.story has the key "X", which is not a state, so it has no effect.` | A typo or the wrong map. The keys of `story` are story states and the keys of `subTask` are part states, in capital letters. | Fix or remove the key. See [the default status map](configuration.md#the-default-status-map). |
 | `The user has no permission "Create attachments" in the project PAY.` and the same for `"Link issues"` | The account lacks the right in this project | Ask the project administrator for the right |
+| `The user has no permission "Edit issues" in the project PAY, so finished stories keep the label jira.label.` (a warning) | The account may not edit issues in this project | Ask the project administrator for the right |
 | `The project PAY has no sub-task issue type named "Sub-task" (jira.subTask.issueType).` | The issue type name differs in your project | Set `jira.subTask.issueType` to the real name |
 | `The project PAY has no story issue type.` | The project has only sub-tasks and epics | Use a project with a story type such as `Story` |
 | `BLOCKED: the story PAY-12 has no direct transition from "A" to "B". Add the transition to the Jira workflow or change jira.workflow.` | The Jira workflow has no transition from the current status straight to the target | Add the transition, or map the state to a status that you can reach |
@@ -91,11 +100,12 @@ Find the text that you see in the first column. The messages come from the modul
 | `The token file ... has schemaVersion N` | Another version of `railhand` wrote `oauth.json` | Use the newer `railhand`, or delete the file and run the login on purpose |
 | `The port 8977 is busy. ...` | Another program uses the callback port | Stop it, or change `atlassian.auth.callbackPort` and the callback URL of the OAuth app to the same free port |
 | `The login is only for atlassian.auth.method oauth2-3lo. This config uses api-token.` | You ran `railhand atlassian login` with another method | Run the login only with `oauth2-3lo` |
-| `The property railhand of PAY-12 has schemaVersion 2 ...` or `... has a shape that this module does not know` | Someone changed the property of the issue, or a newer `railhand` wrote it | Use the newer `railhand`, or fix or remove the property by hand. The poll skips the issue and writes a warning until you do. |
+| `The property railhand of PAY-12 has schemaVersion 2 ...` or `... has a shape that this module does not know` | Someone changed the property of the issue, or a newer `railhand` wrote it | Use the newer `railhand`, or fix or remove the property by hand. The poll skips the issue and writes a warning until you do. `run-once` exits with code 1 and names the story until you do. |
 | `The property railhand-key of the Confluence page 12345 ("PAY-12: ...") has schemaVersion 2.` | A newer `railhand` wrote the spec pages of this story | Use the newer `railhand` |
 | `The property railhand of PAY-12 has N bytes. Jira accepts at most 32768.` | The record is too large, also after the history is cut to 20 entries | Report it. The record of this story cannot be saved. |
 | `The file X has N bytes. The site accepts at most M bytes per attachment.` or `Attachments are turned off on this Jira site.` | The Jira site limits or forbids attachments | Ask the site administrator, or make the file smaller |
-| `The Jira search has more than 2000 issues. Reading stopped at the page limit ...` | More than 2000 issues carry the label | Remove the label from old issues. The error is `transient`, so the engine tries again. |
+| `The Jira search has more than 2000 issues. Reading stopped at the page limit ...` | More than 2000 stories (sub-tasks do not count) carry the label | The poll moves the finished stories that it could read to `<label>-done` and tries again. When most stories are still open, or belong to other people in `local` mode, remove the label from old issues. The error is `transient`, so the engine tries again. |
+| `The label of a finished story cannot be changed ...` | The account may not edit the issue. Some Jira workflows also lock issues in a closed status | Give the account the right "Edit issues", or change the label of the story to `<label>-done` by hand. The next start of the orchestrator tries again. |
 | `The answer of the server is not a list: the field "issues" is missing.` | Atlassian sent an answer in another shape, for example a proxy page | Check the network and the proxy. Report it when it repeats. |
 | `The answer of the server to /rest/api/3/... is not valid JSON.` | The answer is not from Jira or Confluence, for example a login page of a proxy | Check `atlassian.siteUrl`, the network and the proxy |
 | `The answer of the server to /rest/api/3/... did not arrive in full` | The connection dropped while the answer arrived | Nothing. The error is `transient`, so the engine tries again. |

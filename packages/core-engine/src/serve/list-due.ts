@@ -39,7 +39,7 @@ export async function dueStoryKeys(engine: Engine, runner: TickRunner, only?: st
     const item = await runner.prepare(key, true);
     if (item !== undefined) items.push(item);
   }
-  const snapshot = { ...(await runner.snapshot(items, [], new Set(), true)), running: [] };
+  const snapshot = { ...(await runner.snapshot(items, [], undefined, true)), running: [] };
   const free = { ...engine.leadCfg, maxParallelRuns: Number.MAX_SAFE_INTEGER };
   const actions = decideLead(snapshot, free, engine.options.clock.now());
   return unique(actions.flatMap((action) => (action.type === 'start' ? [action.unit.storyKey] : [])));

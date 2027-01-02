@@ -21,7 +21,7 @@ The check finds the source folder and tests that it is a folder. When `overrideD
 | `best-practices-library: ok (Best practices are read from /Users/jdoe/work/best-practices)` | The folder `dir` is in use and it exists. |
 | `best-practices-library: ok (Best practices are read from /Users/jdoe/project/node_modules/@railhand/best-practices)` | The pack is in use. On Windows the path has backslashes. |
 | `best-practices-library: ok (Best practices are read from /Users/jdoe/work/best-practices. Override rules are read from /Users/jdoe/work/bp-overrides)` | `overrideDir` is set and it is a folder. |
-| `warning: The override folder /Users/jdoe/work/bp-overides is not a folder, so no rule is replaced` | The path of `overrideDir` is wrong or names a file. The check stays `ok` and `railhand serve` starts. |
+| `[step 9] bestPracticesLibrary.overrideDir: The folder /Users/jdoe/work/bp-overides does not exist or is not a folder. Create it or remove the key (file:...)` | The path of `overrideDir` is wrong or names a file. `railhand` stops with exit code 2 before the check. |
 | `best-practices-library: FAILED (ENOENT: no such file or directory, stat '/Users/jdoe/work/missing')` | The folder `dir` does not exist. The text is the message of the system. |
 | `best-practices-library: FAILED (The best-practices folder is not a folder: /Users/jdoe/work/notes.md)` | The path of `dir` is a file. |
 | `best-practices-library: FAILED (Cannot resolve the best-practices pack "@yourcompany/no-pack": Cannot find package ...)` | The pack package is not installed, or its name in `pack` is wrong. |
@@ -34,7 +34,8 @@ The module has no network call, so each problem is about a folder, a file name o
 
 | Problem | Message or sign | Cause | Fix |
 |---|---|---|---|
-| Pack not found | `Cannot resolve the best-practices pack "<name>": Cannot find package ...` | The package in `bestPracticesLibrary.pack` is not installed next to the module. The name can also be wrong. A package with an `exports` field must list `./package.json`. | Install the package, fix the name, or set `dir` in `local` mode. |
+| Pack not found | `Cannot resolve the best-practices pack "<name>": Cannot find package ...` | No plugin of the kind `best-practices-pack` has the name in `bestPracticesLibrary.pack`, and no package with this name is installed next to the module. The name can be wrong, or the manifest of your pack has another `kind`. | Add the pack with `railhand plugin add`, check the name and the kind with `railhand plugin list`, or set `dir` in `local` mode. |
+| Pack installed twice | `Start problem: <name> is installed twice (<folder>)` | A pack in `plugins.dir` has the name of a bundled pack or of another folder. | Give your pack its own name, set it in `pack`, and remove the extra folder. |
 | Folder missing | `ENOENT: no such file or directory, stat '<path>'` in the check | The folder `dir` does not exist. | Create the folder or fix the path. |
 | Not a folder | `The best-practices folder is not a folder: <path>` | `dir` names a file. | Name the folder that holds the technology folders. |
 | Folder cannot be listed | `Cannot list the best-practices folder <path>: ...` | The source folder is gone or not readable after the start. | Fix the rights or the path. |
@@ -51,7 +52,7 @@ The module has no network call, so each problem is about a folder, a file name o
 | File has no date | `updated unknown` and `age unknown` in `status` | The file has no front matter or the YAML is wrong. | Start the file with a block that has `updated: YYYY-MM-DD`. |
 | File is old | `OLD <technology>/<file> (updated ..., N days, the limit is 90d)` | The `updated` date is older than `bestPractices.maxAge`. | Review the file, then set a new `updated` date and a line in `## Change log`. |
 | Bad file reference | `Not a valid best-practices file: <path>` | A name has a character that is not allowed, a `..`, or no `.md` ending. | Use letters, digits, `.`, `_` and `-`, and end with `.md`. |
-| Override does not apply | The text of the rule is the old one | The folder in `overrideDir` does not exist (`railhand doctor` prints a warning). Or the rule ID in the override file is not the same as in the library file, or the file is not in the same `<technology>/<file>.md` place. | Fix the path. Copy the ID from the `### <RULE-ID>` heading. Use the same folder and file name. |
+| Override does not apply | The text of the rule is the old one | The folder in `overrideDir` was removed while `railhand` runs. Or the rule ID in the override file is not the same as in the library file, or the file is not in the same `<technology>/<file>.md` place. | Fix the path. Copy the ID from the `### <RULE-ID>` heading. Use the same folder and file name. |
 | Override rule is not added | A new rule of the override file is missing | The module only replaces rules that exist in the library file. | Add the new rule to the library in `dir`. |
 | Override change is not seen | A repository that has knowledge keeps the old rule | The knowledge step merges again only when the `updated` date of a library file changes. It does not watch `overrideDir`. | Set a new `updated` date in the library file in `dir`, or run `railhand knowledge clear <repository>`. The command `clear` also resets the approval of the profile. |
 | Windows write error | `EPERM` or `EBUSY` after five tries | A virus scanner or an editor holds the file. | Close the program that uses the file and run the command again. |

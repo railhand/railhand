@@ -63,6 +63,7 @@ The log lines of the module are in `<workDir>/logs/railhand.log`. They have the 
 | Wrong user or password | The page shows `Wrong user name or password` for a user with the right password. | See the list after this table. | Test the filter with the steps below. |
 | Locked | `Too many failed logins for this user. Try again in 15 minutes.` | The pair limit (5 failures) or the user name limit (50) has a lock. | Wait. A restart of `railhand serve` also clears it. |
 | Locked, no message | `Wrong user name or password` for every user from one place. The log has the reason `source-limit`. | The source has 20 failures in 15 minutes. | Wait 15 minutes. Behind a proxy, set `web.trustedProxies`. |
+| Locked under another name | `Wrong user name or password` for the right password under one name of the user. The log has the reason `account-locked`. | The directory finds the same entry under several names, and the entry has 5 failures from this source or 50 from all sources in 15 minutes. | Wait 15 minutes. A restart of `railhand serve` also clears it. |
 | Access denied | `Access denied` | The password is right, but no group of the user is in `ldap.allowedGroups`. | Check the group names in the log line `ldap login` and in the config. |
 | Bad input | `Enter your user name and password`, `The user name is not valid` or `The password is not valid` | A field is empty, too long or has a control character. | Fix the input. |
 | Only a viewer | The user can log in but cannot change anything. | `web.roles` has no group of the user, or the AND form gives no groups. | See [Groups and roles](how-it-works.md#groups-and-roles). |
@@ -80,6 +81,7 @@ The page shows the same text for an unknown user and a wrong password. Check the
 4. The filter finds more than one entry. The log has `ldap user filter is not unique`.
 5. The AND form is on, and the user is not in the group of `ldap.groupFilter`. The page gives the text of a wrong password on purpose, and the module makes no bind for the user.
 6. The source limit is active.
+7. The limit of the DN is active after failed logins under another name of the same entry. The log has the reason `account-locked`.
 
 Test the filter outside `railhand` with the same DN, base and filter. On macOS and Linux, use `ldapsearch`. The tool asks for the password.
 

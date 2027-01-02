@@ -61,6 +61,11 @@ test('TC-832 dataDir exists, the logger masks and error() uses the module id', a
   await assert.rejects(createModuleContext('../evil', r.deps), { name: 'OrchError' });
 });
 
+test('TC-1842 ctx.paths.hideHome writes the home folder of this computer as ~', async (t) => {
+  const ctx = await createModuleContext('atlassian', (await rig(t)).deps);
+  assert.equal(ctx.paths.hideHome(`Read ${join(ctx.paths.home, 'notes.md')}`), `Read ${join('~', 'notes.md')}`);
+});
+
 test('TC-832 http.json retries 503, 503, 200 with waits of 1 s and 2 s, and 429 with Retry-After 2 three times', async (t) => {
   const restore = blockExternalFetch();
   t.after(restore);
@@ -329,4 +334,27 @@ test('TC-832 a complete answer that is not JSON is permanent, and a body that al
   const fake = await startFakeHttp([{ method: 'GET', path: '/html', status: 200, body: '<html>' }], t);
   await assert.rejects(ctx.http.json(`${fake.url}/html`), { name: 'OrchError', kind: 'permanent', message: /is not valid JSON/ });
   assert.equal(fake.requestsTo('GET', '/html').length, 1);
+});
+
+test('TC-1229 the error of a 403 answer has the start of its text with secrets masked, and other errors have none', async (t) => {
+  t.after(blockExternalFetch());
+  const server = await startFakeHttp(
+    [
+      { method: 'GET', path: '/forbidden', status: 403, body: `secondary rate limit for s3cret-token ${'x'.repeat(600)}` },
+      { method: 'GET', path: '/missing', status: 404, body: 'Not Found' },
+    ],
+    t,
+  );
+  const r = await rig(t);
+  r.masker.register('s3cret-token');
+  const ctx = await createModuleContext('github', r.deps);
+  await assert.rejects(ctx.http.text(`${server.url}/forbidden`), (error: unknown) => {
+    assert.ok(error instanceof OrchError);
+    const text = error.details?.responseText;
+    assert.ok(typeof text === 'string');
+    assert.ok(text.startsWith('secondary rate limit for *** x'));
+    assert.equal(text.length, 500);
+    return true;
+  });
+  await assert.rejects(ctx.http.text(`${server.url}/missing`), (error: unknown) => error instanceof OrchError && error.details === undefined);
 });

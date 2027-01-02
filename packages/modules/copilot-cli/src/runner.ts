@@ -128,6 +128,7 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
       return;
     }
     parser.push(line);
+    input.onToolState?.(parser.toolRunning());
     if (parser.summary().waiting !== undefined) stopEarly.abort();
   };
   let isolation: Isolation | undefined;
@@ -138,6 +139,7 @@ async function runOnce(options: CopilotRunnerOptions, command: string, input: Ag
       env: { ...input.env, ...isolation.env, ...skillsEnv(input.runDir), ...options.extraEnv },
       timeoutMs: input.timeoutMs,
       stallMs: input.stallMs,
+      stallPaused: () => parser.toolRunning(),
       signal: AbortSignal.any([signal, stopEarly.signal]),
       onLine,
     });

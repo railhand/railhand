@@ -44,6 +44,8 @@ export interface MapOptions {
   patchLines: ReadonlyMap<string, ReadonlySet<number>>;
   /** The fingerprints that a thread has already (AC-320.5). */
   posted: ReadonlySet<string>;
+  /** Hides secrets in each text of a finding (AC-804.8). Without it only the known formats and email addresses are hidden. */
+  mask?: Hide;
 }
 
 const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
@@ -90,12 +92,18 @@ export function postedFingerprints(threads: readonly ReviewThread[], reviews: re
 
 const MAX_TEXT_CHARS = 2000;
 
+/** Hides the secrets of a text. */
+type Hide = (text: string) => string;
+
+const hideKnownFormats: Hide = (text) => mask(text, []);
+
 /**
  * Makes a text of a model safe for a public pull request: secrets are masked, a comment start (a forged marker) and a mention are broken,
  * and the length is capped. The text of a finding comes from a model that read the text of a stranger.
  */
-export function publishable(text: string): string {
-  const safe = mask(text, []).replaceAll('<!--', '&lt;!--').replaceAll('@', '@\u200b');
+export function publishable(text: string, hide: Hide = hideKnownFormats): string {
+  // The mask comes first: it cannot find a secret with an `@` or a secret that the cut divided.
+  const safe = hide(text).replaceAll('<!--', '&lt;!--').replaceAll('@', '@\u200b');
   return safe.length <= MAX_TEXT_CHARS ? safe : `${safe.slice(0, MAX_TEXT_CHARS)}...`;
 }
 
@@ -108,9 +116,10 @@ function emptyCounts(): Record<Severity, number> {
 }
 
 /** The text of one finding for an inline comment or for the body. */
-function findingText(finding: Finding, fingerprint: string): string {
-  const fix = finding.fix.trim() === '' ? '' : `\n\nFix: ${publishable(finding.fix.trim())}`;
-  return `**${finding.severity}** (${publishable(finding.ruleId)})\n\n${publishable(finding.text.trim())}${fix}\n\n${commentMarker(fingerprint)}`;
+function findingText(finding: Finding, fingerprint: string, hide: Hide | undefined): string {
+  const safe = (text: string): string => publishable(text, hide);
+  const fix = finding.fix.trim() === '' ? '' : `\n\nFix: ${safe(finding.fix.trim())}`;
+  return `**${finding.severity}** (${safe(finding.ruleId)})\n\n${safe(finding.text.trim())}${fix}\n\n${commentMarker(fingerprint)}`;
 }
 
 function onPatch(finding: Finding, lines: MapOptions['patchLines']): finding is Finding & { location: { path: string; line: number } } {
@@ -141,7 +150,7 @@ export function mapFindings(findings: readonly Finding[], options: MapOptions): 
     const { finding, fingerprint } = entry;
     result.counts[finding.severity] += 1;
     if (result.inline.length < options.maxComments && onPatch(finding, options.patchLines)) {
-      result.inline.push({ path: finding.location.path, line: finding.location.line, body: findingText(finding, fingerprint), fingerprint });
+      result.inline.push({ path: finding.location.path, line: finding.location.line, body: findingText(finding, fingerprint, options.mask), fingerprint });
     } else {
       result.inBody.push(entry);
     }
@@ -159,24 +168,26 @@ export interface BodyExtras {
   noIssue?: boolean;
   /** True when the diff was cut before the review runs. The body says so. */
   diffCut?: boolean;
+  /** Hides secrets in the findings of the body, as `MapOptions.mask` does for the inline comments. */
+  mask?: Hide;
 }
 
-function placeOf(finding: Finding): string {
+function placeOf(finding: Finding, hide: Hide | undefined): string {
   const location = finding.location;
   if (location === undefined) return 'no location';
-  return publishable(location.line === undefined ? location.path : `${location.path}:${String(location.line)}`);
+  return publishable(location.line === undefined ? location.path : `${location.path}:${String(location.line)}`, hide);
 }
 
 /** The line of one finding in the body. */
-function bodyLine(entry: BodyFinding): string {
-  return `- ${findingText(entry.finding, entry.fingerprint).replaceAll('\n\n', ' ').replaceAll('\n', ' ')} (${placeOf(entry.finding)})`;
+function bodyLine(entry: BodyFinding, hide: Hide | undefined): string {
+  return `- ${findingText(entry.finding, entry.fingerprint, hide).replaceAll('\n\n', ' ').replaceAll('\n', ' ')} (${placeOf(entry.finding, hide)})`;
 }
 
 /** The body of the review: the counts, the findings that are not inline, and the check results. */
 export function renderReviewBody(mapped: MappedReview, extras: BodyExtras): string {
   const lines = [`AI review of this pull request: ${renderCounts(mapped.counts)}.`];
   if (mapped.inline.length > 0) lines.push('', `${String(mapped.inline.length)} findings are inline comments on the changed lines.`);
-  if (mapped.inBody.length > 0) lines.push('', '### Other findings', '', ...mapped.inBody.map(bodyLine));
+  if (mapped.inBody.length > 0) lines.push('', '### Other findings', '', ...mapped.inBody.map((entry) => bodyLine(entry, extras.mask)));
   if (mapped.leftOut !== undefined) lines.push('', `${String(mapped.leftOut)} more findings did not fit into this review. A new review posts them.`);
   if (extras.noIssue === true) lines.push('', NO_ISSUE_BODY);
   if (extras.diffCut === true) lines.push('', DIFF_CUT_NOTE);
@@ -199,7 +210,7 @@ export function fitToBody(mapped: MappedReview, extras: BodyExtras, hidden: stri
   let room = MAX_BODY_CHARS - rest.length - hidden.length - Math.min(inline, MAX_BODY_CHARS / 2) - 24;
   let fits = 0;
   for (const entry of mapped.inBody) {
-    room -= bodyLine(entry).length + 1;
+    room -= bodyLine(entry, extras.mask).length + 1;
     if (room < 0) break;
     fits += 1;
   }

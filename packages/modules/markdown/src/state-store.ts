@@ -91,15 +91,18 @@ export class MarkdownStateStore implements StateStore {
     await this.env.overview.refresh();
   }
 
+  /** A story with a broken `state.json` is listed too, so the tick reports that it cannot read the story (AC-1105.36). */
   async listActive(): Promise<string[]> {
     const active: string[] = [];
     for (const name of await listNames(this.env.layout.stories)) {
       if (parseKey(name) === undefined) continue;
-      const record = await this.load(name).catch((error: unknown) => {
+      try {
+        const record = await this.load(name);
+        if (record !== undefined && record.state !== 'DONE' && record.state !== 'CANCELLED') active.push(record.key);
+      } catch (error) {
         this.env.ctx.logger.warn('Cannot read state.json', { story: name, error: String(error) });
-        return undefined;
-      });
-      if (record !== undefined && record.state !== 'DONE' && record.state !== 'CANCELLED') active.push(record.key);
+        active.push(name);
+      }
     }
     return active;
   }

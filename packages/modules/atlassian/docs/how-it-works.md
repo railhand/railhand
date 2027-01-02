@@ -82,9 +82,9 @@ Any person who can comment on the issue can answer the questions.
 
 These methods find stories and read what people change.
 
-- Find new stories. The method `findStarts` searches with the JQL `labels = "railhand" ORDER BY created DESC`. An issue is a start when it has no property `railhand`, or when its property has no record yet. The owner is the person who added the label. When the change log has no such entry, the owner is the reporter, else `unknown`. In `local` mode the module gives only your stories, and you are the owner.
-- Accept a story. The method `acceptStart` writes the property with the owner. From then on the issue is a tracked story. A story that a person added by name also gets the flag `added` and the label.
-- Poll for changes. The method `listChanged` runs one query for each poll. It uses the time of the last good poll minus 5 minutes, in the time zone of your Jira user. The first poll has no time filter. A changed sub-task gives the key of its story.
+- Find new stories. The method `findStarts` searches with the JQL `labels = "railhand" AND issuetype not in subTaskIssueTypes() ORDER BY created DESC`, so a sub-task is never a start. An issue is a start when it has no property `railhand`, or when its property has no record yet. The owner is the person who added the label. When the change log has no such entry, the owner is the reporter, else `unknown`. In `local` mode the module gives only your stories, and you are the owner.
+- Accept a story. The method `acceptStart` writes the property with the owner. From then on the issue is a tracked story. A story that a person added by name also gets the flag `added` and the label. A sub-task cannot be added by name: the start fails and names the issue.
+- Poll for changes. The method `listChanged` runs one query for each poll. It uses the time of the last good poll minus 5 minutes, in the time zone of your Jira user. The first poll has no time filter, leaves out sub-tasks and reads the oldest stories first. In a later poll a changed sub-task gives the key of its story.
 - Read an issue. The method `readIssue` reads the title, the text, the comments, the links, the attachments, the labels and the priority. It does not list the module's own file `state-history.json`. A type of `jira.bugIssueTypes` gives the kind `bug`. The priority is the position in the Jira priority list from 1 to 5, and a missing priority is 3.
 - Read signals. The method `readSignals` compares the Jira status with the expected one. It reads the status in this order: `Needs Refinement` gives `needs-refinement`, the answered status gives `answered`, `BLOCKED` gives `pause` and a status of `jira.workflow.final` gives `final`. Any other change is only logged.
 - Find a person. The method `findUserByEmail` takes only an active account of the type `atlassian`. The method `currentUser` gives the account of `atlassian.userEmail`, else the user of the credentials.
@@ -110,7 +110,16 @@ The `StateStore` keeps the record of a story in the Jira issue property `railhan
 
 - Save. The method `save` writes the record with the last 20 history entries. It adds 1 to `revision`. With more than 20 entries it first uploads the full history as the attachment `state-history.json`.
 - Load. The method `load` reads the property. When the history is longer than the entries in the property, it reads the attachment with the highest ID. A copy with content that does not fit the record is skipped, and the next older copy is read. A missing attachment gives a warning and the last entries only. A failed download, for example HTTP 503, fails the load, and the engine tries again later.
-- List. The method `listActive` searches for the label and reads the property of each issue. It skips stories in `DONE` or `CANCELLED`. In `local` mode it also skips the stories that are not yours.
+- List. The method `listActive` searches for the label, without sub-tasks, and reads the property of each issue. It skips stories in `DONE` or `CANCELLED`. In `local` mode it also skips the stories that are not yours.
+
+### Finished stories
+
+A story in `DONE` or `CANCELLED` loses the label `jira.label` and gets the label `<jira.label>-done`, by default `railhand-done`. The module changes both labels in one edit when it saves the final state. So the searches by the label see only open work, and the limit of 2000 issues does not count finished stories.
+
+- A finished story does not start again. This is also true when you reopen it in Jira or add the label `railhand` again: the next poll moves the label back. Make a new issue for new work.
+- Stories that finished with an earlier version still have the old label. The first poll after a start moves them. The same happens when the edit did not work, for example without the right to edit the issue.
+- In `local` mode your orchestrator changes only the labels of stories that your account started. Stories of other people are moved by their own orchestrators.
+- `railhand run-once --list-due` and `--dry-run` change no label.
 
 ### Question rounds as comments
 
@@ -154,7 +163,7 @@ The module needs no database. It keeps data in Jira, in Confluence and in one lo
 | Jira issue property | `railhand-links` | The keys of the blockers whose link the module made |
 | Jira attachment | `state-history.json` | The full history, only when it has more than 20 entries |
 | Jira comments | the hidden marker | The last paragraph of a comment, in a light grey color. It is not really hidden. |
-| Jira labels | `jira.label`, `ai-needs-refinement`, `ai-refined` | The start label, and two labels for a project without the two statuses |
+| Jira labels | `jira.label`, `<jira.label>-done`, `ai-needs-refinement`, `ai-refined` | The start label, the label of a finished story, and two labels for a project without the two statuses |
 | Confluence pages | the page property `railhand-key` | `schemaVersion`, the key, the role (`root`, `part` or `clarifications`), the part number and slug, and `contentHash` |
 | Local file | `<workDir>/modules/atlassian/oauth.json` | The tokens of `oauth2-3lo`. The mode is 600. On Windows the file is `.railhand/atlassian-oauth.json` in your user folder. |
 
@@ -209,6 +218,7 @@ The engine can repeat an action, so each write must be safe to repeat.
 - The browser login uses a random `state` value and a server on `127.0.0.1` that stops after the login. The browser program gets only a short list of environment variables.
 - The file `oauth.json` is written to a temp file and renamed. A file with another `schemaVersion` is never replaced.
 - The settings section sends only `GET` requests.
+- A local path below the home folder holds the account name of your computer. The module writes the home folder as `~` in everything that it sends to Jira and Confluence: comments, sub-tasks, pages, issue properties and text attachments. A URL stays as it is.
 
 ## Next steps
 

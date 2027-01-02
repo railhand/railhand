@@ -42,7 +42,7 @@ A command with a fixed number of words stops with exit code 2 and prints its usa
 | `start` | Starts a story. | when no `serve` runs |
 | `review` | Starts a review request for a pull request. | when no `serve` runs |
 | `resume` | Resumes a blocked story or part. | when no `serve` runs |
-| `cancel` | Cancels a story or part. | when no `serve` runs |
+| `cancel` | Cancels a story. | when no `serve` runs |
 | `cleanup` | Deletes the agent logs and compresses the files of finished stories. | when no `serve` runs |
 | `cleanup unpack` | Writes the archived files of a story to a folder. | no |
 | `knowledge refresh` | Builds the knowledge of a repository again. | when no `serve` runs |
@@ -79,6 +79,10 @@ railhand run-once --list-due --json
 railhand run-once --fresh-work-dir --mode github-actions
 ```
 
+`run-once` exits with code 1 when it cannot read the saved state of a story, for example because `state.json` is broken. It still handles the other stories. The error output names each such story. A failed action and an error that can pass later do not change the exit code. `--list-due` does not check this. It leaves such a story out of the list and exits with code 0.
+
+Other broken files of a story are different. `run-once` [blocks such a story](troubleshooting.md#a-broken-file-of-a-story) and does not change the exit code for it.
+
 When another process already holds the lock, `serve` and `run-once` print the process ID and exit with code 1.
 
 ### Start and control a story
@@ -99,13 +103,15 @@ railhand start PAY-123
 railhand review https://github.com/yourcompany/demo-service/pull/42
 ```
 
-`resume <key>` and `cancel <key>` send a signal to a story or to a part. The key is a story key or a sub-task key that the orchestrator already tracks. The signal is handled at the next tick.
+`resume <key>` sends a signal to a story or to a part, and `cancel <key>` sends a signal to a story. The key of `resume` is a story key or a sub-task key that the orchestrator already tracks. The signal is handled at the next tick.
+
+Only a whole story can be cancelled. `cancel` with a sub-task key changes nothing, says so and stops with exit code 2. When `serve` runs, the command only saves the request and exits with code 0. `serve` then moves the request to `requests/failed/` with the reason.
 
 When no `serve` process runs, the command then runs one pass for all stories that are due. With `--issue <key>` the pass handles only that story. Use it on a runner that has the folder of one story only, for example `railhand resume PAY-123 --issue PAY-123`. The value of `--issue` must be the story of the key, else the command stops with exit code 2. When `serve` runs, the command saves a request and `--issue` has no effect. A pass with `--issue` leaves the `start`, `resume`, `cancel` and `cleanup` requests of other stories in `requests/`. A later tick handles them.
 
 ```bash
 railhand resume PAY-123
-railhand cancel PAY-124
+railhand cancel PAY-123
 ```
 
 ### Clean finished stories
@@ -137,7 +143,7 @@ railhand knowledge show
 railhand knowledge clear demo-service
 ```
 
-`best-practices status` shows how old the library files are. `best-practices update <tech> [--version <line>] | --all` runs an agent to write new files. It does not take the lock. Without `--version` it updates the newest version line of the technology. `--all` takes no `--version`, because a version line belongs to one technology.
+`best-practices status` shows how old the library files are. `best-practices update <tech> [--version <line>] | --all` runs an agent to write new files. It does not take the lock. It reads the library without the rules of `bestPracticesLibrary.overrideDir`, so these rules are not written into the library. Without `--version` it updates the newest version line of the technology. `--all` takes no `--version`, because a version line belongs to one technology.
 
 ```bash
 railhand best-practices status
@@ -168,6 +174,10 @@ railhand config schema > railhand.schema.json
 railhand plugin add ./yourcompany-custom-notifier-0.1.0.tgz
 railhand plugin list
 ```
+
+For a name and a version, `plugin add` downloads the package with `npm`. It uses the `.npmrc` of your user and the `NPM_CONFIG_*` variables. It does not read the `.npmrc` of the project in the current folder. A relative path, for example `./my-plugin`, starts at the current folder.
+
+The plugin is first made in a folder of `plugins.dir` whose name starts with `.add-`. It gets its real name only when all steps passed. A run that you stop can leave this folder. `railhand` does not load it, and you can delete it.
 
 ### Check the setup
 

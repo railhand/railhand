@@ -80,7 +80,7 @@ Local mode is for one developer. `railhand` uses your own logins, so you need no
 
 With the `atlassian` tracker, local mode works only on the Jira stories that are assigned to you, or that you added by name (`railhand start <KEY>` or the web page). So several developers can use one Jira project and do not take the stories of each other. See [Which stories are yours](../../../modules/atlassian/docs/how-it-works.md#which-stories-are-yours). With the `markdown` tracker every story file is handled.
 
-The agent works in a new full clone for each part, so it never changes your working copy. The only change to a local clone of yours is `git pull --ff-only` of a related repository on a clean default branch. Set `repositories.pullDefaultBranch` to `false` to turn it off.
+The agent works in a new full clone for each part, so it never changes your working copy. The only change that `railhand` itself makes to a local clone of yours is `git pull --ff-only` of a related repository on a clean default branch. Set `repositories.pullDefaultBranch` to `false` to turn it off. A clone on another branch, and a repository that a story names by its folder, are used as they are. See [Related repositories](concepts.md#related-repositories).
 
 ## GitHub Actions
 
@@ -118,6 +118,12 @@ Run only one container for one `/data` volume. A second `serve` on the same work
 `SIGTERM` stops `serve` in at most 25 seconds. Keep `terminationGracePeriodSeconds` at 30 or more, or use `docker stop -t 30`. The web page in service mode needs a login plugin, `auth-oidc` or `auth-ldap`.
 
 Not tested: a stop in a real Kubernetes cluster. The Kubernetes example is in the README of the `cli` package.
+
+## How much an agent is isolated
+
+An agent and the commands of your repository run as the same user as `railhand`. The sandbox limits their environment variables and tools. It does not isolate processes. A process that they start can go on after the run and can change files of that user.
+
+For strict process isolation run `railhand` in a container or on a machine that is new for each job. The container protects your computer and your files. Inside one container the agent still runs as the same user as `railhand`.
 
 ## Debug GitHub Actions mode locally
 

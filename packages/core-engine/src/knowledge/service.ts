@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import type { BestPracticesProvider, Clock, OrchError, RoundAnswers, TrackerUser } from '@railhand/core-api';
 import { errorMessage, isOrchError } from '@railhand/core-api';
+import { GitGuard } from '../runs/git-guard.ts';
+import { workPaths } from '../work/layout.ts';
 import type { SkillScan } from '../prompts/skills.ts';
 import { atomicWrite } from '../platform/files.ts';
 import { KeyedMutex } from '../work/keyed-mutex.ts';
@@ -52,7 +54,8 @@ export class KnowledgeService {
     this.provider = provider;
     this.scan = scan;
     this.clock = clock;
-    this.options = options;
+    // One guard for the service, because runs of two stories can check the same source clone at the same time.
+    this.options = { ...options, gitGuard: options.gitGuard ?? new GitGuard(workPaths(options.workDir).gitStateDir, options.logger) };
     this.mutex = options.mutex ?? new KeyedMutex();
   }
 

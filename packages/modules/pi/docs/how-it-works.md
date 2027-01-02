@@ -80,7 +80,7 @@ The module reads each line of standard output as JSON. Lines are split at the ne
 | `turn_start` and `turn_end` | The number of turns |
 | `message_end` of an assistant | The cost, the tokens (`usage` of one request, added to the sum), the stop reason and the error text |
 | `auto_retry_end` with `success` false | The final error |
-| `agent_end` | That the run reached its end |
+| `agent_end` | That the run reached its end. One with `willRetry: true` does not count, because `pi` retries the request |
 | `agent_settled` | Whether `pi` aborted |
 
 ### Choose the outcome
@@ -99,11 +99,13 @@ The function `decideOutcome` checks the facts of the finished process in this or
 | an error text with 401 or 403, or a text of `pi.authPatterns` | error of kind `permanent` |
 | another error text | outcome `failed` when `agent_end` came, else `crashed` |
 
+`pi` retries a failed request by itself, for example after a 503. The module waits for the last try and takes its result. The stall limit also counts the wait before a retry. By default `pi` waits at most 60 seconds for one retry, and `agent.stallMinutes` is 10 minutes. When the output ends before the last try, the run is not completed and not `failed`: the error text still gives `transient` or `permanent`, and another text gives `crashed`.
+
 The error text is the message of the last assistant message, then the final error of a retry, then the last three lines of stderr. The module never reports `waiting-for-input`. A local run reports a cost of 0 in the outcome and in the details of an error.
 
 ### Check the module
 
-The check of `railhand doctor` runs `pi --version` and reads `pi --help`. It warns for a flag that the help does not list. It never warns about a version. See [Troubleshooting](troubleshooting.md#check-the-module).
+The check of `railhand doctor` runs `pi --version` and reads `pi --help`. Without `pi.authEnv`, and when not every run uses a local model, it also looks for `shellPath` and `shellCommandPrefix` in `~/.pi/agent/settings.json`, and it warns when one is there. It warns for a flag that the help does not list. It never warns about a version. See [Troubleshooting](troubleshooting.md#check-the-module).
 
 ## Files and data
 
@@ -120,7 +122,7 @@ The module writes nothing outside the run directory.
 
 ## Limits and safety
 
-- **Isolation.** `pi` loads no extension, no MCP server, no skill of your user, no context file and no project setting. A file of the checkout cannot change the run. With a local model or with `pi.authEnv`, a setting of your user cannot change it either. In `local` mode without both, `pi` uses your own agent folder, so your user settings apply. See [Configuration](configuration.md#what-pi-reads-with-piauthenv).
+- **Isolation.** By default `pi` loads no extension, no MCP server and no skill of your user. It loads no context file and no project setting. [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md) lets it load your extensions, MCP servers, skills and prompt templates, and nothing of the checkout. A file of the checkout cannot change the run. With a local model or with `pi.authEnv`, a setting of your user cannot change it either. In `local` mode without both, `pi` uses your own agent folder, so your user settings apply, also `shellPath` and `shellCommandPrefix` of `settings.json`. `railhand doctor` warns about these two keys. See [Configuration](configuration.md#what-pi-reads-with-piauthenv).
 - **Tools.** A read-only run has no `bash` and no `edit`. The engine also guards read-only runs and reverts a changed checkout. The folder `pi-agent` is allowed in a read-only run.
 - **No web search.** `pi` has no such tool, so a run with the profile `web-research` does not start.
 - **Turn limit.** The module stops the process when a turn would start after `agent.maxTurns` turns. A run that ends in exactly `agent.maxTurns` turns is completed.

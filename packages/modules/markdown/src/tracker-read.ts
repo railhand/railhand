@@ -70,6 +70,7 @@ export async function readIssue(env: Env, state: MarkdownStateStore, key: string
     priority: PRIORITY_NUMBERS[story.priority],
     reporter: user,
     assignee: user,
+    ...(story.repository === undefined ? {} : { repository: story.repository }),
     labels: [],
     links: story.pullRequest === undefined ? [] : [{ url: story.pullRequest, relation: 'pull request' }],
     updated: info.mtime.toISOString(),

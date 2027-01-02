@@ -148,7 +148,7 @@ export interface Rig {
 const OK: CommandResult = { exitCode: 0, output: '', timedOut: false };
 
 /** A service with fakes at the seams and a real work folder. */
-export async function makeRig(t: TestContext, extra: Partial<KnowledgeOptions> = {}, provider: MemoryProvider = springLibrary()): Promise<Rig> {
+export async function makeRig(t: TestContext, extra: Partial<KnowledgeOptions> = {}, provider: MemoryProvider = springLibrary(), git: FakeGit = new FakeGit()): Promise<Rig> {
   const root = await tempDir(t);
   const clock = fixedClock('2026-10-28T10:00:00Z');
   const logLines: string[] = [];
@@ -156,7 +156,6 @@ export async function makeRig(t: TestContext, extra: Partial<KnowledgeOptions> =
   const commandResults: Record<string, CommandResult> = { java: { exitCode: 0, output: 'openjdk version "21.0.4"', timedOut: false } };
   const config = CoreConfigSchema.parse({});
   const notifications: Notification[] = [];
-  const git = new FakeGit();
   const units = new FakeUnits();
   const options: KnowledgeOptions = {
     workDir: root,

@@ -36,3 +36,15 @@ test('run-once polls the tracker: a finished story is archived and a story that 
   assert.equal(await exists(join(env.mdDir, 'archive', 'TASK-0001', 'state.json')), true, 'the finished story is in archive/');
   assert.equal(await exists(join(lost, 'state.json')), true, 'the lost story got its record');
 });
+
+test('TC-381 run-once with a broken state.json handles the other stories and ends with code 1', { timeout: 120_000 }, async (t) => {
+  const env = await E2eEnv.create(t, { scenario: 'feature-two-parts' });
+  const broken = await writeStory(env, 'TASK-0001', undefined);
+  await writeFile(join(broken, 'state.json'), '{ not json');
+  const lost = await writeStory(env, 'TASK-0002', undefined);
+  const result = await env.run(['run-once']);
+  assert.equal(result.code, 1, describeRun(result));
+  assert.match(result.stderr, /run-once: the state of these stories cannot be read: TASK-0001\./);
+  assert.match(result.stdout, /run-once done/);
+  assert.equal(await exists(join(lost, 'state.json')), true, 'the other story got its record');
+});

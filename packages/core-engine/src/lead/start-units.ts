@@ -100,7 +100,7 @@ function admit(input: StartInput, state: LoopState, story: LeadStory, unit: Read
       blockUnit(state, story, unit, 'LEAD-RESTART-LIMIT', reason, { unit: unit.id, restarts: check.count }, false);
       return false;
     }
-    state.out.push({ type: 'restart', storyKey: story.key, unit: unit.id, count: check.count });
+    state.out.push({ type: 'restart', storyKey: story.key, ...(unit.partNumber === undefined ? {} : { partNumber: unit.partNumber }), unit: unit.id, count: check.count });
   }
   if (budget.status === 'not-verified' && !story.markers.includes(budgetMarker(story.key))) {
     state.out.push({ type: 'note', storyKey: story.key, marker: budgetMarker(story.key), event: 'budget-not-verified', details: { reason: 'The agent module has no costReport, so the story cost limit is NOT_VERIFIED.' } });

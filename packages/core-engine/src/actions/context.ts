@@ -7,6 +7,7 @@ import type { ExecSlots } from './heavy-actions.ts';
 import { UndecidedHolds } from './holds.ts';
 import type { LeadRuntime } from '../lead/runtime.ts';
 import type { RunLog } from '../log/run-log.ts';
+import type { StoryRepositories } from '../repos/story-repositories.ts';
 import { KeyedMutex } from '../work/keyed-mutex.ts';
 import { workPaths } from '../work/layout.ts';
 import type { WorkPaths } from '../work/layout.ts';
@@ -18,6 +19,8 @@ export interface ExecutorPorts {
   notifier: Notifier;
   /** Finds the folder of a repository for the analysis (FR-808). Optional. */
   locator?: RepoLocator;
+  /** The repositories that the description of a story names (FR-808). Optional. */
+  storyRepositories?: StoryRepositories;
   /** The code host of a host ID (the part before `:` of `host:owner/name`). Needed for the parts. */
   codeHost?: (hostId: string) => CodeHost | undefined;
   /** The code host that accepts a pull request URL, with the parsed repository and number. Needed for review requests. */
@@ -31,10 +34,11 @@ export type RunLogSource = (storyKey: string) => Pick<RunLog, 'append' | 'mask'>
 export interface ExecutorOptions {
   workDir: string;
   /**
-   * Hides secrets in a text, before the executor cuts it (AC-804.5). `createOrchestrator` gives the shared `Masker`.
+   * Hides secrets in a text, before the executor cuts it (AC-804.5) or sends it to the code host (AC-804.8). An email
+   * address of `keepEmails` stays (AC-313.6). `createOrchestrator` gives the shared `Masker`.
    * Without it only the known token formats and e-mail addresses are hidden.
    */
-  mask?: (text: string) => string;
+  mask?: (text: string, keepEmails?: ReadonlySet<string>) => string;
   /** Print each action as one JSON line and call no write method (AC-301.3). */
   dryRun?: boolean;
   /** Where the dry run prints. Default `process.stdout`. */

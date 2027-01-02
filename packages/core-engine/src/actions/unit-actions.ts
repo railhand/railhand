@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { RoundAnswers, StoryRecord } from '@railhand/core-api';
 import type { KnowledgeResult, StepFailure } from '../engine/services.ts';
 import { effectiveKind } from '../lead/failures.ts';
-import type { UnitFailure } from '../runs/types.ts';
+import type { UnitFailure, UnitInput, UnitResult } from '../runs/types.ts';
 import type { PrepareKnowledgeAction, RunGatesAction, RunUnitAction } from '../workflow/actions.ts';
 import { startUnitId } from '../engine/tick.ts';
 import type { ExecContext } from './context.ts';
@@ -15,6 +15,7 @@ import { saveGateOutcome, saveOutcome } from './outcomes.ts';
 import { buildReviewUnitInput, isReviewUnit } from './review-units.ts';
 import { findPart } from './part-env.ts';
 import { buildPartUnitInput } from './part-inputs.ts';
+import { watchRelated } from './related-watch.ts';
 import { buildUnitInput, readKnowledge } from './unit-inputs.ts';
 
 /** The state of the part of the unit, or of the story (AC-704.2). */
@@ -44,6 +45,17 @@ export async function unitFailure(record: StoryRecord, action: RunUnitAction, re
   return failure;
 }
 
+/** Runs the unit and reports a related repository of the user that is changed after it (AC-808.19). */
+async function runWatched(ctx: ExecContext, action: RunUnitAction, input: UnitInput): Promise<UnitResult> {
+  const changed = await watchRelated(input.localRelated ?? []);
+  const result = await ctx.services.units.run(input);
+  for (const path of await changed()) {
+    ctx.options.logger?.warn('A related repository changed during an agent run. Check it', { storyKey: action.storyKey, path });
+    await ctx.runLog(action.storyKey).append({ kind: 'related-repository-changed', storyKey: action.storyKey, path, promptId: action.promptId });
+  }
+  return result;
+}
+
 /**
  * Runs one agent unit and keeps the outcome in the story folder (workflow section 4.1).
  * A failed unit is given to the Team Lead and its outcome stays until the Team Lead uses it.
@@ -57,7 +69,7 @@ export async function runUnit(ctx: ExecContext, action: RunUnitAction): Promise<
       ? await buildUnitInput(ctx, record, action)
       : await buildPartUnitInput(ctx, record, { ...action, partNumber: action.partNumber });
   await installForAgent(ctx, record, action);
-  const result = await ctx.services.units.run(input);
+  const result = await runWatched(ctx, action, input);
   const storyDir = ctx.paths.storyDir(action.storyKey);
   const now = ctx.clock.now();
   const base = { id: result.unitId, promptId: action.promptId, round: action.round, ...(action.partNumber === undefined ? {} : { partNumber: action.partNumber }), ...(action.ref === undefined ? {} : { ref: action.ref }) };

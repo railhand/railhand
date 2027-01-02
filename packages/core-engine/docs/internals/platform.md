@@ -12,6 +12,8 @@ All state of a process lives in `workDir`. The default is `~/.railhand/work`. `w
 <workDir>/
   .lock  heartbeat
   requests/  requests/done/  requests/failed/
+  git-state/                       saved git settings while code runs in a checkout
+  push/<SUB-TASK KEY>.git          bare repository of one push, removed after it
   logs/process.jsonl  logs/railhand.log
   skills/  modules/<module id>/
   repos/<repository>/repository.md  knowledge/
@@ -19,6 +21,7 @@ All state of a process lives in `workDir`. The default is `~/.railhand/work`. `w
   stories/<KEY>/<SUB-TASK KEY>/subtask.md  plan.md  tasks.json  delivery.json
   checkouts/<SUB-TASK KEY>/        or <first root>/railhand-checkouts/<SUB-TASK KEY>/
   checkouts/.clones/<cloneKey>/    shallow related-repository cache
+  checkouts/.related/<KEY>/        clones of the repository links of one story
   checkouts/.knowledge/<cloneKey>/    full clone for the knowledge step
 ```
 
@@ -75,7 +78,7 @@ A pass with `--issue` handles one story only. It leaves a `start <key>`, `resume
 
 The logger (`log/logger.ts`) writes JSON lines with `time`, `level`, `msg` and context fields. It appends each file line synchronously, so a crash cannot lose a line.
 
-The `Masker` (`log/mask.ts`) replaces secrets with `***`. It knows the values that were read through `secrets.get`, the common token formats and e-mail addresses. A value shorter than 4 characters is not masked. Every log line, failure text, notification and control API answer passes through it.
+The `Masker` (`log/mask.ts`) replaces secrets with `***`. It knows the values that were read through `secrets.get`, the common token formats and e-mail addresses. A value shorter than 4 characters is not masked. Every log line, failure text, notification and control API answer passes through it. The same is true for each text that goes to the code host: the title and the body of a pull request, replies, comments and reviews. A reply keeps an e-mail address that a person wrote in the same thread.
 
 The run log (`log/run-log.ts`) is one JSON line for each event of a story, in `stories/<KEY>/logs/run-log.jsonl`. Each external write is one event with the user, the tool, the target, the action and the result. Failures that belong to no story go to `logs/process.jsonl`.
 
@@ -102,13 +105,21 @@ The command `health` exits with 0 when the heartbeat is younger than three poll 
 
 `RepositoryLocator` (`repos/locator.ts`) finds repositories that a story only reads. The target repository is always cloned, so the locator is for related repositories. The target folder in `repositories.md` is the knowledge source clone. The locator is never used for the target repository.
 
-1. In the mode `local`, it looks in the parent folder of the target and in each folder of `repositories.roots`. It matches by folder name and by the URL of `origin`. A folder inside the managed clone root is not searched.
-2. A local repository on a clean default branch gets `git pull --ff-only` when `repositories.pullDefaultBranch` is true. In all other cases the engine never changes your checkout. It runs `git fetch` and reads files with `git show origin/<default>:<path>`.
+1. In the mode `local`, it looks in each folder of `repositories.roots`. It matches by folder name and by the URL of `origin`. A folder inside the managed clone root is not searched, and the parent folder of the target repository is not searched.
+2. A local repository that is not on the default branch is used as it is: no fetch, no pull, no switch. On a clean default branch it gets `git pull --ff-only` when `repositories.pullDefaultBranch` is true. In all other cases on the default branch the engine runs `git fetch` and reads files with `git show origin/<default>:<path>`.
 3. When the repository is not found, or the mode is `github-actions` or `service`, it uses `repositories.catalog` and the code search of the code hosts. Then it makes a shallow clone in `<clone root>/.clones/`.
 4. `SearchLimiter` allows at most 10 code search calls per minute for each code host. `Clones` keeps at most `repositories.cacheMaxMb` and deletes the least recently used clone first.
 5. `RepoNames` gives each repository a folder name. When two repositories have the same name, the second gets the owner as prefix, for example `team-b--common-lib`.
 
 `readFile` of the locator refuses a link, a special file and a path outside the repository.
+
+### Repositories that a story names
+
+`StoryRepositories` (`repos/story-repositories.ts`) handles the description of a story. `repos/story-text.ts` finds the repository links and the values of `Related repositories:`. `repos/local-folders.ts` checks each local folder with its real path. A link is cloned into `.related/<story key>/`. The clone URL and the token come from its code host. The clone has `core.symlinks=false` and a push URL that names no repository. `set-state` deletes this folder when the story gets `DONE` or `CANCELLED`.
+
+`actions/related-repositories.ts` builds `repositories.md` and the `related/<name>/` files. The spec, plan and implementation units get them. The units of the story save the declarations in `story-repositories.json`, and the units of the parts read this file. The file `actions/related-watch.ts` reports a folder of the user that is different after an agent run.
+
+The folders are never the working folder of an agent and never a folder of `--add-dir`, so no settings, hooks or skills of them are loaded.
 
 ## The `console` notifier
 

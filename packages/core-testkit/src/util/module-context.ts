@@ -4,7 +4,7 @@ import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { errorCode, errorFromHttp, errorMessage, isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
+import { errorCode, errorFromHttp, errorMessage, hideHome, isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
 import type { Clock, ExecOptions, ExecResult, HttpInit, ModuleContext, ModuleLogger, RunMode } from '@railhand/core-api';
 import { DEFAULT_START_TIME, fixedClock } from './clock.ts';
 import { tempDir } from './temp.ts';
@@ -77,7 +77,13 @@ async function request(url: string, init: HttpInit | undefined, deps: HttpDeps):
     throw networkError(error, url, deps);
   }
   if (response.ok) return response;
-  throw errorFromHttp(response.status, response.headers, deps.clock.now(), { system: deps.system, message: `HTTP ${String(response.status)} from ${safeUrl(url, deps)}` });
+  // As the core does: the error of a 403 has the start of the answer text.
+  const details = response.status === 403 ? { responseText: deps.mask(await response.text().catch(() => '')).slice(0, 500) } : undefined;
+  throw errorFromHttp(response.status, response.headers, deps.clock.now(), {
+    system: deps.system,
+    message: `HTTP ${String(response.status)} from ${safeUrl(url, deps)}`,
+    ...(details === undefined ? {} : { details }),
+  });
 }
 
 /** `ctx.http.json`: an answer that is not JSON is a `permanent` error, as in the core. */
@@ -272,6 +278,7 @@ export async function testModuleContext(options: TestModuleContextOptions = {}):
       home,
       tmp: tmpdir(),
       expand: (path) => (path === '~' ? home : /^~[\\/]/.test(path) ? `${home}${path.slice(1)}` : path),
+      hideHome: (text) => hideHome(text, home),
     },
     dataDir,
   };

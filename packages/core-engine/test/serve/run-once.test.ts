@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { OrchError } from '@railhand/core-api';
 import { buildStartRequest } from '@railhand/core-testkit';
 import { runOnce } from '../../src/serve/run-once.ts';
 import type { RunOnceDeps } from '../../src/serve/run-once.ts';
@@ -102,6 +105,44 @@ test('TC-845 run-once runs the due units when findStarts fails, then prints the 
   assert.match(options.io.lines.join('\n'), /run-once done/);
 });
 
+/** Makes the load of one story fail, as a state store does for a broken or unreachable state. */
+function failLoad(h: EngineHarness, key: string, error: Error): void {
+  const load = h.state.load.bind(h.state);
+  h.state.load = (wanted) => (wanted === key ? Promise.reject(error) : load(wanted));
+}
+
+test('TC-381 run-once handles the other stories, names a story whose state it cannot read and ends with code 1', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(readyRecord('ANALYZING', { key: 'TASK-0001' }));
+  await h.addStory(readyRecord('ANALYZING', { key: 'TASK-0002' }));
+  failLoad(h, 'TASK-0001', new OrchError('permanent', 'state.json is not valid JSON', { system: 'state' }));
+  prepareUnits(h, 1);
+  const options = deps(h, { failOnBroken: true });
+  assert.equal(await runOnce(options), 1);
+  assert.equal((await h.state.load('TASK-0002'))?.state, 'NEEDS_REFINEMENT');
+  assert.match(options.io.errors.join('\n'), /run-once: the state of these stories cannot be read: TASK-0001\./);
+  assert.match(options.io.lines.join('\n'), /run-once done/);
+});
+
+test('TC-381 a transient error of the state, another read error, another story of --issue and a command without failOnBroken keep code 0', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(readyRecord('ANALYZING', { key: 'TASK-0001' }));
+  await h.addStory(readyRecord('BLOCKED', { key: 'TASK-0002', stateBefore: 'ANALYZING' }));
+  prepareUnits(h, 1);
+  failLoad(h, 'TASK-0001', new OrchError('transient', 'Jira is busy', { system: 'jira' }));
+  assert.equal(await runOnce(deps(h, { failOnBroken: true })), 0);
+  failLoad(h, 'TASK-0001', new Error('not valid'));
+  assert.equal(await runOnce(deps(h, { failOnBroken: true, issue: 'TASK-0002' })), 0);
+  assert.equal(await runOnce(deps(h)), 0);
+});
+
+test('TC-381 a story whose state loads but whose issue cannot be read keeps code 0', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(readyRecord('ANALYZING', { key: 'TASK-0001' }));
+  h.tracker.readIssue = () => Promise.reject(new OrchError('permanent', 'The issue is gone', { system: 'jira' }));
+  assert.equal(await runOnce(deps(h, { failOnBroken: true })), 0);
+});
+
 test('TC-855 run-once runs the cleanup once after the units, not in a dry run and not after a stop signal', async (t) => {
   const h = await makeEngine(t);
   let cleanups = 0;
@@ -118,4 +159,19 @@ test('TC-855 run-once runs the cleanup once after the units, not in a dry run an
   };
   assert.equal(await runOnce(options), 130);
   assert.equal(cleanups, 1);
+});
+
+test('TC-2017 run-once blocks a story with a broken state file, runs the other story and ends with code 0', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(readyRecord('ANALYZING', { key: 'TASK-0001' }));
+  await h.addStory(readyRecord('ANALYZING', { key: 'TASK-0002' }));
+  const dir = join(h.paths.storyDir('TASK-0001'), 'outcomes');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, '000001-broken.json'), '{"id":');
+  prepareUnits(h, 1);
+  const options = deps(h, { failOnBroken: true });
+  assert.equal(await runOnce(options), 0);
+  assert.equal((await h.state.load('TASK-0001'))?.state, 'BLOCKED');
+  assert.equal((await h.state.load('TASK-0002'))?.state, 'NEEDS_REFINEMENT');
+  assert.deepEqual(options.io.errors, []);
 });

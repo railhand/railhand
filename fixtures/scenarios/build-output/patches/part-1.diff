@@ -1,0 +1,31 @@
+diff --git a/src/label.js b/src/label.js
+new file mode 100644
+index 0000000..da45984
+--- /dev/null
++++ b/src/label.js
+@@ -0,0 +1,8 @@
++/**
++ * Writes the label of a discount, for example 10 gives "-10 %".
++ * @param {number} percent the discount, from 0 to 100
++ * @returns {string} the label with a minus sign, a space and a percent sign
++ */
++export function discountLabel(percent) {
++  return `-${percent} %`;
++}
+diff --git a/test/label.test.js b/test/label.test.js
+new file mode 100644
+index 0000000..d25d5df
+--- /dev/null
++++ b/test/label.test.js
+@@ -0,0 +1,11 @@
++import assert from 'node:assert/strict';
++import { mkdirSync, writeFileSync } from 'node:fs';
++import { test } from 'node:test';
++import { discountLabel } from '../src/label.js';
++
++test('discountLabel writes a minus sign and a percent sign', () => {
++  assert.equal(discountLabel(10), '-10 %');
++  // The test leaves a file in a folder that git does not ignore.
++  mkdirSync(new URL('../out', import.meta.url), { recursive: true });
++  writeFileSync(new URL('../out/label.txt', import.meta.url), `${discountLabel(10)}\n`);
++});

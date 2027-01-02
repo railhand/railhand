@@ -49,7 +49,7 @@ The module reads the block `ldap`. The schema is strict, so an unknown key stops
 | `ldap.userFilter` | text | none | The filter that finds one user. It must contain `{username}`. | yes |
 | `ldap.groupFilter` | text | not set | A filter for groups. It has two forms, see below. | no |
 | `ldap.caFile` | path | not set | A PEM file with one more trusted CA. The built-in list of CAs stays in use. | no |
-| `ldap.idAttribute` | text | `uid` | The attribute for the user ID. | no |
+| `ldap.idAttribute` | text | `uid` | The attribute for the user ID, and for `{username}` in `ldap.groupFilter`. | no |
 | `ldap.nameAttribute` | text | `cn` | The attribute for the display name. | no |
 | `ldap.mailAttribute` | text | `mail` | The attribute for the email address. | no |
 | `ldap.groupNameAttribute` | text | `cn` | The attribute that names a group. | no |
@@ -83,6 +83,8 @@ The key has two forms. The form depends on the text.
 |---|---|---|---|
 | Group search | `{dn}` or `{username}` | After a good login it searches the groups with the filled filter. The user gets the names of these groups. | allowed |
 | AND form | no placeholder | It joins the filter to `ldap.userFilter` as `(&<userFilter><groupFilter>)`. A user outside the group is not found. | refused |
+
+In the group search form, `{dn}` is the DN of the found entry. `{username}` is the first value of `ldap.idAttribute` in that entry, as the directory writes it. When the entry has no value, it is the typed name. So a person who signs in with an email or with other letter case is found in a group such as `(memberUid={username})`. Set `ldap.idAttribute` to the attribute that your groups list.
 
 Without `ldap.groupFilter` there is no group check and the user has no groups. In the AND form, `ldap.userFilter` and `ldap.groupFilter` must each be one filter with balanced parentheses. The text of `ldap.groupFilter` comes from your config and is used as written.
 

@@ -5,6 +5,7 @@ import { usageFields } from '../log/usage.ts';
 import { REPAIR_PROMPT_ID } from '../prompts/checks.ts';
 import { OPTIONAL_VARIABLES } from '../prompts/variables.ts';
 import { workPaths } from '../work/layout.ts';
+import { GitGuard } from './git-guard.ts';
 import { failure, judge, validationText } from './evaluate.ts';
 import { effortOf, launchRun, modelOf } from './launch.ts';
 import type { Executed } from './launch.ts';
@@ -48,7 +49,8 @@ export class UnitRunner {
 
   constructor(agent: AgentRunner, store: PromptStore, deps: UnitRunnerDeps) {
     const runLog = (key: string): RunLog => new RunLog(workPaths(deps.workDir).runLog(key), { clock: deps.clock, masker: deps.masker });
-    this.#services = { agent, store, deps: { runLog, ...deps }, wrapperDir: () => this.#wrapperDir() };
+    const gitGuard = deps.gitGuard ?? new GitGuard(workPaths(deps.workDir).gitStateDir, deps.logger);
+    this.#services = { agent, store, deps: { runLog, ...deps }, gitGuard, wrapperDir: () => this.#wrapperDir() };
   }
 
   #wrapperDir(): Promise<string> {

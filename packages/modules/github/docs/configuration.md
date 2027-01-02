@@ -33,7 +33,7 @@ The module reads the list `codeHosts`. Each entry of the list is one GitHub site
 | `codeHosts.id` | text | none | The host ID. Repository references use it, for example `public:yourcompany-oss/my-repo`. | yes |
 | `codeHosts.type` | text | none | The module ID of the code host. Write `github` for this module. | yes |
 | `codeHosts.apiUrl` | URL | none | The REST API URL. See the table of sites below. | yes |
-| `codeHosts.orgs` | list of text | `[]` | Optional with default `[]`. With token authentication it limits code search to these organizations. It is not a repository allowlist and does not grant or remove token permissions. With an App login, the first organization finds the installation. | no |
+| `codeHosts.orgs` | list of text | `[]` | Optional with default `[]`. With names, the entry reads repository and pull request URLs of these owners only, and code search is limited to these organizations. It does not grant or remove token permissions. With an App login, the first name finds the installation. | no |
 | `codeHosts.botReviewer` | `copilot` or `none` | `none` | `copilot` asks the Copilot review bot for a review. `none` asks nobody. | no |
 | `codeHosts.reviewers` | list of text | `[]` | GitHub logins to ask for a review. When the list and `reviewerTeams` are empty, GitHub uses CODEOWNERS. | no |
 | `codeHosts.reviewerTeams` | list of text | `[]` | Team slugs to ask for a review. You can write `org/slug` and the module sends the slug. | no |
@@ -43,7 +43,7 @@ The module reads the list `codeHosts`. Each entry of the list is one GitHub site
 | `codeHosts.auth.privateKeyEnv` | variable name | none | The variable that holds the App private key in PEM format. | yes, for an App |
 | `codeHosts.auth.installationId` | positive whole number | none | The installation ID of the App. Without it, the module finds the installation. | no |
 
-With empty `orgs`, `railhand` skips code search and logs the warning `searchCode needs codeHosts[].orgs. No search was made.`. An explicit target repository URL still works with empty `orgs`. See [Where files and repositories live](../../../core-engine/docs/guide/concepts.md#where-files-and-repositories-live).
+With empty `orgs`, `railhand` skips code search and logs the warning `searchCode needs codeHosts[].orgs. No search was made.`. The entry then reads the URL of every owner of its web host. See [Where files and repositories live](../../../core-engine/docs/guide/concepts.md#where-files-and-repositories-live).
 
 A variable name has capital letters, digits and underscores, and it starts with a letter. The config never holds a secret value. A value that is not a variable name stops the start.
 
@@ -55,9 +55,20 @@ These are the sites that the module accepts for `apiUrl`:
 | GitHub Enterprise Server | `https://github.yourcompany.example/api/v3` | `https://github.yourcompany.example/api/graphql` |
 | Enterprise Cloud with data residency | `https://api.yourcompany.ghe.com` | `https://api.yourcompany.ghe.com/graphql` |
 
-Any other URL stops the start with the message `its config is not valid: codeHosts.0.apiUrl: Use https://api.github.com or https://<host>/api/v3`. The text names two forms only, but the third form in the table is also accepted. The URL must not hold a user name or a password.
+Plain `http` is accepted only when the host is `127.0.0.1`, `localhost` or `[::1]`, for example for a fake server in a test. A GitHub Enterprise Server on another computer needs `https`, because the token would otherwise go over the network without encryption.
+
+Any other URL stops the start with the message `its config is not valid: codeHosts.0.apiUrl: Use https://api.github.com or https://<host>/api/v3. Plain http is accepted only for 127.0.0.1, localhost and [::1]`. The text names two forms only, but the third form in the table is also accepted. The URL must not hold a user name or a password.
 
 The check of the config applies these GitHub rules to every entry of `codeHosts`, also to an entry with another `type`. An entry of another host type that does not pass them stops the start. Today `github` is the only host module, so this does not matter yet.
+
+## Owners and URLs
+
+A story can name a repository or a pull request by its URL. An entry reads a URL of its web host. When `orgs` has names, the owner in the URL must also be one of them. The case of a name does not matter. Write a user name there for the repositories of a user account.
+
+- You can write several entries for one web host, for example one for each organization on github.com. The first entry in the list that reads a URL gets it.
+- An entry without `orgs` reads every owner. Write it after the other entries of the same web host, else it takes their URLs too.
+- A URL that no entry reads is not used. A link in a story to such a repository is not opened, and a pull request of such an owner cannot be reviewed or fixed. Add the owner to `orgs`, or add an entry for it.
+- A repository that is written as `<host id>:<owner>/<name>` can have any owner.
 
 ## Environment variables and secrets
 
@@ -144,7 +155,9 @@ codeHosts:
 markdown: { dir: ~/railhand }
 ```
 
-Each entry has its own login, so each host can use a different token or App. An App that works in several organizations needs one entry for each organization. The module takes the installation from the first name in `orgs`. It tries an organization first and a user account second.
+Each entry has its own login, so each host can use a different token or App. The entries `public` and `app` have the same web host, and `orgs` says which URLs belong to each one.
+
+One entry with an App uses one installation: that of `installationId`, else that of the first name in `orgs`. The module tries an organization first and a user account second. So an App that works in several organizations needs one entry for each organization. Write one name in `orgs` of an App entry, because the other names get the token of the same installation.
 
 ## Next steps
 

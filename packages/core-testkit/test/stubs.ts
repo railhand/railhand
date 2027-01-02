@@ -76,6 +76,8 @@ export function stubBestPractices(writable: boolean): BestPracticesProvider {
     id: 'stub',
     list: () => Promise.resolve([...files.keys()].map((entry) => ({ technology: entry.split('/')[0] ?? '', file: entry.split('/')[1] ?? '' }))),
     read: (ref) => Promise.resolve(files.get(key(ref))),
+    // The stub has no override rules, so both reads give the same text.
+    readWithoutOverrides: (ref) => Promise.resolve(files.get(key(ref))),
     write(ref, content) {
       if (!writable) return Promise.reject(new OrchError('permanent', 'Read only', { system: 'stub' }));
       files.set(key(ref), content);

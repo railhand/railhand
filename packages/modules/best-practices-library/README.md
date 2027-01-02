@@ -11,7 +11,8 @@ Module for `railhand` that lists, reads and writes the best-practices library fi
 - Lists the library files by technology and file name, with the `updated` date from the front matter.
 - Reads a file and writes it back (writing works only in `local` mode with `dir` set).
 - Reads the files from the installed `@railhand/best-practices` pack, or from a folder that you choose.
-- Replaces single rules of the library with your own rules from an override folder, matched by rule ID.
+- Reads a company pack of the kind `best-practices-pack` that `railhand plugin add` installed into `plugins.dir`.
+- Replaces single rules of the library with your own rules from an override folder, matched by rule ID. `best-practices update` reads the library without these rules, so they are not written into it.
 - Refuses any file name that could leave the library folder.
 - Never merges files and never starts an agent. The core does that.
 
@@ -108,7 +109,7 @@ bestPracticesLibrary:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `pack` | `@railhand/best-practices` | The installed package that holds the library files. It is found with `import.meta.resolve`. |
+| `pack` | `@railhand/best-practices` | The package that holds the library files. First a loaded `best-practices-pack` plugin with this name is used, also one in `plugins.dir`. Else the installed package is found with `import.meta.resolve`. |
 | `dir` | not set | In `local` mode, this folder is read instead of the pack, and it is the only writable source. In `github-actions` and `service` mode the key is ignored and the pack is always used. |
 | `overrideDir` | not set | A folder with the same layout (`<technology>/<file>.md`). A rule of an override file replaces the rule of the library file with the same ID. |
 
@@ -120,7 +121,7 @@ None. The module reads and writes local files only.
 
 ## `doctor`
 
-`railhand doctor` runs `check()`. It fails with the path when `dir` does not exist or is not a folder, and it fails with the pack name when the pack package cannot be resolved. When `overrideDir` is set and is not a folder, it gives a warning, because no rule is replaced then. It writes nothing.
+`railhand doctor` runs `check()`. It fails with the path when `dir` does not exist or is not a folder, and it fails with the pack name when the pack package cannot be resolved. An `overrideDir` that is not a folder stops the start of `railhand` with a config error before this check. The check gives a warning only when the folder is removed while `railhand` runs, because no rule is replaced then. It writes nothing.
 
 ## Limits per system
 
@@ -131,7 +132,7 @@ None. The module reads and writes local files only.
 
 ## Troubleshooting
 
-- `Cannot resolve the best-practices pack "<name>"`: the pack package is not installed next to this module. Install it, or set `bestPracticesLibrary.pack` to the right name, or set `dir` in local mode.
+- `Cannot resolve the best-practices pack "<name>"`: no loaded `best-practices-pack` plugin has this name, and no installed package has it. Install the pack with `railhand plugin add`, or set `bestPracticesLibrary.pack` to the right name, or set `dir` in local mode.
 - `best-practices source is read only`: `write()` was called in `github-actions` or `service` mode, or without `dir`. Set `dir` in local mode to a checkout of the library to change it. The command `railhand best-practices update` checks this before it starts the agent run (the provider has the getter `writable`). Without `dir` it stops at once with exit code 2 and the text `The best-practices source is read only, so it cannot be updated. Set bestPracticesLibrary.dir to a folder that can be written`, so no money is spent.
 - A change of `overrideDir` alone does not rebuild an existing `best-practices/<technology>.md` of a repository. The knowledge step looks only at the `updated` dates of the library files (`bp-sync.ts`). Change the `updated` date of a library file to make the step run again.
 - `check()` names a path that does not exist: the folder in `dir` is wrong. Create it or fix the path.
@@ -149,6 +150,8 @@ const provider = instance.adapters[0]?.adapter; // BestPracticesProvider, id "li
 
 const files = await provider.list(); // [{ technology: 'kotlin', file: 'common.md', updated: '2026-10-02' }, ...]
 const text = await provider.read({ technology: 'kotlin', file: 'common.md' });
+// The file as it is stored, without the rules of overrideDir:
+const stored = await provider.readWithoutOverrides?.({ technology: 'kotlin', file: 'common.md' });
 await provider.write({ technology: 'kotlin', file: 'common.md' }, newText); // only with dir in local mode
 ```
 
@@ -158,7 +161,7 @@ The spec leaves these details open. Each one was chosen as the simplest solution
 
 - **Config shape.** `configSchema` is the object of the config keys: `{ bestPracticesLibrary: { pack, dir?, overrideDir? } }`, strict, and `{}` is valid (the block gets its defaults). `create()` gets this object. The engine merges the schema with the core schema, so the key is a top level key. If the loader hands over the block alone, only `index.ts` changes.
 - **Pack layout.** The library root is the folder of the pack package (the folder of its `package.json`). The technology folders are directly in it, as in the layout of the pack note. The pack puts the `<technology>/` folders there and lists them in `files` of its `package.json`.
-- **Resolution.** `import.meta.resolve("<pack>/package.json")` needs the pack to export `./package.json`. The pack manifest already does.
+- **Resolution.** The engine gives the folder of a loaded `best-practices-pack` plugin (`ctx.bestPracticesPackDir`). Only for another name the module calls `import.meta.resolve("<pack>/package.json")`, which needs the pack to export `./package.json`. The default pack does.
 - **`updated` date.** It is read from the YAML front matter. A file without a front matter, or with broken YAML, is still listed, without `updated`.
 - **Order.** `list()` sorts by technology, then by file name.
 - **`check()` result.** A failed check returns `{ ok: false, message }` and does not throw. `list()` on a missing source throws a `permanent` error. `read()` of a file in a missing `dir` gives `undefined`, because a missing file is not an error.

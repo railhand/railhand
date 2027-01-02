@@ -10,6 +10,7 @@ import { createSourceGit } from '../knowledge/source-git.ts';
 import { createKnowledgeUnits } from '../knowledge/units.ts';
 import { gitleaksScan } from '../prompts/skills.ts';
 import type { RepoNames } from '../repos/names.ts';
+import type { GitGuard } from '../runs/git-guard.ts';
 import { UnitRunner } from '../runs/unit-runner.ts';
 import type { Registry } from '../plugins/registry.ts';
 import type { KeyedMutex } from '../work/keyed-mutex.ts';
@@ -41,6 +42,7 @@ export interface ServiceInput {
   notifier: Notifier;
   runLog: (key: string) => RunLog;
   hosts: CodeHost[];
+  gitGuard: GitGuard;
   boot(registry: Registry, config: Pick<CoreConfig, 'prompts' | 'skills' | 'roles' | 'agent'>, workDir: string, baseEnv: Record<string, string>, effortLevels?: readonly string[], readOnly?: boolean): Promise<PromptStore>;
 }
 
@@ -109,6 +111,7 @@ async function baseUnits(input: ServiceInput): Promise<{ units: UnitService; rol
     workDir: dataDir,
     baseEnv: input.baseEnv,
     envAllow: allow,
+    gitGuard: input.gitGuard,
     ...(probe === undefined ? {} : { local: { probe, drop: [...allow.modelCredentials, ...CLOUD_CREDENTIALS] } }),
     // With its own folder the runner writes the run logs there too.
     ...(unitDataDir === undefined ? { runLog: input.runLog } : {}),
@@ -133,6 +136,7 @@ function knowledgeService(input: ServiceInput, units: UnitService): KnowledgeSer
     envAllow: { buildCredentials: input.core.agent.buildCredentials },
     notifier: input.notifier,
     mutex: input.mutex,
+    gitGuard: input.gitGuard,
     mask: (text) => input.masker.mask(text),
   });
 }
@@ -160,6 +164,7 @@ export async function createServices(input: ServiceInput): Promise<BuiltServices
       baseEnv: input.baseEnv,
       buildCredentials: input.core.agent.buildCredentials,
       folderOf: (repository) => input.names.folderOf(repository),
+      gitGuard: input.gitGuard,
     });
   const profiles = input.options.services?.profiles ?? files;
   const roleExtra = builtUnits.roleOfPrompt === undefined ? {} : { roleOfPrompt: builtUnits.roleOfPrompt };

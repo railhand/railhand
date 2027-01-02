@@ -113,13 +113,13 @@ The `CodeHost` port works with one host, for example `github`. The module `githu
 | `addLabels(repo, n, labels)` | Adds labels to a pull request. |
 | `searchCode(query)` | Searches code and returns `CodeSearchHit` values with a repository and a path. |
 | `parsePullRequestUrl(url)` | Reads a pull request URL into a repository and a number, or returns `undefined`. |
-| `parseRepositoryUrl(url)` | Reads `https://<web host>/<owner>/<name>` for the web host of this adapter. Other text gives `undefined`. |
+| `parseRepositoryUrl(url)` | Reads `https://<web host>/<owner>/<name>` for the web host of this adapter. An adapter can serve only some owners. Other text gives `undefined`. |
 
 The `RepoLocator` port finds the folder of a related repository by its name.
 
 | `RepoLocator` method | What it does |
 |---|---|
-| `locate(name, hints)` | Returns a `LocatedRepo`, or `undefined`. The hints can have `targetPath`, `catalogRef` and `hostId`. The `origin` of the result is `local` or `clone`. |
+| `locate(name, hints)` | Returns a `LocatedRepo`, or `undefined`. The hints can have `catalogRef` and `hostId`. The `origin` of the result is `local` or `clone`. |
 | `readFile(located, path)` | Reads one text file. A link or a special file is refused and the file must be inside the repository. It rejects when the file does not exist. |
 
 When `LocatedRepo.readFromRemote` is `true`, the folder is the checkout of the user. Read its files with `readFile` and never from disk.
@@ -176,6 +176,7 @@ These ports serve the web page, the prompts, the best practices and the coverage
 | `BestPracticesProvider.writable` | Optional. `false` means that `best-practices update` stops before the agent run. Without it the provider counts as writable. |
 | `BestPracticesProvider.list()` | Lists the `LibraryFileRef` values of the library. |
 | `BestPracticesProvider.read(ref)` | Reads one file, or returns `undefined`. |
+| `BestPracticesProvider.readWithoutOverrides(ref)` | Optional. Reads one file as the library holds it, without local override rules. `best-practices update` uses it. A provider whose `read` changes the stored text must have it. Without it `update` uses `read`. |
 | `BestPracticesProvider.write(ref, content)` | Writes one file. Call it only when the provider is writable. |
 | `CoverageReader.format` | The name of the report format, for example `jacoco`. |
 | `CoverageReader.read(reportPath)` | Reads a report into a `CoverageModel`. |

@@ -44,7 +44,8 @@ test('TC-224 a package with a shrinkwrap is unpacked and npm ci runs in its fold
   assert.ok(existsSync(`${target}/index.js`));
   const npm = calls.find((call) => call.command === 'npm');
   assert.deepEqual(npm?.args, ['ci', '--omit=dev', '--ignore-scripts']);
-  assert.equal(npm.cwd, target);
+  // `npm ci` runs in the hidden folder that gets the name of the target at the end (AC-211.10).
+  assert.match(npm.cwd?.slice(join(root, 'plugins').length + 1) ?? '', /^\.add-[0-9a-f]+$/);
   assert.match(out.join('\n'), /Installed @yourcompany\/plug@1\.2\.3/);
 });
 
@@ -152,8 +153,8 @@ test('TC-285 npm ci gets the shrinkwrap as package-lock.json, because npm 12 doe
   const lock = '{"lockfileVersion":3}';
   const file = await tarball(root, pkg({ dependencies: { left: '1.0.0' } }), { 'npm-shrinkwrap.json': lock });
   let seen: string | undefined;
-  const exec = fakeExec([], () => {
-    seen = readFileSync(`${root}/plugins/yourcompany-plug/package-lock.json`, 'utf8');
+  const exec = fakeExec([], (call) => {
+    seen = readFileSync(`${call.cwd ?? ''}/package-lock.json`, 'utf8');
     return {};
   });
   const { io } = makeIo();

@@ -22,7 +22,7 @@ export interface PiStreamSummary {
   errorMessage?: string;
   /** The `finalError` of an `auto_retry_end` event that did not succeed. */
   finalError?: string;
-  /** True when `agent_end` arrived. */
+  /** True when the last `agent_end` had no `willRetry: true`, so `pi` reached the end of the run. */
   agentEnd: boolean;
   /** The `aborted` value of `agent_settled`. */
   settledAborted?: boolean;
@@ -138,7 +138,11 @@ export class PiStreamParser {
         }
         break;
       case 'agent_end':
-        summary.agentEnd = true;
+        // `willRetry: true` means that `pi` retries the failed request by itself, so the run goes on (AC-1313.25). The error
+        // text stays: it is the best explanation when the stream ends before the retry does.
+        // No tool runs after `agent_end`, also not while `pi` waits to retry (AC-1307.9).
+        this.#running.clear();
+        summary.agentEnd = event.willRetry !== true;
         break;
       case 'agent_settled':
         if (typeof event.aborted === 'boolean') summary.settledAborted = event.aborted;

@@ -84,7 +84,7 @@ export const notifier: Record<keyof Notifier, true> = { id: true, notify: true }
 export const webUi: Record<keyof WebUi, true> = { start: true, stop: true };
 export const authProvider: Record<keyof AuthProvider, true> = { id: true, kind: true, begin: true, complete: true };
 export const promptStore: Record<keyof PromptStore, true> = { get: true, role: true, skill: true };
-export const bestPractices: Record<keyof BestPracticesProvider, true> = { id: true, writable: true, list: true, read: true, write: true };
+export const bestPractices: Record<keyof BestPracticesProvider, true> = { id: true, writable: true, list: true, read: true, readWithoutOverrides: true, write: true };
 export const coverageReader: Record<keyof CoverageReader, true> = { format: true, read: true };
 export const leadAdvisor: Record<keyof LeadAdvisor, true> = { id: true, advise: true };
 export const controlApi: Record<keyof ControlApi, true> = {
@@ -114,6 +114,7 @@ export const moduleContext: Record<keyof ModuleContext, true> = {
   paths: true,
   dataDir: true,
   localModel: true,
+  bestPracticesPackDir: true,
 };
 export const moduleProvider: Record<keyof ModuleProvider<unknown>, true> = { id: true, configSchema: true, create: true, check: true };
 

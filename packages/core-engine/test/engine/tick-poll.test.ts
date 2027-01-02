@@ -83,3 +83,13 @@ test('a start that the poll recovers keeps the pull request URL of the issue lin
   const record = await h.state.load(key);
   assert.deepEqual([record?.kind, record?.pullRequestUrl, record?.repository], ['pr-fix', url, 'github:yourcompany/sample']);
 });
+
+test('TC-2010 a start that the poll recovers keeps the repository of the issue', async (t) => {
+  const h = await makeEngine(t);
+  const key = await h.tracker.acceptStart(buildStartRequest({ title: 'Lost in a crash', owner: 'jdoe' }));
+  const read = h.tracker.readIssue.bind(h.tracker);
+  h.tracker.readIssue = async (issueKey) => ({ ...(await read(issueKey)), repository: 'github:yourcompany/sample' });
+  await h.orch.tick();
+  await h.orch.stop();
+  assert.equal((await h.state.load(key))?.repository, 'github:yourcompany/sample');
+});

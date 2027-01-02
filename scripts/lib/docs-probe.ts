@@ -2,7 +2,7 @@
 // or `node --conditions=source scripts/lib/docs-probe.ts module <path of the module folder>`
 // or `node --conditions=source scripts/lib/docs-probe.ts config <config file> <folder of the cli package> <variable names>`.
 // It imports the code of the workspace, so the check itself needs no build and no `--conditions` flag.
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,12 +23,21 @@ async function moduleKeys(dir: string): Promise<string[]> {
   return schemaKeys(loaded.default.configSchema);
 }
 
+/** A value `~/...` of a key `overrideDir`, in block or brace form. The group is the path below the home folder. */
+const HOME_OVERRIDE_DIR = /\boverrideDir:\s*["']?~\/([^"'#,}\n]*[^"'#,}\s])/g;
+
+/** The start needs each override folder, so the empty home folder of the check gets the ones that the example names. */
+function makeOverrideDirs(file: string, home: string): void {
+  for (const match of readFileSync(file, 'utf8').matchAll(HOME_OVERRIDE_DIR)) mkdirSync(join(home, match[1] ?? ''), { recursive: true });
+}
+
 /** Runs `railhand config show` for a file with all bundled modules and dummy variables. Gives the error lines. */
 async function configErrors(file: string, distributionDir: string, names: readonly string[]): Promise<string[]> {
   const home = mkdtempSync(join(tmpdir(), 'railhand-docs-example-'));
   const out: string[] = [];
   const err: string[] = [];
   try {
+    makeOverrideDirs(file, home);
     const env = { PATH: process.env.PATH ?? '', ...dummyEnv(names) };
     const io = { out: (text: string) => void out.push(text), err: (text: string) => void err.push(text) };
     const code = await main(['config', 'show', '--config', file], { io, env, home, platform: process.platform, distributionDir });

@@ -23,3 +23,14 @@ test('TC-1305 only a real login problem is permanent: a bare 401 or 403 in the t
     assert.equal(decision.outcome.turns, 3);
   }
 });
+
+test('TC-1373 a broken stream without a result event is crashed, not transient, and failed with exit code 0', () => {
+  const init = JSON.stringify({ type: 'system', subtype: 'init', session_id: 's-1', skills: [] });
+  // The last line stops in the middle, as when the connection or the process breaks. The parser ignores it.
+  const summary = parseStream([init, '{"type":"assistant","message":{"content":[{"type":"te']);
+  const broken = (exitCode: number) => decideOutcome({ summary, exitCode, timedOut: false, aborted: false, expectedSkills: [] });
+  for (const [exitCode, status] of [[1, 'crashed'], [0, 'failed']] as const) {
+    const decision = broken(exitCode);
+    assert.ok('outcome' in decision && decision.outcome.status === status, String(exitCode));
+  }
+});

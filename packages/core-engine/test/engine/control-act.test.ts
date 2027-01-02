@@ -46,6 +46,15 @@ test('act resume for a sub-task key reaches the part, and the audit event names 
   assert.equal((await audits(h.paths.runLog('TASK-0001')))[0]?.target, 'TASK-0001-01');
 });
 
+test('TC-380 act cancel for a sub-task key is refused, writes no request file and is audited as failed', async (t) => {
+  const h = await makeEngine(t);
+  await h.addStory(buildRecord('IMPLEMENTING', { parts: [buildPartRecord({ number: 1, state: 'BLOCKED', stateBefore: 'CODING', subTaskKey: 'TASK-0001-01' })] }));
+  await assert.rejects(() => createControlApi(h.orch).act('TASK-0001-01', 'cancel', USER), /TASK-0001-01 is a sub-task of the story TASK-0001. Only a whole story can be cancelled/);
+  assert.equal((await readdir(h.paths.requestsDir).catch(() => [])).length, 0);
+  assert.deepEqual((await audits(h.paths.runLog('TASK-0001'))).map((event) => [event.action, event.target, event.result]), [['cancel', 'TASK-0001-01', 'failed']]);
+  await h.orch.stop();
+});
+
 test('act check makes the next tick poll the tracker, and it needs no key', async (t) => {
   const h = await makeEngine(t);
   const control = createControlApi(h.orch);

@@ -17,7 +17,7 @@ bestPracticesLibrary:
 markdown: { dir: ~/railhand }
 ```
 
-The folder `dir` must exist. The check of `railhand doctor` fails when it does not. When `overrideDir` is not a folder, the check gives a warning and no rule is replaced. Write a path with `~` and `/` on every system. `railhand` turns the path into the form of your system, so the same file works on Windows.
+The folder `dir` must exist. The check of `railhand doctor` fails when it does not. The folder `overrideDir` must also exist when you set it. `railhand` does not start without it. Write a path with `~` and `/` on every system. `railhand` turns the path into the form of your system, so the same file works on Windows.
 
 ## All keys
 
@@ -26,7 +26,7 @@ All keys are optional. The block is strict, so an unknown key stops the start. F
 | Key | Type | Default | Meaning | Required |
 |---|---|---|---|---|
 | `bestPracticesLibrary` | block | `pack` with its default | The block of the module. | no |
-| `bestPracticesLibrary.pack` | text | `@railhand/best-practices` | The name of the installed package that holds the library files. The module finds it with `import.meta.resolve`. It is not used when `dir` is in use. | no |
+| `bestPracticesLibrary.pack` | text | `@railhand/best-practices` | The name of the package that holds the library files. See [How the pack is found](#how-the-pack-is-found). It is not used when `dir` is in use. | no |
 | `bestPracticesLibrary.dir` | path | not set | A folder with the library files. Only in `local` mode, the module reads this folder instead of the pack, and it can write into it. In the other modes the key is ignored. | no |
 | `bestPracticesLibrary.overrideDir` | path | not set | A folder with the same layout as the library. A rule in a file of this folder replaces the rule with the same ID in the library file of the same name. | no |
 
@@ -38,7 +38,19 @@ A key of the core also changes what happens with the files. These keys are not i
 | `bestPractices.maxAge` | `90d` | The age after which the knowledge step warns about an old file and `best-practices status` prints `OLD`. |
 | `bestPractices.maxTechnologies` | `6` | The number of technologies of a repository that get a merged file. |
 
-The pack must be found by its name from the module. The module resolves `<pack>/package.json`. So a package with an `exports` field must list `./package.json` there. The library files are in the folder of that package.
+### How the pack is found
+
+The module looks for the name in this order. The library files are in the folder of the package that it finds.
+
+1. A plugin of the kind `best-practices-pack` with this name. This is a pack that `railhand` loaded at the start, from its own dependencies or from `plugins.dir`. A company pack that you added with `railhand plugin add` is found here.
+2. An installed package that Node.js finds from the folder of the module. The module resolves `<pack>/package.json`. So a package with an `exports` field must list `./package.json` there.
+
+A plugin wins over an installed package with the same name. Two plugins cannot have the same name: the start stops. So a pack in `plugins.dir` cannot replace `@railhand/best-practices`. Give your pack its own name and set it in `pack`:
+
+```yaml
+bestPracticesLibrary:
+  pack: "@yourcompany/best-practices"
+```
 
 ## Environment variables and secrets
 
@@ -83,7 +95,7 @@ The module has no credential. The folders hold only rules, and the module reads 
 
 ## Full example
 
-This config uses all three keys. The module reads and writes the folder `dir`. Rules from `overrideDir` replace rules of the same ID when a file is read. The core keys make the age limit shorter and allow eight technologies for each repository.
+This config uses all three keys. The module reads and writes the folder `dir`. Rules from `overrideDir` replace rules of the same ID when a file is read. The command `best-practices update` reads without them, so they are not written into `dir`. The core keys make the age limit shorter and allow eight technologies for each repository.
 
 ```yaml
 # example-config
@@ -101,7 +113,7 @@ bestPracticesLibrary:
 markdown: { dir: ~/railhand }
 ```
 
-The override folder has the same layout as the library. For the rule `BP-KOTLIN-003` in `kotlin/common.md`, the file `~/work/bp-overrides/kotlin/common.md` holds the block of that rule. See [How it works](how-it-works.md#files-and-data) for the rules of the replacement.
+Create the folder `~/work/bp-overrides` before you start `railhand`. The override folder has the same layout as the library. For the rule `BP-KOTLIN-003` in `kotlin/common.md`, the file `~/work/bp-overrides/kotlin/common.md` holds the block of that rule. See [How it works](how-it-works.md#files-and-data) for the rules of the replacement.
 
 ## Next steps
 

@@ -253,6 +253,7 @@ export interface BlockLeadAction {
 export interface RestartLeadAction {
   type: 'restart';
   storyKey: string;
+  partNumber?: number;
   unit: string;
   /** The number of restarts after this one. */
   count: number;
@@ -270,6 +271,7 @@ export interface StopRunLeadAction {
 export interface WaitLeadAction {
   type: 'wait';
   storyKey: string;
+  partNumber?: number;
   unit: string;
   /** UTC time. */
   until: string;

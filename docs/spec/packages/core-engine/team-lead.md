@@ -46,6 +46,11 @@ A due time is checked at the next tick. It does not start a tick.
 - AC-702.6 A failure SHALL stop only its own work unit. Other parts and stories SHALL continue.
 - AC-702.7 WHEN a system (agent module, tracker or code host) answers HTTP 429 THE orchestrator SHALL make all ready units that need it wait until the same time, also a unit that becomes ready during the wait.
 - AC-702.8 WHEN a unit saved a good outcome and a later step of its action fails THE result SHALL stay and the unit has no failure. A failed run of a plugin review check SHALL NOT be a failure for the Team Lead (AC-607.2).
+- AC-702.9 THE function `decide` SHALL give each action of a part the number of that part (`partKey`). WHEN an action of a part fails or is deferred (a wait after a failure, an open breaker, the kill switch, no free slot) THE orchestrator SHALL stop only the later actions and the units of that part in this tick. A failure of such an action SHALL be a failure of that part, also when the action writes no part record (for example a notification or a dependency link).
+- AC-702.10 WHEN an action of a part changes what other parts wait for (a new dependency link of FR-308, or the move of a later part back to `PLANNED` after a Gate 5 conflict) AND it fails or is deferred THE orchestrator SHALL stop these other parts too.
+- AC-702.11 WHEN an action of the story, one without `partKey` (for example of the analysis, the spec or the status of the story), fails or is deferred THE orchestrator SHALL stop the later actions and all units of the story. An action of the story that ends the work of all parts (the state `CANCELLED` of `cancel`) SHALL also not run WHILE one of the parts is stopped.
+- AC-702.12 WHEN the workflow blocks a part or a story because a loop used all its rounds (the plan, gate, CI check and rebase loops of a part, the Gate 1 loop and the question rounds of a story) THE tracker of the story SHALL get the report of AC-705.1 as one message. The report comes from the template. The advisor does not run for these blocks, which is an exception from AC-702.3.
+- AC-702.13 SUCH a block SHALL also write one failure record (AC-706.1) with `what` `limit`, status `blocked`, decision `block`, the used rounds as the attempt and the limit of the loop. The record is open until a `resume` (AC-813.3). A repeat of the block after a stop of the process SHALL add no second message and no second record. A block with another reason is not a round limit and writes no `limit` record.
 
 #### FR-703 Health checks
 - AC-703.1 WHEN the start finds that a unit was running when the last process stopped (AC-706.3), and the unit is still ready with no due time, THE Team Lead SHALL start it again and count a restart.
@@ -170,13 +175,23 @@ A due time is checked at the next tick. It does not start a tick.
 | TC-741 | AC-702.7, AC-703.6 | a knowledge step that fails with an error of the `github` module, of `git` and of the agent module | the executor | the first two failures have the system `code-host`, the third keeps the module ID |
 | TC-742 | AC-702.8 | a unit that saved a good outcome before a later step failed, and a failed plugin review check | executor and tick | no failure for the Team Lead |
 | TC-743 | AC-706.7 | an open record of a unit family that ended well after the record | tick | the record is closed as `resolved` |
+| TC-374 | AC-702.9 | a story with parts that plan and are blocked, then `resume` and `cancel`, and Team Lead actions for a part | `decide` and `leadToActions` | each action of a part has its `partKey`, an action of the story has none |
+| TC-375 | AC-702.9 | two parts, and a tracker that refuses the writes of part 1 | executor | the later actions of part 1 are skipped, those of part 2 and of the story run |
+| TC-376 | AC-702.9 | a status write of part 1 waits, part 2 is in `PLANNING` | one tick | `write-plan` of part 2 starts |
+| TC-377 | AC-702.9 | a message of part 1 that fails, then a saved wait, and the same kind of message of part 2 | executor | the failure has part 1, the message of part 2 is sent |
+| TC-750 | AC-702.10 | a Gate 5 conflict of part 1 with part 2 and a failed link write, and a passed plan that adds a link to a planned part | `decide` and executor | part 2 is stopped too and does not move before the link is saved |
+| TC-751 | AC-702.11 | a message of the story fails | executor | no action of any part runs, all parts are stopped |
+| TC-752 | AC-702.11 | `cancel` of two parts, the status write of part 1 fails | two ticks | first part 2 is `CANCELLED` and the story is not, then the story is `CANCELLED` |
+| TC-753 | AC-702.12, AC-702.13 | the plan, gate, CI and rebase loops of a part at their limit, and two blocks with another reason | `decide` | each limit block gives one `limit` record and one tracker message with the report. The other blocks give no `limit` record |
+| TC-754 | AC-702.12, AC-702.13 | the Gate 1 loop and the question rounds of a story at their limit | `decide` | one `limit` record, one tracker message and `BLOCKED` |
+| TC-755 | AC-702.13 | a part at the limit of its rebase loop | executor, the same actions again, then `resume` and a second block | one message and one open record for each block, also after the repeat. The record of the first block is not open after the `resume` |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-701 | TC-701, TC-703, TC-739 (T-10), TC-702, TC-732 (T-11) | T-10, T-11 |
-| FR-702 | TC-704 to TC-710, TC-729, TC-730, TC-738, TC-740, TC-742 | T-10 |
+| FR-702 | TC-704 to TC-710, TC-729, TC-730, TC-738, TC-740, TC-742, TC-374 to TC-377, TC-750 to TC-755 | T-10 |
 | FR-703 | TC-711 to TC-716, TC-741 | T-10 |
 | FR-704 | TC-717 to TC-721 (T-10), TC-722 (T-11) | T-10, T-11 |
 | FR-705 | TC-723, TC-733 | T-10 |

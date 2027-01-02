@@ -103,6 +103,7 @@ Start with the [Guide Index](packages/core-engine/docs/guide/README.md). Every p
 | Learn what a story, a part, a port and a module are | [Concepts](packages/core-engine/docs/guide/concepts.md) |
 | Go from a clean computer to your first draft pull request | [Getting started in local mode](packages/core-engine/docs/guide/getting-started-local.md) |
 | Write the config, set tokens and see every core key | [Configuration](packages/core-engine/docs/guide/configuration.md) |
+| Let agent runs load your own settings and know the risk | [Your own agent settings](packages/core-engine/docs/guide/agent-settings.md) |
 | Choose between local, GitHub Actions and Docker service mode | [Run modes](packages/core-engine/docs/guide/run-modes.md) |
 | Follow a story through states, Gates 0 to 6 and the Team Lead | [Processing workflow](packages/core-engine/docs/guide/processing-workflow.md) |
 | Change how `railhand` works for your team | [Customize the workflow](packages/core-engine/docs/guide/customize-workflow.md) |

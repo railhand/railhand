@@ -115,7 +115,14 @@ export interface BestPracticesProvider {
    */
   readonly writable?: boolean;
   list(): Promise<LibraryFileRef[]>;
+  /** The text as the agents must see it, with the local override rules of the provider. */
   read(ref: LibraryFileRef): Promise<string | undefined>;
+  /**
+   * The text as the library holds it, without local override rules. `best-practices update` writes the answer of the
+   * agent back into the library, so it reads with this member (AC-1401.5). A provider whose `read` changes the stored
+   * text must have it. Without the member `update` uses `read`.
+   */
+  readWithoutOverrides?(ref: LibraryFileRef): Promise<string | undefined>;
   /** Only when the provider is writable. */
   write(ref: LibraryFileRef, content: string): Promise<void>;
 }

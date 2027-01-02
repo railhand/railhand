@@ -22,7 +22,7 @@ export interface BestPracticesCommandDeps {
   config: { knowledge: Pick<CoreConfig['knowledge'], 'maxFileKb'>; bestPractices: Pick<CoreConfig['bestPractices'], 'maxAge' | 'maxTechnologies'> };
   clock: Clock;
   /** Missing for the adapter `none`. */
-  provider?: Pick<BestPracticesProvider, 'id' | 'writable' | 'list' | 'read' | 'write'> | undefined;
+  provider?: Pick<BestPracticesProvider, 'id' | 'writable' | 'list' | 'read' | 'readWithoutOverrides' | 'write'> | undefined;
   /** True when the agent module has `capabilities.webSearch`. */
   webSearch: boolean;
   /** True while the config has `localModel`. A local model has no web search (AC-608.5). */
@@ -149,7 +149,7 @@ async function checkAll(deps: BestPracticesCommandDeps, technology: string, file
 async function checkLines(provider: Provider, technology: string, files: { path: string; content: string }[], io: CommandIo): Promise<boolean> {
   const own = (await provider.list()).filter((ref) => ref.technology === technology);
   const indexRef = own.find((ref) => ref.file === 'index.md');
-  const current = indexRef === undefined ? undefined : await provider.read(indexRef);
+  const current = indexRef === undefined ? undefined : await readStored(provider, indexRef);
   const written = files.map((file) => ({ file: file.path.slice(technology.length + 1), content: file.content }));
   const problems = updateProblems(current, own.map((ref) => ref.file), written);
   for (const problem of problems) io.err(`Nothing was saved for ${technology}: ${problem}`);
@@ -171,13 +171,21 @@ async function printDiff(deps: BestPracticesCommandDeps, written: string[], io: 
 type Provider = NonNullable<BestPracticesCommandDeps['provider']>;
 type UpdateRun = Awaited<ReturnType<KnowledgeUnits['updateBestPractices']>> | undefined;
 
+/**
+ * How `update` reads a library file: without the local override rules (AC-1401.5). The agent gets this text and its
+ * answer is written back into the library, so an override rule in the text would end up there.
+ */
+function readStored(provider: Provider, ref: LibraryFileRef): Promise<string | undefined> {
+  return provider.readWithoutOverrides === undefined ? provider.read(ref) : provider.readWithoutOverrides(ref);
+}
+
 /** Runs `update-best-practices` with the current file of the line and the index and common files as context. */
 async function askAgent(deps: BestPracticesCommandDeps, provider: Provider, technology: string, line: string): Promise<UpdateRun> {
   const refs = (await provider.list()).filter((ref) => ref.technology === technology);
   const own = (file: string): LibraryFileRef | undefined => refs.find((ref) => ref.file === file);
   const readOwn = async (file: string): Promise<string | undefined> => {
     const ref = own(file);
-    return ref === undefined ? undefined : provider.read(ref);
+    return ref === undefined ? undefined : readStored(provider, ref);
   };
   const context = [];
   for (const file of ['index.md', 'common.md']) {
@@ -239,7 +247,7 @@ function updateRefusal(deps: BestPracticesCommandDeps): string | undefined {
 /** The newest version line of a technology in the library, or `undefined` when the library does not have it. */
 async function newestLineOf(provider: Provider, refs: LibraryFileRef[], technology: string): Promise<string | undefined> {
   const indexRef = refs.find((ref) => ref.technology === technology && ref.file === 'index.md');
-  const index = indexRef === undefined ? undefined : parseIndex((await provider.read(indexRef)) ?? '');
+  const index = indexRef === undefined ? undefined : parseIndex((await readStored(provider, indexRef)) ?? '');
   return index === undefined ? undefined : newestLine(index);
 }
 

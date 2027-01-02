@@ -1,4 +1,5 @@
 import type { ExpectedStatus, PartState, Signal, StoryState } from '@railhand/core-api';
+import { changeLabels } from './labels.ts';
 import { readFields } from './read.ts';
 import type { JiraSession } from './session.ts';
 import { issuePath, type JiraIssue } from './types.ts';
@@ -16,11 +17,6 @@ async function statusExists(session: JiraSession, issue: JiraIssue, reference: s
   const types = await session.projectStatuses(projectOf(issue.key));
   const own = types.filter((type) => type.id === issue.fields.issuetype?.id || type.name === issue.fields.issuetype?.name);
   return (own.length > 0 ? own : types).some((type) => findStatus(type.statuses, reference) !== undefined);
-}
-
-async function changeLabels(session: JiraSession, key: string, add: string[], remove: string[]): Promise<void> {
-  const update = [...add.map((label) => ({ add: label })), ...remove.map((label) => ({ remove: label }))];
-  if (update.length > 0) await session.client.json('jira', 'PUT', issuePath(key), { body: { update: { labels: update } } });
 }
 
 async function transitionTo(session: JiraSession, issue: JiraIssue, name: string, isSubTask: boolean): Promise<JiraStatus> {

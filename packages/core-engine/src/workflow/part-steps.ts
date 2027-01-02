@@ -2,8 +2,8 @@ import type { PartRecord, PartState, StoryState } from '@railhand/core-api';
 import type { Action } from './actions.ts';
 import { decideCode, startCoding } from './code-steps.ts';
 import { deriveStoryState } from './derive.ts';
-import { marker } from './ids.ts';
-import { firstPlanPassed, partContext, subTaskOf } from './part-helpers.ts';
+import { marker, subTaskKeyOf } from './ids.ts';
+import { firstPlanPassed, forPart, partContext, subTaskOf } from './part-helpers.ts';
 import { effectiveState, isActivePart, RUNNING_PART_STATES } from './part-state.ts';
 import type { PartContext } from './part-helpers.ts';
 import { decidePlanning } from './plan-steps.ts';
@@ -14,12 +14,22 @@ import { mayResume } from './status-sync.ts';
 import { notify, setState } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 
+/**
+ * True when the part holds a slot of `limits.maxParallelParts`. A `BLOCKED` part waits for a person and holds none (AC-310.4).
+ * A `resume` of this tick puts it back to work, so it takes its slot before a new part can (AC-310.5).
+ */
+function holdsSlot(ctx: StepContext, part: PartRecord): boolean {
+  if (part.state !== 'BLOCKED') return RUNNING_PART_STATES.includes(part.state);
+  const signals = ctx.obs.parts?.[part.number]?.signals ?? [];
+  return RUNNING_PART_STATES.includes(effectiveState(part)) && mayResume(ctx.record, subTaskKeyOf(ctx.record.key, part), signals);
+}
+
 /** The parts that may start coding now (AC-310.1): all first plans passed, blocking parts `DONE`, and a free slot. */
 function startable(ctx: StepContext): Set<number> {
   const parts = ctx.record.parts.filter(isActivePart);
   const chosen = new Set<number>();
   if (!parts.every((part) => firstPlanPassed(ctx, part))) return chosen;
-  let free = ctx.cfg.limits.maxParallelParts - parts.filter((part) => RUNNING_PART_STATES.includes(effectiveState(part))).length;
+  let free = ctx.cfg.limits.maxParallelParts - parts.filter((part) => holdsSlot(ctx, part)).length;
   const done = new Set(parts.filter((part) => part.state === 'DONE').map((part) => part.number));
   for (const part of parts.filter((entry) => entry.state === 'PLANNED').sort((a, b) => a.number - b.number)) {
     if (free <= 0) break;
@@ -49,7 +59,7 @@ const RULE_OF_STATE: Record<PartState, (pc: PartContext, mayStart: boolean) => A
 
 /** The rule of one part, by its state. */
 function decidePart(pc: PartContext, mayStart: boolean): Action[] {
-  return RULE_OF_STATE[pc.part.state](pc, mayStart);
+  return forPart(pc.part.number, RULE_OF_STATE[pc.part.state](pc, mayStart));
 }
 
 /** The states after the first delivery: the rebase, the pull request and the human review. */

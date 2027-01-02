@@ -9,6 +9,7 @@ import type { ExecContext } from './context.ts';
 import { knowledgeContextFiles } from './part-context.ts';
 import { readStoryKnowledge } from './knowledge-read.ts';
 import { relatedContext } from './related-repositories.ts';
+import type { DeclaredSource, RelatedContext } from './related-repositories.ts';
 import { readStoryText } from './review-files.ts';
 import { sourceCloneOf } from './source-clone.ts';
 import { readTextOr } from './json-file.ts';
@@ -24,7 +25,7 @@ export async function readKnowledge(ctx: ExecContext, record: StoryRecord): Prom
   return { repoKnowledge: found?.repoKnowledge ?? '', glossary: found?.glossary ?? '' };
 }
 
-function commentsText(issue: Issue): string {
+export function commentsText(issue: Issue): string {
   return issue.comments.map((comment) => `### ${comment.author?.name ?? 'unknown'} (${comment.created})\n${comment.body}`).join('\n\n');
 }
 
@@ -68,12 +69,22 @@ async function attachmentFiles(ctx: ExecContext, storyKey: string, issue: Issue)
   return { files, notes };
 }
 
-/** The folder of the target repository as a line for `repositories.md`, and the folder itself (AC-808.7). */
-async function locatedRepositories(ctx: ExecContext, record: StoryRecord, signal: AbortSignal | undefined): Promise<{ line: string; path?: string }> {
+/** The folder of the target repository as a line for `repositories.md` (AC-808.7). */
+async function targetLine(ctx: ExecContext, record: StoryRecord, signal: AbortSignal | undefined): Promise<string> {
   const ref = record.repository === undefined ? undefined : parseRepoRef(record.repository);
   const source = ref === undefined ? undefined : await sourceCloneOf(ctx, record, signal);
-  if (ref === undefined || source === undefined) return { line: '' };
-  return { line: `- ${ref.name}: ${source} (clone)`, path: source };
+  return ref === undefined || source === undefined ? '' : `- ${ref.name}: ${source} (clone)`;
+}
+
+/** Where `relatedContext` reads the repositories that the story names. `description` gives the text of the story. */
+export function declaredSource(ctx: ExecContext, description: () => Promise<string>): DeclaredSource | undefined {
+  const repositories = ctx.ports.storyRepositories;
+  return repositories === undefined ? undefined : { repositories, description };
+}
+
+/** The field of a unit input for the related repositories of the user, so a change by the agent is reported. */
+export function localRelatedOf(related: RelatedContext): { localRelated?: string[] } {
+  return related.localPaths === undefined ? {} : { localRelated: related.localPaths };
 }
 
 /**
@@ -88,9 +99,9 @@ export async function buildUnitInput(ctx: ExecContext, record: StoryRecord, acti
   const attachments = await attachmentFiles(ctx, record.key, issue);
   const requirements = await readTextOr(join(storyDir, 'requirements.md'), '');
   const decisions = await readTextOr(join(storyDir, 'decisions.md'), '');
-  const target = await locatedRepositories(ctx, record, ctx.options.signalOf?.(startUnitId(action)));
-  const related = await relatedContext(ctx.ports.locator, record, storyDir, action.promptId, target.path);
-  const repositories = [target.line, ...related.lines].filter((line) => line !== '').join('\n');
+  const target = await targetLine(ctx, record, ctx.options.signalOf?.(startUnitId(action)));
+  const related = await relatedContext(ctx.ports.locator, record, storyDir, action.promptId, declaredSource(ctx, () => Promise.resolve(issue.text)));
+  const repositories = [target, ...related.lines].filter((line) => line !== '').join('\n');
   // The analysis of a review request reads the pull request too (AC-320.3). The text is saved by `review-read`.
   const pullRequest = record.kind === 'review' ? await readStoryText(storyDir) : '';
   const named: [string, string][] = [
@@ -112,6 +123,7 @@ export async function buildUnitInput(ctx: ExecContext, record: StoryRecord, acti
     variables,
     contextFiles,
     baseDir: storyDir,
+    ...localRelatedOf(related),
     ...(action.partNumber === undefined ? {} : { partNumber: action.partNumber }),
   };
 }

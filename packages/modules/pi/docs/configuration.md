@@ -104,6 +104,7 @@ The keys of `localModel` are in the [configuration page of the guide](../../../c
 | `agent.maxTurns` | The run stops when a turn would start after this many turns. |
 | `agent.maxCostUsd` | A cloud run stops when its cost is over this value. A local run has no cost limit. |
 | `agent.timeoutMinutes` and `agent.stallMinutes` | The time limit and the stall limit of one run. |
+| `agent.loadUserSettings` | Loads your extensions, MCP servers, skills and prompt templates in a run, see [`agent.loadUserSettings`](../../../core-engine/docs/guide/agent-settings.md). |
 
 ### localModel is not the DeepSeek cloud path
 
@@ -155,6 +156,8 @@ For GitHub Actions, the workflow maps a secret in `env:`. See [DeepSeek key in G
 A key saved only with `/login` in `pi`, or only in the global `~/.pi/agent/models.json`, is not used by a run with `pi.authEnv`.
 
 Without `pi.authEnv` in `local` mode, `pi` uses the user's own agent folder. In that case the railhand sandbox does not pass a shell `DEEPSEEK_API_KEY` unless `agent.buildCredentials` names it. For a reproducible API-key setup, set `pi.authEnv`.
+
+Your agent folder also holds `settings.json`, and `pi` reads it in such a run, with `agent.loadUserSettings` and without it. Its keys `shellPath` and `shellCommandPrefix` change the shell of the run. Your shell setup can then reach the run, and your own `git` can come before the `git` wrapper of `railhand`. `railhand doctor` warns about these two keys. Remove them there, or set `pi.authEnv` and `pi.provider`.
 
 For the private agent folder, extensions and custom providers, see [How it works](how-it-works.md#limits-and-safety). For common problems and their fixes, see [Troubleshooting](troubleshooting.md#common-problems).
 

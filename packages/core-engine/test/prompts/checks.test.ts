@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { outputSchemas } from '@railhand/core-api';
 import { checkPrompts, CORE_PROMPT_IDS } from '../../src/prompts/checks.ts';
 import type { PromptNeeds } from '../../src/prompts/checks.ts';
-import { basePackFiles, makeStore, promptFile, roleFile, skillFile } from './helpers.ts';
+import { basePackFiles, makeStore, PACK, promptFile, roleFile, skillFile } from './helpers.ts';
 
 const NEEDS: PromptNeeds = { promptIds: [], coreApi: 1 };
 const texts = (errors: { message: string }[]): string => errors.map((entry) => entry.message).join('\n');
@@ -74,7 +74,7 @@ test('TC-612 an override that gives review-spec the role of write-spec is an err
 test('TC-612 the pairs implement-part with both code reviews are checked, and a developer review check is refused', async (t) => {
   const files = { ...basePackFiles(), 'prompts/review/review-code-spec.md': promptFile('review-code-spec', { role: 'developer', schema: 'findings', variables: ['diff'], body: '{{diff}}' }) };
   const { store } = await makeStore(t, files);
-  const errors = checkPrompts(store, { ...NEEDS, reviewChecks: [{ id: 'sec', prompt: 'review-code-spec', role: 'developer' }, { id: 'ok', prompt: 'review-spec', role: 'quality-engineer' }] }, outputSchemas);
+  const errors = checkPrompts(store, { ...NEEDS, reviewChecks: [{ id: 'sec', prompt: 'review-code-spec', role: 'developer', packageName: PACK }, { id: 'ok', prompt: 'review-spec', role: 'quality-engineer', packageName: PACK }] }, outputSchemas);
   assert.ok(errors.some((entry) => entry.code === 'role-pair' && entry.message.includes('implement-part and review-code-spec')));
   assert.ok(errors.some((entry) => entry.code === 'review-check-role' && entry.message.includes('review check sec')));
   assert.equal(errors.filter((entry) => entry.code === 'review-check-role').length, 1);

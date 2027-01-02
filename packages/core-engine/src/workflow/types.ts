@@ -135,6 +135,14 @@ export type Outcome = UnitDone | GatesDone | KnowledgeDone | RebaseDone | Review
 /** The facts about the issue that the rules need. */
 export type IssueFacts = Pick<Issue, 'text' | 'isFinal' | 'type'> & Partial<Pick<Issue, 'reporter' | 'assignee' | 'url' | 'title'>>;
 
+/** A state file of a story that cannot be read. */
+export interface BrokenFile {
+  /** The name inside the story folder, for example `outcomes/000001-x.json`. */
+  name: string;
+  /** The error with the full path, for the log. */
+  error: string;
+}
+
 /**
  * What `observe` read for one story in one tick (workflow section 4.1).
  * T-07 adds the fields for parts, pull requests and checks.
@@ -156,8 +164,8 @@ export interface Observation {
   decisionsText: string;
   /** The last spec that was written (`spec/spec.json`). */
   spec?: Spec;
-  /** The error of a `spec.json` that cannot be parsed. Only the signals of a person count then (D-20). */
-  brokenSpec?: string;
+  /** The state files of the story that cannot be read. Only the signals of a person count then (D-20, D-159). */
+  brokenFiles?: BrokenFile[];
   /** Paths of generated files from `profile.md`, ignored when computing plan overlap edges (AC-308.5). */
   generatedPaths?: string[];
   /** The facts of each part, by part number. */

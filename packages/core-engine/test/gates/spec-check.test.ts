@@ -156,3 +156,16 @@ test('TC-406 the fix text of a list item test case says that a list item is a te
   assert.match(finding.fix, /list item/);
   assert.match(finding.fix, /remove the list item/i);
 });
+
+test('TC-465 two parts with one number give a HIGH finding that names the number and the titles', () => {
+  const part = (number: number, title: string): SpecFiles['parts'][number] => ({ number, title, slug: title.toLowerCase(), content: FEATURE_BODY });
+  const findings = checkSpec({ index: '# Index\n', parts: [part(1, 'Endpoint'), part(2, 'Docs'), part(1, 'Screen')] }, 'feature', '', CFG);
+  assert.equal(findings.length, 1, JSON.stringify(findings));
+  const finding = at(findings, 0);
+  assert.equal(finding.ruleId, 'spec/duplicate-part');
+  assert.equal(finding.severity, 'HIGH');
+  assert.equal(finding.quote, 'Endpoint, Screen');
+  assert.match(finding.text, /number 1/);
+  assert.match(finding.fix, /dependsOn/);
+  assert.deepEqual(checkSpec({ index: '# Index\n', parts: [part(1, 'Endpoint'), part(2, 'Docs'), part(3, 'Screen')] }, 'feature', '', CFG), []);
+});

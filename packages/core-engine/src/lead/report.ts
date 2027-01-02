@@ -1,4 +1,6 @@
 import type { PartRecord, RunMode } from '@railhand/core-api';
+import type { GateReport } from '../engine/services.ts';
+import { gateProblemLines } from '../workflow/gate-problems.ts';
 import { reportOptions } from './report-options.ts';
 
 /** The facts of the report that a person reads when the Team Lead blocks a story (AC-705.1). */
@@ -15,6 +17,8 @@ export interface ReportFacts {
   reason: string;
   /** A short, masked log excerpt. */
   logExcerpt?: string;
+  /** The last gate results of the part. The report names the gates that did not pass (AC-408.10). */
+  gates?: readonly GateReport[];
   parts: readonly PartRecord[];
   pullRequestUrl?: string;
   /** The next step that the Team Lead proposes. A template text is used when it is missing. */
@@ -55,6 +59,7 @@ export function buildBlockReport(facts: ReportFacts): string {
     '',
     '## Why it stopped',
     `${facts.reason}${facts.rule === undefined ? '' : ` (rule ${facts.rule})`}`,
+    ...gateProblemLines(facts.storyKey, facts.gates ?? []),
     ...excerpt,
     '',
     '## Proposed next step (a proposal, not an action)',

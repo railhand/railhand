@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { TestContext } from 'node:test';
 import { fixtureRoute, makeHost, REPO, REPO_PATH } from './helpers.ts';
 
 const repoRoute = fixtureRoute('GET', REPO_PATH, 'repo.json');
@@ -66,4 +67,32 @@ test('TC-1205 the clone URL never has credentials', async (t) => {
     { method: 'GET', path: `${REPO_PATH}/rules/branches/dev`, json: [] },
   ]);
   assert.equal((await host.repoInfo(REPO)).cloneUrl, 'https://github.yourcompany.example/o/r.git');
+});
+
+// GitHub does not always send `Retry-After` with a secondary rate limit, and requests are left. Only the text says it.
+const SECONDARY = 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.';
+const ABUSE = 'You have triggered an abuse detection mechanism. Please wait a few minutes before you try again.';
+
+/** One of the two reads answers 403 with this text, and the other one finds nothing. */
+async function assertTransient(t: TestContext, read: 'protection' | 'rules', message: string): Promise<void> {
+  const limited = { status: 403, headers: { 'x-ratelimit-remaining': '4000' }, json: { message } };
+  const open = { status: 404, json: { message: 'Branch not protected' } };
+  const { host } = await makeHost(t, [
+    repoRoute,
+    { method: 'GET', path: `${REPO_PATH}/branches/main/protection`, ...(read === 'protection' ? limited : open) },
+    { method: 'GET', path: `${REPO_PATH}/rules/branches/main`, ...(read === 'rules' ? limited : open) },
+  ]);
+  await assert.rejects(host.repoInfo(REPO), (error: Error & { kind?: string; retryAfterMs?: number }) => error.kind === 'transient' && error.retryAfterMs === 60_000);
+}
+
+test('TC-1228 a secondary rate limit on the protection read is transient and not an empty list', async (t) => {
+  await assertTransient(t, 'protection', SECONDARY);
+});
+
+test('TC-1228 a secondary rate limit on the rules read is transient and not an empty list', async (t) => {
+  await assertTransient(t, 'rules', SECONDARY);
+});
+
+test('TC-1228 an abuse detection answer is transient and not an empty list', async (t) => {
+  await assertTransient(t, 'protection', ABUSE);
 });

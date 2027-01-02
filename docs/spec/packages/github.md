@@ -23,21 +23,25 @@ Code host adapter for any number of GitHub sites at the same time (github.com an
 
 #### FR-1201 Sites and names
 - AC-1201.1 THE module SHALL create one `CodeHost` per `codeHosts[]` entry of type `github`, with REST base `apiUrl`. It SHALL accept three forms of `apiUrl`: `https://api.github.com` (web host `github.com`, GraphQL `https://api.github.com/graphql`), `https://<host>/api/v3` (web host `<host>`, GraphQL `https://<host>/api/graphql`) and `https://api.<name>.ghe.com` (web host `<name>.ghe.com`, GraphQL `https://api.<name>.ghe.com/graphql`). A URL with any other host or path form stops the start.
-- AC-1201.2 `parsePullRequestUrl` SHALL accept `https://<web host>/<owner>/<name>/pull/<n>` (also `http`), with any further path, query or fragment, only for the web host of this entry, compared without regard to case. `n` is 1 or more. It SHALL return `undefined` for any other text.
-- AC-1201.3 `parseRepositoryUrl` SHALL accept `https://<web host>/<owner>/<name>` (also `http`) with an optional `.git` and an optional last `/`, only for the web host of this entry. It SHALL return `undefined` for other hosts, for a path with more or fewer parts, and for text that is not a URL.
-- Note. The schema of a `codeHosts[]` entry (`CodeHostEntrySchema`) applies the GitHub rules to every entry of the list, whatever its `type`: `apiUrl` must be a GitHub API URL and `auth` must be a token or an App. The module makes an adapter only for `type: github`, but the schema check runs for all entries, so an entry of another host type that does not pass these rules stops the start. A future code host module with other keys needs a change of this schema. The check message is `codeHosts.<n>.apiUrl: Use https://api.github.com or https://<host>/api/v3`. It names two forms, and the form `https://api.<name>.ghe.com` is accepted too.
-- Note. The code also accepts the three forms of AC-1201.1 with `http`. Whether plain `http` stays allowed is an open point.
+- AC-1201.2 `parsePullRequestUrl` SHALL accept `https://<web host>/<owner>/<name>/pull/<n>` (also `http`), with any further path, query or fragment, only for the web host of this entry, compared without regard to case, and only for an owner that the entry reads (AC-1202.6). `n` is 1 or more. It SHALL return `undefined` for any other text.
+- AC-1201.3 `parseRepositoryUrl` SHALL accept `https://<web host>/<owner>/<name>` (also `http`) with an optional `.git` and an optional last `/`, only for the web host of this entry and for an owner that the entry reads (AC-1202.6). It SHALL return `undefined` for other hosts, for other owners, for a path with more or fewer parts, and for text that is not a URL.
+- Note. The schema of a `codeHosts[]` entry (`CodeHostEntrySchema`) applies the GitHub rules to every entry of the list, whatever its `type`: `apiUrl` must be a GitHub API URL and `auth` must be a token or an App. The module makes an adapter only for `type: github`, but the schema check runs for all entries, so an entry of another host type that does not pass these rules stops the start. A future code host module with other keys needs a change of this schema. The check message is `codeHosts.<n>.apiUrl: Use https://api.github.com or https://<host>/api/v3. Plain http is accepted only for 127.0.0.1, localhost and [::1]`. It names two forms, and the form `https://api.<name>.ghe.com` is accepted too.
 - Note. A variable `RAILHAND__CODE_HOSTS` holds the whole list as YAML text. A key inside an entry has no variable (`RAILHAND__CODE_HOSTS__0__API_URL` gives "No config key matches this variable").
 
 #### FR-1202 Authentication
 - AC-1202.1 WITH `auth.tokenEnv` THE module SHALL send `Authorization: Bearer <token>`.
-- AC-1202.2 WITH `auth.appIdEnv` and `auth.privateKeyEnv` (M5) THE module SHALL create an RS256 JWT with `node:crypto` (`iat` now minus 60 s, `exp` now plus 9 minutes), find the installation of the repository owner (or use `installationId`), and cache the installation token until 5 minutes before its `expires_at`. WHEN the answer of the installation lookup has no positive whole number `id`, THE module SHALL fail with a `permanent` error and SHALL send no token request (D-53).
+- AC-1202.2 WITH `auth.appIdEnv` and `auth.privateKeyEnv` (M5) THE module SHALL create an RS256 JWT with `node:crypto` (`iat` now minus 60 s, `exp` now plus 9 minutes), find the installation of the entry (AC-1202.5), and cache the installation token until 5 minutes before its `expires_at`. WHEN the answer of the installation lookup has no positive whole number `id`, THE module SHALL fail with a `permanent` error and SHALL send no token request (D-53).
 - AC-1202.3 `gitAuthEnv` SHALL return `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=http.<web origin>/.extraheader` and `GIT_CONFIG_VALUE_0=AUTHORIZATION: basic <base64 of x-access-token:token>`, so the token never appears in a URL or a command argument (D-24).
 - AC-1202.4 `check()` SHALL call `GET /user` (token) or `GET /app` (App) and fail with kind `permanent` on 401 or 403.
+- AC-1202.5 WITH App auth one `codeHosts[]` entry SHALL use one installation for all its calls: that of `auth.installationId`, else that of the first name in `orgs` (an organization first, then a user account), else the only installation of the App. The other names of `orgs` choose no installation. An App that works in several organizations needs one entry for each organization (D-168).
+- AC-1202.6 WHEN an entry has names in `orgs` THE module SHALL read with `parseRepositoryUrl` and `parsePullRequestUrl` only URLs whose owner is one of these names, compared without regard to case. An entry without `orgs` reads the URLs of every owner of its web host. The rule holds for token auth and for App auth. It does not limit a repository that is named as `<code host id>:<owner>/<name>` (D-168).
+- AC-1202.48 WHEN several entries of type `github` have the same web host, each entry SHALL read URLs by its own `orgs` only. The first entry in list order that reads a URL is chosen (AC-814.2), so one entry for each organization works, and an entry without `orgs` takes every owner that no entry before it takes.
+- AC-1202.7 THE module SHALL accept the three forms of AC-1201.1 with plain `http` only WHEN the host of `apiUrl` is `127.0.0.1`, `localhost` or `[::1]`. Every other `http` URL SHALL stop the start with a message that names this rule, so the token is never sent over plain `http` to another computer (D-147). The GraphQL URL and the web origin take the scheme of `apiUrl`.
 
 #### FR-1203 Repository info
 - AC-1203.1 `repoInfo` SHALL return the default branch, the clone URL without credentials, the required status checks from branch protection and from rules (`GET /repos/{o}/{r}/rules/branches/{branch}`), and whether the branch must be up to date before merge. A 404 answer of the protection or the rules means no required checks. A 403 that is not a rate limit does the same and logs a warning.
 - AC-1203.2 `repoInfo` SHALL keep its answer for 5 minutes for each repository, so the three reads (repository, protection and rules) run once in that time and not in each tick.
+- AC-1203.49 A 403 of the protection or the rules whose text says `secondary rate limit` or `abuse detection` is a rate limit, also without `Retry-After` and with requests left. `repoInfo` SHALL then throw kind `transient` with a wait of 60 s and SHALL NOT report an empty list of required checks (AC-812.49).
 
 #### FR-1204 Pull requests
 - AC-1204.1 `findPullRequest` SHALL return the open PR whose head is `<owner>:<branch>`.
@@ -54,8 +58,8 @@ Code host adapter for any number of GitHub sites at the same time (github.com an
 - AC-1206.2 `replyToThread` SHALL reply to the first comment of the thread. `resolveThread` SHALL use `resolveReviewThread`.
 
 #### FR-1207 Bot reviewer
-- AC-1207.1 WHERE `botReviewer` is `copilot` `requestBotReview` SHALL call `POST .../pulls/{n}/requested_reviewers` with `reviewers: ["copilot-pull-request-reviewer[bot]"]`, read the requested reviewers back, and WHEN the bot is missing it SHALL call GraphQL `requestReviewsByLogin` with `botLogins` (D-16). A 422 answer of the REST call SHALL also lead to the GraphQL call.
-- AC-1207.2 `latestBotReview` SHALL use the same list as `listReviews` (AC-1208.3) and SHALL return the newest review by a login that starts with `copilot-pull-request-reviewer` and was submitted after the given time.
+- AC-1207.1 WHERE `botReviewer` is `copilot` `requestBotReview` SHALL call `POST .../pulls/{n}/requested_reviewers` with `reviewers: ["copilot-pull-request-reviewer[bot]"]`, read the requested reviewers back, and WHEN the bot (a user of the type `Bot` with the login `Copilot` or `copilot-pull-request-reviewer[bot]`) is missing it SHALL call GraphQL `requestReviewsByLogin` with `botLogins` (D-16). A 422 answer of the REST call SHALL also lead to the GraphQL call.
+- AC-1207.2 `latestBotReview` SHALL use the same list as `listReviews` (AC-1208.3) and SHALL return the newest review by an account of the type `Bot` with the login `copilot-pull-request-reviewer[bot]` or `Copilot` that was submitted after the given time. A login that only starts like these does not count.
 - AC-1207.3 WHERE `botReviewer` is `none` `requestBotReview` SHALL return `disabled` without an API call.
 
 #### FR-1208 Review comments
@@ -96,17 +100,26 @@ Files: `src/index.ts` (provider), `src/client.ts` (REST and GraphQL helpers, pag
 | TC-1216 | AC-1208.3 | a submitted review, a pending one and one of a deleted user | `listReviews` | the submitted reviews, with `ghost` for the deleted user |
 | TC-1217 | AC-1208.4 | 502 answers for a review, a thread reply and a new PR, and a 422 answer for a PR that exists | the writes | each POST is sent once. The open PR is returned for the 422 |
 | TC-1218 | AC-1209.4 | a GraphQL rate limit with a reset time, a server timeout, a broken body, an answer that is not a list or not JSON, and a list with a next link on every page | the calls | `transient` with the wait time, `transient`, `transient`, `permanent`, and 100 requests |
+| TC-1220 | AC-1202.7 | `http` URLs of the three forms for hosts that are not this computer, also a host that only starts with `127.0.0.1` or `localhost` | config check | each is refused, and the message names the three loopback hosts |
+| TC-1221 | AC-1202.7 | `http://<host>:8080/api/v3` with the hosts `127.0.0.1`, `localhost` and `[::1]` | derive the site | accepted. The REST URL, the GraphQL URL and the web origin use `http` and the same host |
+| TC-1222 | AC-1202.7, AC-1202.3 | the `gitAuthEnv` of an `https` site, real `git` | ask `git config --get-urlmatch` for an `https` and an `http` remote of this host | the header applies to the `https` remote only |
+| TC-1223 | AC-1202.6 | an entry with two names in `orgs` | parse repository and pull request URLs of these owners, also in another case, and of other owners | the URLs of the listed owners are read, the others give `undefined` |
+| TC-1224 | AC-1202.6 | an entry without `orgs` | parse URLs of several owners | all are read |
+| TC-1225 | AC-1202.48 | three entries of one web host: two with one organization each and a last one without `orgs` | parse URLs of the two organizations and of another owner | each organization goes to its entry, the other owner to the last one |
+| TC-1226 | AC-1202.5 | two App entries of one web host, one for each organization, and a second case with one App entry with two organizations | `gitAuthEnv` of the entry that reads the URL | each entry sends the token of the installation of its own organization. The entry with two organizations asks only for the installation of the first one |
+| TC-1227 | AC-1207.1, AC-1207.2 | accounts of the types `User` and `Bot` with logins that start like the Copilot bot, also a `User` with its exact login | `requestBotReview`, `latestBotReview` | only a known login of the type `Bot` counts |
+| TC-1228 | AC-1203.49 | a 403 with requests left and no `Retry-After` whose text names a secondary rate limit or abuse detection, on the protection or the rules | `repoInfo` | kind `transient` with `retryAfterMs` 60000 |
 
 ## 5. Traceability
 
 | FR | TC | Task |
 |---|---|---|
 | FR-1201 | TC-1201 | T-13 |
-| FR-1202 | TC-1202, TC-1204 (T-13), TC-1203 (T-32) | T-13, T-32 |
-| FR-1203 | TC-1205, TC-1215 | T-13 |
+| FR-1202 | TC-1202, TC-1204 (T-13), TC-1203 (T-32), TC-1220 to TC-1226 | T-13, T-32 |
+| FR-1203 | TC-1205, TC-1215, TC-1228 | T-13 |
 | FR-1204 | TC-1206 | T-13 |
 | FR-1205 | TC-1207 | T-13 |
 | FR-1206 | TC-1208 | T-13 |
-| FR-1207 | TC-1209, TC-1210 | T-13 |
+| FR-1207 | TC-1209, TC-1210, TC-1227 | T-13 |
 | FR-1208 | TC-1211, TC-1216, TC-1217 | T-13 |
 | FR-1209 | TC-1212 to TC-1214, TC-1218 | T-13 |

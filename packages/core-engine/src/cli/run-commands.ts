@@ -228,6 +228,7 @@ export const runOnceHandler: Handler = async (ctx) => {
         dryRun: dry,
         listDue: listing,
         json: ctx.flags.json,
+        failOnBroken: true,
         ...(ctx.flags.issue === undefined ? {} : { issue: ctx.flags.issue }),
         retention: retentionOf(stage.config, runtime.orch, ctx, runtime.logger),
         // The folder of `--fresh-work-dir` is deleted after the run, so there is nothing to clean.

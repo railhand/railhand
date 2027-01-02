@@ -84,11 +84,20 @@ test('TC-1831 an error of Jira that is not about the content of a property still
   await assert.rejects(tracker.findStarts());
 });
 
-test('TC-1831 listActive skips an issue with a bad property, warns with the issue and property, and returns the other active stories', async (t) => {
+test('TC-1831 listActive keeps an issue with a bad property, warns with the issue and property, and returns the other active stories', async (t) => {
   const fake = fakeWith({ ...story, schemaVersion: 2 });
   fake.addIssue({ key: 'PAY-2', labels: ['railhand'], assignee: 'jdoe' }).properties.set(PROPERTY, { ...story, record: { state: 'IMPLEMENTING' } });
   const { store, ctx } = await makeOnFake(t, fake);
-  assert.deepEqual(await store.listActive(), ['PAY-2']);
+  assert.deepEqual(await store.listActive(), ['PAY-1', 'PAY-2']);
   const warning = ctx.logs.find((entry) => entry.level === 'warn' && entry.fields?.key === 'PAY-1');
   assert.equal(warning?.fields?.property, PROPERTY);
+});
+
+test('TC-383 listActive gives a bad property only of an own issue in local mode, and of every issue in service mode', async (t) => {
+  const fake = fakeWith({ ...story, schemaVersion: 2 });
+  fake.addIssue({ key: 'PAY-2', labels: ['railhand'], assignee: 'alex' }).properties.set(PROPERTY, { ...story, schemaVersion: 2 });
+  const local = await makeOnFake(t, fake);
+  assert.deepEqual(await local.store.listActive(), ['PAY-1']);
+  const service = await makeOnFake(t, fake, { mode: 'service' });
+  assert.deepEqual(await service.store.listActive(), ['PAY-1', 'PAY-2']);
 });

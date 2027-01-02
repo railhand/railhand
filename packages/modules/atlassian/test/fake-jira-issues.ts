@@ -9,7 +9,8 @@ function search(fake: FakeJira, request: RecordedRequest): object {
   const jql = str(object(request.json).jql);
   const parent = /parent = "([^"]+)"/.exec(jql)?.[1];
   const label = /labels = "([^"]+)"/.exec(jql)?.[1];
-  const found = [...fake.issues.values()].filter((issue) => (parent === undefined ? true : issue.parent === parent) && (label === undefined || issue.labels.includes(label)));
+  const noSubTasks = jql.includes('issuetype not in subTaskIssueTypes()');
+  const found = [...fake.issues.values()].filter((issue) => (parent === undefined ? true : issue.parent === parent) && (label === undefined || issue.labels.includes(label)) && !(noSubTasks && issue.type.subtask));
   return { issues: found.map((issue) => fake.issueJson(issue)), isLast: true };
 }
 
@@ -170,7 +171,7 @@ function fakeCommentsAndFiles(fake: FakeJira, withIssue: (build: (issue: FakeIss
     {
       method: 'GET',
       path: `${BASE}/mypermissions`,
-      reply: () => ok({ permissions: Object.fromEntries(['CREATE_ATTACHMENTS', 'LINK_ISSUES', 'DELETE_OWN_ATTACHMENTS'].map((id) => [id, { havePermission: !fake.denied.has(id) }])) }),
+      reply: () => ok({ permissions: Object.fromEntries(['CREATE_ATTACHMENTS', 'LINK_ISSUES', 'DELETE_OWN_ATTACHMENTS', 'EDIT_ISSUES'].map((id) => [id, { havePermission: !fake.denied.has(id) }])) }),
     },
   ];
 }

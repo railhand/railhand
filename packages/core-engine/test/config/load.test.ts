@@ -350,3 +350,11 @@ test('TC-277 cleanup is on by default with no waiting days, and a variable can s
   assert.deepEqual(value(loadConfig(input({}, { RAILHAND__CLEANUP__AFTER_DAYS: '7' }))).config.cleanup, { enabled: true, afterDays: 7 });
   assert.match(errors(loadConfig(withFile('cleanup: { afterDays: -1 }\n')))[0]?.path ?? '', /cleanup\.afterDays/);
 });
+
+test('TC-289 agent.loadUserSettings is off by default, and a file or the environment can set it', () => {
+  assert.equal(value(loadConfig(input())).config.agent.loadUserSettings, false);
+  assert.equal(value(loadConfig(withFile('agent:\n  loadUserSettings: true\n'))).config.agent.loadUserSettings, true);
+  assert.equal(value(loadConfig(input({}, { RAILHAND__AGENT__LOAD_USER_SETTINGS: 'true' }))).config.agent.loadUserSettings, true);
+  const [error] = errors(loadConfig(withFile('agent:\n  loadUserSettings: please\n')));
+  assert.equal(error?.path, 'agent.loadUserSettings');
+});

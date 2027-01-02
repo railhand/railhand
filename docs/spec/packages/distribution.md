@@ -69,7 +69,7 @@ Image details (D-43): one build is for one CPU, because the pinned gitleaks SHA-
 | `.github/workflows/release.yml`, `scripts/publish-missing.ts` | FR-1004 |
 | `scripts/release-versions.ts` | FR-1004 |
 | `scripts/bundle-deps.ts` | AC-1004.3 |
-| `scripts/pack-smoke.ts` | AC-1001.2, AC-1001.6 |
+| `scripts/pack-smoke.ts` | AC-1001.2, AC-1001.6, AC-1401.7 |
 
 `run-once --list-due --json` is defined in AC-809.4.
 

@@ -245,3 +245,21 @@ test('TC-286 doctor reports a login module that does not start only as its faile
   assert.match(text, /oidc: FAILED \(broken block\)/);
   assert.deepEqual(problems, []);
 });
+
+test('TC-290 doctor says that agent runs do not load the settings of the user, and warns when agent.loadUserSettings is on', async (t) => {
+  const off = await doctorText(t, CONFIG);
+  assert.match(off, /^User settings of agent runs: agent\.loadUserSettings is false\. A warning of the agent module above/m);
+  assert.doesNotMatch(off, /loadUserSettings is true/);
+  const on = await doctorText(t, `${CONFIG}\nagent: { loadUserSettings: true }\n`);
+  assert.match(on, /^warning: agent\.loadUserSettings is true\. Agent runs load your own settings, plugins, skills and MCP servers/m);
+  assert.match(on, /A review request stays isolated/);
+});
+
+/** The output of `doctor` with this config. */
+async function doctorText(t: Parameters<typeof prepare>[0], config: string): Promise<string> {
+  const { prepared } = await prepare(t, config);
+  const modules = await startModules({ config: prepared.loaded.config, registry: prepared.registry, command: 'doctor', platform: 'linux', createContext: (id) => testModuleContext({ moduleId: id }) });
+  const out = output();
+  await doctorCommand({ prepared, exec: toolExec({ git: '2.45.1', gitleaks: '8.20.0' }), startErrors: [], modules, env: {} }, out);
+  return out.lines.join('\n');
+}

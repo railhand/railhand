@@ -57,6 +57,7 @@ The stable contract between the engine, the modules and the packs: domain types,
 
 #### FR-108 Module context
 - AC-108.1 THE package SHALL export the `ModuleContext` interface (section 3.4). Modules get logger, HTTP, secrets, clock, error creation, process helper and their own data folder only through it.
+- AC-108.30 (D-150) THE package SHALL export `hideHome(text, home)` and `ModulePaths` SHALL have `hideHome(text)`, which uses the home folder of the computer. Both write the home folder in `text` as `~`, for a text that goes to another system. The letter case does not matter, `/` and `\` both count, and also repeated ones, as in the text of a JSON file. A folder that only starts with the same name (`jdoe-old`, `jdoe.bak`), a URL with the same path after its host and a home folder that is a root change nothing.
 
 #### FR-109 Persisted records
 - AC-109.1 THE package SHALL export `StoryRecordSchema`, which has `schemaVersion: 1`, and `PartRecordSchema`, the schema of one entry of `parts[]`. Every `StateStore` uses them.
@@ -106,7 +107,7 @@ interface IssueTracker {
   findStarts(): Promise<StartRequest[]>;                       // read only: inbox files, label railhand. local mode: only the stories of the person, also listChanged and listActive (AC-302.4)
   acceptStart(req: StartRequest): Promise<string>;             // the write that takes a start (markdown: move the file, give a key). Returns the key. req.explicit: a person added it by name (AC-302.7)
   listChanged(sinceIso: string | undefined): Promise<string[]>; // keys of tracked stories that changed
-  readIssue(key: string): Promise<Issue>;                       // text, comments, links, attachments, type, status, priority 1..5, reporter, assignee
+  readIssue(key: string): Promise<Issue>;                       // text, comments, links, attachments, type, status, priority 1..5, reporter, assignee, repository?
   readSignals(key: string, expected: ExpectedStatus): Promise<Signal[]>; // needs-refinement, answered, approved, changes-requested, resume, cancel, final, pause (AC-1804.1)
   setStatus(key: string, target: StoryState | PartState): Promise<ExpectedStatus>;
   postMessage(key: string, message: TrackerMessage): Promise<{ id: string }>; // idempotent by message.marker
@@ -123,7 +124,7 @@ interface IssueTracker {
 interface StateStore {
   load(key: string): Promise<StoryRecord | undefined>;
   save(record: StoryRecord): Promise<void>;          // atomic, increases record.revision
-  listActive(): Promise<string[]>;
+  listActive(): Promise<string[]>;                    // not DONE or CANCELLED, also a story whose state cannot be read
 }
 interface DocsStore {
   publishSpec(key: string, spec: SpecFiles): Promise<SpecLinks>;    // root, parts, clarifications log
@@ -152,7 +153,7 @@ interface CodeHost {
   addLabels(repo: RepoRef, n: number, labels: string[]): Promise<void>;
   searchCode(query: string): Promise<CodeSearchHit[]>;
   parsePullRequestUrl(url: string): { repo: RepoRef; number: number } | undefined;
-  parseRepositoryUrl(url: string): RepoRef | undefined; // https://<web host>/<owner>/<name>, only for the web host of this entry
+  parseRepositoryUrl(url: string): RepoRef | undefined; // https://<web host>/<owner>/<name>, only for the web host of this entry, an adapter can limit the owners
 }
 interface RepoLocator {
   locate(name: string, hints: RepoHints): Promise<LocatedRepo | undefined>;
@@ -177,6 +178,7 @@ interface BestPracticesProvider {
   readonly writable?: boolean;                         // false: update stops before the agent run (AC-1402.4). Missing means writable
   list(): Promise<LibraryFileRef[]>;                   // technology, file (index, common, version line), updated
   read(ref: LibraryFileRef): Promise<string | undefined>;
+  readWithoutOverrides?(ref: LibraryFileRef): Promise<string | undefined>; // the stored text, for update (AC-1401.5)
   write(ref: LibraryFileRef, content: string): Promise<void>; // only when the provider is writable
 }
 interface CoverageReader { readonly format: string; read(reportPath: string): Promise<CoverageModel> }
@@ -187,7 +189,7 @@ interface LeadAdvisor { readonly id: string; advise(incident: Incident, signal: 
 
 `AgentRunInput`: `unit` (`id`, `promptId`, `partNumber?`, `round`, for logs and test fakes, the unit ID format is `<story key>[-<part NN>]:<prompt id>:<round>` and the run folder name is the unit ID with `:` replaced by `-`), `runDir`, `cwd` (the checkout, or the run directory for runs without a checkout), `promptFile`, `toolProfile` (`read-only`, `edit-build`, `web-research`), `model?`, `effort?` (one of `effortLevels`, D-63), `maxTurns`, `maxCostUsd`, `timeoutMs`, `stallMs`, `untrustedCheckout?` (`true` when the checkout holds code of another person, for a review request: the module must not load settings, rules or skills from the checkout, see D-56), `env` (the full allowed environment, FR-606), `onOutput(line)`, `onToolState?(running)` (true while a tool of the agent runs, AC-602.1), `localModel?` (the local server, set only for a run of a local role, section 3.12, D-93, D-101).
 `AgentRunOutcome`: `status` (`completed`, `failed`, `stalled`, `timeout`, `waiting-for-input`, `crashed`), `sessionId?`, `costUsd?`, `turns?`, `usage?` (`AgentUsage`: `inputTokens`, `outputTokens`, `cacheReadTokens?`, `cacheWriteTokens?`, FR-112), `logFile`, `message?`. The engine reads `result.json` itself.
-`Notification`: `kind` (`questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing`, `reminder`, `breaker`, `process-crash`), `storyKey?`, `projectKey?`, `title`, `action` (what to do), `where` (path or URL), `report?`, `recipients: TrackerUser[]`.
+`Notification`: `kind` (`questions`, `spec-review`, `blocked`, `pr-ready`, `story-ready`, `best-practices-missing`, `reminder`, `breaker`, `process-crash`), `storyKey?`, `projectKey?`, `part?` (the number of the part, left out for the whole story), `title`, `action` (what to do), `where` (path or URL), `report?`, `recipients: TrackerUser[]`.
 
 ### 3.3 Manifest and module provider
 
@@ -221,7 +223,9 @@ interface ModuleProvider<C> {
 
 ### 3.4 Module context
 
-`ModuleContext`: `mode`, `logger` (JSON logger with masking), `http.json(url, init)`, `http.text(url, init)` and `http.request(url, init): Promise<Response>` for binary uploads and downloads (all three: `fetch` with a timeout of 30 s that `init.timeoutMs` replaces, and at most 3 retries of `transient` errors with backoff and `Retry-After`. A wait time over 60 s is not waited for. `init.retries` replaces the 3, and `0` means no retry, for a POST that is not idempotent. A call that the caller aborted is not retried. They throw `OrchError`, and `json` throws kind `permanent` for an answer that is not JSON, see AC-812.2), `secrets.get(name)` (environment variable or keychain entry), `mask(text)` (optional, the masking helper of FR-804, for a text that the module cuts, AC-804.5), `clock.now()` and `clock.sleep(ms, signal)`, `error(kind, message, details)` (creates an `OrchError`), `records.parseStoryRecord(json)` (FR-109), `isOrchError(value)` (type guard, the same as the export of core-api), `fs.writeFileAtomic(path, data, { mode? })` (the atomic write of FR-806 for text or bytes), `exec(command, args, options)` (FR-805), `paths` (`home`, `tmp`, `expand(path)` for `~`), `dataDir` (private folder `<workDir>/modules/<id>/`), `localModel?` (the `LocalModelRef` of the config block `localModel`, set only for the module that `modules.agent` names, section 3.12).
+`ModuleContext`: `mode`, `logger` (JSON logger with masking), `http.json(url, init)`, `http.text(url, init)` and `http.request(url, init): Promise<Response>` for binary uploads and downloads (all three: `fetch` with a timeout of 30 s that `init.timeoutMs` replaces, and at most 3 retries of `transient` errors with backoff and `Retry-After`. A wait time over 60 s is not waited for. `init.retries` replaces the 3, and `0` means no retry, for a POST that is not idempotent. A call that the caller aborted is not retried. They throw `OrchError`, and `json` throws kind `permanent` for an answer that is not JSON, see AC-812.2), `secrets.get(name)` (environment variable or keychain entry), `mask(text)` (optional, the masking helper of FR-804, for a text that the module cuts, AC-804.5), `clock.now()` and `clock.sleep(ms, signal)`, `error(kind, message, details)` (creates an `OrchError`), `records.parseStoryRecord(json)` (FR-109), `isOrchError(value)` (type guard, the same as the export of core-api), `fs.writeFileAtomic(path, data, { mode? })` (the atomic write of FR-806 for text or bytes), `exec(command, args, options)` (FR-805), `paths` (`home`, `tmp`, `expand(path)` for `~`, `hideHome(text)`, AC-108.30), `dataDir` (private folder `<workDir>/modules/<id>/`), `localModel?` (the `LocalModelRef` of the config block `localModel`, set only for the module that `modules.agent` names, section 3.12).
+
+`bestPracticesPackDir?(packageName)` gives the folder of a loaded plugin of kind `best-practices-pack`, also one of `plugins.dir`, and `undefined` for every other name (AC-1401.8, D-161). It is optional, so `coreApi` stays 1.
 
 The `options` of `exec` have `cwd`, `env`, `input`, `timeoutMs`, `stallMs` (stop the program after that many milliseconds without output), `stallPaused?` (while it returns true the stall time does not count, AC-805.5), `signal` and `onLine`. The result has `exitCode`, `stdout`, `stderr`, `timedOut` and `stalled`. WHEN a module gives no `env`, the context gives the program a short allowlist (AC-812.4), never the whole environment of the orchestrator.
 
@@ -436,6 +440,7 @@ The model of a run is `AgentRunInput.model`. `LocalModelTarget` has no model, be
 | TC-113 | AC-110.1 | `test/types.test.ts`: a `ModuleInstance` without `settings`, a `ControlApi` object without `settings`, and a `SettingsProvider` object with all members | `tsc --noEmit` | compiles, and a provider without `changes` fails to compile (checked with a `// @ts-expect-error` line) |
 | TC-114 | AC-111.1 to AC-111.3 | `test/types.test.ts`: an `AgentRunner` and a `ModuleContext` without the new fields, capabilities with `localModelApis: ['openai-completions']`, an input with `localModel`, and `test/local-model.test.ts` | `tsc --noEmit` and `node --test` | compiles, `LOCAL_MODEL_APIS.splash` equals `['anthropic-messages', 'openai-completions']`, `LOCAL_MODEL_APIS['openai-compatible']` equals `['openai-completions']`, and a `LocalModelTarget` without `baseUrl` fails to compile (checked with a `// @ts-expect-error` line) |
 | TC-115 | AC-112.1, AC-112.2 | `test/types.test.ts`: an outcome without `usage`, an `AgentUsage` with only `inputTokens` and `outputTokens`, one with the two cache numbers, an outcome with `usage`, and (with `@ts-expect-error`) a usage without `outputTokens` and a cache number that is explicitly `undefined` | `tsc --noEmit` | compiles, the outcome without `usage` has no `usage` key, and the two bad forms do not compile |
+| TC-1842 | AC-108.30 | home folders of macOS, Linux and Windows, with a trailing separator, other letter case, both separators, doubled backslashes, `file:` and web URLs, folders with a longer name, and `/` | `hideHome` | the home folder is `~`, and each other path, URL and the root case are unchanged |
 
 ## 5. Traceability
 
@@ -448,7 +453,7 @@ The model of a run is `AgentRunInput.model`. `LocalModelTarget` has no model, be
 | FR-105 | AC-105.1 to AC-105.5 | TC-106, TC-107 | T-01 |
 | FR-106 | AC-106.1 | TC-109 | T-01 |
 | FR-107 | AC-107.1 | TC-109 | T-01 |
-| FR-108 | AC-108.1 | TC-109 | T-01 |
+| FR-108 | AC-108.1, AC-108.30 | TC-109, TC-1842 | T-01 |
 | FR-109 | AC-109.1, AC-109.2, AC-109.3 | TC-108 | T-01 |
 | FR-110 | AC-110.1 to AC-110.3 | TC-110 to TC-113 | T-46 |
 | FR-111 | AC-111.1 to AC-111.3 | TC-114 (T-53), TC-260 | T-53 |

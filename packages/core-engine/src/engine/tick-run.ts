@@ -1,5 +1,6 @@
 import { errorMessage, isOrchError } from '@railhand/core-api';
 import type { StartRequest, StoryRecord } from '@railhand/core-api';
+import { StoppedWork } from '../actions/stopped-work.ts';
 import { isLocalRole } from '../local-model/config.ts';
 import { readRunLog } from '../log/run-log.ts';
 import { decideLead } from '../lead/decide.ts';
@@ -13,7 +14,7 @@ import type { Observation, Outcome } from '../workflow/types.ts';
 import type { Engine } from './build.ts';
 import { observeStory } from './observe.ts';
 import type { ObservePorts } from './observe.ts';
-import { readyUnitOf, splitActions, startUnitId } from './tick.ts';
+import { readyUnitOf, splitActions, startPart, startUnitId } from './tick.ts';
 import type { UnitStart } from './tick.ts';
 import { writeStoryFiles } from './story-files.ts';
 import { isLeftOut } from './requests.ts';
@@ -39,6 +40,8 @@ export interface TickReport {
   failedStories: string[];
   /** The stories that `observe` could not read. */
   unreadable: string[];
+  /** The stories in `unreadable` whose saved state cannot be loaded, and not only for now (AC-809.1). */
+  broken: string[];
   /** The start requests that were handled. */
   starts: number;
   /** The message of the error when `findStarts` failed in this tick. The rest of the tick ran anyway (AC-811.4). */
@@ -154,12 +157,17 @@ export class TickRunner {
     return sink.pending().some((failure) => failure.storyKey === (key ?? request.ref) && failure.kind === 'permanent');
   }
 
-  /** Reads and decides one story. A story that cannot be read is skipped and logged. */
-  async prepare(key: string, dry: boolean): Promise<Prepared | undefined> {
+  /**
+   * Reads and decides one story. A story that cannot be read is skipped and logged. When already its saved state cannot be
+   * loaded, its key goes to `broken`, but not after a `transient` error, because a later tick can load the state then.
+   */
+  async prepare(key: string, dry: boolean, broken?: string[]): Promise<Prepared | undefined> {
     const { adapters, paths, options, masker, names, workflow, logger } = this.#engine;
+    let loaded = false;
     try {
       // A record that cannot be loaded, for example of a newer schema version, stops only its own story (AC-702.6).
       const record = await adapters.state.load(key);
+      loaded = true;
       if (record === undefined) return undefined;
       if (!dry) {
         await ensureStoryDir(this.#engine.core.workDir, key, { clock: options.clock, masker, known: true });
@@ -167,12 +175,12 @@ export class TickRunner {
         await writeStoryFiles(paths, record, (repository) => names.folderOf(repository));
       }
       const observed = await observeStory(record, this.#ports, options.clock.now());
-      const { brokenSpec } = observed.observation;
-      if (brokenSpec !== undefined) logger.warn('The spec of the story could not be read', { storyKey: key, error: brokenSpec });
+      for (const { error } of observed.observation.brokenFiles ?? []) logger.warn('A state file of the story could not be read', { storyKey: key, error });
       const { instant, units } = splitActions(decide(record, observed.observation, workflow, options.clock.now()));
       return { record, obs: observed.observation, outcomes: observed.outcomes, instant, units };
     } catch (error) {
       logger.warn('The story could not be read', { storyKey: key, error: errorMessage(error) });
+      if (!loaded && !(isOrchError(error) && error.kind === 'transient')) broken?.push(key);
       return undefined;
     }
   }
@@ -203,14 +211,14 @@ export class TickRunner {
     return roles.every((role) => isLocalRole(core.localModel, role));
   }
 
-  /** The ready units of the stories that are not running now. A unit keeps its ready time until it starts. */
-  #ready(items: readonly Prepared[], skip: ReadonlySet<string>): ReadyUnit[] {
+  /** The ready units that are not running now and not stopped by an action of this tick. A unit keeps its ready time until it starts. */
+  #ready(items: readonly Prepared[], stopped: StoppedWork): ReadyUnit[] {
     const { options, running, core } = this.#engine;
     const now = options.clock.now().toISOString();
     const ready: ReadyUnit[] = [];
     const seen = new Set<string>();
-    for (const item of items.filter((entry) => !skip.has(entry.record.key))) {
-      for (const action of item.units) {
+    for (const item of items) {
+      for (const action of item.units.filter((entry) => !stopped.stopsPart(entry.storyKey, startPart(entry)))) {
         const unit = readyUnitOf(action, {
           record: item.record,
           obs: item.obs,
@@ -231,12 +239,12 @@ export class TickRunner {
   }
 
   /** Builds the snapshot of the Team Lead from the prepared stories (AC-701.1). `successes` are the systems of units that ended well. `peek` leaves the failures of the sink in place (the `lead status` command). */
-  async snapshot(items: readonly Prepared[], successes: string[], skip: ReadonlySet<string> = new Set(), peek = false): Promise<LeadSnapshot> {
+  async snapshot(items: readonly Prepared[], successes: string[], stopped = new StoppedWork(), peek = false): Promise<LeadSnapshot> {
     const { sink, running, breakers } = this.#engine;
     const failures = peek ? [...sink.pending()] : sink.drain();
     const stories: LeadStory[] = [];
     for (const item of items) stories.push(await this.#leadStory(item, failures));
-    return { stories, ready: this.#ready(items, skip), running: running.list(), breakers: breakers.states(), successes: peek ? successes : [...successes, ...breakers.takeSuccesses()] };
+    return { stories, ready: this.#ready(items, stopped), running: running.list(), breakers: breakers.states(), successes: peek ? successes : [...successes, ...breakers.takeSuccesses()] };
   }
 
   /** The decision of the Team Lead for a snapshot, split into the units to start and the actions to run now. */

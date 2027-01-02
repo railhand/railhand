@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decide } from '../../src/workflow/decide.ts';
-import { KEY, buildCfg, buildObs, buildSpec, gate1, gatesDone, question, readyRecord, stepFailed, unitDone } from '../builders.ts';
+import { KEY, buildCfg, buildObs, buildPartRecord, buildSpec, gate1, gatesDone, question, readyRecord, stepFailed, unitDone } from '../builders.ts';
 import { NOW, find, findAll, kinds, must } from './helpers.ts';
 
 const cfg = buildCfg();
@@ -140,4 +140,21 @@ test('a bug story uses the sections of a bug in Gate 1', () => {
   const record = readyRecord('SPEC_DRAFTING', { kind: 'bug' });
   const actions = decide(record, buildObs({ outcomes: [unitDone('write-spec', buildSpec())] }), cfg, NOW);
   assert.deepEqual(find(actions, 'run-gates')?.sections, ['Symptom', 'Root Cause', 'Fix', 'Verification']);
+});
+
+test('TC-466 an approved spec with two parts of one number blocks the story and changes no sub-task', () => {
+  const review = { decision: 'approved' as const, comments: [] };
+  const spec = buildSpec();
+  const twice = buildSpec({ parts: spec.parts.map((part) => ({ ...part, number: 1 })) });
+  // The second record already has two sub-tasks, so a changed spec could also update or close one of them.
+  const parts = [buildPartRecord({ number: 1, state: 'PLANNED' }), buildPartRecord({ number: 2, state: 'PLANNED' })];
+  for (const record of [readyRecord('SPEC_REVIEW'), readyRecord('SPEC_REVIEW', { parts })]) {
+    const actions = decide(record, buildObs({ review, spec: twice }), cfg, NOW);
+    assert.deepEqual(kinds(actions), ['notify', 'set-state']);
+    const state = must(actions, 'set-state');
+    assert.equal(state.to, 'BLOCKED');
+    assert.equal(state.stateBefore, 'SPEC_REVIEW');
+    assert.match(state.reason, /number 1\b/);
+    assert.match(state.reason, /spec\/spec\.json/);
+  }
 });

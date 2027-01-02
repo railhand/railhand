@@ -1,11 +1,12 @@
 import { SpecSchema, assertNever } from '@railhand/core-api';
 import type { Spec } from '@railhand/core-api';
+import { repeated } from '../gates/repeated.ts';
 import type { Action } from './actions.ts';
 import { marker } from './ids.ts';
 import { knowledgeStep } from './knowledge-step.ts';
 import { commentsText, findingsText, specMarkdown, toSpecFiles } from './spec-docs.ts';
 import { planSubTasks } from './subtask-plan.ts';
-import { askRound, block, lastOutcome, notify, pendingIds, setState } from './step-helpers.ts';
+import { askRound, block, blockAtRoundLimit, lastOutcome, notify, pendingIds, setState } from './step-helpers.ts';
 import type { StepContext } from './step-helpers.ts';
 import type { GatesDone, UnitDone } from './types.ts';
 
@@ -67,7 +68,7 @@ function afterGates(ctx: StepContext, gates: GatesDone): Action[] {
   if (failed.length === 0) return publish(ctx, gates, spec);
   const { counters } = ctx.record;
   if (counters.specFixRounds >= ctx.cfg.limits.maxFixRounds) {
-    return block(ctx, `Gate 1 failed after ${String(counters.specFixRounds)} fix rounds. Limit: ${String(ctx.cfg.limits.maxFixRounds)}.`);
+    return blockAtRoundLimit(ctx, counters.specFixRounds, ctx.cfg.limits.maxFixRounds, `Gate 1 failed after ${String(counters.specFixRounds)} fix rounds. Limit: ${String(ctx.cfg.limits.maxFixRounds)}.`);
   }
   return [runFix(ctx, { spec: specMarkdown(spec), findings: findingsText(failed.flatMap((report) => report.findings)) }, true)];
 }
@@ -92,11 +93,19 @@ export function decideSpecDrafting(ctx: StepContext): Action[] {
   return [...knowledge.actions, { kind: 'run-unit', storyKey: ctx.record.key, promptId: WRITE, round }];
 }
 
-/** The approved spec: new parts are created, changed parts go back to planning, removed parts are closed (FR-307, AC-317.2). */
+/**
+ * The approved spec: new parts are created, changed parts go back to planning, removed parts are closed (FR-307, AC-317.2).
+ * A spec without parts, or with a part number that is used twice, blocks the story (AC-306.4, AC-307.42).
+ */
 function approve(ctx: StepContext): Action[] {
   const { record, obs } = ctx;
   if (obs.spec === undefined) return [];
   if (obs.spec.parts.length === 0) return block(ctx, 'The approved spec has no parts, so no sub-task can be made.');
+  // Gate 1 refuses such a spec, but `spec.json` can still have it: a fix that never passed the gate, or an edit by a person.
+  const twice = repeated(obs.spec.parts.map((part) => part.number));
+  if (twice.length > 0) {
+    return block(ctx, `The spec has more than one part with the number ${twice.join(', ')}, so no sub-task is changed. Give each part its own number in the file spec/spec.json, then resume.`);
+  }
   const changes = planSubTasks(obs.spec, record.parts);
   const changed = new Set(changes.upsert.filter((plan) => plan.changed === true).map((plan) => plan.number));
   const handle = obs.outcomes.filter((outcome) => outcome.partNumber !== undefined && changed.has(outcome.partNumber)).map((outcome) => outcome.id);

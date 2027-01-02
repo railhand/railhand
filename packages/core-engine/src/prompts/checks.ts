@@ -38,8 +38,8 @@ export const INHERIT_ROLE = 'inherit';
 export interface PromptNeeds {
   /** Prompt IDs that must exist: `CORE_PROMPT_IDS` and the IDs that loaded modules need. */
   promptIds: readonly string[];
-  /** Plugin review checks (AC-604.2). */
-  reviewChecks?: readonly { id: string; prompt: string; role: string }[];
+  /** Plugin review checks (AC-604.2, AC-604.45). `packageName` is the plugin that gives the check. */
+  reviewChecks?: readonly { id: string; prompt: string; role: string; packageName: string }[];
   /** The `coreApi` major of this engine, and the packs that give prompts. */
   coreApi: number;
   packs?: readonly { name: string; coreApi: number }[];
@@ -124,9 +124,19 @@ const REVIEW_CHECK_VARIABLES: readonly string[] = ['specPart', 'diff', 'gateResu
 
 type ReviewCheckNeed = NonNullable<PromptNeeds['reviewChecks']>[number];
 
-/** The problems of the prompt of a review check. Each one would break Gate 6 at run time (AC-603.3, AC-607.2). */
+/**
+ * A run takes the role of the prompt, but the start check of the role and the choice of the local model for Gate 6 take the role
+ * of the manifest. So both must be the same (AC-604.45). `prompt` is the file that wins, also a file of the override folder.
+ */
+function reviewRoleErrors(check: ReviewCheckNeed, prompt: RawPrompt): Errors {
+  if (check.role === prompt.role) return [];
+  const manifest = `The review check ${check.id} of the plugin ${check.packageName} has the role ${check.role} in its manifest`;
+  return [error('review-check-role-mismatch', `${manifest}, but its prompt ${check.prompt} (${prompt.file}) has the role ${prompt.role}. Give both the same role`)];
+}
+
+/** The problems of the prompt of a review check (AC-603.3, AC-604.45, AC-607.2). */
 function reviewPromptErrors(check: ReviewCheckNeed, prompt: RawPrompt): Errors {
-  const errors: Errors = [];
+  const errors: Errors = reviewRoleErrors(check, prompt);
   const where = `The review check ${check.id} uses the prompt ${check.prompt}`;
   if (prompt.outputSchema !== REVIEW_CHECK_SCHEMA) {
     errors.push(error('review-check-schema', `${where}, which has the output schema ${prompt.outputSchema}. A review check needs the output schema ${REVIEW_CHECK_SCHEMA}`));
@@ -138,7 +148,7 @@ function reviewPromptErrors(check: ReviewCheckNeed, prompt: RawPrompt): Errors {
   return errors;
 }
 
-/** The problems of each plugin review check, with its role and its prompt (AC-604.2). */
+/** The problems of each plugin review check, with its role and its prompt (AC-604.2, AC-604.45). */
 function reviewCheckErrors(store: FilePromptStore, checks: readonly ReviewCheckNeed[]): Errors {
   const errors: Errors = [];
   for (const check of checks) {

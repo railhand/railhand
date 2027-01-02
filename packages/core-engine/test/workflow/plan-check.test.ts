@@ -28,3 +28,16 @@ test('TC-319 a missing test case ID and an unknown dependency are findings', () 
   const findings = checkPlan(PART, tasks);
   assert.deepEqual(findings.map((finding) => finding.ruleId).sort(), ['PLAN-COVER', 'PLAN-GRAPH']);
 });
+
+test('TC-467 two tasks with one ID give a HIGH finding, also when the second one hides a cycle', () => {
+  // The dependency of the first T1 makes a cycle with T2. A list that is keyed by the ID would keep only the second T1.
+  const tasks = [
+    task('T1', { requirementIds: ['REQ-001', 'REQ-003'], testCaseIds: ['TC-001'], dependsOn: ['T2'] }),
+    task('T2', { dependsOn: ['T1'] }),
+    task('T1'),
+  ];
+  const findings = checkPlan(PART, tasks);
+  assert.deepEqual(findings.map((finding) => finding.ruleId), ['PLAN-ID']);
+  assert.equal(findings[0]?.severity, 'HIGH');
+  assert.match(findings[0].text, /T1/);
+});

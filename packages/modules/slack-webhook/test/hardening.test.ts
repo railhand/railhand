@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { join, sep } from 'node:path';
 import { describe, test } from 'node:test';
-import { isOrchError } from '@railhand/core-api';
+import { hideHome, isOrchError } from '@railhand/core-api';
 import { buildNotification, startFakeHttp } from '@railhand/core-testkit';
 import { slackText } from '../src/message.ts';
 import { createSlackNotifier } from '../src/notifier.ts';
@@ -16,6 +16,9 @@ async function failureOf(promise: Promise<unknown>): Promise<Error> {
   }
   throw new assert.AssertionError({ message: 'The call must fail' });
 }
+
+/** The part of `ctx.paths` that the text needs, for a home folder of another system. */
+const pathsOf = (home: string): { hideHome(text: string): string } => ({ hideHome: (text) => hideHome(text, home) });
 
 function postedText(server: { requests: readonly { json: unknown }[] }, index = 0): string {
   return (server.requests[index]?.json as { text: string }).text;
@@ -163,9 +166,9 @@ describe('slack-webhook message safety', () => {
 
   test('TC-1614 a Windows path is shortened in any letter case and with both separators', () => {
     const n = buildNotification({ action: 'Read c:/users/JDoe/notes.md', where: 'C:\\Users\\jdoe\\railhand' });
-    assert.equal(slackText(n, 'C:\\Users\\jdoe\\'), 'TASK-0001: Questions for TASK-0001\nRead ~/notes.md\n~\\railhand');
+    assert.equal(slackText(n, pathsOf('C:\\Users\\jdoe\\')), 'TASK-0001: Questions for TASK-0001\nRead ~/notes.md\n~\\railhand');
     // A home folder that is the root of the disk would turn every slash into `~`, so nothing is replaced.
-    assert.equal(slackText(buildNotification({ where: '/srv/a' }), '/').split('\n')[2], '/srv/a');
+    assert.equal(slackText(buildNotification({ where: '/srv/a' }), pathsOf('/')).split('\n')[2], '/srv/a');
   });
 
   test('TC-1614 mention characters in the action, the place and the key never stay as markup', async (t) => {

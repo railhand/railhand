@@ -1,10 +1,11 @@
 import { join } from 'node:path';
 import { errorMessage, formatRepoRef } from '@railhand/core-api';
 import type { StartRequest, StoryRecord } from '@railhand/core-api';
-import { closeRecordsOfEnd } from '../lead/records.ts';
+import { closeRecordsOfEnd, openFailureRecord, updateFailureRecord } from '../lead/records.ts';
+import type { Failure } from '../lead/types.ts';
 import { readRunLog } from '../log/run-log.ts';
 import { atomicWrite } from '../platform/files.ts';
-import type { AcceptStartAction, DecisionEntry, LogAction, RecordDecisionsAction, RecordPatch, ScheduleAction, SetStateAction, UpdateRecordAction } from '../workflow/actions.ts';
+import type { AcceptStartAction, DecisionEntry, LogAction, RecordDecisionsAction, RecordLimitAction, RecordPatch, ScheduleAction, SetStateAction, UpdateRecordAction } from '../workflow/actions.ts';
 import { hasOpenStatus, markRequestCleared, REVIEW_AGAIN, markStatusChange, markStatusWritten, statusMark, usedRequestMark } from '../workflow/status-sync.ts';
 import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
@@ -152,6 +153,17 @@ async function saveState(ctx: ExecContext, action: SetStateAction): Promise<void
 }
 
 /**
+ * What happens once a story is `DONE` or `CANCELLED`: its open records are closed, and the clones of the repositories that the
+ * story names are deleted (AC-808.16). A clone that cannot be deleted does not stop the story.
+ */
+async function endStory(ctx: ExecContext, storyKey: string, to: 'DONE' | 'CANCELLED'): Promise<void> {
+  await closeRecordsOfEnd(ctx.runLog(storyKey), await readRunLog(ctx.paths.runLog(storyKey)).catch(() => []), to);
+  await ctx.ports.storyRepositories?.remove(storyKey).catch((error: unknown) => {
+    ctx.options.logger?.warn('The clones of the related repositories of the story could not be deleted', { storyKey, error: errorMessage(error) });
+  });
+}
+
+/**
  * Changes the state. The new state is saved first, then the tracker status is set, then the status is saved (principle 4).
  * When the status write fails or the process stops, the record keeps the mark of the open write, and `decide` gives this action
  * again with `sync`. A sync only writes the status of the state that the record has.
@@ -168,7 +180,7 @@ export async function setState(ctx: ExecContext, action: SetStateAction): Promis
   });
   await ctx.runLog(action.storyKey).append({ kind: action.sync === true ? 'status-sync' : 'state', storyKey: action.storyKey, to, reason: action.reason });
   await clearUsedRequest(ctx, action.storyKey);
-  if (to === 'DONE' || to === 'CANCELLED') await closeRecordsOfEnd(ctx.runLog(action.storyKey), await readRunLog(ctx.paths.runLog(action.storyKey)).catch(() => []), to);
+  if (to === 'DONE' || to === 'CANCELLED') await endStory(ctx, action.storyKey, to);
 }
 
 /** Changes the record without a tracker write. */
@@ -183,6 +195,25 @@ export async function updateRecord(ctx: ExecContext, action: UpdateRecordAction)
 export async function schedule(ctx: ExecContext, action: ScheduleAction): Promise<void> {
   await ctx.update(action.storyKey, (record) => {
     record.due = [...record.due.filter((entry) => entry.unit !== action.unit), { unit: action.unit, time: action.time }];
+  });
+}
+
+/**
+ * Writes the failure record of a block at a round limit (AC-706.1). Its status is `blocked`, so it counts as a problem until a
+ * `resume`. The key of the action is saved, so a repeat after a kill does not add the record again.
+ */
+export async function recordLimit(ctx: ExecContext, action: RecordLimitAction): Promise<void> {
+  const { storyKey, partNumber, step, reason, report, idempotencyKey } = action;
+  if ((await ctx.load(storyKey)).handled.commentIds.includes(idempotencyKey)) return;
+  const time = ctx.clock.now().toISOString();
+  const part = partNumber === undefined ? {} : { partNumber };
+  const failure: Failure = { storyKey, ...part, unitId: idempotencyKey, step, state: step, kind: 'permanent', message: reason, outcome: 'limit', time };
+  const log = ctx.runLog(storyKey);
+  const id = await openFailureRecord(log, failure, { status: 'blocked', attempt: action.rounds, limit: action.limit, decision: 'block', what: 'limit' });
+  // The second event keeps the reason and the report, like a block of the Team Lead.
+  await updateFailureRecord(log, id, 'blocked', { decision: 'block', reason, report });
+  await ctx.update(storyKey, (record) => {
+    addHandled(record, [idempotencyKey]);
   });
 }
 

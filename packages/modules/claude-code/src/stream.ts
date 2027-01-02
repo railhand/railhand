@@ -42,6 +42,12 @@ function count(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
 }
 
+/** The blocks of `message.content` of an `assistant` or `user` event. The content of the prompt can be a text, which has no blocks. */
+function contentBlocks(event: Json): Json[] {
+  const content = asObject(event.message)?.content;
+  return Array.isArray(content) ? content.map(asObject).filter((block) => block !== undefined) : [];
+}
+
 /** The tokens of a `result` event. `input_tokens` and `output_tokens` are needed. A cache value that is not a count is left out. */
 function usageOf(value: unknown): AgentUsage | undefined {
   const usage = asObject(value);
@@ -73,6 +79,8 @@ export class StreamParser {
   private readonly state: StreamSummary = { hasResult: false, permissionDenials: [], badLines: 0 };
   private initSession: string | undefined;
   private resultSession: string | undefined;
+  /** The tool calls that run now. The value is the ID of the subagent call that made the call, when a subagent made it. */
+  private readonly running = new Map<string, string | undefined>();
 
   /** Reads one line. A line that is not a JSON object is counted and skipped. */
   push(line: string): void {
@@ -93,6 +101,9 @@ export class StreamParser {
       case 'assistant':
         this.readAssistant(event);
         break;
+      case 'user':
+        this.readToolResults(event);
+        break;
       case 'control_request':
         this.readControlRequest(event);
         break;
@@ -102,6 +113,11 @@ export class StreamParser {
       default:
         break;
     }
+  }
+
+  /** True while a tool call started and did not end. The CLI prints nothing for a command that is silent (AC-1307.8). */
+  toolRunning(): boolean {
+    return this.running.size > 0;
   }
 
   /** The values found so far. */
@@ -118,12 +134,22 @@ export class StreamParser {
   }
 
   private readAssistant(event: Json): void {
-    const content = asObject(event.message)?.content;
-    if (!Array.isArray(content)) return;
-    for (const block of content) {
-      const item = asObject(block);
-      if (item?.type === 'tool_use' && item.name === 'AskUserQuestion') {
-        this.state.waiting ??= { kind: 'question', detail: 'the agent asked the user a question' };
+    for (const item of contentBlocks(event)) {
+      if (item.type !== 'tool_use') continue;
+      const id = asString(item.id);
+      if (id !== undefined) this.running.set(id, asString(event.parent_tool_use_id));
+      if (item.name === 'AskUserQuestion') this.state.waiting ??= { kind: 'question', detail: 'the agent asked the user a question' };
+    }
+  }
+
+  /** Ends the calls of the `tool_result` blocks. A subagent call that ends also ends each of its calls that had no result (AC-1307.9). */
+  private readToolResults(event: Json): void {
+    for (const item of contentBlocks(event)) {
+      const id = item.type === 'tool_result' ? asString(item.tool_use_id) : undefined;
+      if (id === undefined) continue;
+      this.running.delete(id);
+      for (const [call, parent] of this.running) {
+        if (parent === id) this.running.delete(call);
       }
     }
   }
@@ -137,6 +163,8 @@ export class StreamParser {
 
   private readResult(event: Json): void {
     this.state.hasResult = true;
+    // The run is over, also for a call that got no `tool_result`, for example at the budget limit (AC-1307.9).
+    this.running.clear();
     this.resultSession = asString(event.session_id) ?? this.resultSession;
     delete this.state.isError;
     delete this.state.resultSubtype;

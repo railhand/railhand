@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
+import { hideHome, isOrchError, OrchError, parseStoryRecord } from '@railhand/core-api';
 import type { Clock, LocalModelRef, ModuleContext, RunMode } from '@railhand/core-api';
 import type { Logger } from '../log/logger.ts';
 import type { Masker } from '../log/mask.ts';
@@ -82,7 +82,7 @@ export async function createModuleContext(moduleId: string, deps: ModuleContextD
     fs: { writeFileAtomic: (path, data, options) => atomicWrite(path, data, options ?? {}) },
     records: { parseStoryRecord },
     exec: moduleExec(deps.env ?? process.env, platform),
-    paths: { home, tmp: tmpdir(), expand: (path) => expandPath(path, { platform, home }) },
+    paths: { home, tmp: tmpdir(), expand: (path) => expandPath(path, { platform, home }), hideHome: (text) => hideHome(text, home) },
     dataDir,
     ...(deps.localModel === undefined ? {} : { localModel: deps.localModel }),
   };

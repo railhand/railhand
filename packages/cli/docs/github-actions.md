@@ -60,7 +60,7 @@ This job decides what to do. It does not write to any system.
 
 1. It checks out the repository, sets up Node.js 26 and installs `@railhand/cli` with `--ignore-scripts`.
 2. It installs `gitleaks` and checks its SHA-256, because every start scans the skills of the prompt pack.
-3. With an input `issue`, it checks that the key looks like `PAY-123` and uses it. Otherwise it runs `railhand run-once --list-due --json`, which prints the keys of new starts and of due stories as a JSON array.
+3. With an input `issue`, it checks that the key looks like `PAY-123` and uses it. Otherwise it runs `railhand run-once --list-due --json`, which prints the keys of new starts and of due stories as a JSON array. A story whose state cannot be read is not in this list, and the command still exits with code 0. A run of the workflow with the input `issue` for such a story fails.
 4. It writes the outputs `keys` and `has-work`. The next job runs only when `has-work` is `true`.
 
 ### Job run
@@ -83,7 +83,7 @@ railhand resume "${ISSUE_KEY}" --mode github-actions --issue "${ISSUE_KEY}"
 railhand cancel "${ISSUE_KEY}" --mode github-actions --issue "${ISSUE_KEY}"
 ```
 
-The option `--issue` keeps `resume` and `cancel` on the story of the job, because the job has no folder for the other stories. So the input `issue` must be a story key. A sub-task key stops the command with a message that names the story. A `resume` of the story also resumes its blocked parts. The workflow cannot cancel one part.
+The option `--issue` keeps `resume` and `cancel` on the story of the job, because the job has no folder for the other stories. So the input `issue` must be a story key. A sub-task key stops the command with a message that names the story. A `resume` of the story also resumes its blocked parts. No command can cancel one part.
 
 ### How the state is saved
 

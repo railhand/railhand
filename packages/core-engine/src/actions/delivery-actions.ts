@@ -1,4 +1,7 @@
+import { join } from 'node:path';
 import { errorMessage, OrchError } from '@railhand/core-api';
+import { isDir } from '../platform/files.ts';
+import { stripCredentials } from '../work/checkouts.ts';
 import type { CommitPushAction, PostPrCommentAction, RebaseAction, ReplyThreadAction, RequestBotReviewAction, RequestReviewersAction } from '../workflow/actions.ts';
 import { partUnitId } from '../workflow/ids.ts';
 import { settingsOf } from './code-gates.ts';
@@ -6,10 +9,12 @@ import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
 import { readDelivery, saveDelivery } from './delivery.ts';
 import { commitAll, continueRebase, fetchOrigin, gitContext, headSha, incomingCommits, isStalePush, pushBranch, startRebase } from './git.ts';
-import type { GitContext } from './git.ts';
+import type { GitContext, PushTarget } from './git.ts';
 import { foreignCommitsError, takeRemoteCommits } from './part-branch.ts';
+import { makeCheckout } from './part-handlers.ts';
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
+import { emailsOfPeople, publicText } from './public-text.ts';
 import { saveOutcome } from './outcomes.ts';
 import { addHandled } from './record-actions.ts';
 
@@ -30,6 +35,16 @@ function needBranch(env: PartEnv): string {
 }
 
 /**
+ * A rebase that ends in `HUMAN_REVIEW` removes the checkout before the new state is saved. After a kill between the two, the
+ * part is still `REBASING` and the push runs again. The rebased branch is on the remote then, so a new clone of it is enough
+ * (AC-316.36). The later steps of the rebase need no checkout.
+ */
+async function restoreCheckout(ctx: ExecContext, action: CommitPushAction, env: PartEnv): Promise<void> {
+  if (env.part.state !== 'REBASING' || env.part.stateBefore !== 'HUMAN_REVIEW' || (await isDir(env.checkoutDir))) return;
+  await makeCheckout(ctx, { kind: 'create-checkout', storyKey: action.storyKey, part: action.part, from: 'branch' });
+}
+
+/**
  * Commits the work of the part with the trailer of the unit, and pushes the branch (AC-312.1). A retry finds the commit by its trailer.
  * `force` pushes with `--force-with-lease` to the branch of the part only (AC-316.3). The lease is the last head of the remote that
  * Railhand knows, so a commit of another person stops the push (AC-316.7).
@@ -37,16 +52,18 @@ function needBranch(env: PartEnv): string {
 export async function commitPush(ctx: ExecContext, action: CommitPushAction): Promise<void> {
   const env = await partEnv(ctx, action.storyKey, action.part);
   const branch = needBranch(env);
+  await restoreCheckout(ctx, action, env);
   const git = gitContext(ctx, env.checkoutDir, await env.host.gitAuthEnv(env.repo));
   const settings = await settingsOf(ctx, env.repository);
   const message = commitMessage(settings.commitFormat, action.commit.type, action.commit.title, env.subTaskKey);
-  const { defaultBranch } = await env.host.repoInfo(env.repo);
+  const { defaultBranch, cloneUrl } = await env.host.repoInfo(env.repo);
   await commitAll(git, message, action.commit.unitId, `origin/${defaultBranch}`);
   if (!action.push) return;
   const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'git', target: branch, action: 'push', idempotencyKey: action.idempotencyKey };
   const force = action.force === true;
   const expected = force ? (await readDelivery(env.subTaskDir)).headSha : undefined;
-  await externalWrite(ctx, event, () => pushPartBranch(git, branch, force, expected));
+  const target = { url: stripCredentials(cloneUrl), repositoryDir: join(ctx.paths.pushDir, `${env.subTaskKey}.git`) };
+  await externalWrite(ctx, event, () => pushPartBranch(git, target, branch, force, expected));
   const sha = await headSha(git);
   // `pushedAt` is the time when the branch last moved. A repeat of the push with the same commit (after a kill) must not move it,
   // else a bot review that came after the first push would count as older than the push and the part would wait for it for ever.
@@ -54,9 +71,9 @@ export async function commitPush(ctx: ExecContext, action: CommitPushAction): Pr
 }
 
 /** The push of a part branch. A refused push means that the remote has commits of another person. */
-async function pushPartBranch(git: GitContext, branch: string, force: boolean, expected: string | undefined): Promise<void> {
+async function pushPartBranch(git: GitContext, target: PushTarget, branch: string, force: boolean, expected: string | undefined): Promise<void> {
   try {
-    await pushBranch(git, branch, force, expected);
+    await pushBranch(git, target, branch, force, expected);
   } catch (error) {
     throw isStalePush(error) ? foreignCommitsError(branch, git.cwd, error) : error;
   }
@@ -96,7 +113,8 @@ export async function replyThread(ctx: ExecContext, action: ReplyThreadAction): 
     if (thread?.comments.some((comment) => comment.body.includes(marker)) !== true) {
       const link = action.withCommitLink && delivery.headSha !== undefined ? `\n\nFixed in ${pr.url}/commits/${delivery.headSha}` : '';
       const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'code-host', target: action.threadId, action: 'reply-thread', idempotencyKey: action.idempotencyKey };
-      await externalWrite(ctx, event, () => env.host.replyToThread(env.repo, pr.number, action.threadId, `${action.reply}${link}\n\n${marker}`));
+      const reply = publicText(ctx, action.reply, emailsOfPeople(thread));
+      await externalWrite(ctx, event, () => env.host.replyToThread(env.repo, pr.number, action.threadId, `${reply}${link}\n\n${marker}`));
     }
     await ctx.update(action.storyKey, (record) => {
       findPart(record, action.part).handledThreadIds.push(action.threadId);
@@ -135,7 +153,7 @@ async function commentOnce(ctx: ExecContext, action: PostPrCommentAction): Promi
   const marker = `<!-- ${action.idempotencyKey} -->`;
   if (!(await env.host.listReviews(env.repo, number)).some((review) => review.body.includes(marker))) {
     const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'code-host', target: String(number), action: 'post-pr-comment', idempotencyKey: action.idempotencyKey };
-    await externalWrite(ctx, event, () => env.host.createReview(env.repo, number, { body: `${action.body}\n\n${marker}`, comments: [] }));
+    await externalWrite(ctx, event, () => env.host.createReview(env.repo, number, { body: `${publicText(ctx, action.body)}\n\n${marker}`, comments: [] }));
   }
   await ctx.update(action.storyKey, (record) => {
     addHandled(record, [action.idempotencyKey]);
