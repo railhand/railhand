@@ -5,6 +5,7 @@ import type { Masker } from '../log/mask.ts';
 import type { LocalModelProbe } from '../local-model/probe.ts';
 import type { RunLog } from '../log/run-log.ts';
 import type { ResolvedRole } from '../prompts/roles.ts';
+import type { GitGuard } from './git-guard.ts';
 import type { LimitsConfig, RunLimits } from './profiles.ts';
 import type { EnvAllow } from './sandbox.ts';
 import type { ContextFile } from './types.ts';
@@ -41,6 +42,8 @@ export interface UnitRunnerDeps {
   graceMs?: number;
   /** Set while the config has `localModel` (FR-608). */
   local?: LocalRunDeps;
+  /** The guard of the git settings of the checkouts (AC-606.10). Default: one with its records in `<workDir>/git-state/`. */
+  gitGuard?: GitGuard;
 }
 
 /** Everything about one agent run, as the unit runner decided it. */
@@ -69,6 +72,7 @@ export interface RunServices {
   agent: AgentRunner;
   store: PromptStore;
   deps: UnitRunnerDeps;
+  gitGuard: GitGuard;
   /** The folder with the `git` and `gh` wrappers. It is made once. */
   wrapperDir(): Promise<string>;
 }

@@ -2,6 +2,7 @@ import { isAbsolute, join } from 'node:path';
 import type { Clock } from '@railhand/core-api';
 import { errorMessage } from '@railhand/core-api';
 import { expandModule, formatCommand, parseCommand } from '../knowledge/profile.ts';
+import type { GitGuard } from '../runs/git-guard.ts';
 import { excerpt, MAX_LOG_LINES } from './excerpt.ts';
 import { NO_COMMAND } from './result.ts';
 import type { CheckResult, GateExec, GateProfile } from './types.ts';
@@ -15,6 +16,8 @@ export interface ToolContext {
   profile: GateProfile;
   /** Hides secrets (FR-804). */
   mask(text: string): string;
+  /** Puts the git settings of the checkout back after each command (AC-606.11). */
+  gitGuard?: Pick<GitGuard, 'around'>;
 }
 
 /** The outcome of one tool run: `ok` for exit code 0, `failed` for another exit code, `error` when the tool itself failed (AC-401.3). */
@@ -65,11 +68,23 @@ function fail(command: string, durationMs: number, reason: string, exitCode?: nu
   return { kind: 'error', command, durationMs, output, reason, ...(exitCode === undefined ? {} : { exitCode }) };
 }
 
+interface ToolOptions {
+  input?: string;
+  module?: string;
+  signal?: AbortSignal;
+}
+
 /**
  * Runs one command of the profile in the checkout with `exec` (an argument list, no shell, no extra flag, FR-805 and AC-401.4).
  * `key` names the timeout. A program that cannot start, a stop by a signal and a timeout give `error`. `signal` stops the command.
+ * The command runs code of the checkout, so the git guard is around it.
  */
-export async function runTool(ctx: ToolContext, key: string, line: string, options: { input?: string; module?: string; signal?: AbortSignal } = {}): Promise<ToolRun> {
+export function runTool(ctx: ToolContext, key: string, line: string, options: ToolOptions = {}): Promise<ToolRun> {
+  const run = (): Promise<ToolRun> => execTool(ctx, key, line, options);
+  return ctx.gitGuard === undefined ? run() : ctx.gitGuard.around(ctx.checkout, run);
+}
+
+async function execTool(ctx: ToolContext, key: string, line: string, options: ToolOptions): Promise<ToolRun> {
   const { words, shown } = wordsOf(line, options.module);
   line = shown;
   const program = words[0] ?? '';

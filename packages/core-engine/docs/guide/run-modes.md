@@ -117,6 +117,12 @@ Run only one container for one `/data` volume. A second `serve` on the same work
 
 Not tested: a stop in a real Kubernetes cluster. The Kubernetes example is in the README of the `cli` package.
 
+## How much an agent is isolated
+
+An agent and the commands of your repository run as the same user as `railhand`. The sandbox limits their environment variables and tools. It does not isolate processes. A process that they start can go on after the run and can change files of that user.
+
+For strict process isolation run `railhand` in a container or on a machine that is new for each job. The container protects your computer and your files. Inside one container the agent still runs as the same user as `railhand`.
+
 ## Debug GitHub Actions mode locally
 
 You can run the same steps on your computer without a runner.

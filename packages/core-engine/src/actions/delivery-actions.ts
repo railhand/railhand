@@ -1,4 +1,6 @@
+import { join } from 'node:path';
 import { errorMessage, OrchError } from '@railhand/core-api';
+import { stripCredentials } from '../work/checkouts.ts';
 import type { CommitPushAction, PostPrCommentAction, RebaseAction, ReplyThreadAction, RequestBotReviewAction, RequestReviewersAction } from '../workflow/actions.ts';
 import { partUnitId } from '../workflow/ids.ts';
 import { settingsOf } from './code-gates.ts';
@@ -6,7 +8,7 @@ import { externalWrite } from './context.ts';
 import type { ExecContext } from './context.ts';
 import { readDelivery, saveDelivery } from './delivery.ts';
 import { commitAll, continueRebase, fetchOrigin, gitContext, headSha, incomingCommits, isStalePush, pushBranch, startRebase } from './git.ts';
-import type { GitContext } from './git.ts';
+import type { GitContext, PushTarget } from './git.ts';
 import { foreignCommitsError, takeRemoteCommits } from './part-branch.ts';
 import { findPart, partEnv } from './part-env.ts';
 import type { PartEnv } from './part-env.ts';
@@ -40,13 +42,14 @@ export async function commitPush(ctx: ExecContext, action: CommitPushAction): Pr
   const git = gitContext(ctx, env.checkoutDir, await env.host.gitAuthEnv(env.repo));
   const settings = await settingsOf(ctx, env.repository);
   const message = commitMessage(settings.commitFormat, action.commit.type, action.commit.title, env.subTaskKey);
-  const { defaultBranch } = await env.host.repoInfo(env.repo);
+  const { defaultBranch, cloneUrl } = await env.host.repoInfo(env.repo);
   await commitAll(git, message, action.commit.unitId, `origin/${defaultBranch}`);
   if (!action.push) return;
   const event = { storyKey: action.storyKey, user: env.record.owner, tool: 'git', target: branch, action: 'push', idempotencyKey: action.idempotencyKey };
   const force = action.force === true;
   const expected = force ? (await readDelivery(env.subTaskDir)).headSha : undefined;
-  await externalWrite(ctx, event, () => pushPartBranch(git, branch, force, expected));
+  const target = { url: stripCredentials(cloneUrl), repositoryDir: join(ctx.paths.pushDir, `${env.subTaskKey}.git`) };
+  await externalWrite(ctx, event, () => pushPartBranch(git, target, branch, force, expected));
   const sha = await headSha(git);
   // `pushedAt` is the time when the branch last moved. A repeat of the push with the same commit (after a kill) must not move it,
   // else a bot review that came after the first push would count as older than the push and the part would wait for it for ever.
@@ -54,9 +57,9 @@ export async function commitPush(ctx: ExecContext, action: CommitPushAction): Pr
 }
 
 /** The push of a part branch. A refused push means that the remote has commits of another person. */
-async function pushPartBranch(git: GitContext, branch: string, force: boolean, expected: string | undefined): Promise<void> {
+async function pushPartBranch(git: GitContext, target: PushTarget, branch: string, force: boolean, expected: string | undefined): Promise<void> {
   try {
-    await pushBranch(git, branch, force, expected);
+    await pushBranch(git, target, branch, force, expected);
   } catch (error) {
     throw isStalePush(error) ? foreignCommitsError(branch, git.cwd, error) : error;
   }

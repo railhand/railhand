@@ -70,6 +70,8 @@ export class Orchestrator {
   #lastActed = 0;
   #killFile: Promise<unknown> = Promise.resolve();
   #killChanges = 0;
+  /** The one recovery of the git settings that a killed process left (AC-606.10). */
+  #gitRecovery: Promise<void> | undefined;
   /** True when the last `saveKillSwitch(true)` could not write the file. A tick must not undo the stop that is already on. */
   #unsavedOn = false;
 
@@ -353,6 +355,8 @@ export class Orchestrator {
     const { engine } = this;
     const dry = engine.options.dryRun === true;
     if (!dry) await this.loadKillSwitch();
+    // Only the process with the lock of the work folder ticks, so no record of another run is open now.
+    if (!dry) await (this.#gitRecovery ??= engine.gitGuard.recover());
     if (!dry) await drainRequests(engine.core.workDir, (request) => handleRequest(this.#requestDeps, request, only), engine.options.clock, engine.masker);
     const polled = poll || this.#pollRequested;
     const startsResult = await this.#polled(polled, () => this.#runner.handleStarts(polled, only));

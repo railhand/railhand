@@ -11,7 +11,9 @@ import { installDependencies, installFailure } from '../gates/install.ts';
 import type { GateDeps, GateExec, GateResult, ReviewRunner } from '../gates/types.ts';
 import { knowledgeDirOf } from '../knowledge/kinds.ts';
 import { atomicWrite, isDir } from '../platform/files.ts';
+import { GitGuard } from '../runs/git-guard.ts';
 import { buildAgentEnv } from '../runs/sandbox.ts';
+import { workPaths } from '../work/layout.ts';
 import { forAutonomy } from '../workflow/autonomy.ts';
 import type { FileProfileService, ProfileFacts } from './profile-service.ts';
 import { readOverridePaths } from './override-paths.ts';
@@ -37,6 +39,8 @@ export interface GateAdapterOptions {
   /** Names of build credentials (`buildCredentials` of the sandbox). */
   buildCredentials?: readonly string[];
   folderOf: (repository: string) => string;
+  /** The guard around the profile commands (AC-606.11). Default: one with its records in `<workDir>/git-state/`. */
+  gitGuard?: GitGuard;
 }
 
 const KNOWLEDGE_FILES = ['profile.md', 'standards.md', 'limitations.md', 'overrides.md'];
@@ -105,9 +109,11 @@ export function toReport(result: GateResult): GateReport {
 /** The `GateService` of the executor: Gate 1 for the spec, and Gates 2 to 6 for the code of a part (FR-401, AC-312.7). */
 export class GateAdapter implements GateService {
   readonly #options: GateAdapterOptions;
+  readonly #gitGuard: GitGuard;
 
   constructor(options: GateAdapterOptions) {
     this.#options = options;
+    this.#gitGuard = options.gitGuard ?? new GitGuard(workPaths(options.workDir).gitStateDir, options.logger);
   }
 
   async run(input: GateRequest): Promise<GateReport[]> {
@@ -127,7 +133,7 @@ export class GateAdapter implements GateService {
   async install(input: InstallRequest): Promise<string | undefined> {
     const { exec, clock, profiles } = this.#options;
     const facts = await profiles.facts(input.repository);
-    const context = { exec, clock, checkout: input.checkout, env: this.#envOf(facts), profile: facts.gate, mask: (text: string) => this.#options.mask(text) };
+    const context = { exec, clock, checkout: input.checkout, env: this.#envOf(facts), profile: facts.gate, mask: (text: string) => this.#options.mask(text), gitGuard: this.#gitGuard };
     const run = await installDependencies(context, input.signal);
     return run === undefined ? undefined : installFailure(run);
   }
@@ -139,7 +145,7 @@ export class GateAdapter implements GateService {
 
   get #deps(): GateDeps {
     const { exec, coverage, agents, clock, logger } = this.#options;
-    return { exec, coverage, agents, clock, mask: (text) => this.#options.mask(text), ...(logger === undefined ? {} : { logger }) };
+    return { exec, coverage, agents, clock, mask: (text) => this.#options.mask(text), gitGuard: this.#gitGuard, ...(logger === undefined ? {} : { logger }) };
   }
 
   async #spec(input: SpecGateRequest): Promise<GateResult> {

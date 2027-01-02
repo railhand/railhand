@@ -37,9 +37,11 @@ const CANNOT_START_EXIT = 127;
  */
 export async function runProfileCommand(ctx: KnowledgeContext, profile: Profile, key: string, argv: string[]): Promise<CommandResult> {
   await assertApproved(ctx.dir, profile);
-  const run = ctx.options.runCommand ?? defaultCommandRunner;
+  const runner = ctx.options.runCommand ?? defaultCommandRunner;
+  const run = (): Promise<CommandResult> => runner(argv, { cwd: ctx.sourceDir, env: commandEnv(ctx, profile), timeoutMs: timeoutMs(profile, key), ...(ctx.signal === undefined ? {} : { signal: ctx.signal }) });
   try {
-    return await run(argv, { cwd: ctx.sourceDir, env: commandEnv(ctx, profile), timeoutMs: timeoutMs(profile, key), ...(ctx.signal === undefined ? {} : { signal: ctx.signal }) });
+    // The command runs code of the repository, so the git guard is around it (AC-606.11).
+    return await (ctx.options.gitGuard === undefined ? run() : ctx.options.gitGuard.around(ctx.sourceDir, run));
   } catch (error) {
     if (!isOrchError(error) || error.system !== 'exec') throw error;
     return { exitCode: CANNOT_START_EXIT, output: error.message, timedOut: false };

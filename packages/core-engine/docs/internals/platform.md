@@ -12,6 +12,8 @@ All state of a process lives in `workDir`. The default is `~/.railhand/work`. `w
 <workDir>/
   .lock  heartbeat
   requests/  requests/done/  requests/failed/
+  git-state/                       saved git settings while code runs in a checkout
+  push/<SUB-TASK KEY>.git          bare repository of one push, removed after it
   logs/process.jsonl  logs/railhand.log
   skills/  modules/<module id>/
   repos/<repository>/repository.md  knowledge/

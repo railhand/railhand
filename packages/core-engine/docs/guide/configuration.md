@@ -210,7 +210,7 @@ The sandbox builds the environment of an agent process from a list. The agent ge
 - the variables that `agent.buildCredentials` names, for example a token of a package registry
 - the `env` of the repository profile, without names that look like a secret
 
-Every variable that starts with `RAILHAND_` stays out, so `RAILHAND_GITHUB_TOKEN` never reaches an agent. Every log line, notification and CLI output is masked before it is written.
+Every variable that starts with `RAILHAND_` stays out, so `RAILHAND_GITHUB_TOKEN` never reaches an agent. Every log line, notification and CLI output is masked before it is written. The mask also hides the values of the variables in `agent.buildCredentials`. Calls of `git` with the token use the proxy and certificate settings that your global git config had when `railhand` started. See [Git problems](troubleshooting.md#git-problems).
 
 ## Core keys
 

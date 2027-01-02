@@ -52,6 +52,7 @@ The CLI, the private working directory, the process lock, the request queue for 
 - AC-804.3 EVERY log line, failure record, notification text (`title`, `action`, `where` and `report`, for every notifier including `console`), control API answer and line of CLI output SHALL pass through the masking helper. The `recipients` of a notification are not masked, because a module needs the email address for a mention.
 - AC-804.4 THE run log SHALL have one event per external write with `time`, `user`, `tool`, `target`, `action`, `storyKey`, `result`, and one `agent-run` event for each agent run with the prompt ID, prompt version, prompt hash, role, skill hashes, tool profile, model and config hash, and an `agent-run-end` event with the status, the session ID and, when the agent module reports them, the token numbers (AC-608.8) (NFR-06, TC-610).
 - AC-804.5 WHEN a text that can hold a secret is cut, for example the output of a command, a CI log or an error text, THE code SHALL mask the whole text before the cut. A cut can divide a secret, and a part of a secret is not found by the mask. A module uses `ctx.mask` for this.
+- AC-804.6 AT its start the engine SHALL register the value of each variable of `agent.buildCredentials` in the masking helper, so AC-804.2 covers these values. On `win32` the name is matched without regard to case.
 
 #### FR-805 Process helpers
 - AC-805.1 THE helper `exec(command, args, options)` SHALL use `spawn` with an argument list, `shell: false` and an explicit `env`, and SHALL find the executable on `PATH` (with `PATHEXT` on Windows). WHEN `env` has no `PATH`, the `PATH` of the orchestrator is searched.
@@ -163,6 +164,8 @@ A wrong Jira status map makes `check()` of `atlassian` fail, and then `serve` st
   .lock  .lock.takeover  heartbeat
   kill-switch.json  breakers.json  lead-status.json
   requests/  requests/done/  requests/failed/
+  git-state/                           saved git settings while code runs in a checkout (AC-606.10)
+  push/<SUB-TASK KEY>.git              bare repository of one push, removed after it (AC-606.9)
   logs/process.jsonl  logs/railhand.log
   skills/skills.json  skills/<name>/SKILL.md
   modules/<module id>/                 private data of a module (ModuleContext.dataDir)
@@ -292,6 +295,9 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | TC-881 | AC-805.6 | a program that writes more than the output limit, and a program that leaves a child in its process group | `exec` | a `permanent` error, and the child is stopped when the program ends |
 | TC-882 | AC-805.7 | the arguments of the network commands of `git` and of other commands, also after `-C` and `-c` | the default time limit | 10 minutes and 1 minute |
 | TC-2315 | AC-814.2 | catalog `{railhand: "public:railhand/railhand"}`, one code host `public` with the web URL `https://github.com`, and the values `public:railhand/railhand`, `railhand`, `https://github.com/railhand/railhand`, `railhand/railhand`, an unknown value, an ambiguous short form, a catalog value that is not `host:owner/name` and `github:../x`, and SSH URLs, unknown host IDs and unsafe owner or name characters | `repositoryNormalizer` and `repositoryResolver` | the four valid values give `public:railhand/railhand`. The unknown, ambiguous and invalid values give `undefined`, and the start keeps the original text for AC-814.3 |
+| TC-473 | AC-804.6 | `agent.buildCredentials` with an npm style and a Gradle style name and one name without a value | engine start, then mask a text | both values are `***`, other text stays |
+| TC-474 | AC-804.6 | `win32` and a variable whose name has another case | engine start | the value is masked |
+| TC-475 | AC-804.6, AC-804.3 | a run log event that holds the value of a build credential | append | the file has `***` |
 
 ## 5. Traceability
 
@@ -300,7 +306,7 @@ Short names keep Windows paths short. Default `workDir` is `~/.railhand/work`.
 | FR-801 | TC-801, TC-802, TC-876 to TC-879 | T-11 |
 | FR-802 | TC-803, TC-805 to TC-807, TC-880 (T-04), TC-804 (T-10), TC-808 (T-09), TC-875 | T-04, T-09, T-10 |
 | FR-803 | TC-809 to TC-811 (T-04), TC-812, TC-836 to TC-839 (T-11), TC-867 (T-04, T-11), TC-864 (T-86), TC-357, TC-360 (T-78) | T-04, T-11, T-78, T-86 |
-| FR-804 | TC-610, TC-813, TC-814, TC-868 | T-04 |
+| FR-804 | TC-473 to TC-475, TC-610, TC-813, TC-814, TC-868 | T-04 |
 | FR-805 | TC-815, TC-816, TC-881, TC-882 | T-04 |
 | FR-806 | TC-817, TC-818 (T-04), TC-860 to TC-863 (T-86) | T-04, T-86 |
 | FR-807 | TC-819 to TC-821 | T-11 |
